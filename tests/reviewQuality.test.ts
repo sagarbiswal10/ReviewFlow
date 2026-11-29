@@ -382,4 +382,82 @@ test('TC-QUAL-16: Master prompt blocks robotic corporate phrases and produces va
   assert.equal(new Set(openWords).size, 3, `Expected 3 distinct openings, got: ${openWords.join(', ')}`);
 });
 
+test('TC-QUAL-17: SEO keywords normalize bare "<Service> <Area>" tags grammatically and avoid awkward "for <place>" phrasing', async () => {
+  const { buildContextualSeoSuggestions } = await import('../src/utils/seoKeywordEngine.ts');
+  const { selectContextualReadyDrafts } = await import('../api/_lib/reviewTemplateBank.ts');
+
+  const generated = buildContextualSeoSuggestions({
+    businessName: 'Studio19',
+    category: 'Hair Salon',
+    locality: 'Sector 19',
+    city: 'Navi Mumbai',
+    servicesOffered: ['Hair coloring', 'Haircut and styling', 'Keratin treatment'],
+  });
+
+  const enSeo = generated.en ?? [];
+  assert.equal(enSeo.includes('Studio19'), false, 'Bare business name must not pollute EN SEO keywords');
+  assert.ok(enSeo.includes('hair coloring in Sector 19'), `Expected grammatical SEO phrase, got: ${enSeo.join(', ')}`);
+  assert.ok(enSeo.includes('haircut and styling in Sector 19'));
+  assert.equal(
+    enSeo.some((k) => /Hair coloring Sector 19|Haircut and styling Sector 19/.test(k)),
+    false,
+    'Generated EN SEO keywords must include "in" before location',
+  );
+
+  for (const seed of [1, 2, 3, 4]) {
+    const drafts = selectContextualReadyDrafts({
+      businessName: 'Studio19',
+      category: 'Hair Salon',
+      locality: 'Sector 19',
+      city: 'Navi Mumbai',
+      ownerName: 'Shabana Maam',
+      servicesOffered: ['Hair coloring', 'Haircut and styling', 'Keratin treatment', 'Men grooming'],
+      seoKeywords: [
+        'Studio19',
+        'Hair coloring Sector 19',
+        'Haircut and styling Sector 19',
+        'Keratin treatment Kamothe',
+        'Men grooming in Kamothe',
+      ],
+      language: 'en',
+      seed,
+    });
+    const positiveJoined = drafts.slice(0, 3).join(' ');
+    assert.equal(
+      /Hair coloring Sector 19|Haircut and styling Sector 19|Keratin treatment Kamothe|Got .* done here|for Studio19|at Studio19 near/i.test(
+        positiveJoined,
+      ),
+      false,
+      `Seed ${seed} leaked ungrammatical SEO string:\n${positiveJoined}`,
+    );
+    assert.ok(
+      /hair coloring in Sector 19|haircut and styling in Sector 19|keratin treatment in Kamothe|men grooming in Kamothe/.test(
+        positiveJoined,
+      ),
+      `Seed ${seed} should include normalized lowercase grammatical SEO phrase`,
+    );
+  }
+
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const placeDrafts = selectContextualReadyDrafts({
+      businessName: 'Studio19',
+      category: 'Hair Salon',
+      locality: 'Sector 19',
+      city: 'Navi Mumbai',
+      servicesOffered: ['Haircut and styling'],
+      seoKeywords: ['hair salon in Sector 19'],
+      language: 'en',
+      seed,
+    });
+    for (const d of placeDrafts.slice(0, 3)) {
+      assert.equal(
+        /\bfor hair salon in Sector 19\b|\bStopped by \(hair salon|\bWent there \(hair salon/i.test(d),
+        false,
+        `Seed ${seed} used awkward place-noun framing: ${d}`,
+      );
+    }
+  }
+});
+
+
 

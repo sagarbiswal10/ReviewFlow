@@ -225,21 +225,28 @@ export function buildContextualSeoSuggestions(
     const noun = deriveCategoryNoun(String(input.category || ''), lang);
     const tpl = LANGUAGE_LOCAL_TEMPLATES[lang];
 
+    const formatSeoHeadLower = (phrase: string): string =>
+      phrase
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((word) => (/^(?:[A-Z]{2,}|\d+[A-Za-z]+|[A-Z]+\d+)$/.test(word) ? word : word.toLowerCase()))
+        .join(' ');
+
     if (lang === 'en') {
-      if (input.businessName.trim()) {
-        candidates.push(input.businessName.trim());
-      }
+      const cleanNoun = formatSeoHeadLower(noun);
       if (primaryArea) {
-        candidates.push(tpl.inArea(noun, primaryArea));
+        candidates.push(tpl.inArea(cleanNoun, primaryArea));
       }
       if (secondaryArea) {
-        candidates.push(tpl.inArea(noun, secondaryArea));
+        candidates.push(tpl.inArea(cleanNoun, secondaryArea));
       }
       for (const s of services) {
-        candidates.push(primaryArea ? `${s} ${primaryArea}` : s);
+        const cleanSvc = formatSeoHeadLower(s);
+        candidates.push(primaryArea ? tpl.inArea(cleanSvc, primaryArea) : cleanSvc);
       }
       for (const p of products) {
-        candidates.push(p);
+        candidates.push(formatSeoHeadLower(p));
       }
       candidates.push(...baseDefaults);
     } else if (lang === 'hinglish') {

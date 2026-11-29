@@ -1326,10 +1326,10 @@ export async function processGenerateSeoKeywords(
         ? 'Return valid JSON matching {"en": string[], "hi": string[], "mr": string[], "hinglish": string[]} with 6-8 clean local search phrases per language.'
         : 'Return valid JSON matching {"en": string[]} with 8-10 clean English local search phrases.',
       'Strict SEO Rules:',
-      '1. Derive terms ONLY from business name, category, actual locality/city, and real services or products.',
+      '1. Derive terms ONLY from business category, actual locality/city, and real services or products. Do NOT return the business name alone as a keyword.',
       '2. NEVER include unrelated categories or unsupported superlative claims ("best", "top-rated", "number one", "#1", "most popular").',
-      '3. Combine service + locality/city accurately where location info is provided.',
-      '4. Keep each keyword concise (1 to 4 words, max 50 chars), natural search style, zero hashtags.',
+      '3. Always join service + location grammatically with a preposition (e.g., "haircut in Sector 19", "hair coloring in Kamothe", "accha salon Kamothe mein") — NEVER output bare ungrammatical pairs like "Hair coloring Sector 19".',
+      '4. In English, write generic service/category words in lowercase so they fit smoothly mid-sentence, keeping proper place names and acronyms capitalized (e.g., "haircut and styling in Sector 19", "AC repair in Baner"). Keep concise (1 to 5 words, max 50 chars), zero hashtags.',
       '5. In hi/mr use natural Devanagari search terms. In hinglish, write authentic Roman-script Hindi phrases using conversational Hindi words (e.g., "accha", "badhiya", "sahi daam", "bharosemand", "dukaan", "sewa", "mein", "ke liye", "kharidari", "kapde", "sone ke gehne", "khana", "saaf jagah") — NEVER return pure English phrases in hinglish.',
     ].join('\n');
 
@@ -1684,7 +1684,7 @@ export async function processGenerateReview(
 
           const seoHint =
             seoKeywords.length > 0
-              ? `Target SEO Keywords to weave naturally into drafts 1, 2, and 3: ${seoKeywords.slice(0, 6).join(', ')} (express in natural ${langLabel} phrasing without hype words like "best", "top-rated", "number one", "#1", or "most popular").`
+              ? `Target SEO Keywords to weave into drafts 1, 2, and 3: ${seoKeywords.slice(0, 6).join(', ')} (CRITICAL: adapt any bare phrase like "Hair coloring Sector 19" into natural grammar like "hair coloring in Sector 19" — NEVER paste raw title-cased SEO tags mid-sentence, NEVER skip "in/for", and NEVER add hype words like "best", "top-rated", "number one", "#1", or "most popular").`
               : 'Naturally mention the business category/service in drafts 1, 2, and 3 without superlatives like "best", "top-rated", "number one", or "most popular".';
 
           const batchSystem = [
@@ -1983,7 +1983,7 @@ export async function processGenerateReview(
       seoKeywords.length > 0
         ? language === 'hinglish'
           ? `Business Local SEO Context (weave at most 1 compatible idea naturally in everyday Roman Hindi meaning alongside the customer's answers — NEVER force stiff English words or superlatives): ${seoKeywords.join(', ')}`
-          : `Target Local SEO Keywords for ${businessName}: ${seoKeywords.join(', ')} (prefer at most 1 relevant keyword where it fits naturally in ${languageLabel} — NEVER force multiple keywords, make the review sound like an SEO article, repeat location unnecessarily, or add superlatives like "best", "cheapest", "top-rated", "number one", or "most popular").`
+          : `Target Local SEO Keywords for ${businessName}: ${seoKeywords.join(', ')} (prefer at most 1 relevant keyword where it fits naturally in ${languageLabel}; ALWAYS adapt bare tag syntax like "Haircut Sector 19" or "Keratin treatment Kamothe" into grammatical speech like "my haircut in Sector 19" or "keratin treatment in Kamothe" — NEVER drop ungrammatical mid-sentence caps, repeat location, or add superlatives like "best", "cheapest", "top-rated", "number one", or "most popular").`
         : '';
 
     const identityLines = [
