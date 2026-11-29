@@ -128,9 +128,11 @@ export function BrandingTab({
   const [isDeleting, setIsDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [refNotice, setRefNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useAutoDismiss(seoNotice, () => setSeoNotice(null));
   useAutoDismiss(savedNotice, () => setSavedNotice(null));
+  useAutoDismiss(refNotice, () => setRefNotice(null));
   useAutoDismiss(error, () => setError(null));
   const isDirtyRef = useRef(false);
   const lastBusinessIdRef = useRef(business.id);
@@ -456,15 +458,28 @@ export function BrandingTab({
     if (starterRefsAvailable.length === 0) return;
     const existingKeys = new Set(referenceReviews.map((r) => r.text.trim().toLowerCase()));
     const merged = [...referenceReviews];
+    let addedCount = 0;
     for (const item of starterRefsAvailable) {
       if (merged.length >= 25) break;
       if (!existingKeys.has(item.text.trim().toLowerCase())) {
         merged.push(item);
         existingKeys.add(item.text.trim().toLowerCase());
+        addedCount += 1;
       }
     }
-    isDirtyRef.current = true;
-    setReferenceReviews(merged);
+    if (addedCount > 0) {
+      isDirtyRef.current = true;
+      setReferenceReviews(merged);
+      setRefNotice(
+        `Added ${addedCount} curated ${category} sample(s) to the library. Click "Save Changes" above to save.`,
+      );
+    } else if (referenceReviews.length >= 25) {
+      setRefNotice('Writing library is already at capacity (25/25). Remove a sample first to import more.');
+    } else {
+      setRefNotice(
+        `All ${starterRefsAvailable.length} curated ${category} samples are already in your library. Paste custom reviews below to add more.`,
+      );
+    }
   };
 
   const handleDeleteBusiness = async () => {
@@ -1128,6 +1143,12 @@ export function BrandingTab({
             </button>
           )}
         </div>
+
+        {refNotice && (
+          <div className="rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs text-teal-900 font-medium">
+            {refNotice}
+          </div>
+        )}
 
         <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
