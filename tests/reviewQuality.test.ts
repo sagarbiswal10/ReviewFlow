@@ -459,5 +459,61 @@ test('TC-QUAL-17: SEO keywords normalize bare "<Service> <Area>" tags grammatica
   }
 });
 
+test('TC-QUAL-18: Drafts follow natural writing priority (varied non-formulaic openings, SEO outside sentence 1, no invented stories)', async () => {
+  const { selectContextualReadyDrafts } = await import('../api/_lib/reviewTemplateBank.ts');
+  const { composeGroundedFallbackReview } = await import('../api/_lib/fallbackReviewComposer.ts');
+
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const drafts = selectContextualReadyDrafts({
+      businessName: 'Studio19',
+      category: 'Hair Salon',
+      locality: 'Sector 19',
+      city: 'Navi Mumbai',
+      servicesOffered: ['Hair coloring', 'Haircut and styling', 'Keratin treatment'],
+      seoKeywords: ['Hair coloring Sector 19', 'Keratin treatment Kamothe', 'hair salon in Sector 19'],
+      language: 'en',
+      seed,
+    });
+
+    for (const d of drafts) {
+      assert.equal(
+        /^(Came here|Visited|Had an experience|Got my)\b/i.test(d),
+        false,
+        `Seed ${seed} started with formulaic banned opening: ${d}`,
+      );
+      assert.equal(
+        /last weekend|friend recommended|tight schedule|fairly busy hour|waiting area/i.test(d),
+        false,
+        `Seed ${seed} included invented storytelling: ${d}`,
+      );
+    }
+
+    for (const positive of drafts.slice(0, 3)) {
+      const firstSentence = positive.split('.')[0] || positive;
+      assert.equal(
+        /\b(in Sector 19|in Kamothe)\b/i.test(firstSentence),
+        false,
+        `Seed ${seed} forced location SEO into opening sentence: ${firstSentence}`,
+      );
+    }
+
+    const ellipsisCount = drafts.filter((d) => d.includes('...')).length;
+    assert.ok(ellipsisCount <= 2, `Seed ${seed} overused "..." pauses (${ellipsisCount}/5)`);
+  }
+
+  const guided = composeGroundedFallbackReview({
+    businessName: 'Studio19',
+    responses: [
+      { question: 'Service', answers: ['Haircut'] },
+      { question: 'Experience', answers: ['Good'] },
+    ],
+    style: 'short',
+    language: 'en',
+    variationSeed: 1,
+  });
+  assert.equal(/haircut and good/i.test(guided.reviewText), false, `Found awkward sentiment merge: ${guided.reviewText}`);
+});
+
+
 
 

@@ -161,115 +161,115 @@ function defaultServiceNoun(category: string | undefined, language: QualityRevie
 // =============================================================================
 const EN_REVIEW_BANK: TemplateBuilder[] = [
   (s, f) =>
-    `${f.useBiz ? `Visited ${s.biz}` : 'Stopped by'}${f.useArea ? ` in ${s.area}` : ''} for ${s.service}. Everything was handled patiently without rushing me through, and the place felt well maintained.`,
+    `${f.useBiz ? `Really happy with ${s.biz}.` : 'Really happy with how things went.'} ${s.service.charAt(0).toUpperCase() + s.service.slice(1)} turned out nicely without any rush.`,
   (s, f) =>
-    `${f.useOwner ? `${s.owner} listened carefully to what I had in mind before starting.` : 'The team listened carefully to what I wanted before getting started.'} Really happy with how my ${s.service} turned out${f.useBiz ? ` at ${s.biz}` : ''}.`,
+    `${f.useOwner ? `${s.owner} listened carefully to what I wanted.` : 'They listened carefully to what I had in mind.'} Pleased with how my ${s.service} came out${f.useBiz ? ` at ${s.biz}` : ''}.`,
   (s, f) =>
-    `Clean setup and polite people here.${f.useSeo ? ` Came in looking for ${s.seo} and got a smooth, straightforward experience.` : ` My ${s.service} was done neatly and right on schedule.`}`,
+    `Polite people and neat work${f.useBiz ? ` at ${s.biz}` : ''}.${f.useSeo ? ` Worked out nicely for ${s.seo}.` : ` My ${s.service} was finished nicely.`}`,
   (s, f) =>
-    `Dropped in${f.useArea ? ` around ${s.area}` : ''} with a friend. Warm behaviour, tidy counters, and practical suggestions without pushing unnecessary extras.`,
+    `Simple, relaxed vibe${f.useArea ? ` around ${s.area}` : ''}. They gave helpful advice without pushing anything extra.`,
   (s, f) =>
-    `${f.useBiz ? `${s.biz} had a calm, welcoming vibe today.` : 'Had a calm, comfortable visit today.'} My ${s.service} took the right amount of time and felt genuinely worthwhile.`,
+    `${f.useBiz ? `${s.biz} felt calm and comfortable.` : 'Felt calm and comfortable here.'} My ${s.service} turned out well.`,
   (s, f) =>
-    `I am usually particular about hygiene, so seeing how clean everything was${f.useBiz ? ` at ${s.biz}` : ''} put me at ease right away.${f.useSeo ? ` Solid choice for ${s.seo}.` : ''}`,
+    `Everything felt clean and well looked after${f.useBiz ? ` at ${s.biz}` : ''}.${f.useSeo ? ` Good pick for ${s.seo}.` : ''}`,
   (s, f) =>
-    `Booking was easy and there was barely any waiting.${f.useOwner ? ` ${s.owner} even checked in halfway to make sure everything felt comfortable.` : ' Staff checked in nicely to make sure I was comfortable.'}`,
+    `Easy process overall.${f.useOwner ? ` ${s.owner} checked in to make sure everything felt alright.` : ' Staff checked if I was comfortable along the way.'}`,
   (s, f) =>
-    `Consistent quality and clear pricing.${f.useArea ? ` Convenient spot in ${s.area} if you want reliable ${s.service}.` : ` Would happily come back again for ${s.service}.`}`,
+    `Fair rates and steady work.${f.useArea ? ` Handy place in ${s.area} for ${s.service}.` : ` Happy to return for ${s.service}.`}`,
   (s, f) =>
-    `Had ${s.service}${f.useBiz ? ` at ${s.biz}` : ''} without any rush. No loud chaos, friendly greeting at the desk, and neat attention to detail.`,
+    `No complaints with my ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}. Polite staff and calm atmosphere.`,
   (s, f) =>
-    `Tried this place for the first time${f.useSeo ? ` for ${s.seo}` : ` for ${s.service}`} and it turned out great. Honest feedback from the staff helped me pick what suited me.`,
+    `First time picking this place${f.useBiz ? ` (${s.biz})` : ''} and it worked out well.${f.useSeo ? ` Satisfied with ${s.seo}.` : ` Happy with the ${s.service}.`}`,
   (s, f) =>
-    `Respectful team and punctual service.${f.useBiz ? ` Thank you ${s.biz}` : ' Thank you'} for keeping things simple, clean, and well organized.`,
+    `Straightforward and polite.${f.useBiz ? ` Thank you ${s.biz}` : ' Thanks'} for keeping things simple.`,
   (s, f) =>
-    `${f.useArea ? `Found this spot in ${s.area} while walking by and came in for ${s.service}.` : `Came in for ${s.service} today.`} Glad I went ahead because everything went really smoothly.`,
+    `${f.useArea ? `Handy find in ${s.area} for ${s.service}.` : `My ${s.service} went smoothly today.`} Happy with how it looks.`,
   (s, f) =>
-    `Good value for what you pay. Everything needed for my ${s.service} was explained clearly beforehand with zero surprises at billing.`,
+    `Fair price for the work done. Everything about my ${s.service} was explained clearly beforehand.`,
   (s, f) =>
-    `${f.useOwner ? `Met ${s.owner} during my visit and appreciated the helpful guidance.` : 'Appreciated how patient the staff were while answering my questions.'} Nice atmosphere all around.`,
+    `${f.useOwner ? `${s.owner} was warm and helpful.` : 'Staff answered my questions patiently.'} Nice place overall.`,
   (s, f) =>
-    `Second time coming back${f.useBiz ? ` to ${s.biz}` : ''} and the standard has stayed just as good. Polite, unhurried, and consistently tidy.`,
+    `Not my first time back${f.useBiz ? ` to ${s.biz}` : ''}, and the quality has stayed just as good. Unhurried and polite.`,
   (s, f) =>
-    `Really liked the balanced approach here — attentive without hovering. My ${s.service} went just how I pictured it.`,
+    `Liked the relaxed pace here. My ${s.service} came out just how I pictured it.`,
   (s, f) =>
-    `Calm seating area and courteous team.${f.useSeo ? ` A dependable option for ${s.seo}${f.useArea ? ` in ${s.area}` : ''}.` : ` Left feeling refreshed and satisfied.`}`,
+    `Nice seating and polite team.${f.useSeo ? ` Solid option for ${s.seo}.` : ' Left feeling satisfied.'}`,
   (s, f) =>
-    `Small details stood out today, like clean tools, clear communication, and zero rush even though the place was fairly busy.`,
+    `Small details were taken care of properly, and nothing felt rushed.`,
   (s, f) =>
-    `${f.useBiz ? `${s.biz} makes you feel comfortable the moment you walk in.` : 'Felt welcomed as soon as I stepped inside.'} My ${s.service} went really smoothly.`,
+    `${f.useBiz ? `${s.biz} feels comfortable right when you walk in.` : 'Felt comfortable as soon as I stepped in.'} ${s.service.charAt(0).toUpperCase() + s.service.slice(1)} went smoothly.`,
   (s, f) =>
-    `Went in unsure about what would work for me, and they walked me through practical options patiently. Very natural result.`,
+    `Wasn't quite sure what to go with, and they suggested simple options patiently. Turned out natural.`,
   (s, f) =>
-    `${f.useArea ? `Always reliable around ${s.area}.` : 'Very dependable experience.'} Clean workspace, friendly faces, and good timing.`,
+    `${f.useArea ? `Dependable spot in ${s.area}.` : 'Simple and dependable place.'} Clean workspace and friendly faces.`,
   (s, f) =>
-    `Straightforward, honest service without hard-selling products.${f.useBiz ? ` ${s.biz}` : ' This place'} focuses properly on doing good work.`,
+    `Honest work without pushy sales talk.${f.useBiz ? ` ${s.biz}` : ' They'} focus on doing a good job.`,
   (s, f) =>
-    `Stopped by${f.useSeo && s.seo ? ` for ${s.seo}` : ` for ${s.service}`} on a weekday afternoon. Quiet setting and careful execution throughout.`,
+    `Nice calm visit for my ${s.service}.${f.useSeo ? ` Really glad I tried ${s.seo}.` : ' Careful work from start to wrap-up.'}`,
   (s, f) =>
-    `The staff knew their craft well and kept checking my preference along the way.${f.useOwner ? ` ${s.owner} runs a really solid place.` : ' Everything felt calm and easy.'}`,
+    `They knew what they were doing and checked my preference along the way.${f.useOwner ? ` ${s.owner} was easy to talk to.` : ''}`,
   (s, f) =>
-    `Worth mentioning how clean the waiting and service area stayed throughout my visit${f.useBiz ? ` at ${s.biz}` : ''}. Will visit again soon.`,
+    `Work area stayed clean and neat throughout my visit${f.useBiz ? ` at ${s.biz}` : ''}. Would come back.`,
   (s, f) =>
-    `My ${s.service} was handled with patience and genuine care. No shortcuts, no confusion, just solid everyday hospitality.`,
+    `My ${s.service} was handled with patience and genuine care. No confusion, just smooth service.`,
   (s, f) =>
-    `Comfortable ambience and reasonable turnaround time.${f.useSeo ? ` Glad I found a good place for ${s.seo}${f.useArea ? ` near ${s.area}` : ''}.` : ''}`,
+    `Calm setting and didn't take too long.${f.useSeo ? ` Pleased with ${s.seo}.` : ''}`,
   (s, f) =>
-    `I came with a tight schedule and they respected my time completely while still keeping the quality crisp and neat.`,
+    `They respected my time and still kept the finish clean and neat.`,
   (s, f) =>
-    `${f.useBiz ? `First visit to ${s.biz}` : 'First time visiting here'} based on a recommendation, and it matched expectations nicely. Polite team and clean setup.`,
+    `Matched what I was hoping for${f.useBiz ? ` at ${s.biz}` : ''}. Polite people and tidy setup.`,
   (s, f) =>
-    `Loved the calm, unpretentious atmosphere. You get practical care for ${s.service} and courteous treatment throughout.`,
+    `Liked the simple, relaxed atmosphere. Good care for ${s.service} and polite behaviour.`,
   (s, f) =>
-    `${f.useOwner ? `${s.owner} helped sort out my appointment smoothly.` : 'Appointment coordination was effortless.'} Walked out happy with the overall result.`,
+    `${f.useOwner ? `${s.owner} helped keep things moving smoothly.` : 'Everything went smoothly.'} Walked out happy.`,
   (s, f) =>
-    `Neat work, good communication, and fair rates.${f.useArea ? ` Easy to reach in ${s.area} too.` : ''}`,
+    `Neat work, clear talk, and fair pricing.${f.useArea ? ` Easy spot in ${s.area} too.` : ''}`,
   (s, f) =>
-    `You can tell they care about regular quality rather than rushing customers out the door. Glad I tried${f.useBiz ? ` ${s.biz}` : ' this place'}.`,
+    `They focus on steady work rather than rushing people out. Glad I picked${f.useBiz ? ` ${s.biz}` : ' this place'}.`,
   (s, f) =>
-    `Cleanliness was clearly a priority here. Everything felt fresh, orderly, and handled by skilled hands.`,
+    `Place looked clean and orderly, and the work felt steady.`,
   (s, f) =>
-    `Helpful staff who actually listen instead of doing their own thing.${f.useSeo ? ` Great experience with ${s.seo}.` : ` Really happy with my ${s.service}.`}`,
+    `Staff actually listen instead of guessing.${f.useSeo ? ` Really happy with ${s.seo}.` : ` Happy with my ${s.service}.`}`,
   (s, f) =>
-    `Good atmosphere, zero awkwardness, and steady service pace.${f.useBiz ? ` ${s.biz} got every detail right today.` : ' Got every detail right today.'}`,
+    `Easygoing vibe and steady pace.${f.useBiz ? ` ${s.biz}` : ' They'} got the small things right.`,
   (s, f) =>
-    `Checked this place out${f.useArea ? ` in ${s.area}` : ''} over the weekend. Organized queue, friendly people, and satisfactory ${s.service}.`,
+    `Friendly people and satisfactory ${s.service}${f.useArea ? ` in ${s.area}` : ''}. Clean and orderly.`,
   (s, f) =>
-    `Appreciated the genuine, no-pressure suggestions tailored to what I actually needed rather than generic upselling.`,
+    `Appreciated the honest advice tailored to what I needed, nothing extra pushed.`,
   (s, f) =>
-    `Quietly efficient service.${f.useOwner ? ` ${s.owner} and team kept everything moving smoothly.` : ' Team kept everything moving smoothly.'} Would gladly come back.`,
+    `Calm and steady service.${f.useOwner ? ` ${s.owner} and team kept everything moving well.` : ' Team kept everything smooth.'} Would visit again.`,
   (s, f) =>
-    `Stopped by for routine ${s.service} and left pleasantly surprised by how thorough and attentive the care was.`,
+    `Pleasantly surprised by how careful and patient the work was for my ${s.service}.`,
   (s, f) =>
-    `${f.useBiz ? `${s.biz}` : 'This place'} has become my regular go-to${f.useSeo ? ` for ${s.seo}` : ''}. Friendly tone and clean standards every visit.`,
+    `${f.useBiz ? `${s.biz}` : 'This spot'} has become my usual place.${f.useSeo ? ` Always satisfied with ${s.seo}.` : ' Clean and friendly every time.'}`,
   (s, f) =>
-    `Nice lighting, clean interiors, and staff who respect your preferences. Made the whole ${s.service} easy and pleasant.`,
+    `Clean interiors and staff who respect your preference. Made the whole ${s.service} comfortable.`,
   (s, f) =>
-    `Was a bit hesitant trying somewhere new${f.useArea ? ` in ${s.area}` : ''}, but the team was reassuring and delivered clean results.`,
+    `Wasn't sure trying somewhere new${f.useArea ? ` in ${s.area}` : ''}, but it worked out cleanly.`,
   (s, f) =>
-    `Clear pricing, tidy station, and polite conversation. Everything you actually want from a reliable neighborhood place.`,
+    `Clear pricing, tidy area, and polite talk. Just easy and comfortable.`,
   (s, f) =>
-    `Had a quick turnaround on my ${s.service} without feeling hurried.${f.useBiz ? ` Appreciate the care at ${s.biz}.` : ' Appreciate the careful work.'}`,
+    `Good pace on my ${s.service} without feeling hurried.${f.useBiz ? ` Thank you ${s.biz}.` : ' Appreciate the care.'}`,
   (s, f) =>
-    `Consistent hygiene and thoughtful service from arrival to checkout.${f.useSeo ? ` Solid experience for ${s.seo}.` : ''}`,
+    `Consistent cleanliness and calm service.${f.useSeo ? ` Good experience for ${s.seo}.` : ''}`,
   (s, f) =>
-    `${f.useOwner ? `Grateful to ${s.owner} for taking extra care with my request.` : 'Grateful to the team for taking care of my specific request.'} Turned out nicely.`,
+    `${f.useOwner ? `Thanks to ${s.owner} for taking care of my request.` : 'Thanks to the team for taking care of my request.'} Came out nicely.`,
   (s, f) =>
-    `Easygoing staff who make you feel relaxed quickly. Clean equipment and well-paced ${s.service}.`,
+    `Easygoing staff who make you feel relaxed. Clean setup and good ${s.service}.`,
   (s, f) =>
-    `Very transparent from the start — told me how long it would take and stuck to it. Satisfied with${f.useBiz ? ` ${s.biz}` : ' the visit'}.`,
+    `Very clear from the start — no surprises at the end. Happy with${f.useBiz ? ` ${s.biz}` : ' how it went'}.`,
   (s, f) =>
-    `Great balance of professionalism and warmth.${f.useArea ? ` Good find in ${s.area}.` : ''} Everything felt neatly put together.`,
+    `Nice mix of polite and relaxed.${f.useArea ? ` Good spot in ${s.area}.` : ''} Everything felt put together.`,
   (s, f) =>
-    `Everything was organized before my turn started, so my ${s.service} finished smoothly and comfortably.`,
+    `Things were ready when my turn came, so my ${s.service} finished comfortably.`,
   (s, f) =>
-    `Zero hassle, clean setup, and polite follow-through.${f.useSeo ? ` Worth checking out for ${s.seo}.` : ' Would comfortably visit again.'}`,
+    `Zero hassle, clean place, and kind follow-through.${f.useSeo ? ` Satisfied with ${s.seo}.` : ' Would visit again.'}`,
   (s, f) =>
-    `They took the time to understand small details I mentioned and got it right on the first go.`,
+    `Took the time to hear the small preferences I mentioned and got them right.`,
   (s, f) =>
-    `Calm environment and genuine effort by the team.${f.useBiz ? ` Glad to support ${s.biz}.` : ' Happy with the overall quality.'}`,
+    `Calm place and genuine effort by the staff.${f.useBiz ? ` Happy with ${s.biz}.` : ' Happy with the quality.'}`,
   (s, f) =>
-    `Came in for a ${s.service}${f.useArea ? ` near ${s.area}` : ''} and appreciated how orderly and welcoming the whole place felt.`,
+    `Appreciated how calm and welcoming the whole place felt during my ${s.service}${f.useArea ? ` near ${s.area}` : ''}.`,
 ];
 
 // =============================================================================
@@ -635,73 +635,99 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
   en: {
     short: [
       (s, f) =>
-        `${f.useSeo && s.seo && s.seoIsPlace ? (f.useBiz ? `Went to ${s.biz} (a ${s.seo})` : `Stopped by this ${s.seo}`) : f.useBiz ? `Went to ${s.biz}` : 'Stopped by'} for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service}... honestly pretty happy with how it turned out. Staff were really helpful.`,
+        `${f.useBiz ? `Really happy with ${s.biz}` : 'Honestly pretty happy with how it turned out'}. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} for ${s.service}.` : `Did ${s.seo} and liked the result.`) : `They did a neat job on my ${s.service}.`}`,
+      (s, f) => {
+        const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
+        return `${svcEarly ? `My ${s.service} turned out nicely` : 'Turned out really nicely'}${f.useBiz ? ` at ${s.biz}` : ''}. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Solid ${s.seo} overall.` : `Glad I picked them for ${s.seo}.`) : `${f.useArea ? `Handy spot in ${s.area}.` : 'Quick and simple.'}`}`;
+      },
       (s, f) =>
-        `${f.useSeo && s.seo && s.seoIsPlace ? `Tried this ${s.seo} for ${s.service}` : `Came here for ${f.useSeo && s.seo ? s.seo : s.service}${f.useArea ? ` in ${s.area}` : ''}`}... didn't expect things to turn out this good. Quick and clean.`,
+        `No complaints at all${f.useBiz ? ` with ${s.biz}` : ''}. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} for ${s.service}.` : `Happy with ${s.seo}.`) : 'Will probably go back.'}`,
       (s, f) =>
-        `Stopped by${f.useBiz ? ` ${s.biz}` : ''} for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service}${f.useSeo && s.seo && s.seoIsPlace ? ` — solid ${s.seo}` : ''}. No long wait, friendly people, pretty decent overall.`,
+        `Work felt simple and clean${f.useBiz ? ` at ${s.biz}` : ''}. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} when you need ${s.service}...` : `Liked how ${s.seo} turned out...`) : 'Turned out just how I wanted.'}`,
+      (s, f) => {
+        const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
+        return `Pretty pleased with ${svcEarly ? `my ${s.service}` : 'how everything went'}${f.useBiz ? ` at ${s.biz}` : ''}. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Glad I tried this ${s.seo}.` : `Worth considering if you want ${s.seo}.`) : 'Polite people and fair pricing.'}`;
+      },
       (s, f) =>
-        `${f.useSeo && s.seo && s.seoIsPlace ? (f.useBiz ? `Tried ${s.biz} (a ${s.seo})` : `Tried this ${s.seo}`) : `Tried${f.useBiz ? ` ${s.biz}` : ' this place'}`} for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service}... turned out just how I wanted. Will probably visit again.`,
-      (s, f) =>
-        `Clean place and friendly help${f.useArea ? ` around ${s.area}` : ''}. Glad I picked${f.useBiz ? ` ${s.biz}` : ' here'} for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service}${f.useSeo && s.seo && s.seoIsPlace ? ` — dependable ${s.seo}` : ''}.`,
-      (s, f) =>
-        `${f.useSeo && s.seo && s.seoIsPlace ? `Picked this ${s.seo}` : `Picked${f.useBiz ? ` ${s.biz}` : ' this spot'}`} for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service}... didn't rush at all and pricing was clear.`,
+        `${f.useBiz ? `${s.biz} did a nice job today.` : 'Did a nice job with what I needed.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Helpful ${s.seo} for ${s.service}.` : `Really satisfied with ${s.seo}.`) : 'Easygoing and smooth.'}`,
     ],
     professional: [
+      (s, f) => {
+        const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
+        return `${f.useBiz ? `Things went smoothly at ${s.biz}.` : 'Everything went smoothly.'} ${f.useOwner ? `${s.owner} listened to what I wanted${svcEarly ? ` for my ${s.service}` : ''} and kept it simple.` : `They listened carefully to what I wanted${svcEarly ? ` for my ${s.service}` : ''}.`} ${f.useSeo && s.seo ? (s.seoIsPlace ? `A calm, steady ${s.seo}.` : `Happy with how ${s.seo} turned out.`) : 'Easy visit overall.'}`;
+      },
+      (s, f) => {
+        const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
+        return `They explained options clearly before starting${svcEarly ? ` my ${s.service}` : ''}${f.useBiz ? ` at ${s.biz}` : ''}. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Glad I found this ${s.seo}.` : `Good experience with ${s.seo}.`) : `${f.useArea ? `Easy to reach in ${s.area}.` : 'Felt relaxed throughout.'}`} Would go back again.`;
+      },
       (s, f) =>
-        `${f.useSeo && s.seo && s.seoIsPlace ? `Visited this ${s.seo}` : `Visited${f.useBiz ? ` ${s.biz}` : ' here'}`} for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service}. ${f.useOwner ? `${s.owner} listened properly to what I wanted and got it pretty much right.` : 'They listened properly to what I wanted before starting.'} Clean setup and ran right on time.`,
-      (s, f) =>
-        `${f.useSeo && s.seo && s.seoIsPlace ? `Tried ${f.useBiz ? s.biz : 'this spot'}, a ${s.seo},` : `Tried${f.useBiz ? ` ${s.biz}` : ' this place'}${f.useArea ? ` in ${s.area}` : ''}`} for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service}... clear pricing upfront, tidy workspace, and they didn't push extra add-ons.`,
-      (s, f) =>
-        `${f.useBiz ? `${s.biz} is a pretty reliable ` : 'Pretty reliable '}${f.useSeo && s.seo && s.seoIsPlace ? s.seo : 'spot'} for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service}.${f.useOwner ? ` ${s.owner} checked in nicely to make sure everything felt right.` : ' Didn’t have to wait long at all, and the work turned out really neat.'}`,
-      (s, f) =>
-        `Went${f.useBiz ? ` to ${s.biz}` : ' here'}${f.useSeo && s.seo && s.seoIsPlace ? `, a ${s.seo},` : ''} for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service}. They explained my options clearly before getting started and finished on schedule.`,
-      (s, f) =>
-        `Clean, calm ${f.useSeo && s.seo && s.seoIsPlace ? s.seo : `place${f.useBiz ? ` at ${s.biz}` : ''}`} with helpful staff. Came in for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service} and had zero confusion or hidden charges.`,
-      (s, f) =>
-        `${f.useSeo && s.seo && s.seoIsPlace ? `Stopped by ${f.useBiz ? `${s.biz}, a ` : 'a '}${s.seo},` : `Visited${f.useBiz ? ` ${s.biz}` : ''}`} for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service}${f.useArea ? ` around ${s.area}` : ''} on a tight schedule. They respected my time and still got every detail right.`,
+        `${f.useBiz ? `${s.biz} kept everything simple and clear.` : 'Everything was kept simple and clear.'} ${f.useOwner ? `${s.owner} was polite and helpful.` : 'Staff were polite and didn’t push anything extra.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Reliable ${s.seo} for ${s.service}.` : `Really satisfied with ${s.seo}.`) : 'Left happy with the work.'}`,
+      (s, f) => {
+        const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
+        return `Appreciated how patient they were${svcEarly ? ` with my ${s.service}` : ''}${f.useBiz ? ` at ${s.biz}` : ''}. Pricing and steps were clear right from the start. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Comfortable ${s.seo} to visit.` : `Worked out well for ${s.seo}.`) : 'Finished nicely without rush.'}`;
+      },
+      (s, f) => {
+        const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
+        return `Calm, easygoing vibe${f.useBiz ? ` at ${s.biz}` : ''} with helpful people. They paid proper attention to the details${svcEarly ? ` on my ${s.service}` : ''}. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Happy with this ${s.seo}.` : `Good place for ${s.seo}.`) : 'Would visit again.'}`;
+      },
+      (s, f) => {
+        const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
+        return `Honestly happy with how things turned out${svcEarly ? ` for my ${s.service}` : ''}${f.useBiz ? ` at ${s.biz}` : ''}. They listened to my preference... felt comfortable the whole time. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} to keep in mind.` : `Glad I tried ${s.seo}.`) : `${f.useArea ? `Convenient around ${s.area}.` : 'Clean finish overall.'}`}`;
+      },
     ],
     detailed: [
-      (s, f) =>
-        `${f.useSeo && s.seo && s.seoIsPlace ? (f.useBiz ? `Went to ${s.biz} (a ${s.seo})` : `Went to this ${s.seo}`) : `Went${f.useBiz ? ` to ${s.biz}` : ' there'}`} last weekend for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service}${f.useArea ? ` near ${s.area}` : ''}... wasn't really sure what to expect at first. They took a couple minutes upfront to actually understand what I wanted instead of guessing. The place was clean, nobody pushed unnecessary extras, and billing matched what they told me before starting. Honestly happy with the result, will probably come back again.`,
-      (s, f) =>
-        `Needed ${f.useSeo && s.seo ? (s.seoIsPlace ? `a reliable ${s.seo}` : s.seo) : s.service}${f.useArea ? ` in ${s.area}` : ''} and decided to try${f.useBiz ? ` ${s.biz}` : ' this place'}.${f.useOwner ? ` ${s.owner} did a really good job and checked in to make sure it felt right.` : ''} Barely had to wait, the setup looked fresh and tidy, and nothing felt rushed at any point. Pretty solid experience overall.`,
-      (s, f) =>
-        `Stopped by ${f.useSeo && s.seo && s.seoIsPlace ? (f.useBiz ? `${s.biz} (a ${s.seo})` : `this ${s.seo}`) : f.useBiz ? s.biz : 'here'} after a friend recommended this place — came in for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service}. They got me started right away, listened carefully to what I had in mind, and kept checking halfway through. Clean setup and relaxed vibe... didn't expect the result to be this good.`,
-      (s, f) =>
-        `Tried${f.useSeo && s.seo && s.seoIsPlace ? ` this ${s.seo}` : f.useBiz ? ` ${s.biz}` : ' this place'}${f.useArea ? ` in ${s.area}` : ''} for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service} during a fairly busy hour. Even with other people around, the staff stayed calm and didn't cut corners. Everything was explained clearly upfront, and I walked out really happy with how it turned out.`,
-      (s, f) =>
-        `Visited${f.useBiz ? ` ${s.biz}` : ''}${f.useSeo && s.seo && s.seoIsPlace ? `, a ${s.seo},` : ''} for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service} and had a really comfortable visit. They didn't hurry me through, kept things clean, and checked if I was happy before wrapping up. Definitely feels like a place you can rely on.`,
-      (s, f) =>
-        `Second time visiting${f.useSeo && s.seo && s.seoIsPlace ? ` this ${s.seo}` : f.useBiz ? ` ${s.biz}` : ''} for ${f.useSeo && s.seo && !s.seoIsPlace ? s.seo : s.service} and the quality hasn't dropped at all. Friendly conversation without being overbearing, fair prices, and neat work. Glad to have a dependable spot nearby.`,
+      (s, f) => {
+        const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
+        return `Honestly satisfied with how things went${f.useBiz ? ` at ${s.biz}` : ''}. They took a moment to understand what I had in mind${svcEarly ? ` for my ${s.service}` : ''} instead of guessing. People there were polite, answered questions clearly, and kept things relaxed without pressure. ${f.useSeo && s.seo ? (s.seoIsPlace ? `A steady ${s.seo} when you want neat work.` : `Happy with how ${s.seo} turned out.`) : `${f.useArea ? `Handy spot in ${s.area} too.` : ''}`} Would gladly return.`;
+      },
+      (s, f) => {
+        const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
+        return `Really liked the experience${f.useBiz ? ` at ${s.biz}` : ''}${svcEarly ? ` for my ${s.service}` : ''}. ${f.useOwner ? `${s.owner} handled my request calmly and checked if everything felt alright.` : 'They checked in calmly along the way to make sure it matched what I wanted.'} Nothing felt hurried, and the final result looked neat and natural. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} to come back to.` : `Glad I picked them for ${s.seo}.`) : `${f.useArea ? `Nice find in ${s.area}.` : 'Happy overall.'}`}`;
+      },
+      (s, f) => {
+        const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
+        return `Comfortable experience right from the start${f.useBiz ? ` at ${s.biz}` : ''}. They listened to my preferences${svcEarly ? ` for ${s.service}` : ''} and gave plain, honest suggestions without pushing extras. ${f.useSeo && s.seo ? (s.seoIsPlace ? `A calm ${s.seo} that focuses on simple, clean work.` : `My ${s.seo} turned out just how I wanted.`) : 'The whole visit stayed calm and smooth.'} Will probably go back when needed.`;
+      },
+      (s, f) => {
+        const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
+        return `${f.useBiz ? `${s.biz} made ${svcEarly ? `my ${s.service}` : 'everything'} really easy.` : `Everything felt really easy${svcEarly ? ` for my ${s.service}` : ''}.`} Staff were warm without being pushy, and explained what would suit me before starting. Nothing felt rushed... walked out feeling pleased with the result. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} for regular visits.` : `Good experience getting ${s.seo} done.`) : `${f.useArea ? `Easy to reach around ${s.area}.` : ''}`}`;
+      },
+      (s, f) => {
+        const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
+        return `Not my first time going${f.useBiz ? ` to ${s.biz}` : ''}${svcEarly ? ` for ${s.service}` : ''}, and the quality has stayed steady. Clear communication throughout, fair rates, and helpful people working there. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Glad to have a reliable ${s.seo} nearby.` : `Worked out great for ${s.seo}.`) : 'They check with you before wrapping up to make sure it looks right.'} Happy to visit again.`;
+      },
+      (s, f) => {
+        const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
+        return `Appreciated the honest, no-rush approach${f.useBiz ? ` at ${s.biz}` : ''}. They listened to what I wanted${svcEarly ? ` with ${s.service}` : ''}, kept things neat, and kept expectations realistic. ${f.useSeo && s.seo ? (s.seoIsPlace ? `A straightforward ${s.seo} worth returning to.` : `Happy with how ${s.seo} went.`) : `${f.useArea ? `Good spot in ${s.area}.` : 'Neat work overall.'}`} Left relaxed and happy.`;
+      },
     ],
     average: [
       (s, f) =>
-        `Pretty decent experience overall${f.useBiz ? ` at ${s.biz}` : ''}. Got my ${s.service} done fine, though I had to wait a bit longer than expected.`,
+        `Pretty decent overall${f.useBiz ? ` at ${s.biz}` : ''}. The ${s.service} turned out fine.`,
       (s, f) =>
-        `It was okay overall... the ${s.service} turned out alright and the staff were friendly enough, just felt a little slow when it got busy.`,
+        `It was okay overall... the ${s.service} turned out alright, nothing too special.`,
       (s, f) =>
-        `Reasonably clean setup and average ${s.service}.${f.useBiz ? ` ${s.biz}` : ' They'} got the basics right, just wish the wait time was shorter.`,
+        `${s.service.charAt(0).toUpperCase() + s.service.slice(1)} was average${f.useBiz ? ` at ${s.biz}` : ''}. Basics were fine, though it could be smoother.`,
       (s, f) =>
-        `Fair visit overall. Pricing seemed okay and people were nice, though nothing really stood out.`,
+        `Fair visit overall${f.useBiz ? ` at ${s.biz}` : ''}. Things were okay, though nothing stood out.`,
       (s, f) =>
-        `Things went fine for ${s.service}... not bad at all, just felt pretty standard.`,
+        `Things went fine for ${s.service}... not bad at all, pretty standard.`,
       (s, f) =>
-        `Decent enough${f.useArea ? ` around ${s.area}` : ''} for ${s.service}. Outcome was alright, though coordination at the desk could be smoother.`,
+        `Decent enough${f.useArea ? ` around ${s.area}` : ''}. Result was alright, with small room to improve.`,
     ],
     poor: [
       (s, f) =>
-        `Honestly disappointed with my visit${f.useBiz ? ` at ${s.biz}` : ''} today... waited quite long with no clear update, and the ${s.service} felt rushed in the end.`,
+        `Honestly disappointed with my ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}. Didn't turn out as well as I hoped.`,
       (s, f) =>
-        `Not satisfied with how my ${s.service} went today. Had to repeat what I asked for twice and cleanliness needed more attention.`,
+        `Not satisfied with how my ${s.service} went${f.useBiz ? ` at ${s.biz}` : ''}. Felt a bit rushed overall.`,
       (s, f) =>
-        `Left pretty frustrated after the visit. It wasn't even crowded, yet the wait ran way past the promised time.`,
+        `Left pretty frustrated after my ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}. Just wasn't happy with the finish.`,
       (s, f) =>
-        `Below what I expected today${f.useBiz ? ` at ${s.biz}` : ''}. Timing felt poorly managed and nobody really checked if things turned out right.`,
+        `Below what I expected today${f.useBiz ? ` at ${s.biz}` : ''}. The ${s.service} felt uneven... hope it improves next time.`,
       (s, f) =>
-        `Would not recommend based on today's visit... communication was confusing and the ${s.service} felt hurried.`,
+        `Would not recommend based on today's ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}. Didn't match what I asked for.`,
       (s, f) =>
-        `Disappointed overall. Service speed was really slow and the final result didn't match what we discussed upfront.`,
+        `Disappointed overall${f.useBiz ? ` with ${s.biz}` : ''}. The ${s.service} didn't work out well for me today.`,
     ],
   },
 
@@ -1173,27 +1199,32 @@ export function getTrainingExemplarsFromBank(
     .map((s) => s.trim())
     .filter(Boolean);
   const seoPool = (Array.isArray(input.seoKeywords) ? input.seoKeywords : [])
-    .map((k) => sanitizePhraseNoSuperlatives(k))
-    .filter((k) => k.length >= 3);
+    .map((k) =>
+      input.language === 'en'
+        ? normalizeEnglishSeoKeyword(k, areaPool, servicePool)
+        : sanitizePhraseNoSuperlatives(k),
+    )
+    .filter((k) => k.length >= 3 && k.toLowerCase() !== cleanBiz.toLowerCase());
 
   const exemplars: string[] = [];
   for (let i = 0; i < count; i += 1) {
     const idx = ((seed - 1) * 7 + i * 7) % bank.length;
+    const rawSvc =
+      servicePool.length > 0
+        ? servicePool[(seed + i) % servicePool.length]
+        : defaultServiceNoun(input.category, input.language);
     const rendered = bank[idx](
       {
         biz: cleanBiz,
-        service:
-          servicePool.length > 0
-            ? servicePool[(seed + i) % servicePool.length]
-            : defaultServiceNoun(input.category, input.language),
+        service: input.language === 'en' ? formatEnglishPhraseLower(rawSvc) : rawSvc,
         area: areaPool.length > 0 ? areaPool[(seed + i) % areaPool.length] : '',
         owner: cleanOwner,
         seo: seoPool.length > 0 ? seoPool[(seed + i) % seoPool.length] : '',
       },
       {
         useBiz: (i + seed) % 3 !== 2,
-        useArea: areaPool.length > 0 && i % 2 === 0,
-        useOwner: Boolean(cleanOwner) && i === 1,
+        useArea: areaPool.length > 0 && i % 2 === 0 && !(seoPool.length > 0 && i % 2 === 0),
+        useOwner: false,
         useSeo: seoPool.length > 0 && i % 2 === 0,
       },
     )
