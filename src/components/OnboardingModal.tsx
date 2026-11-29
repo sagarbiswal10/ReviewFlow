@@ -188,8 +188,8 @@ export function OnboardingModal({
 
   const previewQuestions = useMemo(() => createCategoryQuestions(category), [category]);
   const starterReferences = useMemo(
-    () => getStarterReferenceReviewsForCategory(category),
-    [category],
+    () => getStarterReferenceReviewsForCategory(category, name),
+    [category, name],
   );
   const previewSlug = useMemo(() => {
     const raw = slug.trim() || name.trim();

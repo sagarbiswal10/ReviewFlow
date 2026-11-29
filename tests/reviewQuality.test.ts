@@ -577,6 +577,140 @@ test('TC-QUAL-19: Never emit "Sector 19" or phase/block numbers in SEO keywords 
   }
 });
 
+test('TC-QUAL-20: Master Prompt delivers natural spoken Salon, Cake Shop, and Cafe reviews in Hinglish, Hindi, and Marathi without bookish phrasing', async () => {
+  const { buildBackendPoolReviewsForLanguage, selectContextualReadyDrafts } = await import(
+    '../api/_lib/reviewTemplateBank.ts'
+  );
+  const { getStarterReferenceReviewsForCategory } = await import(
+    '../src/data/realReviewDatasets.ts'
+  );
+
+  const bookishRegex =
+    /कार्यप्रणाली|व्यावसायिक शिस्त|प्रकर्षाने जाणवतात|नियमित मानकों|संपूर्ण प्रक्रियेत|प्रवेश से लेकर|संमिश्र/;
+  const superlativeOrSectorRegex = /\b(best|top-rated|number one|#1|sector 19|phase 2)\b/i;
+
+  const priorityCases = [
+    {
+      label: 'Salon',
+      businessName: 'Studio19 Salon',
+      category: 'Hair Salons' as const,
+      city: 'Navi Mumbai',
+      locality: 'Kamothe',
+      servicesOffered: ['Hair Styling', 'Facial', 'Bridal Makeup'],
+      domainSignal: {
+        en: /haircut|facial|bridal|towel|clean/i,
+        hi: /हेयरकट|फेशियल|ब्राइडल|क्लीनअप/,
+        mr: /हेअरकट|फेशियल|ब्राइडल|क्लीनअप/,
+        hinglish: /baal|facial|cleanup|bridal|cutting/i,
+      },
+    },
+    {
+      label: 'Cake Shop',
+      businessName: 'Sweet Crumb Cake Shop',
+      category: 'Restaurants' as const,
+      city: 'Pune',
+      locality: 'Kothrud',
+      productsOffered: ['Chocolate Truffle Cake', 'Birthday Theme Cake'],
+      domainSignal: {
+        en: /cake|sponge|packing|birthday|anniversary|pastry/i,
+        hi: /केक|स्पंज|पैकिंग|बर्थडे|पेस्ट्री/,
+        mr: /केक|स्पंज|पॅकिंग|वाढदिवसा|बर्थडे/,
+        hinglish: /cake|sponge|packing|birthday|anniversary|pastry/i,
+      },
+    },
+    {
+      label: 'Cafe',
+      businessName: 'Brew House Cafe',
+      category: 'Restaurants' as const,
+      city: 'Mumbai',
+      locality: 'Bandra',
+      servicesOffered: ['Cold Coffee', 'Cappuccino', 'Sandwiches'],
+      domainSignal: {
+        en: /coffee|wi-fi|seating|vibe|cappuccino/i,
+        hi: /कॉफी|वाईफाई|सीटिंग|वाइब|कैपुचीनो/,
+        mr: /कॉफी|वायफाय|सीटिंग|वाइब|कॅपुचिनो/,
+        hinglish: /coffee|wifi|seating|vibe|cappuccino/i,
+      },
+    },
+  ];
+
+  for (const testCase of priorityCases) {
+    for (const lang of ['en', 'hi', 'mr', 'hinglish'] as const) {
+      const pool = buildBackendPoolReviewsForLanguage({
+        businessName: testCase.businessName,
+        category: testCase.category,
+        city: testCase.city,
+        locality: testCase.locality,
+        servicesOffered: testCase.servicesOffered,
+        productsOffered: testCase.productsOffered,
+        language: lang,
+        seed: 1,
+      });
+      assert.ok(
+        pool.length >= 60,
+        `${testCase.label} (${lang}) expected >= 60 pool drafts, got ${pool.length}`,
+      );
+      const joinedTop10 = pool.slice(0, 10).join(' ');
+      assert.ok(
+        testCase.domainSignal[lang].test(joinedTop10),
+        `${testCase.label} (${lang}) top pool reviews should include domain details: ${joinedTop10}`,
+      );
+
+      for (const draft of pool) {
+        assert.equal(bookishRegex.test(draft), false, `Bookish word leaked in ${lang}: ${draft}`);
+        assert.equal(
+          superlativeOrSectorRegex.test(draft),
+          false,
+          `Superlative/sector leaked in ${lang}: ${draft}`,
+        );
+      }
+
+      if (lang === 'hinglish') {
+        for (const draft of pool.slice(0, 6)) {
+          const check = validateReviewQuality({
+            reviewText: draft,
+            language: 'hinglish',
+            businessName: testCase.businessName,
+            category: testCase.category,
+            responses: [
+              {
+                question: 'Service',
+                answers: [...(testCase.servicesOffered || []), ...(testCase.productsOffered || [])],
+              },
+            ],
+          });
+          assert.equal(
+            check.scriptCompliant,
+            true,
+            `${testCase.label} hinglish failed script compliance: ${draft} -> ${JSON.stringify(check.issues)}`,
+          );
+        }
+      }
+
+      const ready5 = selectContextualReadyDrafts({
+        businessName: testCase.businessName,
+        category: testCase.category,
+        city: testCase.city,
+        locality: testCase.locality,
+        servicesOffered: testCase.servicesOffered,
+        productsOffered: testCase.productsOffered,
+        language: lang,
+        seed: 2,
+      });
+      assert.equal(ready5.length, 5);
+      for (const d of ready5) {
+        assert.equal(bookishRegex.test(d), false, `Bookish phrase in ready5 (${lang}): ${d}`);
+      }
+    }
+  }
+
+  const cakeRefs = getStarterReferenceReviewsForCategory('Restaurants', 'Sweet Crumb Cake Shop');
+  assert.ok(cakeRefs.some((r) => /cake|केक/i.test(r.text)));
+  const cafeRefs = getStarterReferenceReviewsForCategory('Restaurants', 'Brew House Cafe');
+  assert.ok(cafeRefs.some((r) => /coffee|कॉफी/i.test(r.text)));
+});
+
+
 
 
 
