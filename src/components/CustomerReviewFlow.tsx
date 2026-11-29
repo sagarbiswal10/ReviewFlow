@@ -1718,25 +1718,137 @@ export function CustomerReviewFlow({
 
   const renderInstantReadyReviewsView = () => {
     const instantUi = getLocalizedFormUiStrings(effectiveInstantLanguage);
-    return (
-    <div className="space-y-5">
+
+    const isGlass3d = activeTemplate === 'spatial_glass_3d';
+    const isBrutal3d = activeTemplate === 'neo_brutal_3d';
+    const isCyber3d = activeTemplate === 'obsidian_cyber_3d';
+    const isClay3d = activeTemplate === 'clay_soft_3d';
+    const isWarmEditorial = activeTemplate === 'warm_editorial';
+    const isSplitExec = activeTemplate === 'split_executive';
+    const isExpress = activeTemplate === 'quick_tap_express';
+    const isPulseLight = activeTemplate === 'emoji_checklist_light';
+
+    const clayBoxShadow =
+      '14px 14px 28px rgba(244, 63, 94, 0.11), -8px -8px 18px rgba(255, 255, 255, 0.96), inset 0 -4px 8px rgba(244, 63, 94, 0.06)';
+
+    const headerCardClass = isCyber3d
+      ? 'relative rounded-3xl bg-[#0B1120]/90 border border-cyan-400/35 shadow-[0_24px_48px_-16px_rgba(34,211,238,0.28)] p-5 sm:p-7 space-y-4 text-white overflow-hidden'
+      : isDarkTemplate
+        ? 'rounded-2xl p-5 sm:p-6 space-y-4 bg-[#131C31] border border-slate-800 text-white'
+        : isGlass3d
+          ? 'relative rounded-3xl bg-white/75 backdrop-blur-xl border border-white/90 shadow-[0_24px_48px_-18px_rgba(79,70,229,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] p-5 sm:p-7 space-y-4 text-slate-900 overflow-hidden'
+          : isBrutal3d
+            ? 'rounded-2xl bg-white border-2 border-slate-900 shadow-[6px_6px_0px_#0F172A] p-5 sm:p-7 space-y-4 text-slate-950'
+            : isClay3d
+              ? 'rounded-[28px] bg-white border border-rose-100 p-5 sm:p-7 space-y-4 text-slate-900'
+              : isWarmEditorial
+                ? 'rounded-2xl bg-[#FFFDF9] border border-stone-200/90 shadow-xs p-5 sm:p-7 space-y-4 text-stone-900'
+                : isSplitExec
+                  ? 'rounded-2xl bg-slate-900 text-white p-5 sm:p-7 space-y-4 shadow-sm'
+                  : isExpress
+                    ? 'pb-4 border-b border-slate-100 space-y-4 text-slate-900'
+                    : isPulseLight
+                      ? 'rounded-2xl bg-white border border-blue-100/90 shadow-sm p-5 sm:p-6 space-y-4 text-slate-900'
+                      : 'rounded-2xl bg-white border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4 text-slate-900';
+
+    const draftCardClass = isCyber3d
+      ? 'rounded-3xl bg-[#0B1120]/90 border border-cyan-500/25 shadow-[0_18px_36px_-18px_rgba(34,211,238,0.22)] p-4 sm:p-6 space-y-3 text-slate-100 transition-all'
+      : isDarkTemplate
+        ? 'rounded-2xl p-4 sm:p-5 space-y-3 transition-all bg-[#131C31] border border-slate-800 text-slate-100'
+        : isGlass3d
+          ? 'rounded-3xl bg-white/75 backdrop-blur-xl border border-white/90 shadow-[0_18px_38px_-16px_rgba(79,70,229,0.2),inset_0_1px_0_rgba(255,255,255,0.95)] p-4 sm:p-6 space-y-3 text-slate-900 transition-all'
+          : isBrutal3d
+            ? 'rounded-2xl bg-white border-2 border-slate-900 shadow-[6px_6px_0px_#0F172A] p-4 sm:p-6 space-y-3 text-slate-950 transition-all'
+            : isClay3d
+              ? 'rounded-[28px] bg-white border border-rose-100 p-4 sm:p-6 space-y-3 text-slate-900 transition-all'
+              : isWarmEditorial
+                ? 'rounded-2xl bg-[#FFFDF9] border border-stone-200/90 shadow-xs p-4 sm:p-6 space-y-3 text-stone-900 transition-all'
+                : isSplitExec
+                  ? 'rounded-2xl bg-white border border-slate-200 shadow-xs p-4 sm:p-6 space-y-3 text-slate-900 transition-all'
+                  : isExpress
+                    ? 'rounded-2xl bg-teal-50/35 border border-teal-100/90 p-4 space-y-2.5 text-slate-900 transition-all'
+                    : isPulseLight
+                      ? 'rounded-2xl bg-white border border-blue-100/90 shadow-xs p-4 sm:p-5 space-y-3 text-slate-900 transition-all'
+                      : 'rounded-2xl bg-white border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3 text-slate-900 transition-all';
+
+    const headerSubtextClass =
+      isDarkTemplate || isSplitExec
+        ? 'text-slate-300'
+        : isWarmEditorial
+          ? 'text-stone-600'
+          : 'text-slate-600';
+
+    const refreshBtnClass = isCyber3d
+      ? 'px-3.5 py-2 rounded-xl border border-cyan-400/40 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed'
+      : isDarkTemplate
+        ? 'px-3.5 py-2 rounded-xl border border-slate-700 bg-[#0F172A] text-slate-200 hover:bg-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed'
+        : isSplitExec
+          ? 'px-3.5 py-2 rounded-xl border border-slate-600 bg-slate-800 text-white hover:bg-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed'
+          : isBrutal3d
+            ? 'px-3.5 py-2 rounded-xl border-2 border-slate-900 bg-[#FDE047] text-slate-950 font-extrabold shadow-[3px_3px_0px_#0F172A] hover:translate-x-[1px] hover:translate-y-[1px] text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed'
+            : isGlass3d
+              ? 'px-3.5 py-2 rounded-xl border border-indigo-200/80 bg-white/80 text-indigo-900 hover:bg-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed'
+              : isClay3d
+                ? 'px-3.5 py-2 rounded-2xl border border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed'
+                : 'px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed';
+
+    const headerInner = (
       <div
-        className={`rounded-2xl p-5 sm:p-6 space-y-4 ${
-          isDarkTemplate
-            ? 'bg-[#131C31] border border-slate-800 text-white'
-            : 'bg-white border border-slate-200 shadow-xs text-slate-900'
-        }`}
+        className={headerCardClass}
+        style={isClay3d ? { boxShadow: clayBoxShadow } : undefined}
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="font-display text-xl sm:text-2xl font-bold" style={questionTextStyle}>
+        {isGlass3d && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full blur-3xl opacity-30"
+            style={{ backgroundColor: primaryColor }}
+          />
+        )}
+        {isCyber3d && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-20 right-0 w-56 h-56 rounded-full bg-cyan-500/15 blur-3xl"
+          />
+        )}
+
+        <div className="relative flex flex-wrap items-start justify-between gap-3">
+          <div className={`min-w-0 flex-1 ${isSplitExec || isWarmEditorial || isGlass3d || isBrutal3d || isCyber3d || isClay3d ? 'space-y-1.5' : ''}`}>
+            {isGlass3d && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-200/80 text-[11px] font-semibold text-indigo-700">
+                Interactive 3D Drafts
+              </span>
+            )}
+            {isBrutal3d && (
+              <span className="inline-block px-2 py-0.5 bg-[#FDE047] border-2 border-slate-900 text-[10px] font-black uppercase tracking-wider text-slate-900 shadow-[2px_2px_0px_#0F172A]">
+                {formUi.quickFeedbackBadge}
+              </span>
+            )}
+            {isCyber3d && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[10px] font-mono uppercase tracking-wider">
+                <Sparkles className="w-3 h-3" /> {formUi.holo3dBadge}
+              </span>
+            )}
+            {isClay3d && (
+              <span className="inline-block px-3 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-bold">
+                {formUi.softTouchBadge}
+              </span>
+            )}
+            {(isWarmEditorial || isSplitExec) && (
+              <p
+                className={`text-[11px] font-mono uppercase tracking-wider ${
+                  isSplitExec ? 'text-slate-400' : 'text-amber-800/80'
+                }`}
+              >
+                {profile.category} · {profile.name}
+              </p>
+            )}
+            <h1
+              className={`font-display text-xl sm:text-2xl ${isBrutal3d ? 'font-black tracking-tight' : 'font-bold'}`}
+              style={!isCyber3d && !isDarkTemplate && !isSplitExec ? questionTextStyle : undefined}
+            >
               {instantUi.instantHeaderTitle}
             </h1>
-            <p
-              className={`text-xs sm:text-sm mt-1 ${
-                isDarkTemplate ? 'text-slate-300' : 'text-slate-600'
-              }`}
-            >
+            <p className={`text-xs sm:text-sm mt-1 ${headerSubtextClass}`}>
               {instantUi.instantReadySubtitle}
             </p>
           </div>
@@ -1751,11 +1863,7 @@ export function CustomerReviewFlow({
                   : 'Refresh AI drafts (1 per scan)'
             }
             onClick={handleRefreshInstantAiDrafts}
-            className={`px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed ${
-              isDarkTemplate
-                ? 'border-slate-700 bg-[#0F172A] text-slate-200 hover:bg-slate-800'
-                : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100'
-            }`}
+            className={refreshBtnClass}
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${isRefreshingInstantAi ? 'animate-spin' : ''}`}
@@ -1773,9 +1881,11 @@ export function CustomerReviewFlow({
         {hasUsedInstantRefresh && !isPreview && (
           <div
             className={`rounded-xl px-3.5 py-2 text-xs font-medium ${
-              isDarkTemplate
+              isDarkTemplate || isSplitExec
                 ? 'border border-amber-500/30 bg-amber-950/40 text-amber-200'
-                : 'border border-amber-200 bg-amber-50 text-amber-900'
+                : isBrutal3d
+                  ? 'border-2 border-slate-900 bg-amber-100 text-slate-950'
+                  : 'border border-amber-200 bg-amber-50 text-amber-900'
             }`}
           >
             Refresh limit reached (1/1 used for this scan). Scan the QR code again to get new drafts, or edit and copy any review below.
@@ -1783,10 +1893,10 @@ export function CustomerReviewFlow({
         )}
 
         {/* Plan-enforced Language Selector (Standard = English only; Standard Plus = All 4 languages) */}
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 relative">
           <span
             className={`text-xs font-medium block ${
-              isDarkTemplate ? 'text-slate-400' : 'text-slate-500'
+              isDarkTemplate || isSplitExec ? 'text-slate-300' : 'text-slate-500'
             }`}
           >
             {packageTier === 'standard'
@@ -1813,21 +1923,46 @@ export function CustomerReviewFlow({
                   onClick={() => setSelectedLanguage(lang.id)}
                   style={
                     active
-                      ? {
-                          borderColor: templateAccentColor,
-                          backgroundColor: isDarkTemplate
-                            ? `${templateAccentColor}26`
-                            : `${templateAccentColor}12`,
-                          color: isDarkTemplate ? '#FFFFFF' : secondaryColor,
-                        }
+                      ? isBrutal3d
+                        ? {
+                            borderColor: '#0F172A',
+                            backgroundColor: '#FDE047',
+                            color: '#0F172A',
+                            boxShadow: '3px 3px 0px #0F172A',
+                          }
+                        : isSplitExec
+                          ? {
+                              borderColor: '#FFFFFF',
+                              backgroundColor: templateAccentColor,
+                              color: '#FFFFFF',
+                            }
+                          : {
+                              borderColor: isCyber3d ? '#22D3EE' : templateAccentColor,
+                              backgroundColor: isDarkTemplate
+                                ? isCyber3d
+                                  ? 'rgba(34, 211, 238, 0.16)'
+                                  : `${templateAccentColor}26`
+                                : `${templateAccentColor}14`,
+                              color: isDarkTemplate ? '#FFFFFF' : secondaryColor,
+                            }
                       : undefined
                   }
-                  className={`min-h-[42px] px-3 py-2 rounded-xl border text-center text-sm transition-colors cursor-pointer ${
-                    active
-                      ? 'font-semibold'
-                      : isDarkTemplate
-                        ? 'bg-[#0F172A] border-slate-700 text-slate-300 hover:border-slate-500'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                  className={`min-h-[42px] px-3 py-2 text-center text-sm transition-all cursor-pointer ${
+                    isClay3d ? 'rounded-2xl' : 'rounded-xl'
+                  } ${
+                    isBrutal3d
+                      ? active
+                        ? 'border-2 font-extrabold'
+                        : 'border-2 border-slate-900 bg-white text-slate-900 font-semibold hover:bg-slate-50'
+                      : isSplitExec
+                        ? active
+                          ? 'border font-semibold'
+                          : 'border border-slate-700 bg-slate-800 text-slate-200 hover:border-slate-500'
+                        : active
+                          ? 'border font-semibold'
+                          : isDarkTemplate
+                            ? 'border bg-[#0F172A] border-slate-700 text-slate-300 hover:border-slate-500'
+                            : 'border bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   <span lang={lang.id}>{lang.nativeLabel}</span>
@@ -1837,18 +1972,16 @@ export function CustomerReviewFlow({
           </div>
         </div>
       </div>
+    );
 
-      {/* Minimum 5+ Ready AI Draft Cards */}
+    const cardsBlock = (
       <div className="space-y-3.5">
         {isLoadingInstantPool ? (
           Array.from({ length: 5 }).map((_, idx) => (
             <div
               key={`loading-instant-${idx}`}
-              className={`rounded-2xl p-4 sm:p-5 space-y-3 animate-pulse ${
-                isDarkTemplate
-                  ? 'bg-[#131C31] border border-slate-800'
-                  : 'bg-white border border-slate-200 shadow-xs'
-              }`}
+              className={`${draftCardClass} animate-pulse`}
+              style={isClay3d ? { boxShadow: clayBoxShadow } : undefined}
             >
               <div className="flex items-center justify-between gap-2">
                 <div
@@ -1883,120 +2016,198 @@ export function CustomerReviewFlow({
           ))
         ) : (
           instantDrafts.map((draft, idx) => {
-          const isEditingThis = editingInstantIdx === idx;
-          const isCopiedThis = copiedInstantIdx === idx;
-          return (
-            <div
-              key={`${effectiveInstantLanguage}-${instantSeed}-${idx}`}
-              className={`rounded-2xl p-4 sm:p-5 space-y-3 transition-all ${
-                isDarkTemplate
-                  ? 'bg-[#131C31] border border-slate-800 text-slate-100'
-                  : 'bg-white border border-slate-200 shadow-xs text-slate-900'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  lang={effectiveInstantLanguage}
-                  className={`text-[11px] font-semibold uppercase tracking-wider ${
-                    isDarkTemplate ? 'text-slate-400' : 'text-slate-500'
+            const isEditingThis = editingInstantIdx === idx;
+            const isCopiedThis = copiedInstantIdx === idx;
+            return (
+              <div
+                key={`${effectiveInstantLanguage}-${instantSeed}-${idx}`}
+                className={draftCardClass}
+                style={isClay3d ? { boxShadow: clayBoxShadow } : undefined}
+              >
+                <div
+                  className={`flex items-center justify-between gap-2 ${
+                    isSplitExec ? 'pb-2 border-b border-slate-100' : ''
                   }`}
                 >
-                  {instantUi.instantReviewCardLabel(idx + 1)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setEditingInstantIdx(isEditingThis ? null : idx)}
-                  className={`px-2.5 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
-                    isEditingThis
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : isDarkTemplate
-                        ? 'border-slate-700 text-slate-300 hover:bg-slate-800'
-                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <Pencil className="w-3 h-3" />
-                  <span>{isEditingThis ? 'Done' : 'Edit'}</span>
-                </button>
-              </div>
-
-              {isEditingThis ? (
-                <textarea
-                  rows={4}
-                  lang={effectiveInstantLanguage}
-                  value={draft}
-                  onChange={(e) => {
-                    const nextVal = e.target.value;
-                    setInstantDrafts((prev) =>
-                      prev.map((item, itemIdx) => (itemIdx === idx ? nextVal : item)),
-                    );
-                    if (copiedInstantIdx === idx) setCopiedInstantIdx(null);
-                  }}
-                  className={`w-full rounded-xl p-3 text-sm sm:text-base review-text-multilingual resize-y ${
-                    isDarkTemplate
-                      ? 'bg-[#0F172A] text-white border border-blue-400'
-                      : 'bg-white text-slate-900 border-2 border-slate-900'
-                  }`}
-                />
-              ) : (
-                <p
-                  lang={effectiveInstantLanguage}
-                  className={`text-sm sm:text-[15px] leading-relaxed review-text-multilingual ${
-                    isDarkTemplate ? 'text-slate-100' : 'text-slate-800'
-                  }`}
-                >
-                  {draft}
-                </p>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={isPreview || !draft.trim()}
-                  title={
-                    isPreview
-                      ? 'Copy & Post on Google is disabled in Preview Mode'
-                      : 'Copy review and open Google Review'
-                  }
-                  onClick={() => handleCopyAndOpenInstantReview(idx, draft)}
-                  style={{ backgroundColor: isCopiedThis ? '#0F766E' : templateAccentColor }}
-                  className="flex-1 min-w-[200px] min-h-[44px] px-4 py-2.5 rounded-xl text-white font-semibold text-sm hover:opacity-95 transition-opacity inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
-                >
-                  {isCopiedThis ? (
-                    <>
-                      <Check className="w-4 h-4" />
-                      <span>{instantUi.copiedButton}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-4 h-4" />
-                      <span>{instantUi.instantCopyAndOpenButton}</span>
-                      <ExternalLink className="w-3.5 h-3.5 opacity-90" />
-                    </>
-                  )}
-                </button>
-
-                {isCopiedThis && !isPreview && (
-                  <a
-                    href={googleUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`min-h-[44px] px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
-                      isDarkTemplate
-                        ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-300'
-                        : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  <div className="flex items-center gap-2 min-w-0">
+                    {isBrutal3d && (
+                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#FB923C] border-2 border-slate-900 text-xs font-black text-slate-950 shrink-0">
+                        {idx + 1}
+                      </span>
+                    )}
+                    {isPulseLight && (
+                      <span
+                        className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-bold text-white shrink-0"
+                        style={{ backgroundColor: templateAccentColor }}
+                      >
+                        {idx + 1}
+                      </span>
+                    )}
+                    {isWarmEditorial && (
+                      <span className="font-mono text-xs text-amber-700 font-bold shrink-0">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                    )}
+                    {isCyber3d && (
+                      <span className="font-mono text-xs text-cyan-400 shrink-0">
+                        [{String(idx + 1).padStart(2, '0')}]
+                      </span>
+                    )}
+                    <span
+                      lang={effectiveInstantLanguage}
+                      className={`text-[11px] font-semibold uppercase tracking-wider truncate ${
+                        isBrutal3d
+                          ? 'text-slate-900 font-black'
+                          : isCyber3d
+                            ? 'text-cyan-200'
+                            : isDarkTemplate
+                              ? 'text-slate-400'
+                              : isWarmEditorial
+                                ? 'text-stone-600'
+                                : 'text-slate-500'
+                      }`}
+                    >
+                      {instantUi.instantReviewCardLabel(idx + 1)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingInstantIdx(isEditingThis ? null : idx)}
+                    className={`px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
+                      isClay3d ? 'rounded-xl' : 'rounded-lg'
+                    } ${
+                      isBrutal3d
+                        ? isEditingThis
+                          ? 'border-2 border-slate-900 bg-slate-900 text-white'
+                          : 'border-2 border-slate-900 bg-white text-slate-900 font-bold hover:bg-slate-50'
+                        : isEditingThis
+                          ? 'border bg-slate-900 text-white border-slate-900'
+                          : isDarkTemplate
+                            ? 'border border-slate-700 text-slate-300 hover:bg-slate-800'
+                            : 'border border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    <span>{instantUi.instantOpenGoogleAgainButton}</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
+                    <Pencil className="w-3 h-3" />
+                    <span>{isEditingThis ? 'Done' : 'Edit'}</span>
+                  </button>
+                </div>
+
+                {isEditingThis ? (
+                  <textarea
+                    rows={4}
+                    lang={effectiveInstantLanguage}
+                    value={draft}
+                    onChange={(e) => {
+                      const nextVal = e.target.value;
+                      setInstantDrafts((prev) =>
+                        prev.map((item, itemIdx) => (itemIdx === idx ? nextVal : item)),
+                      );
+                      if (copiedInstantIdx === idx) setCopiedInstantIdx(null);
+                    }}
+                    className={`w-full rounded-xl p-3 text-sm sm:text-base review-text-multilingual resize-y ${
+                      isDarkTemplate
+                        ? 'bg-[#0F172A] text-white border border-blue-400'
+                        : 'bg-white text-slate-900 border-2 border-slate-900'
+                    }`}
+                  />
+                ) : (
+                  <p
+                    lang={effectiveInstantLanguage}
+                    className={`text-sm sm:text-[15px] leading-relaxed review-text-multilingual ${
+                      isDarkTemplate
+                        ? 'text-slate-100'
+                        : isWarmEditorial
+                          ? 'text-stone-800'
+                          : 'text-slate-800'
+                    }`}
+                  >
+                    {draft}
+                  </p>
                 )}
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={isPreview || !draft.trim()}
+                    title={
+                      isPreview
+                        ? 'Copy & Post on Google is disabled in Preview Mode'
+                        : 'Copy review and open Google Review'
+                    }
+                    onClick={() => handleCopyAndOpenInstantReview(idx, draft)}
+                    style={{
+                      backgroundColor: isCopiedThis
+                        ? '#0F766E'
+                        : isBrutal3d
+                          ? '#FF3D8B'
+                          : templateAccentColor,
+                      boxShadow: isBrutal3d ? '4px 4px 0px #0F172A' : undefined,
+                    }}
+                    className={`flex-1 min-w-[200px] min-h-[44px] px-4 py-2.5 text-white font-semibold text-sm hover:opacity-95 transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
+                      isClay3d
+                        ? 'rounded-2xl'
+                        : isBrutal3d
+                          ? 'rounded-xl border-2 border-slate-900 font-extrabold active:translate-x-[1px] active:translate-y-[1px]'
+                          : 'rounded-xl'
+                    }`}
+                  >
+                    {isCopiedThis ? (
+                      <>
+                        <Check className="w-4 h-4" />
+                        <span>{instantUi.copiedButton}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4" />
+                        <span>{instantUi.instantCopyAndOpenButton}</span>
+                        <ExternalLink className="w-3.5 h-3.5 opacity-90" />
+                      </>
+                    )}
+                  </button>
+
+                  {isCopiedThis && !isPreview && (
+                    <a
+                      href={googleUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`min-h-[44px] px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
+                        isDarkTemplate
+                          ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-300'
+                          : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      }`}
+                    >
+                      <span>{instantUi.instantOpenGoogleAgainButton}</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })
+            );
+          })
         )}
       </div>
-    </div>
+    );
+
+    if (isExpress) {
+      return (
+        <div className="bg-white rounded-3xl border border-teal-100 shadow-sm p-5 sm:p-7 space-y-5">
+          {headerInner}
+          {cardsBlock}
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-5">
+        {isGlass3d || isCyber3d ? (
+          <SpatialTilt maxTilt={4} scale={1.008} glare>
+            {headerInner}
+          </SpatialTilt>
+        ) : (
+          headerInner
+        )}
+        {cardsBlock}
+      </div>
     );
   };
 
