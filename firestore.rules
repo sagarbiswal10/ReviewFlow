@@ -944,7 +944,7 @@ service cloud.firestore {
         (
           isAdmin() ||
           incoming().ownerId == request.auth.uid ||
-          isAssignedClient(get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data)
+          isAssignedClient(getAfter(/databases/$(database)/documents/businesses/$(incoming().businessId)).data)
         );
       allow update: if isVerifiedUser() &&
         isValidSlug(slug) &&

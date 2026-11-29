@@ -1079,7 +1079,7 @@ export function LandingPage({
                     </h3>
                     <p className="text-xs sm:text-sm text-white/55 leading-relaxed">
                       Receive structured Monday-to-Sunday reports in proper A4 PDF format covering
-                      top &amp; lowest QR stands, redirects, ratings, and AI auto-reply metrics.
+                      top &amp; lowest QR stands, scans, AI drafts, and Google redirect metrics.
                     </p>
                   </div>
 

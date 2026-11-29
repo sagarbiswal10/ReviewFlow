@@ -19,7 +19,7 @@ export const DEFAULT_ENABLED_FEATURES_SAFE: EnabledFeatures = {
   pdfPosterExport: true,
   analyticsView: true,
   inStoreQrStands: true,
-  gbpAutoReply: true,
+  gbpAutoReply: false,
   weeklyReports: true,
   formTemplates: true,
   qrStudio: true,

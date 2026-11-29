@@ -139,11 +139,11 @@ test('TC-DOM-07: normalizeEmail, sanitizeAccessLevel, and sanitizeEnabledFeature
   assert.equal(sanitizeAccessLevel('read_only'), 'read_only');
   const feats = sanitizeEnabledFeatures({ customQuestions: false });
   assert.equal(feats.customQuestions, false);
-  assert.equal(feats.gbpAutoReply, true);
+  assert.equal(feats.gbpAutoReply, false);
   assert.equal(feats.weeklyReports, true);
 });
 
-test('TC-ARCH-01: GBP OAuth uses server-side flow and honors business-level permissions in ClientPortalView and ManagementConsoleView', () => {
+test('TC-ARCH-01: GBP Auto Reply is disabled in both ClientPortalView and ManagementConsoleView while keeping Google Link locked in ClientPortalView', () => {
   const clientPortalSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/ClientPortalView.tsx'),
     'utf-8',
@@ -157,20 +157,20 @@ test('TC-ARCH-01: GBP OAuth uses server-side flow and honors business-level perm
     'utf-8',
   );
 
-  // ClientPortalView locks GBP Auto Reply with "Coming Soon" badge and locks Google Review Link
+  // ClientPortalView and ManagementConsoleView lock/disable GBP Auto Reply and ClientPortalView locks Google Review Link
   assert.doesNotMatch(clientPortalSrc, /<GbpAutoReplyTab/);
+  assert.doesNotMatch(adminConsoleSrc, /<GbpAutoReplyTab/);
   assert.match(clientPortalSrc, /lockedComingSoon:\s*true/);
   assert.match(clientPortalSrc, /Coming Soon/);
   assert.match(clientPortalSrc, /if \(tab === 'gbp_reply'\) return;/);
   assert.match(clientPortalSrc, /<BrandingTab[\s\S]*allowGoogleLinkEdit=\{false\}/);
-  // ManagementConsoleView explicitly enables allowOAuthConnection & Google link editing, and keeps Top Businesses flush under its header
-  assert.match(adminConsoleSrc, /<GbpAutoReplyTab[\s\S]*allowOAuthConnection/);
+  // ManagementConsoleView keeps Google link editing enabled and keeps Top Businesses flush under its header
   assert.match(adminConsoleSrc, /<BrandingTab[\s\S]*allowGoogleLinkEdit/);
   assert.doesNotMatch(
     adminConsoleSrc,
     /\{\/\* 4-Col Top Businesses List \*\/\}\s*<div[^>]*justify-between/,
   );
-  // GbpAutoReplyTab defaults allowOAuthConnection to false and uses server-side OAuth (no browser GIS token client)
+  // GbpAutoReplyTab still defaults allowOAuthConnection to false and uses server-side OAuth (no browser GIS token client)
   assert.match(gbpTabSrc, /allowOAuthConnection\s*=\s*false/);
   assert.match(gbpTabSrc, /startServerGbpOAuth/);
   assert.doesNotMatch(gbpTabSrc, /initTokenClient/);
@@ -247,7 +247,7 @@ test('TC-DOM-09: sanitizeEnabledFeatures includes formTemplates, qrStudio, brand
   assert.equal(defaults.qrStudio, true);
   assert.equal(defaults.brandingSettings, true);
   assert.equal(defaults.customQuestions, true);
-  assert.equal(defaults.gbpAutoReply, true);
+  assert.equal(defaults.gbpAutoReply, false);
   assert.equal(defaults.weeklyReports, true);
 
   const restricted = sanitizeEnabledFeatures({

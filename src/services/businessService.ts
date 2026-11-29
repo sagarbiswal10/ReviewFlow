@@ -1282,7 +1282,11 @@ export async function createBusiness(
     await batch.commit();
     return businessId;
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `businesses/${businessId}`);
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `businesses/${businessId} (batch: publicProfiles/${finalSlug}, businessStats/${businessId})`,
+    );
   }
 }
 
