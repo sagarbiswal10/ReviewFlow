@@ -8,6 +8,7 @@ import {
   checkRateLimit,
   getHealthPayload,
   isOriginAllowed,
+  processAdminSetClientPassword,
   processDispatchWeeklyReportEmail,
   processGbpProxy,
   processGenerateReply,
@@ -18,6 +19,7 @@ import {
   sanitizeLogError,
   verifyGoogleReviewsWebhookAuth,
   verifyWeeklyReportCallerAccess,
+  type AdminClientPasswordBody,
   type DispatchWeeklyReportBody,
   type GbpProxyBody,
   type GenerateReplyBody,
@@ -429,6 +431,28 @@ async function startServer() {
       );
     }
   });
+
+  app.post(
+    '/api/admin-client-password',
+    requireAuthenticatedUser,
+    authenticatedLimiter,
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const result = await processAdminSetClientPassword(
+          (req.body || {}) as Partial<AdminClientPasswordBody>,
+          req.authUser,
+          req.rawBearerToken,
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(result.status).json(result.data);
+      } catch (err) {
+        console.error('admin-client-password route error:', sanitizeLogError(err));
+        res
+          .status(500)
+          .json({ error: 'Internal server error while updating client password.' });
+      }
+    },
+  );
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');

@@ -2,21 +2,33 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
   ExternalLink,
+  Globe,
+  Layers,
   Loader2,
+  MapPin,
+  Palette,
   Plus,
   QrCode,
+  Shield,
   Sparkles,
   Upload,
+  Wand2,
   X,
 } from 'lucide-react';
+import firestoreRulesRaw from '../../firestore.rules?raw';
 import {
   BUSINESS_CATEGORIES,
   type BusinessCategory,
   type EnabledFeatures,
+  type FormTemplateId,
   type PackageTier,
   type ReviewFlowMode,
   type ReviewLanguage,
+  type ReviewStyle,
 } from '../types';
 import {
   createCategoryQuestions,
@@ -24,15 +36,23 @@ import {
   DEMO_BISTRO_LOGO,
   DEMO_SALON_LOGO,
 } from '../data/categoryPresets';
+import { FORM_TEMPLATES, getFormTemplateById } from '../data/formTemplates';
+import {
+  getLocalizedFormUiStrings,
+  localizeQuestion,
+  localizeWelcomeMessage,
+} from '../data/localizedQuestions';
 import { getStarterReferenceReviewsForCategory } from '../data/realReviewDatasets';
+import { selectContextualReadyDrafts } from '../../api/_lib/reviewTemplateBank';
 import {
   createBusiness,
   fetchContextualSeoKeywords,
   generateRandomToken,
   sanitizeSlug,
 } from '../services/businessService';
-import { sanitizePackageTier } from '../utils/domainHelpers';
+import { getAllowedLanguagesForTier, sanitizePackageTier } from '../utils/domainHelpers';
 import { getPublicAppUrl } from '../utils/apiClient';
+import { copyToClipboard } from '../utils/clipboard';
 import { compressLogoFile } from '../utils/qrAndPdf';
 import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
@@ -47,6 +67,23 @@ interface OnboardingModalProps {
   onCreated: (businessId: string) => void;
 }
 
+const LANGUAGE_BADGES: { id: ReviewLanguage; label: string }[] = [
+  { id: 'en', label: 'English' },
+  { id: 'hi', label: 'हिंदी' },
+  { id: 'mr', label: 'मराठी' },
+  { id: 'hinglish', label: 'Hinglish' },
+];
+
+const REVIEW_STYLE_OPTIONS: {
+  id: ReviewStyle;
+  label: string;
+  desc: string;
+}[] = [
+  { id: 'short', label: 'Short & Snappy', desc: '1–2 concise sentences' },
+  { id: 'detailed', label: 'Detailed Story', desc: 'Rich visit highlights' },
+  { id: 'professional', label: 'Professional', desc: 'Polished executive tone' },
+];
+
 export function OnboardingModal({
   ownerId,
   userEmail,
@@ -60,6 +97,8 @@ export function OnboardingModal({
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [category, setCategory] = useState<BusinessCategory>('Hair Salons');
+
+  // Access & plan state
   const [clientEmail, setClientEmail] = useState(isAdmin ? '' : userEmail);
   const [clientAccessLevel, setClientAccessLevel] = useState<'read_only' | 'qr_and_questions' | 'full'>('full');
   const [packageTier, setPackageTier] = useState<PackageTier>('standard_plus');
@@ -67,7 +106,10 @@ export function OnboardingModal({
   const [allowClientFlowModeSwitch, setAllowClientFlowModeSwitch] = useState<boolean>(true);
   const [enabledFeatures, setEnabledFeatures] = useState<EnabledFeatures>({
     ...DEFAULT_ENABLED_FEATURES,
+    gbpAutoReply: false,
   });
+
+  // Location & contact
   const [address, setAddress] = useState('');
   const [locality, setLocality] = useState('');
   const [city, setCity] = useState('');
@@ -75,15 +117,38 @@ export function OnboardingModal({
   const [contactEmail, setContactEmail] = useState(userEmail);
   const [website, setWebsite] = useState('');
   const [googleReviewUrl, setGoogleReviewUrl] = useState('');
+
+  // Branding & Form Template
   const [logoDataUrl, setLogoDataUrl] = useState('');
   const [primaryColor, setPrimaryColor] = useState('#0F766E');
+  const [secondaryColor, setSecondaryColor] = useState('#0F172A');
+  const [questionColor, setQuestionColor] = useState('#0F172A');
+  const [backgroundColor, setBackgroundColor] = useState('#FFFFFF');
+  const [formTemplate, setFormTemplate] = useState<FormTemplateId>('classic_cards');
+  const [defaultReviewStyle, setDefaultReviewStyle] = useState<ReviewStyle>('short');
+  const [welcomeMessage, setWelcomeMessage] = useState('');
+  const [thankYouMessage, setThankYouMessage] = useState('');
+
+  // AI Draft context & SEO keywords
+  const [servicesOffered, setServicesOffered] = useState<string[]>([]);
+  const [serviceInput, setServiceInput] = useState('');
+  const [productsOffered, setProductsOffered] = useState<string[]>([]);
+  const [productInput, setProductInput] = useState('');
+  const [businessHighlights, setBusinessHighlights] = useState('');
   const [seoKeywords, setSeoKeywords] = useState<string[]>([]);
   const [seoKeywordsByLanguage, setSeoKeywordsByLanguage] = useState<
     Partial<Record<ReviewLanguage, string[]>>
   >({});
+  const [activeSeoLang, setActiveSeoLang] = useState<ReviewLanguage>('en');
   const [newKeyword, setNewKeyword] = useState('');
   const [isGeneratingKeywords, setIsGeneratingKeywords] = useState(false);
   const [keywordsTouched, setKeywordsTouched] = useState(false);
+
+  // Live Preview controls
+  const [previewLang, setPreviewLang] = useState<ReviewLanguage>('en');
+  const [previewStyle, setPreviewStyle] = useState<ReviewStyle>('short');
+  const [showAiBankPreview, setShowAiBankPreview] = useState(false);
+
   const lastAutoKeyRef = useRef('');
   const keywordRequestSeqRef = useRef(0);
   const mountedRef = useRef(true);
@@ -96,14 +161,42 @@ export function OnboardingModal({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [permissionHelpText, setPermissionHelpText] = useState<string | null>(null);
+  const [copiedRules, setCopiedRules] = useState(false);
   useAutoDismiss(error, () => setError(null));
 
+  const effectiveTier: PackageTier = isAdmin ? packageTier : 'standard_plus';
+  const effectiveFlowMode: ReviewFlowMode = isAdmin
+    ? effectiveTier === 'standard'
+      ? 'ai_drafted_instant'
+      : reviewFlowMode
+    : 'ai_drafted_instant';
+
+  const allowedLanguages = useMemo(
+    () => getAllowedLanguagesForTier(effectiveTier),
+    [effectiveTier],
+  );
+
+  useEffect(() => {
+    if (!allowedLanguages.includes(activeSeoLang)) {
+      setActiveSeoLang('en');
+    }
+    if (!allowedLanguages.includes(previewLang)) {
+      setPreviewLang('en');
+    }
+  }, [allowedLanguages, activeSeoLang, previewLang]);
+
   const previewQuestions = useMemo(() => createCategoryQuestions(category), [category]);
+  const starterReferences = useMemo(
+    () => getStarterReferenceReviewsForCategory(category),
+    [category],
+  );
   const previewSlug = useMemo(() => {
     const raw = slug.trim() || name.trim();
     return raw ? sanitizeSlug(raw) : 'your-business';
   }, [slug, name]);
   const publicBaseUrl = useMemo(() => getPublicAppUrl(), []);
+  const selectedTemplateDef = useMemo(() => getFormTemplateById(formTemplate), [formTemplate]);
 
   useEffect(() => {
     if (!canClose) return;
@@ -122,7 +215,10 @@ export function OnboardingModal({
     targetAddress: string,
     targetLocality: string = locality,
     targetCity: string = city,
-    targetTier: PackageTier = packageTier,
+    targetTier: PackageTier = effectiveTier,
+    targetServices: string[] = servicesOffered,
+    targetProducts: string[] = productsOffered,
+    targetHighlights: string = businessHighlights,
   ) => {
     const cleanName = targetName.trim();
     if (cleanName.length < 2) return;
@@ -136,12 +232,15 @@ export function OnboardingModal({
         address: targetAddress,
         locality: targetLocality,
         city: targetCity,
+        servicesOffered: targetServices,
+        productsOffered: targetProducts,
+        businessHighlights: targetHighlights,
         packageTier: sanitizePackageTier(targetTier),
       });
       if (!mountedRef.current || requestSeq !== keywordRequestSeqRef.current) return;
       setSeoKeywords(result.keywords);
       setSeoKeywordsByLanguage(result.keywordsByLanguage);
-      lastAutoKeyRef.current = `${cleanName.toLowerCase()}|${targetCategory}|${targetAddress.trim().toLowerCase()}|${targetLocality.trim().toLowerCase()}|${targetCity.trim().toLowerCase()}|${targetTier}`;
+      lastAutoKeyRef.current = `${cleanName.toLowerCase()}|${targetCategory}|${targetAddress.trim().toLowerCase()}|${targetLocality.trim().toLowerCase()}|${targetCity.trim().toLowerCase()}|${targetTier}|${targetServices.join(',')}|${targetProducts.join(',')}`;
     } finally {
       if (mountedRef.current && requestSeq === keywordRequestSeqRef.current) {
         setIsGeneratingKeywords(false);
@@ -152,14 +251,24 @@ export function OnboardingModal({
   useEffect(() => {
     const cleanName = name.trim();
     if (cleanName.length < 3 || keywordsTouched) return;
-    const signature = `${cleanName.toLowerCase()}|${category}|${address.trim().toLowerCase()}|${locality.trim().toLowerCase()}|${city.trim().toLowerCase()}|${packageTier}`;
+    const signature = `${cleanName.toLowerCase()}|${category}|${address.trim().toLowerCase()}|${locality.trim().toLowerCase()}|${city.trim().toLowerCase()}|${effectiveTier}|${servicesOffered.join(',')}|${productsOffered.join(',')}`;
     if (signature === lastAutoKeyRef.current) return;
 
     const timer = setTimeout(() => {
-      runAutoKeywordGeneration(cleanName, category, address, locality, city, packageTier);
+      runAutoKeywordGeneration(
+        cleanName,
+        category,
+        address,
+        locality,
+        city,
+        effectiveTier,
+        servicesOffered,
+        productsOffered,
+        businessHighlights,
+      );
     }, 650);
     return () => clearTimeout(timer);
-  }, [name, category, address, locality, city, packageTier, keywordsTouched]);
+  }, [name, category, address, locality, city, effectiveTier, servicesOffered, productsOffered, keywordsTouched]);
 
   const handleNameChange = (val: string) => {
     setName(val);
@@ -171,6 +280,7 @@ export function OnboardingModal({
   const applySamplePreset = (preset: 'salon' | 'restaurant') => {
     setKeywordsTouched(false);
     setError(null);
+    setPermissionHelpText(null);
     if (preset === 'salon') {
       setName('Stylish Hair Studio');
       setOwnerName('Aarav Sharma');
@@ -178,10 +288,21 @@ export function OnboardingModal({
       setSlugTouched(true);
       setCategory('Hair Salons');
       setAddress('240 Mercer Street, Suite 2B');
-      setPhone('(555) 234-8910');
+      setLocality('Andheri West');
+      setCity('Mumbai');
+      setPhone('+91 98201 44510');
+      setServicesOffered(['Haircut', 'Keratin Treatment', 'Hair Spa', 'Hair Colour']);
+      setProductsOffered(['Sulfate-Free Serum', 'Keratin Mask']);
+      setBusinessHighlights('Warm stylists, minimal wait time, clean hygienic stations');
       setGoogleReviewUrl('https://search.google.com/local/writereview');
       setLogoDataUrl(DEMO_SALON_LOGO);
       setPrimaryColor('#0F766E');
+      setSecondaryColor('#0F172A');
+      setQuestionColor('#0F172A');
+      setBackgroundColor('#FFFFFF');
+      setFormTemplate('spatial_glass_3d');
+      setDefaultReviewStyle('detailed');
+      setPreviewStyle('detailed');
     } else {
       setName('Mashoor Bistro');
       setOwnerName('Priya Nair');
@@ -189,21 +310,68 @@ export function OnboardingModal({
       setSlugTouched(true);
       setCategory('Restaurants');
       setAddress('88 Oakwood Avenue');
-      setPhone('(555) 782-4412');
+      setLocality('Indiranagar');
+      setCity('Bengaluru');
+      setPhone('+91 98450 77812');
+      setServicesOffered(['Dine-In', 'Quick Table Service', 'Craft Coffee']);
+      setProductsOffered(['Wood-Fired Pizza', 'Truffle Pasta', 'Tiramisu']);
+      setBusinessHighlights('Fresh hot food, cosy lighting, friendly servers');
       setGoogleReviewUrl('https://search.google.com/local/writereview');
       setLogoDataUrl(DEMO_BISTRO_LOGO);
       setPrimaryColor('#14532D');
+      setSecondaryColor('#1E293B');
+      setQuestionColor('#0F172A');
+      setBackgroundColor('#FAF7F2');
+      setFormTemplate('warm_editorial');
+      setDefaultReviewStyle('short');
+      setPreviewStyle('short');
     }
   };
 
+  const currentLangKeywords = useMemo(() => {
+    if (activeSeoLang === 'en') {
+      const enList = seoKeywordsByLanguage.en;
+      return enList && enList.length > 0 ? enList : seoKeywords;
+    }
+    return seoKeywordsByLanguage[activeSeoLang] || [];
+  }, [activeSeoLang, seoKeywords, seoKeywordsByLanguage]);
+
   const handleAddKeyword = () => {
-    const clean = newKeyword.trim().slice(0, 60);
+    const clean = newKeyword.trim().slice(0, 55);
     if (!clean) return;
     setKeywordsTouched(true);
-    if (!seoKeywords.some((k) => k.toLowerCase() === clean.toLowerCase())) {
-      setSeoKeywords((prev) => [...prev, clean].slice(0, 15));
+    const existing = currentLangKeywords;
+    if (!existing.some((k) => k.toLowerCase() === clean.toLowerCase())) {
+      const updated = [...existing, clean].slice(0, 12);
+      setSeoKeywordsByLanguage((prev) => ({ ...prev, [activeSeoLang]: updated }));
+      if (activeSeoLang === 'en') {
+        setSeoKeywords(updated.slice(0, 15));
+      }
     }
     setNewKeyword('');
+  };
+
+  const handleRemoveKeyword = (kw: string) => {
+    setKeywordsTouched(true);
+    const updated = currentLangKeywords.filter((item) => item !== kw);
+    setSeoKeywordsByLanguage((prev) => ({ ...prev, [activeSeoLang]: updated }));
+    if (activeSeoLang === 'en') {
+      setSeoKeywords(updated);
+    }
+  };
+
+  const handleAddTag = (
+    raw: string,
+    list: string[],
+    setList: (next: string[]) => void,
+    clearInput: () => void,
+  ) => {
+    const clean = raw.trim().slice(0, 60);
+    if (!clean) return;
+    if (!list.some((item) => item.toLowerCase() === clean.toLowerCase())) {
+      setList([...list, clean].slice(0, 15));
+    }
+    clearInput();
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -218,9 +386,57 @@ export function OnboardingModal({
     }
   };
 
+  const liveReadyDraftPreviews = useMemo(() => {
+    const activeKw =
+      (seoKeywordsByLanguage[previewLang] && seoKeywordsByLanguage[previewLang]!.length > 0
+        ? seoKeywordsByLanguage[previewLang]
+        : seoKeywords) || [];
+    return selectContextualReadyDrafts({
+      businessName: name.trim() || 'Your Business Name',
+      category,
+      ownerName: ownerName.trim(),
+      locality: locality.trim(),
+      city: city.trim(),
+      address: address.trim(),
+      servicesOffered,
+      productsOffered,
+      seoKeywords: activeKw,
+      referenceReviews: starterReferences,
+      language: previewLang,
+      count: 5,
+      seed: 1,
+    }).slice(0, 3);
+  }, [
+    name,
+    category,
+    ownerName,
+    locality,
+    city,
+    address,
+    servicesOffered,
+    productsOffered,
+    seoKeywords,
+    seoKeywordsByLanguage,
+    starterReferences,
+    previewLang,
+  ]);
+
+  const previewUiStrings = useMemo(() => getLocalizedFormUiStrings(previewLang), [previewLang]);
+  const previewWelcomeText = useMemo(
+    () => localizeWelcomeMessage(welcomeMessage.trim() || undefined, name.trim() || 'our business', previewLang),
+    [welcomeMessage, name, previewLang],
+  );
+
+  const isDarkPreviewTemplate =
+    formTemplate === 'emoji_checklist_dark' || formTemplate === 'obsidian_cyber_3d';
+  const previewSurfaceBg = isDarkPreviewTemplate ? selectedTemplateDef.surfaceHex : backgroundColor || '#FFFFFF';
+  const previewHeadingColor = isDarkPreviewTemplate ? '#F8FAFC' : questionColor || '#0F172A';
+  const previewMutedColor = isDarkPreviewTemplate ? '#94A3B8' : '#64748B';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setPermissionHelpText(null);
 
     if (!name.trim()) {
       setError('Business Name is required.');
@@ -238,29 +454,42 @@ export function OnboardingModal({
           address: address.trim(),
           locality: locality.trim(),
           city: city.trim(),
-          packageTier: isAdmin ? packageTier : 'standard_plus',
+          servicesOffered,
+          productsOffered,
+          businessHighlights: businessHighlights.trim(),
+          packageTier: effectiveTier,
         });
         finalKeywords = contextual.keywords;
-        finalKeywordsByLang = contextual.keywordsByLanguage;
+        finalKeywordsByLang =
+          Object.keys(finalKeywordsByLang).length > 0
+            ? { ...contextual.keywordsByLanguage, ...finalKeywordsByLang }
+            : contextual.keywordsByLanguage;
       }
 
-      const effectiveTier: PackageTier = isAdmin ? packageTier : 'standard_plus';
-      const starterRefs = getStarterReferenceReviewsForCategory(category);
+      const defaultWelcome = `Thanks for visiting ${name.trim()}! Tap a few quick options and we will draft a personalized review for you.`;
+      const defaultThanks = `Thank you for supporting ${name.trim()}. We appreciate your time!`;
       const normalizedSlug = sanitizeSlug(slug || name);
+
       const businessId = await createBusiness(ownerId, {
         ownerName: ownerName.trim(),
         packageTier: effectiveTier,
-        reviewFlowMode: isAdmin ? reviewFlowMode : 'ai_drafted_instant',
-        allowClientFlowModeSwitch: isAdmin ? allowClientFlowModeSwitch : true,
+        reviewFlowMode: effectiveFlowMode,
+        allowClientFlowModeSwitch:
+          isAdmin && effectiveTier === 'standard_plus' ? allowClientFlowModeSwitch : false,
         clientEmail: isAdmin ? clientEmail : userEmail,
         clientAccessLevel: isAdmin ? clientAccessLevel : 'full',
-        enabledFeatures: isAdmin ? enabledFeatures : undefined,
+        enabledFeatures: isAdmin
+          ? { ...enabledFeatures, gbpAutoReply: false }
+          : { ...DEFAULT_ENABLED_FEATURES, gbpAutoReply: false },
         name: name.trim(),
         slug: normalizedSlug,
         category,
         address: address.trim(),
         locality: locality.trim(),
         city: city.trim(),
+        servicesOffered,
+        productsOffered,
+        businessHighlights: businessHighlights.trim(),
         phone: phone.trim(),
         contactEmail: (contactEmail || userEmail).trim(),
         website: website.trim() ? sanitizeExternalUrl(website, '') : '',
@@ -268,10 +497,12 @@ export function OnboardingModal({
         logoDataUrl,
         branding: {
           primaryColor,
-          secondaryColor: '#0F172A',
-          welcomeMessage: `Thanks for visiting ${name.trim()}! Tap a few quick options and we will draft a personalized review for you.`,
-          thankYouMessage: `Thank you for supporting ${name.trim()}. We appreciate your time!`,
-          defaultReviewStyle: 'short',
+          secondaryColor,
+          questionColor,
+          backgroundColor,
+          welcomeMessage: welcomeMessage.trim() || defaultWelcome,
+          thankYouMessage: thankYouMessage.trim() || defaultThanks,
+          defaultReviewStyle,
         },
         qrConfig: {
           isActive: true,
@@ -280,25 +511,32 @@ export function OnboardingModal({
           token: generateRandomToken(),
           includeLogo: Boolean(logoDataUrl),
         },
-        questions: createCategoryQuestions(category),
+        questions: previewQuestions,
+        formTemplate,
         seoKeywords: finalKeywords,
         seoKeywordsByLanguage: finalKeywordsByLang,
-        referenceReviews: starterRefs,
+        referenceReviews: starterReferences,
       });
 
       onCreated(businessId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save business registration.');
+      const msg = err instanceof Error ? err.message : 'Failed to save business registration.';
+      setError(msg);
+      if (msg.toLowerCase().includes('permission') || msg.includes('firestore.rules')) {
+        setPermissionHelpText(msg);
+      }
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const activeErrorBanner = permissionHelpText || error;
+
   return (
-    <div className="fixed inset-0 z-50 spatial-canvas text-slate-900 overflow-y-auto">
-      {/* Sticky Workspace Header */}
-      <header className="sticky top-0 z-30 h-16 liquid-glass-nav border-b border-white/75 px-4 sm:px-8">
-        <div className="max-w-6xl mx-auto h-full flex items-center justify-between gap-4">
+    <div className="fixed inset-0 z-50 bg-slate-50 text-slate-900 overflow-y-auto">
+      {/* Sticky Executive Header */}
+      <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-8">
+        <div className="max-w-7xl mx-auto h-full flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             {canClose && (
               <button
@@ -310,90 +548,182 @@ export function OnboardingModal({
                 <span>Back</span>
               </button>
             )}
-            <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="font-display font-bold text-slate-900 whitespace-nowrap shrink-0">
-                ReviewFlow
-              </span>
-              <span className="text-slate-300" aria-hidden="true">/</span>
-              <span className="font-medium text-slate-600 truncate">New Business Setup</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-teal-700 text-white flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900 truncate">
+                  Create Business &amp; AI Review Studio
+                </p>
+                <p className="text-[11px] font-mono text-slate-500 truncate">
+                  /review/{previewSlug}
+                </p>
+              </div>
             </div>
           </div>
 
-          <button
-            type="submit"
-            form="onboarding-business-form"
-            disabled={isSubmitting}
-            className="min-h-[40px] px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-          >
-            {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-            <span>Create Business &amp; QR</span>
-          </button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="hidden md:flex items-center gap-1.5 pr-2 border-r border-slate-200">
+              <span className="text-[11px] font-medium text-slate-500 mr-1">Samples:</span>
+              <button
+                type="button"
+                onClick={() => applySamplePreset('salon')}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+              >
+                Hair Studio
+              </button>
+              <button
+                type="button"
+                onClick={() => applySamplePreset('restaurant')}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+              >
+                Bistro
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              form="onboarding-business-form"
+              disabled={isSubmitting}
+              className="min-h-[40px] px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 shadow-sm"
+            >
+              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <QrCode className="w-4 h-4" />}
+              <span>Create Business &amp; QR</span>
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Main Full-Page Workspace */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8 sm:py-10 space-y-8">
-        {/* Page Title & Quick Sample Loader */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-200">
+      {/* Main Workspace */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-slate-200">
           <div className="max-w-2xl">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
-              Register a New Business Profile
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 border border-teal-200/70 text-[11px] font-semibold text-teal-800 mb-2">
+              <Wand2 className="w-3.5 h-3.5" />
+              <span>AI Draft Engine · 4 Languages · 10 Form Themes</span>
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              Register New Business Profile
             </h1>
-            <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-              Enter your storefront details, Google review destination, and brand style to launch a live customer QR page and AI review drafter.
+            <p className="mt-1 text-sm text-slate-600">
+              Configure business identity, services &amp; SEO context, AI writing styles, and customer form design in one workflow.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
-              Quick samples:
-            </span>
+          <div className="flex md:hidden items-center gap-2">
+            <span className="text-xs font-medium text-slate-500">Quick sample:</span>
             <button
               type="button"
               onClick={() => applySamplePreset('salon')}
-              className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
             >
               Stylish Hair Studio
             </button>
             <button
               type="button"
               onClick={() => applySamplePreset('restaurant')}
-              className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
             >
               Mashoor Bistro
             </button>
           </div>
         </div>
 
-        {/* 12-Column SaaS Grid: Form Left, Live Preview Right */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Persistent Permission Diagnostic Alert (if Firestore rules fail) */}
+        {activeErrorBanner && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-xs sm:text-sm text-red-800 space-y-3 shadow-sm"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <p className="font-medium leading-relaxed">{activeErrorBanner}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setPermissionHelpText(null);
+                }}
+                aria-label="Dismiss error"
+                className="text-red-500 hover:text-red-800 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {(activeErrorBanner.toLowerCase().includes('permission') ||
+              activeErrorBanner.includes('firestore.rules')) && (
+              <div className="space-y-2 pt-1 border-t border-red-200/70">
+                <p className="text-xs text-red-700">
+                  Make sure the latest rules are <strong>Published</strong> (not just saved as draft) in Firebase Console for project <span className="font-mono">review-generator-1a999</span>:
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await copyToClipboard(firestoreRulesRaw);
+                      if (ok) {
+                        setCopiedRules(true);
+                        window.setTimeout(() => setCopiedRules(false), 3000);
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedRules ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedRules ? 'Copied latest firestore.rules!' : '1. Copy Latest firestore.rules'}</span>
+                  </button>
+                  <a
+                    href="https://console.firebase.google.com/project/review-generator-1a999/firestore/rules"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-1.5 rounded-lg bg-white border border-red-300 hover:bg-red-100 text-red-800 text-xs font-semibold inline-flex items-center gap-1"
+                  >
+                    <span>2. Open Firebase Console Rules (Paste &amp; Click Publish)</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 12-Col Layout: 7 Cols Form + 5 Cols Sticky Live Preview */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             id="onboarding-business-form"
             onSubmit={handleSubmit}
-            className="lg:col-span-7 liquid-glass rounded-2xl divide-y divide-slate-200/70"
+            className="lg:col-span-7 space-y-6"
           >
-            {/* Section 1: Business Identity */}
-            <section className="p-6 sm:p-8 space-y-6">
-              <div>
-                <h2 className="font-display text-lg font-bold text-slate-900">
-                  01. Business Identity &amp; Brand
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Displayed on your customer review form header, QR center badge, and printable poster.
-                </p>
+            {/* Card 1: Business Identity, Brand Palette & AI Context */}
+            <section className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 sm:p-7 space-y-6">
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 font-mono text-[11px] font-bold">
+                      01
+                    </span>
+                    <h2 className="font-display text-lg font-bold text-slate-900">
+                      Business Identity &amp; Brand Studio
+                    </h2>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Logo, brand palette, and services/highlights used to personalize AI review drafts.
+                  </p>
+                </div>
+                <Palette className="w-5 h-5 text-teal-700 shrink-0" />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-4 py-1">
-                <div className="flex items-center gap-4 min-w-0">
+              {/* Logo + 4-Color Palette */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center p-4 rounded-xl bg-slate-50/80 border border-slate-200/70">
+                <div className="md:col-span-5 flex items-center gap-3.5 min-w-0">
                   <BusinessLogo
                     src={logoDataUrl}
                     name={name || 'Business'}
                     primaryColor={primaryColor}
-                    sizeClass="w-16 h-16"
+                    sizeClass="w-14 h-14"
                   />
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label className="min-h-[36px] inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <label className="min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap">
                         <Upload className="w-3.5 h-3.5" />
                         <span>Upload Logo</span>
                         <input
@@ -407,36 +737,50 @@ export function OnboardingModal({
                         <button
                           type="button"
                           onClick={() => setLogoDataUrl('')}
-                          className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-red-600 cursor-pointer whitespace-nowrap"
+                          className="px-2 py-1 text-xs font-medium text-slate-500 hover:text-red-600 cursor-pointer"
                         >
                           Remove
                         </button>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500">PNG, JPG, WebP, or GIF recommended (max 5 MB).</p>
+                    <p className="text-[11px] text-slate-500">PNG, JPG, WebP (max 5 MB)</p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2.5">
-                  <label htmlFor="onboarding-primary-color" className="text-xs font-medium text-slate-700 whitespace-nowrap">
-                    Brand Color
-                  </label>
-                  <input
-                    id="onboarding-primary-color"
-                    type="color"
-                    value={primaryColor}
-                    onChange={(e) => setPrimaryColor(e.target.value)}
-                    className="w-10 h-10 rounded-lg border border-slate-200 p-1 bg-white cursor-pointer"
-                  />
-                  <span className="font-mono text-xs text-slate-500 tabular-nums uppercase">
-                    {primaryColor}
-                  </span>
+                <div className="md:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {[
+                    { id: 'onboarding-primary-color', label: 'Primary', value: primaryColor, set: setPrimaryColor },
+                    { id: 'onboarding-secondary-color', label: 'Accent', value: secondaryColor, set: setSecondaryColor },
+                    { id: 'onboarding-question-color', label: 'Question Text', value: questionColor, set: setQuestionColor },
+                    { id: 'onboarding-bg-color', label: 'Card Bg', value: backgroundColor, set: setBackgroundColor },
+                  ].map((c) => (
+                    <label
+                      key={c.id}
+                      htmlFor={c.id}
+                      className="flex flex-col gap-1 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:border-slate-300"
+                    >
+                      <span className="text-[10px] font-medium text-slate-500 truncate">{c.label}</span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          id={c.id}
+                          type="color"
+                          value={c.value}
+                          onChange={(e) => c.set(e.target.value)}
+                          className="w-6 h-6 rounded border border-slate-200 p-0 bg-transparent cursor-pointer shrink-0"
+                        />
+                        <span className="font-mono text-[10px] text-slate-600 uppercase truncate">
+                          {c.value}
+                        </span>
+                      </div>
+                    </label>
+                  ))}
                 </div>
               </div>
 
+              {/* Core Identity Inputs */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="min-w-0">
-                  <label htmlFor="onboarding-name" className="block text-xs font-medium text-slate-700 mb-1.5">
+                  <label htmlFor="onboarding-name" className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Business Name *
                   </label>
                   <input
@@ -445,20 +789,20 @@ export function OnboardingModal({
                     required
                     value={name}
                     onChange={(e) => handleNameChange(e.target.value)}
-                    placeholder="e.g., ABC Hair Salon"
-                    className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    placeholder="e.g., Stylish Hair Studio"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                   />
                 </div>
 
                 <div className="min-w-0">
-                  <label htmlFor="onboarding-category" className="block text-xs font-medium text-slate-700 mb-1.5">
+                  <label htmlFor="onboarding-category" className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Industry Category *
                   </label>
                   <select
                     id="onboarding-category"
                     value={category}
                     onChange={(e) => setCategory(e.target.value as BusinessCategory)}
-                    className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                   >
                     {BUSINESS_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -469,10 +813,10 @@ export function OnboardingModal({
                 </div>
 
                 <div className="min-w-0">
-                  <label htmlFor="onboarding-slug" className="block text-xs font-medium text-slate-700 mb-1.5">
+                  <label htmlFor="onboarding-slug" className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Public Review URL Slug *
                   </label>
-                  <div className="flex items-center h-10 rounded-lg border border-slate-200 overflow-hidden bg-slate-50 focus-within:ring-2 focus-within:ring-teal-700/20 focus-within:border-teal-700">
+                  <div className="flex items-center h-10 rounded-xl border border-slate-200 overflow-hidden bg-slate-50 focus-within:ring-2 focus-within:ring-teal-700/20 focus-within:border-teal-700">
                     <span className="px-2.5 text-xs font-mono text-slate-500 border-r border-slate-200 shrink-0">
                       /review/
                     </span>
@@ -484,15 +828,15 @@ export function OnboardingModal({
                         setSlugTouched(true);
                         setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'));
                       }}
-                      placeholder="abc-hair-salon"
+                      placeholder="stylish-hair-studio"
                       className="flex-1 min-w-0 h-full px-2.5 text-sm font-mono bg-white focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="min-w-0">
-                  <label htmlFor="onboarding-owner" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Owner Name (Optional)
+                  <label htmlFor="onboarding-owner" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Owner Name <span className="font-normal text-slate-400">(Optional)</span>
                   </label>
                   <input
                     id="onboarding-owner"
@@ -500,25 +844,160 @@ export function OnboardingModal({
                     value={ownerName}
                     onChange={(e) => setOwnerName(e.target.value)}
                     placeholder="e.g., Rohan Mehta"
-                    className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                  />
+                </div>
+              </div>
+
+              {/* Services, Products & Highlights for AI Context */}
+              <div className="pt-3 border-t border-slate-100 space-y-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-slate-800">
+                    AI Draft Grounding Context (Services, Products &amp; Highlights)
+                  </p>
+                  <span className="text-[11px] text-slate-500">Helps AI write specific, authentic drafts</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Services Offered */}
+                  <div className="space-y-2">
+                    <label htmlFor="onboarding-service-input" className="block text-xs font-medium text-slate-700">
+                      Key Services Offered
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        id="onboarding-service-input"
+                        type="text"
+                        value={serviceInput}
+                        onChange={(e) => setServiceInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddTag(serviceInput, servicesOffered, setServicesOffered, () => setServiceInput(''));
+                          }
+                        }}
+                        placeholder="e.g., Keratin Treatment"
+                        className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleAddTag(serviceInput, servicesOffered, setServicesOffered, () => setServiceInput(''))}
+                        className="h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {servicesOffered.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {servicesOffered.map((item) => (
+                          <span
+                            key={item}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 border border-teal-200/80 text-[11px] font-medium text-teal-800"
+                          >
+                            <span>{item}</span>
+                            <button
+                              type="button"
+                              onClick={() => setServicesOffered((prev) => prev.filter((x) => x !== item))}
+                              className="text-teal-600 hover:text-teal-900 cursor-pointer"
+                              aria-label={`Remove service ${item}`}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Products / Specialties */}
+                  <div className="space-y-2">
+                    <label htmlFor="onboarding-product-input" className="block text-xs font-medium text-slate-700">
+                      Popular Items / Products
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        id="onboarding-product-input"
+                        type="text"
+                        value={productInput}
+                        onChange={(e) => setProductInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddTag(productInput, productsOffered, setProductsOffered, () => setProductInput(''));
+                          }
+                        }}
+                        placeholder="e.g., Cold Brew, Gold Rings"
+                        className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleAddTag(productInput, productsOffered, setProductsOffered, () => setProductInput(''))}
+                        className="h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {productsOffered.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {productsOffered.map((item) => (
+                          <span
+                            key={item}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700"
+                          >
+                            <span>{item}</span>
+                            <button
+                              type="button"
+                              onClick={() => setProductsOffered((prev) => prev.filter((x) => x !== item))}
+                              className="text-slate-500 hover:text-slate-900 cursor-pointer"
+                              aria-label={`Remove product ${item}`}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="onboarding-highlights" className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Business Highlights &amp; Vibe <span className="font-normal text-slate-400">(Optional)</span>
+                  </label>
+                  <textarea
+                    id="onboarding-highlights"
+                    rows={2}
+                    maxLength={500}
+                    value={businessHighlights}
+                    onChange={(e) => setBusinessHighlights(e.target.value)}
+                    placeholder="e.g., Hygienic private rooms, friendly senior stylists, valet parking available..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 resize-none"
                   />
                 </div>
               </div>
             </section>
 
-            {/* Section 2: Google Link & Contact Details */}
-            <section className="p-6 sm:p-8 space-y-5">
-              <div>
-                <h2 className="font-display text-lg font-bold text-slate-900">
-                  02. Google Review Destination &amp; Contact
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Customers are sent directly to this link after copying their personalized draft.
-                </p>
+            {/* Card 2: Google Destination & Storefront Contact */}
+            <section className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 sm:p-7 space-y-5">
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 font-mono text-[11px] font-bold">
+                      02
+                    </span>
+                    <h2 className="font-display text-lg font-bold text-slate-900">
+                      Google Review Destination &amp; Contact
+                    </h2>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Customers open this Google link automatically after copying their AI-drafted review.
+                  </p>
+                </div>
+                <MapPin className="w-5 h-5 text-teal-700 shrink-0" />
               </div>
 
               <div>
-                <label htmlFor="onboarding-google-url" className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label htmlFor="onboarding-google-url" className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Google Business Profile Review Link
                 </label>
                 <input
@@ -527,10 +1006,10 @@ export function OnboardingModal({
                   value={googleReviewUrl}
                   onChange={(e) => setGoogleReviewUrl(e.target.value)}
                   placeholder="https://g.page/r/YOUR_PLACE_ID/review"
-                  className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                 />
-                <p className="mt-1.5 text-xs text-slate-500">
-                  Leave blank to start with Google Maps; you can update your direct review link anytime in Branding.
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Leave blank to start with Google Maps; admins can update the direct place link anytime.
                 </p>
               </div>
 
@@ -545,13 +1024,13 @@ export function OnboardingModal({
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
                     placeholder="owner@business.com"
-                    className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                   />
                 </div>
 
                 <div className="min-w-0">
                   <label htmlFor="onboarding-phone" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Phone Number (Optional)
+                    Phone Number <span className="font-normal text-slate-400">(Optional)</span>
                   </label>
                   <input
                     id="onboarding-phone"
@@ -559,7 +1038,7 @@ export function OnboardingModal({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+91 98765 43210"
-                    className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                   />
                 </div>
 
@@ -573,7 +1052,7 @@ export function OnboardingModal({
                     value={locality}
                     onChange={(e) => setLocality(e.target.value)}
                     placeholder="e.g., Andheri West, Vashi"
-                    className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                   />
                 </div>
 
@@ -587,7 +1066,7 @@ export function OnboardingModal({
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="e.g., Mumbai"
-                    className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                   />
                 </div>
 
@@ -601,13 +1080,13 @@ export function OnboardingModal({
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="Shop no., street, landmark"
-                    className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                   />
                 </div>
 
                 <div className="min-w-0">
                   <label htmlFor="onboarding-website" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Website (Optional)
+                    Website <span className="font-normal text-slate-400">(Optional)</span>
                   </label>
                   <input
                     id="onboarding-website"
@@ -615,102 +1094,398 @@ export function OnboardingModal({
                     value={website}
                     onChange={(e) => setWebsite(e.target.value)}
                     placeholder="https://mybusiness.com"
-                    className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                   />
                 </div>
               </div>
             </section>
 
-            {/* Section 3: Local SEO Keywords */}
-            <section className="p-6 sm:p-8 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+            {/* Card 3: AI Review Draft Studio, Templates & SEO Keywords */}
+            <section className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 sm:p-7 space-y-6">
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
                 <div>
-                  <h2 className="font-display text-lg font-bold text-slate-900">
-                    03. Local Search Keywords
-                  </h2>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 font-mono text-[11px] font-bold">
+                      03
+                    </span>
+                    <h2 className="font-display text-lg font-bold text-slate-900">
+                      AI Review Draft Studio &amp; Form Experience
+                    </h2>
+                  </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    AI naturally weaves relevant phrases into drafted customer reviews to support local Maps visibility.
+                    Configure AI languages, writing styles, customer form template, and local SEO keywords.
                   </p>
                 </div>
-
-                <button
-                  type="button"
-                  disabled={isGeneratingKeywords || name.trim().length < 2}
-                  onClick={() => {
-                    setKeywordsTouched(false);
-                    runAutoKeywordGeneration(name, category, address, locality, city, packageTier);
-                  }}
-                  className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-teal-700" />
-                  <span>{isGeneratingKeywords ? 'Generating...' : 'Auto-Generate'}</span>
-                </button>
+                <Sparkles className="w-5 h-5 text-teal-700 shrink-0" />
               </div>
 
-              {seoKeywords.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {seoKeywords.map((kw) => (
-                    <span
-                      key={kw}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700"
+              {/* Plan Tier & Languages (Admin picks tier; Client gets Standard Plus badge) */}
+              {isAdmin ? (
+                <div className="space-y-2.5">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Plan Permissions &amp; AI Draft Languages
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPackageTier('standard');
+                        setReviewFlowMode('ai_drafted_instant');
+                        setAllowClientFlowModeSwitch(false);
+                      }}
+                      className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                        packageTier === 'standard'
+                          ? 'border-teal-700 bg-teal-50/70 ring-1 ring-teal-700/20'
+                          : 'border-slate-200 hover:border-slate-300 bg-white'
+                      }`}
                     >
-                      <span>{kw}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setKeywordsTouched(true);
-                          setSeoKeywords((prev) => prev.filter((item) => item !== kw));
-                        }}
-                        className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                        aria-label={`Remove ${kw}`}
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </span>
-                  ))}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900">₹3,000 · Standard</span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                          English Only
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 mt-1">
+                        5+ Ready AI Reviews in English with instant Copy &amp; Post to Google.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPackageTier('standard_plus')}
+                      className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                        packageTier === 'standard_plus'
+                          ? 'border-teal-700 bg-teal-50/70 ring-1 ring-teal-700/20'
+                          : 'border-slate-200 hover:border-slate-300 bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900">₹4,000 · Standard Plus</span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">
+                          All 4 Languages
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 mt-1">
+                        English, हिंदी, मराठी &amp; Hinglish + Ready AI Drafts &amp; Guided Questions.
+                      </p>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-xl bg-teal-50/70 border border-teal-200/80 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <Globe className="w-4 h-4 text-teal-700 shrink-0" />
+                    <div>
+                      <p className="text-xs font-bold text-teal-950">
+                        4-Language AI Review Drafts Included
+                      </p>
+                      <p className="text-[11px] text-teal-800">
+                        Customers can draft reviews in English, हिंदी, मराठी, or Hinglish.
+                      </p>
+                    </div>
+                  </div>
                 </div>
               )}
 
-              <div className="flex gap-2 max-w-md">
-                <input
-                  type="text"
-                  value={newKeyword}
-                  onChange={(e) => setNewKeyword(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleAddKeyword();
-                    }
-                  }}
-                  placeholder="Add custom keyword (e.g., keratin treatment)..."
-                  className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                />
+              {/* QR Experience Mode + Default Review Style */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label htmlFor="onboarding-flow-mode" className="block text-xs font-semibold text-slate-700">
+                    QR Scan Experience Mode
+                  </label>
+                  <select
+                    id="onboarding-flow-mode"
+                    disabled={!isAdmin || effectiveTier === 'standard'}
+                    value={effectiveFlowMode}
+                    onChange={(e) => setReviewFlowMode(e.target.value as ReviewFlowMode)}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
+                  >
+                    <option value="ai_drafted_instant">5+ Ready AI Reviews → Direct Post to Google</option>
+                    <option value="guided_questions">Guided Questions → Custom AI Draft</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <span className="block text-xs font-semibold text-slate-700">
+                    Default AI Writing Style
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {REVIEW_STYLE_OPTIONS.map((styleOpt) => {
+                      const active = defaultReviewStyle === styleOpt.id;
+                      return (
+                        <button
+                          key={styleOpt.id}
+                          type="button"
+                          onClick={() => {
+                            setDefaultReviewStyle(styleOpt.id);
+                            setPreviewStyle(styleOpt.id);
+                          }}
+                          className={`px-2 py-2 rounded-xl border text-center transition-colors cursor-pointer ${
+                            active
+                              ? 'border-teal-700 bg-teal-700 text-white'
+                              : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                          }`}
+                        >
+                          <p className="text-[11px] font-bold leading-tight">{styleOpt.label.split(' ')[0]}</p>
+                          <p className={`text-[9px] mt-0.5 leading-tight ${active ? 'text-teal-100' : 'text-slate-400'}`}>
+                            {styleOpt.id === 'short' ? 'Quick' : styleOpt.id === 'detailed' ? 'Story' : 'Formal'}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Customer Form Template Picker */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-teal-700" />
+                    <span>Customer Form Template ({FORM_TEMPLATES.length} Themes)</span>
+                  </span>
+                  <span className="text-[11px] text-slate-500 truncate max-w-[200px]">
+                    {selectedTemplateDef.name}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
+                  {FORM_TEMPLATES.map((tpl) => {
+                    const selected = formTemplate === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => setFormTemplate(tpl.id)}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          selected
+                            ? 'border-teal-700 bg-teal-50/70 ring-1 ring-teal-700/20'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5 mb-1">
+                          <div className="flex items-center gap-1">
+                            <span
+                              className="w-3 h-3 rounded-full border border-slate-300 shrink-0"
+                              style={{ backgroundColor: tpl.surfaceHex }}
+                            />
+                            <span
+                              className="w-3 h-3 rounded-full shrink-0"
+                              style={{ backgroundColor: tpl.accentHex }}
+                            />
+                          </div>
+                          <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                            {tpl.toneTag}
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-semibold text-slate-900 truncate">
+                          {tpl.name.split('·')[0].trim()}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Multi-Language Local SEO Keywords */}
+              <div className="pt-3 border-t border-slate-100 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-800">
+                      Local SEO Keywords by AI Draft Language
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Woven naturally into AI-generated reviews without spammy hype words.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isGeneratingKeywords || name.trim().length < 2}
+                    onClick={() => {
+                      setKeywordsTouched(false);
+                      runAutoKeywordGeneration(
+                        name,
+                        category,
+                        address,
+                        locality,
+                        city,
+                        effectiveTier,
+                        servicesOffered,
+                        productsOffered,
+                        businessHighlights,
+                      );
+                    }}
+                    className="min-h-[34px] px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-teal-700" />
+                    <span>{isGeneratingKeywords ? 'Generating...' : 'Auto-Generate AI Keywords'}</span>
+                  </button>
+                </div>
+
+                {/* Language tabs */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {LANGUAGE_BADGES.filter((l) => allowedLanguages.includes(l.id)).map((lang) => (
+                    <button
+                      key={lang.id}
+                      type="button"
+                      onClick={() => setActiveSeoLang(lang.id)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                        activeSeoLang === lang.id
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {lang.label}
+                    </button>
+                  ))}
+                </div>
+
+                {currentLangKeywords.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {currentLangKeywords.map((kw) => (
+                      <span
+                        key={kw}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700"
+                      >
+                        <span>{kw}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveKeyword(kw)}
+                          className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                          aria-label={`Remove ${kw}`}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex gap-2 max-w-md">
+                  <input
+                    type="text"
+                    value={newKeyword}
+                    onChange={(e) => setNewKeyword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddKeyword();
+                      }
+                    }}
+                    placeholder={`Add ${activeSeoLang.toUpperCase()} keyword...`}
+                    className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddKeyword}
+                    className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Welcome & Thank-you copy */}
+              <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="onboarding-welcome" className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Welcome Message <span className="font-normal text-slate-400">(Optional)</span>
+                  </label>
+                  <input
+                    id="onboarding-welcome"
+                    type="text"
+                    maxLength={240}
+                    value={welcomeMessage}
+                    onChange={(e) => setWelcomeMessage(e.target.value)}
+                    placeholder={`Thanks for visiting ${name.trim() || 'us'}!`}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="onboarding-thankyou" className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Thank-You Message <span className="font-normal text-slate-400">(Optional)</span>
+                  </label>
+                  <input
+                    id="onboarding-thankyou"
+                    type="text"
+                    maxLength={240}
+                    value={thankYouMessage}
+                    onChange={(e) => setThankYouMessage(e.target.value)}
+                    placeholder={`Thank you for supporting ${name.trim() || 'us'}!`}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                  />
+                </div>
+              </div>
+
+              {/* Collapsible AI Reference & Questions Bank Preview */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden">
                 <button
                   type="button"
-                  onClick={handleAddKeyword}
-                  className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                  onClick={() => setShowAiBankPreview((v) => !v)}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left text-xs font-semibold text-slate-800 hover:bg-slate-100/70 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add</span>
+                  <span>
+                    Included Category Preset: {previewQuestions.length} Questions &amp; {starterReferences.length} Reference Reviews
+                  </span>
+                  {showAiBankPreview ? (
+                    <ChevronUp className="w-4 h-4 text-slate-500" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-slate-500" />
+                  )}
                 </button>
+                {showAiBankPreview && (
+                  <div className="px-4 pb-4 pt-1 border-t border-slate-200/70 space-y-3 text-xs">
+                    <div className="space-y-1.5">
+                      <p className="font-semibold text-slate-700">Tailored Guided Questions ({category}):</p>
+                      <ul className="space-y-1 text-slate-600 list-disc pl-4">
+                        {previewQuestions.map((q) => (
+                          <li key={q.id}>{q.prompt}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    {starterReferences.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="font-semibold text-slate-700">
+                          Sample Reference Tone Anchors (AI learns cadence without copying):
+                        </p>
+                        {starterReferences.slice(0, 2).map((refItem) => (
+                          <p
+                            key={refItem.id}
+                            className="p-2.5 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-600 italic"
+                          >
+                            &ldquo;{refItem.text}&rdquo;
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </section>
 
-            {/* Section 4 (Admin Only): Customer Client Portal Access */}
+            {/* Card 4 (Admin Only): Client Portal Access & Feature Permissions */}
             {isAdmin && (
-              <section className="p-6 sm:p-8 space-y-4">
-                <div>
-                  <h2 className="font-display text-lg font-bold text-slate-900">
-                    04. Customer Client Portal Access (Gmail)
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Add the customer&apos;s Gmail address here. Whenever they sign in with this Gmail account, they will automatically see the Landing Page and get Client Portal access for this business.
-                  </p>
+              <section className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 sm:p-7 space-y-5">
+                <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 font-mono text-[11px] font-bold">
+                        04
+                      </span>
+                      <h2 className="font-display text-lg font-bold text-slate-900">
+                        Customer Client Portal Access &amp; Features
+                      </h2>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Assign the customer&apos;s Google account and control enabled portal capabilities.
+                    </p>
+                  </div>
+                  <Shield className="w-5 h-5 text-teal-700 shrink-0" />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="min-w-0">
-                    <label htmlFor="onboarding-client-email" className="block text-xs font-medium text-slate-700 mb-1.5">
+                    <label htmlFor="onboarding-client-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
                       Customer Gmail Address
                     </label>
                     <input
@@ -719,11 +1494,11 @@ export function OnboardingModal({
                       value={clientEmail}
                       onChange={(e) => setClientEmail(e.target.value)}
                       placeholder="customer@gmail.com"
-                      className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                     />
                   </div>
                   <div className="min-w-0">
-                    <label htmlFor="onboarding-client-tier" className="block text-xs font-medium text-slate-700 mb-1.5">
+                    <label htmlFor="onboarding-client-tier" className="block text-xs font-semibold text-slate-700 mb-1.5">
                       Client Access Level
                     </label>
                     <select
@@ -732,101 +1507,69 @@ export function OnboardingModal({
                       onChange={(e) =>
                         setClientAccessLevel(e.target.value as 'read_only' | 'qr_and_questions' | 'full')
                       }
-                      className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
                     >
                       <option value="read_only">Read-Only (View QR &amp; Stats)</option>
                       <option value="qr_and_questions">QR &amp; Questions Editor</option>
                       <option value="full">Full Self-Service</option>
                     </select>
                   </div>
-                  <div className="min-w-0">
-                    <label htmlFor="onboarding-package-tier" className="block text-xs font-medium text-slate-700 mb-1.5">
-                      Plan Permissions (₹3,000 / ₹4,000)
-                    </label>
-                    <select
-                      id="onboarding-package-tier"
-                      value={packageTier}
-                      onChange={(e) => {
-                        const nextTier = e.target.value as PackageTier;
-                        setPackageTier(nextTier);
-                        if (nextTier === 'standard') {
-                          setReviewFlowMode('ai_drafted_instant');
-                          setAllowClientFlowModeSwitch(false);
-                        }
-                      }}
-                      className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                    >
-                      <option value="standard">₹3,000 Plan · Standard (English 5+ AI Drafts)</option>
-                      <option value="standard_plus">₹4,000 Plan · Standard Plus (All 4 Languages 5+ AI Drafts)</option>
-                    </select>
-                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                  <div className="min-w-0">
-                    <label htmlFor="onboarding-flow-mode" className="block text-xs font-medium text-slate-700 mb-1.5">
-                      QR Scan Experience Mode
-                    </label>
-                    <select
-                      id="onboarding-flow-mode"
-                      disabled={packageTier === 'standard'}
-                      value={packageTier === 'standard' ? 'ai_drafted_instant' : reviewFlowMode}
-                      onChange={(e) => setReviewFlowMode(e.target.value as ReviewFlowMode)}
-                      className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
-                    >
-                      <option value="ai_drafted_instant">5+ Ready AI Reviews → Direct Post to Google</option>
-                      <option value="guided_questions">Guided Questions → Custom AI Draft</option>
-                    </select>
-                  </div>
-                  <label
-                    className={`min-w-0 px-3 py-2 rounded-lg border border-slate-200 bg-white flex items-center justify-between gap-2 text-xs font-medium text-slate-700 self-end h-10 ${
-                      packageTier === 'standard' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-                    }`}
-                  >
-                    <span>Allow client to switch mode later</span>
-                    <input
-                      type="checkbox"
-                      disabled={packageTier === 'standard'}
-                      checked={packageTier === 'standard' ? false : allowClientFlowModeSwitch}
-                      onChange={(e) => setAllowClientFlowModeSwitch(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-300 text-teal-700"
-                    />
-                  </label>
-                </div>
+                <label
+                  className={`px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2 text-xs font-medium text-slate-700 ${
+                    packageTier === 'standard' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                  }`}
+                >
+                  <span>Allow client to switch between Ready AI Drafts &amp; Guided Questions later</span>
+                  <input
+                    type="checkbox"
+                    disabled={packageTier === 'standard'}
+                    checked={packageTier === 'standard' ? false : allowClientFlowModeSwitch}
+                    onChange={(e) => setAllowClientFlowModeSwitch(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-teal-700"
+                  />
+                </label>
 
-                <div className="pt-3 border-t border-slate-200/80 space-y-2.5">
+                <div className="pt-2 space-y-2.5">
                   <p className="text-xs font-semibold text-slate-800">
-                    Enabled Portal Features for This Business
+                    Enabled Portal Features
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {(
                       [
-                        { key: 'formTemplates', label: 'Customer Form Templates' },
-                        { key: 'customQuestions', label: 'Custom Question Builder' },
-                        { key: 'qrStudio', label: 'QR Studio & Styling' },
-                        { key: 'brandingSettings', label: 'Branding & Google Link' },
-                        { key: 'aiReviewDrafts', label: 'AI Review Drafts' },
-                        { key: 'pdfPosterExport', label: 'Printable A4 PDF Posters' },
-                        { key: 'analyticsView', label: 'Client Analytics View' },
-                        { key: 'inStoreQrStands', label: 'In-Store QR Stands' },
-                        { key: 'gbpAutoReply', label: 'GBP AI Auto Reply' },
-                        { key: 'weeklyReports', label: 'Weekly Reports' },
+                        { key: 'aiReviewDrafts', label: 'AI Review Drafts', disabled: false },
+                        { key: 'formTemplates', label: 'Customer Form Templates', disabled: false },
+                        { key: 'customQuestions', label: 'Custom Question Builder', disabled: false },
+                        { key: 'qrStudio', label: 'QR Studio & Styling', disabled: false },
+                        { key: 'brandingSettings', label: 'Branding & Profile', disabled: false },
+                        { key: 'pdfPosterExport', label: 'Printable A4 PDF Posters', disabled: false },
+                        { key: 'analyticsView', label: 'Client Analytics View', disabled: false },
+                        { key: 'inStoreQrStands', label: 'In-Store QR Stands', disabled: false },
+                        { key: 'weeklyReports', label: 'Weekly Reports', disabled: false },
+                        { key: 'gbpAutoReply', label: 'GBP AI Auto Reply (Disabled)', disabled: true },
                       ] as const
                     ).map((feat) => (
                       <label
                         key={feat.key}
-                        className="px-3 py-2 rounded-lg border border-slate-200 bg-white flex items-center justify-between gap-2 text-xs font-medium text-slate-700 cursor-pointer hover:bg-slate-50"
+                        className={`px-3 py-2 rounded-xl border border-slate-200 flex items-center justify-between gap-2 text-xs font-medium ${
+                          feat.disabled
+                            ? 'bg-slate-50 text-slate-400 cursor-not-allowed'
+                            : 'bg-white text-slate-700 cursor-pointer hover:bg-slate-50'
+                        }`}
                       >
                         <span>{feat.label}</span>
                         <input
                           type="checkbox"
-                          checked={Boolean(enabledFeatures[feat.key])}
-                          onChange={(e) =>
+                          disabled={feat.disabled}
+                          checked={feat.disabled ? false : Boolean(enabledFeatures[feat.key])}
+                          onChange={(e) => {
+                            if (feat.disabled) return;
                             setEnabledFeatures((prev) => ({
                               ...prev,
                               [feat.key]: e.target.checked,
-                            }))
-                          }
+                            }));
+                          }}
                           className="w-4 h-4 rounded border-slate-300 text-teal-700"
                         />
                       </label>
@@ -836,23 +1579,17 @@ export function OnboardingModal({
               </section>
             )}
 
-            {/* Error + Bottom Action Footer */}
-            <div className="p-6 sm:p-8 bg-slate-50/70 rounded-b-2xl space-y-4">
-              {error && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700"
-                >
-                  {error}
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-end gap-3">
+            {/* Bottom Action Bar */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-slate-500">
+                Publishes live customer QR form &amp; analytics dashboard immediately.
+              </p>
+              <div className="flex flex-wrap items-center gap-2.5">
                 {canClose && (
                   <button
                     type="button"
                     onClick={onClose}
-                    className="min-h-[42px] px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 whitespace-nowrap cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -860,134 +1597,236 @@ export function OnboardingModal({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="min-h-[42px] px-6 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-60"
+                  className="min-h-[40px] px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 shadow-sm"
                 >
-                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>Register Business &amp; Generate QR</span>
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                  <span>Register Business &amp; Launch AI Form</span>
                 </button>
               </div>
             </div>
           </form>
 
-          {/* Right Column: Sticky Live Preview & Provisioning Summary */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-24 space-y-6">
-            {/* Live Customer Form Preview Card */}
-            <div className="liquid-glass spatial-card-3d rounded-2xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-slate-900">
-                  Live Customer Review Preview
-                </span>
-                <span className="font-mono text-xs text-slate-500 truncate max-w-[210px]">
-                  /review/{previewSlug}
+          {/* Right Column: Sticky Live AI Draft & Customer Form Preview */}
+          <aside className="lg:col-span-5 lg:sticky lg:top-24 space-y-5">
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+              {/* Preview Top Bar */}
+              <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-slate-900">
+                    Live Customer Form &amp; AI Draft Preview
+                  </span>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    Theme: {selectedTemplateDef.name}
+                  </p>
+                </div>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200/70">
+                  {effectiveFlowMode === 'ai_drafted_instant' ? '5+ Ready AI Reviews' : 'Guided Questions'}
                 </span>
               </div>
 
-              <div className="p-6 space-y-5">
-                <div className="flex items-start gap-3.5">
+              {/* Preview Controls: Languages & Styles */}
+              <div className="px-5 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-white">
+                <div className="flex flex-wrap items-center gap-1">
+                  {LANGUAGE_BADGES.filter((l) => allowedLanguages.includes(l.id)).map((lang) => (
+                    <button
+                      key={lang.id}
+                      type="button"
+                      onClick={() => setPreviewLang(lang.id)}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                        previewLang === lang.id
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {lang.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1">
+                  {(['short', 'detailed', 'professional'] as ReviewStyle[]).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setPreviewStyle(st)}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize cursor-pointer ${
+                        previewStyle === st
+                          ? 'bg-teal-700 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Simulated Phone / Card Surface */}
+              <div
+                className="p-5 space-y-4 transition-colors"
+                style={{ backgroundColor: previewSurfaceBg }}
+              >
+                <div className="flex items-start gap-3">
                   <BusinessLogo
                     src={logoDataUrl}
                     name={name || 'Business'}
                     primaryColor={primaryColor}
-                    sizeClass="w-12 h-12"
+                    sizeClass="w-11 h-11"
                   />
                   <div className="min-w-0">
-                    <h3 className="font-display text-lg font-bold text-slate-900 truncate">
+                    <h3
+                      className="font-display text-base font-bold truncate"
+                      style={{ color: previewHeadingColor }}
+                    >
                       {name.trim() || 'Your Business Name'}
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-[11px] mt-0.5 truncate" style={{ color: previewMutedColor }}>
                       {category}
-                      {address.trim() ? ` · ${address.trim()}` : ''}
+                      {locality.trim() || city.trim()
+                        ? ` · ${[locality.trim(), city.trim()].filter(Boolean).join(', ')}`
+                        : address.trim()
+                          ? ` · ${address.trim()}`
+                          : ''}
                     </p>
                   </div>
                 </div>
 
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Thanks for visiting {name.trim() || 'our business'}! Tap a few quick options and we will draft a personalized review for you.
+                <p className="text-xs leading-relaxed" style={{ color: previewMutedColor }}>
+                  {previewWelcomeText}
                 </p>
 
-                {/* Preview of first 2 category preset questions */}
-                <div className="space-y-4 pt-3 border-t border-slate-100">
-                  {previewQuestions.slice(0, 2).map((q, idx) => (
-                    <div key={q.id} className="space-y-2">
-                      <p className="text-xs font-semibold text-slate-800">
-                        {idx + 1}. {q.prompt}
-                      </p>
-                      {q.options.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {q.options.slice(0, 4).map((opt, optIdx) => {
-                            const selected = optIdx === 0;
-                            return (
-                              <span
-                                key={opt}
-                                style={
-                                  selected
-                                    ? {
-                                        backgroundColor: primaryColor,
-                                        borderColor: primaryColor,
-                                        color: '#FFFFFF',
-                                      }
-                                    : undefined
-                                }
-                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 ${
-                                  selected
-                                    ? ''
-                                    : 'border-slate-200 bg-slate-50 text-slate-700'
-                                }`}
-                              >
-                                {selected && <Check className="w-3 h-3" />}
-                                <span>{opt}</span>
-                              </span>
-                            );
-                          })}
-                        </div>
-                      )}
+                {effectiveFlowMode === 'ai_drafted_instant' ? (
+                  <div className="space-y-2.5 pt-2 border-t border-slate-200/40">
+                    <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider" style={{ color: previewMutedColor }}>
+                      <span>AI Ready Reviews ({previewLang.toUpperCase()})</span>
+                      <span>Tap → Post to Google</span>
                     </div>
-                  ))}
-                </div>
-
-                <div className="pt-2">
-                  <div
-                    style={{ backgroundColor: primaryColor }}
-                    className="w-full h-10 rounded-xl text-white text-xs font-semibold flex items-center justify-center gap-2 opacity-95"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Generate Review Draft</span>
+                    {liveReadyDraftPreviews.map((draft, idx) => (
+                      <div
+                        key={idx}
+                        className={`p-3 rounded-xl border space-y-2 ${
+                          isDarkPreviewTemplate
+                            ? 'bg-white/5 border-white/10 text-slate-200'
+                            : 'bg-slate-50/90 border-slate-200/80 text-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className="text-[10px] font-bold uppercase tracking-wider"
+                            style={{ color: primaryColor }}
+                          >
+                            Review {idx + 1} · 5★
+                          </span>
+                          <span className="text-[10px] capitalize" style={{ color: previewMutedColor }}>
+                            {previewStyle}
+                          </span>
+                        </div>
+                        <p className="text-[11px] leading-relaxed line-clamp-3">
+                          {draft}
+                        </p>
+                        <div
+                          className="w-full py-1.5 rounded-lg text-white text-[11px] font-semibold flex items-center justify-center gap-1"
+                          style={{ backgroundColor: primaryColor }}
+                        >
+                          <span>Copy &amp; Post to Google</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-3.5 pt-2 border-t border-slate-200/40">
+                    {previewQuestions.slice(0, 2).map((q, idx) => {
+                      const locQ = localizeQuestion(q, previewLang);
+                      return (
+                        <div key={q.id} className="space-y-1.5">
+                          <p
+                            className="text-xs font-semibold"
+                            style={{ color: previewHeadingColor }}
+                          >
+                            {idx + 1}. {locQ.prompt}
+                          </p>
+                          {locQ.options.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {locQ.options.slice(0, 4).map((opt, optIdx) => {
+                                const selected = optIdx === 0;
+                                return (
+                                  <span
+                                    key={opt.canonicalValue}
+                                    style={
+                                      selected
+                                        ? {
+                                            backgroundColor: primaryColor,
+                                            borderColor: primaryColor,
+                                            color: '#FFFFFF',
+                                          }
+                                        : undefined
+                                    }
+                                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 ${
+                                      selected
+                                        ? ''
+                                        : isDarkPreviewTemplate
+                                          ? 'border-white/15 bg-white/5 text-slate-200'
+                                          : 'border-slate-200 bg-white text-slate-700'
+                                    }`}
+                                  >
+                                    {selected && <Check className="w-3 h-3" />}
+                                    <span>{opt.displayLabel}</span>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                    <div
+                      style={{ backgroundColor: primaryColor }}
+                      className="w-full h-9 rounded-xl text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{previewUiStrings.generateReviewButton}</span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Included Capabilities Summary */}
-            <div className="liquid-glass spatial-card-3d rounded-2xl p-6 space-y-4">
+            {/* Provisioning Summary */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-display text-base font-bold text-slate-900">
+                <h3 className="font-display text-sm font-bold text-slate-900">
                   Ready Immediately on Save
                 </h3>
                 <QrCode className="w-4 h-4 text-teal-700 shrink-0" />
               </div>
 
               <div className="divide-y divide-slate-100 text-xs">
-                <div className="py-2.5 flex items-center justify-between gap-3">
-                  <span className="text-slate-600">Customer URL</span>
-                  <span className="font-mono text-slate-900 truncate max-w-[230px]">
+                <div className="py-2 flex items-center justify-between gap-3">
+                  <span className="text-slate-500">Customer URL</span>
+                  <span className="font-mono text-slate-900 truncate max-w-[220px]">
                     {publicBaseUrl ? `${publicBaseUrl}/review/${previewSlug}` : `/review/${previewSlug}`}
                   </span>
                 </div>
-                <div className="py-2.5 flex items-center justify-between gap-3">
-                  <span className="text-slate-600">Preset Form Questions</span>
-                  <span className="font-medium text-slate-900 tabular-nums">
-                    {previewQuestions.length} tailored questions
+                <div className="py-2 flex items-center justify-between gap-3">
+                  <span className="text-slate-500">AI Languages</span>
+                  <span className="font-medium text-slate-900">
+                    {allowedLanguages.length === 1 ? 'English' : 'EN · HI · MR · Hinglish'}
                   </span>
                 </div>
-                <div className="py-2.5 flex items-center justify-between gap-3">
-                  <span className="text-slate-600">QR Exports Included</span>
+                <div className="py-2 flex items-center justify-between gap-3">
+                  <span className="text-slate-500">SEO Keywords</span>
+                  <span className="font-medium text-slate-900 tabular-nums">
+                    {currentLangKeywords.length > 0 ? `${currentLangKeywords.length} active` : 'Auto-generated'}
+                  </span>
+                </div>
+                <div className="py-2 flex items-center justify-between gap-3">
+                  <span className="text-slate-500">QR &amp; Posters</span>
                   <span className="font-medium text-slate-900">PNG &amp; A4 Printable PDF</span>
                 </div>
-                <div className="py-2.5 flex items-center justify-between gap-3">
-                  <span className="text-slate-600">Google Destination</span>
-                  <span className="inline-flex items-center gap-1 font-medium text-slate-900 truncate max-w-[200px]">
-                    <span>{googleReviewUrl.trim() ? 'Custom Link Set' : 'Google Maps Default'}</span>
-                    <ExternalLink className="w-3 h-3 text-slate-400 shrink-0" />
+                <div className="py-2 flex items-center justify-between gap-3">
+                  <span className="text-slate-500">Google Link</span>
+                  <span className="font-medium text-slate-900 truncate max-w-[180px]">
+                    {googleReviewUrl.trim() ? 'Custom Link Set' : 'Google Maps Default'}
                   </span>
                 </div>
               </div>

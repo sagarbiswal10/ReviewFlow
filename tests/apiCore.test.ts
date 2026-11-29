@@ -8,6 +8,7 @@ import {
   checkRateLimit,
   consumeRateLimitSlot,
   isOriginAllowed,
+  processAdminSetClientPassword,
   processGbpProxy,
   processGenerateReply,
   processGenerateReview,
@@ -198,7 +199,7 @@ test('TC-API-09: readSafeJsonBody rejects payloads exceeding the configured byte
   assert.ok(cleanMsg.includes('[redacted-key]'));
 });
 
-test('TC-API-10: verifyFirebaseIdToken rejects malformed tokens and unverified email claims', async () => {
+test('TC-API-10: verifyFirebaseIdToken rejects malformed tokens and accepts unverified email claims while SMTP verification is disabled', async () => {
   await assert.rejects(() => verifyFirebaseIdToken('not.a.valid.jwt.token'), /Malformed bearer token/i);
 
   const b64 = (obj: Record<string, unknown>) =>
@@ -221,9 +222,15 @@ test('TC-API-10: verifyFirebaseIdToken rejects malformed tokens and unverified e
     'fakesig',
   ].join('.');
 
+  // Email verification gate was intentionally disabled until SMTP/verification is configured;
+  // verification should fail only on RSA cert / signature mismatch, never on email_verified === false.
   await assert.rejects(
     () => verifyFirebaseIdToken(unverifiedToken),
-    /verify your email address/i,
+    (err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      assert.equal(/verify your email address/i.test(msg), false);
+      return true;
+    },
   );
 });
 
@@ -426,6 +433,60 @@ test('TC-API-14: verifyGooglePubSubOidcToken validates Google RS256 OIDC JWTs an
       }),
     /issuer/i,
   );
+});
+
+test('TC-API-14: processAdminSetClientPassword enforces admin authz, password validation, and service-account configuration check', async () => {
+  const prevAdmins = process.env.ADMIN_EMAILS;
+  const prevSa = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  const prevGoogleSa = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+  try {
+    process.env.ADMIN_EMAILS = 'admin@reviewflow.test';
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = '';
+    process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON = '';
+
+    // 1. Unauthenticated caller -> 401
+    const unauthRes = await processAdminSetClientPassword({
+      email: 'client@business.com',
+      password: 'Password123',
+    });
+    assert.equal(unauthRes.status, 401);
+
+    // 2. Non-admin caller -> 403
+    const nonAdminRes = await processAdminSetClientPassword(
+      { email: 'client@business.com', password: 'Password123' },
+      { uid: 'non-admin-uid', email: 'stranger@gmail.com' },
+    );
+    assert.equal(nonAdminRes.status, 403);
+
+    // 3. Admin caller with invalid email -> 400
+    const badEmailRes = await processAdminSetClientPassword(
+      { email: 'not-an-email', password: 'Password123' },
+      { uid: 'admin-uid', email: 'admin@reviewflow.test' },
+    );
+    assert.equal(badEmailRes.status, 400);
+
+    // 4. Admin caller with password shorter than 6 characters -> 400
+    const shortPwdRes = await processAdminSetClientPassword(
+      { email: 'client@business.com', password: '12345' },
+      { uid: 'admin-uid', email: 'admin@reviewflow.test' },
+    );
+    assert.equal(shortPwdRes.status, 400);
+
+    // 5. Admin caller with valid inputs but missing FIREBASE_SERVICE_ACCOUNT_JSON -> 501 guidance
+    const missingSaRes = await processAdminSetClientPassword(
+      { email: 'client@business.com', password: 'TempPass99!' },
+      { uid: 'admin-uid', email: 'admin@reviewflow.test' },
+    );
+    assert.equal(missingSaRes.status, 501);
+    assert.match(String(missingSaRes.data.error || ''), /FIREBASE_SERVICE_ACCOUNT_JSON/i);
+  } finally {
+    if (prevAdmins === undefined) delete process.env.ADMIN_EMAILS;
+    else process.env.ADMIN_EMAILS = prevAdmins;
+    if (prevSa === undefined) delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    else process.env.FIREBASE_SERVICE_ACCOUNT_JSON = prevSa;
+    if (prevGoogleSa === undefined) delete process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+    else process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON = prevGoogleSa;
+  }
 });
 
 

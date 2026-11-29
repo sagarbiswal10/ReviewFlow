@@ -201,11 +201,42 @@ export function buildContextualSeoSuggestions(
   const allowedLangs: ReviewLanguage[] =
     tier === 'standard' ? ['en'] : ['en', 'hi', 'mr', 'hinglish'];
 
-  const locParts = [input.locality?.trim(), input.city?.trim()].filter(
-    (v): v is string => Boolean(v && v.length > 0),
-  );
-  const primaryArea = locParts[0] || '';
-  const secondaryArea = locParts[1] || '';
+  const SECTOR_PHASE_TOKEN_REGEX =
+    /\b(?:sector|sec|phase|block|plot|ward|zone)\s*[-#.]?\s*(?:\d+[a-z-]*|[a-z])\b(?:\s*[-,])?/gi;
+  const stripGenericAreaTokens = (raw: string): string =>
+    raw
+      .replace(SECTOR_PHASE_TOKEN_REGEX, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^[,.\-\s]+|[,.\-\s]+$/g, '')
+      .trim();
+
+  const rawLocality = stripGenericAreaTokens(input.locality || '');
+  const rawCity = stripGenericAreaTokens(input.city || '');
+  const cleanAddressTokens = (input.address || '')
+    .split(',')
+    .map((p) => stripGenericAreaTokens(p.replace(/\b\d{5,6}\b/g, '').trim()))
+    .filter(
+      (p) =>
+        p.length >= 3 &&
+        p.length <= 40 &&
+        !/^\d+$/.test(p) &&
+        !/^(?:shop|plot|flat|unit|office|room|gala|sr\.?\s*no|no\.?)\s*[\dA-Za-z/-]+$/i.test(p),
+    );
+
+  const subLocalityFromAddress =
+    cleanAddressTokens.find((t) => t.toLowerCase() !== rawCity.toLowerCase()) || '';
+  const cityFallback =
+    cleanAddressTokens.length > 0 ? cleanAddressTokens[cleanAddressTokens.length - 1] : '';
+
+  const specificCity = rawCity || cityFallback;
+  const primaryArea = rawLocality || subLocalityFromAddress || specificCity;
+
+  const secondaryArea =
+    specificCity &&
+    specificCity.toLowerCase() !== primaryArea.toLowerCase() &&
+    !primaryArea.toLowerCase().includes(specificCity.toLowerCase())
+      ? specificCity
+      : '';
 
   const services = (input.servicesOffered || [])
     .map((s) => s.trim())
@@ -225,21 +256,28 @@ export function buildContextualSeoSuggestions(
     const noun = deriveCategoryNoun(String(input.category || ''), lang);
     const tpl = LANGUAGE_LOCAL_TEMPLATES[lang];
 
+    const formatSeoHeadLower = (phrase: string): string =>
+      phrase
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((word) => (/^(?:[A-Z]{2,}|\d+[A-Za-z]+|[A-Z]+\d+)$/.test(word) ? word : word.toLowerCase()))
+        .join(' ');
+
     if (lang === 'en') {
-      if (input.businessName.trim()) {
-        candidates.push(input.businessName.trim());
-      }
+      const cleanNoun = formatSeoHeadLower(noun);
       if (primaryArea) {
-        candidates.push(tpl.inArea(noun, primaryArea));
+        candidates.push(tpl.inArea(cleanNoun, primaryArea));
       }
       if (secondaryArea) {
-        candidates.push(tpl.inArea(noun, secondaryArea));
+        candidates.push(tpl.inArea(cleanNoun, secondaryArea));
       }
       for (const s of services) {
-        candidates.push(primaryArea ? `${s} ${primaryArea}` : s);
+        const cleanSvc = formatSeoHeadLower(s);
+        candidates.push(primaryArea ? tpl.inArea(cleanSvc, primaryArea) : cleanSvc);
       }
       for (const p of products) {
-        candidates.push(p);
+        candidates.push(formatSeoHeadLower(p));
       }
       candidates.push(...baseDefaults);
     } else if (lang === 'hinglish') {

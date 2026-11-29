@@ -11,8 +11,10 @@ import {
   Check,
   CheckCircle2,
   Coins,
+  Copy,
   Download,
   Eye,
+  EyeOff,
   FileBarChart2,
   FlaskConical,
   KeyRound,
@@ -29,6 +31,7 @@ import {
   PauseCircle,
   Plus,
   QrCode,
+  RefreshCw,
   Search,
   Shield,
   SlidersHorizontal,
@@ -65,6 +68,7 @@ import {
   normalizeEmail,
   revokeAdmin,
   revokeAdminByEmail,
+  setClientAccountPassword,
   subscribeToAdminEmails,
   subscribeToAdmins,
   subscribeToBusinessReviewDrafts,
@@ -82,6 +86,8 @@ import {
   subscribeToAllReviewEvaluations,
   subscribeToAllWeeklyReports,
 } from '../services/platformFeaturesService';
+import firestoreRulesRaw from '../../firestore.rules?raw';
+import { copyToClipboard } from '../utils/clipboard';
 import { downloadWeeklyReportPdf } from '../utils/qrAndPdf';
 import { hasPasswordProvider } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
@@ -94,7 +100,6 @@ import { QuestionBuilderTab } from './QuestionBuilderTab';
 import { BrandingTab } from './BrandingTab';
 import { CustomerReviewFlow } from './CustomerReviewFlow';
 import { QrStandsTab } from './QrStandsTab';
-import { GbpAutoReplyTab } from './GbpAutoReplyTab';
 import { WeeklyReportsTab } from './WeeklyReportsTab';
 import { TemplatesTab } from './TemplatesTab';
 import { FullActivityPage } from './FullActivityPage';
@@ -190,22 +195,8 @@ export function ManagementConsoleView({
   onSignOut,
 }: ManagementConsoleViewProps) {
   const [section, setSection] = useState<AdminSection>('directory');
-  const [selectedBizId, setSelectedBizId] = useState<string | null>(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('gbp_oauth') && params.get('businessId')) {
-        return params.get('businessId');
-      }
-    }
-    return null;
-  });
-  const [detailTab, setDetailTab] = useState<BusinessDetailTab>(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('gbp_oauth')) return 'gbp_reply';
-    }
-    return 'access';
-  });
+  const [selectedBizId, setSelectedBizId] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<BusinessDetailTab>('access');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
   const [directoryView, setDirectoryView] = useState<'board' | 'table'>('table');
@@ -280,7 +271,7 @@ export function ManagementConsoleView({
     pdfPosterExport: true,
     analyticsView: true,
     inStoreQrStands: true,
-    gbpAutoReply: true,
+    gbpAutoReply: false,
     weeklyReports: true,
     formTemplates: true,
     qrStudio: true,
@@ -289,6 +280,7 @@ export function ManagementConsoleView({
   const [isSavingGovernance, setIsSavingGovernance] = useState(false);
   const [governanceNotice, setGovernanceNotice] = useState<string | null>(null);
   const [governanceError, setGovernanceError] = useState<string | null>(null);
+  const [copiedRules, setCopiedRules] = useState(false);
 
   const [standRequests, setStandRequests] = useState<QrStandRequest[]>([]);
   const [processingReqId, setProcessingReqId] = useState<string | null>(null);
@@ -310,6 +302,84 @@ export function ManagementConsoleView({
   const [assignNotice, setAssignNotice] = useState<string | null>(null);
   const [assignError, setAssignError] = useState<string | null>(null);
   const [clientSearchQuery, setClientSearchQuery] = useState('');
+  const [passwordModalTarget, setPasswordModalTarget] = useState<{
+    businessId?: string;
+    businessName: string;
+    email: string;
+  } | null>(null);
+  const [clientPasswordDraft, setClientPasswordDraft] = useState('');
+  const [showClientPassword, setShowClientPassword] = useState(true);
+  const [copiedClientPassword, setCopiedClientPassword] = useState(false);
+  const [isSavingClientPassword, setIsSavingClientPassword] = useState(false);
+  const [clientPasswordError, setClientPasswordError] = useState<string | null>(null);
+  const [clientPasswordSuccess, setClientPasswordSuccess] = useState<string | null>(null);
+
+  const openClientPasswordModal = (target: {
+    businessId?: string;
+    businessName: string;
+    email: string;
+  }) => {
+    setPasswordModalTarget({
+      businessId: target.businessId,
+      businessName: target.businessName,
+      email: normalizeEmail(target.email),
+    });
+    setClientPasswordDraft('');
+    setShowClientPassword(true);
+    setCopiedClientPassword(false);
+    setClientPasswordError(null);
+    setClientPasswordSuccess(null);
+  };
+
+  const generateClientPasswordDraft = () => {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+    const values = new Uint32Array(10);
+    if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+      window.crypto.getRandomValues(values);
+    } else {
+      for (let i = 0; i < values.length; i += 1) {
+        values[i] = Math.floor(Math.random() * alphabet.length);
+      }
+    }
+    const generated = Array.from(values, (v) => alphabet[v % alphabet.length]).join('');
+    setClientPasswordDraft(generated);
+    setCopiedClientPassword(false);
+  };
+
+  const handleSaveClientPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordModalTarget) return;
+    const cleanEmail = normalizeEmail(passwordModalTarget.email);
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setClientPasswordError('Enter a valid customer email address first.');
+      return;
+    }
+    if (clientPasswordDraft.length < 6 || clientPasswordDraft.length > 128) {
+      setClientPasswordError('Password must be between 6 and 128 characters long.');
+      return;
+    }
+    setIsSavingClientPassword(true);
+    setClientPasswordError(null);
+    setClientPasswordSuccess(null);
+    try {
+      const res = await setClientAccountPassword({
+        email: cleanEmail,
+        password: clientPasswordDraft,
+        businessId: passwordModalTarget.businessId,
+      });
+      setClientPasswordSuccess(
+        res.created
+          ? `Account created & password set for ${res.email}. Copy and share this password directly with your client.`
+          : `Password updated for ${res.email}. Copy and share the new password directly with your client.`,
+      );
+    } catch (err) {
+      setClientPasswordError(
+        err instanceof Error ? err.message : 'Unable to set client password.',
+      );
+    } finally {
+      setIsSavingClientPassword(false);
+    }
+  };
 
   // Team Admins state
   const [admins, setAdmins] = useState<AdminUser[]>([]);
@@ -400,7 +470,7 @@ export function ManagementConsoleView({
       pdfPosterExport: selectedBiz.enabledFeatures.pdfPosterExport,
       analyticsView: selectedBiz.enabledFeatures.analyticsView,
       inStoreQrStands: selectedBiz.enabledFeatures.inStoreQrStands ?? true,
-      gbpAutoReply: selectedBiz.enabledFeatures.gbpAutoReply ?? true,
+      gbpAutoReply: false,
       weeklyReports: selectedBiz.enabledFeatures.weeklyReports ?? true,
       formTemplates: selectedBiz.enabledFeatures.formTemplates ?? true,
       qrStudio: selectedBiz.enabledFeatures.qrStudio ?? true,
@@ -790,7 +860,7 @@ export function ManagementConsoleView({
       const msg = err instanceof Error ? err.message : 'Failed to update permissions.';
       if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
         setGovernanceError(
-          `Blocked by Firebase Firestore Rules: please copy & publish the latest firestore.rules file (from GitHub main) in Firebase Console → Firestore Database → Rules. Details: ${msg}`,
+          `Blocked by Firebase Firestore Rules: copy the latest firestore.rules below, paste into Firebase Console → Firestore Database → Rules, and click Publish. Details: ${msg}`,
         );
       } else {
         setGovernanceError(msg);
@@ -1406,33 +1476,43 @@ export function ManagementConsoleView({
                   <div className="inline-flex items-center gap-1 p-1 bg-slate-200/75 rounded-xl min-w-max">
                     {(
                       [
-                        { id: 'access', label: 'Client Access & Features', icon: UserCheck },
-                        { id: 'seo_ai', label: 'SEO & Writing Library', icon: Sparkles },
-                        { id: 'overview', label: 'Analytics', icon: Activity },
-                        { id: 'full_activity', label: 'Full Activity', icon: ListFilter },
-                        { id: 'stands', label: 'QR Stands', icon: Layers },
-                        { id: 'gbp_reply', label: 'GBP Auto Reply', icon: Bot },
-                        { id: 'weekly', label: 'Weekly Reports', icon: FileBarChart2 },
-                        { id: 'templates', label: 'Templates', icon: LayoutGrid },
-                        { id: 'qr', label: 'QR Studio', icon: QrCode },
-                        { id: 'questions', label: 'Questions', icon: SlidersHorizontal },
-                        { id: 'branding', label: 'Branding', icon: Palette },
-                        { id: 'preview', label: 'Preview', icon: Eye },
+                        { id: 'access', label: 'Client Access & Features', icon: UserCheck, disabled: false },
+                        { id: 'seo_ai', label: 'SEO & Writing Library', icon: Sparkles, disabled: false },
+                        { id: 'overview', label: 'Analytics', icon: Activity, disabled: false },
+                        { id: 'full_activity', label: 'Full Activity', icon: ListFilter, disabled: false },
+                        { id: 'stands', label: 'QR Stands', icon: Layers, disabled: false },
+                        { id: 'gbp_reply', label: 'GBP Auto Reply', icon: Bot, disabled: true },
+                        { id: 'weekly', label: 'Weekly Reports', icon: FileBarChart2, disabled: false },
+                        { id: 'templates', label: 'Templates', icon: LayoutGrid, disabled: false },
+                        { id: 'qr', label: 'QR Studio', icon: QrCode, disabled: false },
+                        { id: 'questions', label: 'Questions', icon: SlidersHorizontal, disabled: false },
+                        { id: 'branding', label: 'Branding', icon: Palette, disabled: false },
+                        { id: 'preview', label: 'Preview', icon: Eye, disabled: false },
                       ] as const
                     ).map((t) => {
-                      const active = detailTab === t.id;
+                      const active = detailTab === t.id && !t.disabled;
                       return (
                         <button
                           key={t.id}
                           type="button"
-                          onClick={() => setDetailTab(t.id)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-white text-slate-900 shadow-sm'
-                              : 'text-slate-600 hover:text-slate-900'
+                          disabled={t.disabled}
+                          onClick={() => {
+                            if (!t.disabled) setDetailTab(t.id);
+                          }}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-1.5 ${
+                            t.disabled
+                              ? 'text-slate-400 cursor-not-allowed opacity-70'
+                              : active
+                                ? 'bg-white text-slate-900 shadow-sm cursor-pointer'
+                                : 'text-slate-600 hover:text-slate-900 cursor-pointer'
                           }`}
                         >
-                          {t.label}
+                          <span>{t.label}</span>
+                          {t.disabled && (
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-300/70 text-slate-600">
+                              Disabled
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -1471,21 +1551,27 @@ export function ManagementConsoleView({
                       {(governanceError.includes('firestore.rules') ||
                         governanceError.toLowerCase().includes('permission')) && (
                         <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <a
-                            href="https://raw.githubusercontent.com/sagarbiswal10/ReviewFlow/main/firestore.rules"
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold"
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const ok = await copyToClipboard(firestoreRulesRaw);
+                              if (ok) {
+                                setCopiedRules(true);
+                                window.setTimeout(() => setCopiedRules(false), 3000);
+                              }
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                           >
-                            1. Open Raw firestore.rules (Ctrl+A → Copy)
-                          </a>
+                            {copiedRules ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            <span>{copiedRules ? 'Copied latest firestore.rules!' : '1. Copy Latest firestore.rules'}</span>
+                          </button>
                           <a
                             href="https://console.firebase.google.com/project/review-generator-1a999/firestore/rules"
                             target="_blank"
                             rel="noreferrer"
                             className="px-3 py-1.5 rounded-lg bg-white border border-red-300 hover:bg-red-100 text-red-800 text-xs font-semibold"
                           >
-                            2. Open Firebase Console Rules (Paste &amp; Publish)
+                            2. Open Firebase Console Rules (Paste &amp; Click Publish)
                           </a>
                         </div>
                       )}
@@ -1511,8 +1597,24 @@ export function ManagementConsoleView({
                         className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm"
                       />
                       <p className="mt-1.5 text-xs text-slate-500">
-                        When this client signs in with Google, /portal automatically loads only this business.
+                        When this client signs in with Google or Email/Password, /portal loads only this business.
                       </p>
+                      {clientEmailInput.trim() && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openClientPasswordModal({
+                              businessId: selectedBiz.id,
+                              businessName: selectedBiz.name,
+                              email: clientEmailInput,
+                            })
+                          }
+                          className="mt-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <KeyRound className="w-3.5 h-3.5 text-teal-700" />
+                          <span>Set / Reset Client Password</span>
+                        </button>
+                      )}
                     </div>
 
                     <div>
@@ -1736,36 +1838,45 @@ export function ManagementConsoleView({
                         },
                         {
                           key: 'gbpAutoReply' as const,
-                          title: 'Google Business Profile AI Auto Reply',
-                          desc: 'Enable GBP OAuth sync, rating-based rules, and AI reply queue.',
+                          title: 'Google Business Profile AI Auto Reply (Disabled)',
+                          desc: 'Temporarily disabled across portals while focusing on QR review generation.',
+                          disabled: true,
                         },
                         {
                           key: 'weeklyReports' as const,
                           title: 'Weekly Business Reports (Mon–Sun)',
                           desc: 'Enable automated weekly summaries, PDF downloads, and contact dispatch.',
+                          disabled: false,
                         },
-                      ].map((feat) => (
-                        <label
-                          key={feat.key}
-                          className="p-4 rounded-xl border border-slate-200 flex items-start justify-between gap-3 cursor-pointer hover:bg-slate-50"
-                        >
-                          <div>
-                            <p className="text-sm font-semibold text-slate-900">{feat.title}</p>
-                            <p className="text-xs text-slate-500 mt-0.5">{feat.desc}</p>
-                          </div>
-                          <input
-                            type="checkbox"
-                            checked={Boolean(featuresInput[feat.key])}
-                            onChange={(e) =>
-                              setFeaturesInput((prev) => ({
-                                ...prev,
-                                [feat.key]: e.target.checked,
-                              }))
-                            }
-                            className="w-4 h-4 mt-1 rounded border-slate-300 text-teal-700"
-                          />
-                        </label>
-                      ))}
+                      ].map((feat) => {
+                        const isDisabled = 'disabled' in feat && Boolean(feat.disabled);
+                        return (
+                          <label
+                            key={feat.key}
+                            className={`p-4 rounded-xl border border-slate-200 flex items-start justify-between gap-3 ${
+                              isDisabled ? 'bg-slate-50/80 opacity-65 cursor-not-allowed' : 'cursor-pointer hover:bg-slate-50'
+                            }`}
+                          >
+                            <div>
+                              <p className="text-sm font-semibold text-slate-900">{feat.title}</p>
+                              <p className="text-xs text-slate-500 mt-0.5">{feat.desc}</p>
+                            </div>
+                            <input
+                              type="checkbox"
+                              disabled={isDisabled}
+                              checked={isDisabled ? false : Boolean(featuresInput[feat.key])}
+                              onChange={(e) => {
+                                if (isDisabled) return;
+                                setFeaturesInput((prev) => ({
+                                  ...prev,
+                                  [feat.key]: e.target.checked,
+                                }));
+                              }}
+                              className="w-4 h-4 mt-1 rounded border-slate-300 text-teal-700"
+                            />
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
                 </form>
@@ -1807,14 +1918,14 @@ export function ManagementConsoleView({
                 />
               )}
               {detailTab === 'gbp_reply' && (
-                <GbpAutoReplyTab
-                  business={selectedBiz}
-                  userUid={user.uid}
-                  userEmail={user.email || ''}
-                  isAdmin
-                  canEdit
-                  allowOAuthConnection
-                />
+                <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
+                  <p className="text-sm font-semibold text-slate-900">
+                    GBP Auto Reply is Temporarily Disabled
+                  </p>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    Google Business Profile OAuth sync and AI auto-reply features are paused for now.
+                  </p>
+                </div>
               )}
               {detailTab === 'weekly' && (
                 <WeeklyReportsTab
@@ -3450,6 +3561,22 @@ export function ManagementConsoleView({
                                 {biz.clientEmail && (
                                   <button
                                     type="button"
+                                    onClick={() =>
+                                      openClientPasswordModal({
+                                        businessId: biz.id,
+                                        businessName: biz.name,
+                                        email: biz.clientEmail,
+                                      })
+                                    }
+                                    className="px-3 py-1.5 rounded-lg border border-teal-200 bg-teal-50/70 hover:bg-teal-100/70 font-semibold text-teal-800 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                                  >
+                                    <KeyRound className="w-3 h-3" />
+                                    <span>Set Password</span>
+                                  </button>
+                                )}
+                                {biz.clientEmail && (
+                                  <button
+                                    type="button"
                                     onClick={() => handleRemoveClientAccess(biz)}
                                     className="px-3 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 font-semibold text-red-700 cursor-pointer whitespace-nowrap shrink-0"
                                   >
@@ -3649,6 +3776,148 @@ export function ManagementConsoleView({
           onClose={() => setAccountSecurityOpen(false)}
           onLinkEmailPassword={onLinkEmailPassword}
         />
+      )}
+      {passwordModalTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white/95 backdrop-blur-2xl rounded-2xl border border-white/80 w-full max-w-md p-6 sm:p-7 space-y-5 shadow-[0_28px_60px_-15px_rgba(15,23,42,0.3)]">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center shrink-0">
+                  <KeyRound className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="font-display text-lg font-bold text-slate-900">
+                    Set / Reset Client Password
+                  </h2>
+                  <p className="text-xs text-slate-500 truncate max-w-[260px]">
+                    {passwordModalTarget.businessName} ·{' '}
+                    <span className="font-mono text-slate-700">{passwordModalTarget.email}</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPasswordModalTarget(null);
+                  setClientPasswordDraft('');
+                }}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                aria-label="Close set client password dialog"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+              Updates the client&apos;s password directly in Firebase Authentication without storing any plain-text password in Firestore. Copy the password below and share it with your client directly (clients can also use &quot;Forgot password?&quot; on the sign-in form).
+            </p>
+
+            <form onSubmit={handleSaveClientPassword} className="space-y-4">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label
+                    htmlFor="admin-set-client-password-input"
+                    className="block text-xs font-medium text-slate-700"
+                  >
+                    Client Password (min 6 characters)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={generateClientPasswordDraft}
+                    className="text-xs font-semibold text-teal-700 hover:text-teal-800 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Generate</span>
+                  </button>
+                </div>
+                <div className="relative flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      id="admin-set-client-password-input"
+                      type={showClientPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      maxLength={128}
+                      value={clientPasswordDraft}
+                      onChange={(e) => {
+                        setClientPasswordDraft(e.target.value);
+                        setCopiedClientPassword(false);
+                      }}
+                      placeholder="Enter or generate a password"
+                      className="w-full h-10 pl-3 pr-9 rounded-lg border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowClientPassword((prev) => !prev)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      aria-label={showClientPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showClientPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!clientPasswordDraft}
+                    onClick={async () => {
+                      if (!clientPasswordDraft) return;
+                      await copyToClipboard(clientPasswordDraft);
+                      setCopiedClientPassword(true);
+                    }}
+                    className="h-10 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                  >
+                    {copiedClientPassword ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    <span>{copiedClientPassword ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {clientPasswordError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                  {clientPasswordError}
+                </div>
+              )}
+
+              {clientPasswordSuccess && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800 space-y-1.5">
+                  <p className="font-medium">{clientPasswordSuccess}</p>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPasswordModalTarget(null);
+                    setClientPasswordDraft('');
+                  }}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingClientPassword || clientPasswordDraft.length < 6}
+                  className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {isSavingClientPassword ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <KeyRound className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isSavingClientPassword ? 'Updating...' : 'Save Client Password'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

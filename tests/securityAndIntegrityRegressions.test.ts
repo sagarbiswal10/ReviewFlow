@@ -162,3 +162,33 @@ test('RF-07, RF-21, RF-28 & Infrastructure limits: firestore.rules enforces crit
   walkApi(path.join(ROOT, 'api'));
   assert.ok(apiFiles.length <= 12, `Expected <= 12 Vercel serverless endpoints, found ${apiFiles.length}`);
 });
+
+test('RF-create-business: firestore.rules uses getAfter for batched publicProfiles.create and avoids private-broken raw GitHub links', () => {
+  const rules = fs.readFileSync(path.join(ROOT, 'firestore.rules'), 'utf-8');
+  const publicCreateMatch = rules.match(
+    /match \/publicProfiles\/\{slug\}[\s\S]*?allow create:([\s\S]*?)allow update:/,
+  );
+  assert.ok(publicCreateMatch, 'Expected match /publicProfiles/{slug} allow create rule');
+  const publicCreateRule = publicCreateMatch[1];
+  assert.match(
+    publicCreateRule,
+    /existsAfter\(\/databases\/\$\(database\)\/documents\/businesses\/\$\(incoming\(\)\.businessId\)\)/,
+  );
+  assert.match(
+    publicCreateRule,
+    /getAfter\(\/databases\/\$\(database\)\/documents\/businesses\/\$\(incoming\(\)\.businessId\)\)\.data/,
+  );
+  assert.equal(
+    publicCreateRule.includes('isAssignedClient(get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data)'),
+    false,
+    'publicProfiles.create must use getAfter instead of get inside atomic create batch',
+  );
+
+  const mgmtSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'ManagementConsoleView.tsx'), 'utf-8');
+  assert.equal(
+    mgmtSrc.includes('raw.githubusercontent.com/sagarbiswal10/ReviewFlow'),
+    false,
+    'Private repositories return 404 for unauthenticated raw.githubusercontent.com links',
+  );
+});
+

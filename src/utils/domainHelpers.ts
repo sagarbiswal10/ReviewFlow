@@ -19,7 +19,7 @@ export const DEFAULT_ENABLED_FEATURES_SAFE: EnabledFeatures = {
   pdfPosterExport: true,
   analyticsView: true,
   inStoreQrStands: true,
-  gbpAutoReply: true,
+  gbpAutoReply: false,
   weeklyReports: true,
   formTemplates: true,
   qrStudio: true,
@@ -347,6 +347,107 @@ export function advancePersistedInstantSeed(
     // Ignore storage quota failures
   }
   return next;
+}
+
+export const INSTANT_REFRESH_MAX_PER_SCAN = 1;
+
+export type ScanNavigationKind = 'navigate' | 'reload' | 'back_forward';
+
+export function detectScanNavigationKind(): ScanNavigationKind {
+  if (typeof window === 'undefined' || typeof performance === 'undefined') {
+    return 'navigate';
+  }
+  try {
+    const entries = performance.getEntriesByType?.('navigation');
+    const first = entries && (entries[0] as PerformanceNavigationTiming | undefined);
+    if (first?.type === 'reload' || first?.type === 'back_forward' || first?.type === 'navigate') {
+      return first.type;
+    }
+    const legacyNav = (performance as Performance & { navigation?: { type?: number } }).navigation;
+    if (legacyNav?.type === 1) return 'reload';
+    if (legacyNav?.type === 2) return 'back_forward';
+  } catch {
+    // Default cleanly to navigate when Navigation Timing is unavailable
+  }
+  return 'navigate';
+}
+
+export function resolveScanSessionAndRefreshState(
+  sessionStore: Pick<Storage, 'getItem' | 'setItem'> | null | undefined,
+  localStore: Pick<Storage, 'getItem' | 'setItem'> | null | undefined,
+  businessId: string,
+  slug: string,
+  navKind: ScanNavigationKind,
+  nowMs = Date.now(),
+): { sessionId: string; refreshUsedCount: number } {
+  const scope = businessId || slug || 'default';
+  const sidKey = `reviewflow_sid_${scope}`;
+  const refreshKey = `reviewflow_instant_refresh_${slug || businessId || 'default'}`;
+
+  const createFreshSessionId = () =>
+    `sess_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
+  if (navKind === 'navigate') {
+    const sessionId = createFreshSessionId();
+    try {
+      sessionStore?.setItem(sidKey, sessionId);
+      sessionStore?.setItem(refreshKey, '0');
+    } catch {
+      // Ignore storage quota failures
+    }
+    try {
+      localStore?.setItem(refreshKey, '0');
+    } catch {
+      // Ignore storage quota failures
+    }
+    return { sessionId, refreshUsedCount: 0 };
+  }
+
+  let sessionId = '';
+  try {
+    sessionId = sessionStore?.getItem(sidKey) || '';
+    if (!sessionId) {
+      sessionId = createFreshSessionId();
+      sessionStore?.setItem(sidKey, sessionId);
+    }
+  } catch {
+    sessionId = createFreshSessionId();
+  }
+
+  let refreshUsedCount = 0;
+  try {
+    const rawSess = Number.parseInt(sessionStore?.getItem(refreshKey) || '', 10);
+    const rawLocal = Number.parseInt(localStore?.getItem(refreshKey) || '', 10);
+    const validSess = Number.isFinite(rawSess) && rawSess > 0 ? rawSess : 0;
+    const validLocal = Number.isFinite(rawLocal) && rawLocal > 0 ? rawLocal : 0;
+    refreshUsedCount = Math.max(validSess, validLocal);
+  } catch {
+    refreshUsedCount = 0;
+  }
+
+  return { sessionId, refreshUsedCount };
+}
+
+export function markInstantRefreshUsed(
+  sessionStore: Pick<Storage, 'setItem'> | null | undefined,
+  localStore: Pick<Storage, 'setItem'> | null | undefined,
+  businessId: string,
+  slug: string,
+  nextCount = 1,
+): number {
+  const safeCount = Math.max(1, Math.floor(nextCount));
+  const refreshKey = `reviewflow_instant_refresh_${slug || businessId || 'default'}`;
+  try {
+    sessionStore?.setItem(refreshKey, String(safeCount));
+  } catch {
+    // Ignore storage quota failures
+  }
+  try {
+    localStore?.setItem(refreshKey, String(safeCount));
+  } catch {
+    // Ignore storage quota failures
+  }
+  return safeCount;
 }
 
 const COMMON_EMAIL_DOMAIN_TYPOS: Record<string, string> = {

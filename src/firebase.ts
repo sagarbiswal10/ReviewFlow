@@ -135,9 +135,7 @@ export function handleFirestoreError(
   const lower = rawMessage.toLowerCase();
   if (lower.includes('permission') || lower.includes('insufficient')) {
     const activeEmail = auth.currentUser?.email;
-    const verifiedNote =
-      auth.currentUser && !auth.currentUser.emailVerified ? ' (email not verified)' : '';
-    const actor = activeEmail ? `Signed in as ${activeEmail}${verifiedNote}` : 'Not signed in';
+    const actor = activeEmail ? `Signed in as ${activeEmail}` : 'Not signed in';
     const target = path ? `${operationType} on ${path}` : operationType;
     const externalHint = hasCustomEnvConfig
       ? ` Ensure the latest firestore.rules are published in Firebase Console for project "${projectId}".`

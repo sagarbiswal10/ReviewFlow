@@ -26,6 +26,9 @@ import {
   sanitizeWeeklyReportConfig,
   resolvePersistedInstantSeed,
   advancePersistedInstantSeed,
+  INSTANT_REFRESH_MAX_PER_SCAN,
+  resolveScanSessionAndRefreshState,
+  markInstantRefreshUsed,
   parseAndValidateRecipientEmails,
 } from '../src/utils/domainHelpers.ts';
 import {
@@ -60,6 +63,7 @@ import {
 import {
   buildWeeklyReportEmailContent,
   processDispatchWeeklyReportEmail,
+  processGenerateReview,
 } from '../api/_lib/apiCore.ts';
 import { composeGroundedFallbackReview } from '../api/_lib/fallbackReviewComposer.ts';
 import { BUSINESS_CATEGORIES } from '../src/types.ts';
@@ -139,11 +143,11 @@ test('TC-DOM-07: normalizeEmail, sanitizeAccessLevel, and sanitizeEnabledFeature
   assert.equal(sanitizeAccessLevel('read_only'), 'read_only');
   const feats = sanitizeEnabledFeatures({ customQuestions: false });
   assert.equal(feats.customQuestions, false);
-  assert.equal(feats.gbpAutoReply, true);
+  assert.equal(feats.gbpAutoReply, false);
   assert.equal(feats.weeklyReports, true);
 });
 
-test('TC-ARCH-01: GBP OAuth uses server-side flow and honors business-level permissions in ClientPortalView and ManagementConsoleView', () => {
+test('TC-ARCH-01: GBP Auto Reply is disabled in both ClientPortalView and ManagementConsoleView while keeping Google Link locked in ClientPortalView', () => {
   const clientPortalSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/ClientPortalView.tsx'),
     'utf-8',
@@ -157,20 +161,20 @@ test('TC-ARCH-01: GBP OAuth uses server-side flow and honors business-level perm
     'utf-8',
   );
 
-  // ClientPortalView locks GBP Auto Reply with "Coming Soon" badge and locks Google Review Link
+  // ClientPortalView and ManagementConsoleView lock/disable GBP Auto Reply and ClientPortalView locks Google Review Link
   assert.doesNotMatch(clientPortalSrc, /<GbpAutoReplyTab/);
+  assert.doesNotMatch(adminConsoleSrc, /<GbpAutoReplyTab/);
   assert.match(clientPortalSrc, /lockedComingSoon:\s*true/);
   assert.match(clientPortalSrc, /Coming Soon/);
   assert.match(clientPortalSrc, /if \(tab === 'gbp_reply'\) return;/);
   assert.match(clientPortalSrc, /<BrandingTab[\s\S]*allowGoogleLinkEdit=\{false\}/);
-  // ManagementConsoleView explicitly enables allowOAuthConnection & Google link editing, and keeps Top Businesses flush under its header
-  assert.match(adminConsoleSrc, /<GbpAutoReplyTab[\s\S]*allowOAuthConnection/);
+  // ManagementConsoleView keeps Google link editing enabled and keeps Top Businesses flush under its header
   assert.match(adminConsoleSrc, /<BrandingTab[\s\S]*allowGoogleLinkEdit/);
   assert.doesNotMatch(
     adminConsoleSrc,
     /\{\/\* 4-Col Top Businesses List \*\/\}\s*<div[^>]*justify-between/,
   );
-  // GbpAutoReplyTab defaults allowOAuthConnection to false and uses server-side OAuth (no browser GIS token client)
+  // GbpAutoReplyTab still defaults allowOAuthConnection to false and uses server-side OAuth (no browser GIS token client)
   assert.match(gbpTabSrc, /allowOAuthConnection\s*=\s*false/);
   assert.match(gbpTabSrc, /startServerGbpOAuth/);
   assert.doesNotMatch(gbpTabSrc, /initTokenClient/);
@@ -247,7 +251,7 @@ test('TC-DOM-09: sanitizeEnabledFeatures includes formTemplates, qrStudio, brand
   assert.equal(defaults.qrStudio, true);
   assert.equal(defaults.brandingSettings, true);
   assert.equal(defaults.customQuestions, true);
-  assert.equal(defaults.gbpAutoReply, true);
+  assert.equal(defaults.gbpAutoReply, false);
   assert.equal(defaults.weeklyReports, true);
 
   const restricted = sanitizeEnabledFeatures({
@@ -633,7 +637,14 @@ test('TC-PATTERN-01: Instant AI drafts output exact 5-slot pattern (Short+SEO, P
     assert.equal(drafts.length, 5, `Expected exactly 5 drafts in ${lang}`);
     assert.ok(drafts[2].length > drafts[0].length, `Expected Detailed slot > Short slot in ${lang}`);
     assert.ok(
-      seoByLang[lang].some((kw) => drafts[0].includes(kw) || drafts[1].includes(kw) || drafts[2].includes(kw)),
+      seoByLang[lang].some((kw) => {
+        if (lang === 'en') {
+          const normalized =
+            kw === 'Clean hotel rooms Pune' ? 'clean hotel rooms in Pune' : kw.charAt(0).toLowerCase() + kw.slice(1);
+          return drafts[0].includes(normalized) || drafts[1].includes(normalized) || drafts[2].includes(normalized);
+        }
+        return drafts[0].includes(kw) || drafts[1].includes(kw) || drafts[2].includes(kw);
+      }),
       `Expected SEO keyword in positive slots for ${lang}`,
     );
     if (lang === 'en') {
@@ -863,6 +874,114 @@ test('TC-REVIEW-CARDS-01: Instant cards show Review 1..5 labels cleanly and Guid
     );
   }
 });
+
+test('TC-DOM-15: Blocks instant draft Refresh after 1 use across reloads until a fresh QR scan session begins', async () => {
+  const sessionMap = new Map<string, string>();
+  const localMap = new Map<string, string>();
+  const mockSession = {
+    getItem: (k: string) => sessionMap.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      sessionMap.set(k, v);
+    },
+  };
+  const mockLocal = {
+    getItem: (k: string) => localMap.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      localMap.set(k, v);
+    },
+  };
+
+  assert.equal(INSTANT_REFRESH_MAX_PER_SCAN, 1);
+
+  // 1. Fresh QR scan ('navigate') allows 1 refresh
+  const scan1 = resolveScanSessionAndRefreshState(
+    mockSession,
+    mockLocal,
+    'biz_studio19',
+    'studio19',
+    'navigate',
+    1_700_000_000_000,
+  );
+  assert.equal(scan1.refreshUsedCount, 0);
+  assert.ok(scan1.sessionId.startsWith('sess_'));
+
+  // 2. Customer clicks Refresh once -> blocked across subsequent reloads/back-forward
+  const used = markInstantRefreshUsed(mockSession, mockLocal, 'biz_studio19', 'studio19', 1);
+  assert.equal(used, 1);
+
+  const afterReload = resolveScanSessionAndRefreshState(
+    mockSession,
+    mockLocal,
+    'biz_studio19',
+    'studio19',
+    'reload',
+    1_700_000_005_000,
+  );
+  assert.equal(afterReload.sessionId, scan1.sessionId);
+  assert.equal(afterReload.refreshUsedCount, 1);
+
+  const afterBackForward = resolveScanSessionAndRefreshState(
+    mockSession,
+    mockLocal,
+    'biz_studio19',
+    'studio19',
+    'back_forward',
+    1_700_000_010_000,
+  );
+  assert.equal(afterBackForward.refreshUsedCount, 1);
+
+  // 3. Scanning the QR code again ('navigate') creates a new session and resets allowance
+  const rescan = resolveScanSessionAndRefreshState(
+    mockSession,
+    mockLocal,
+    'biz_studio19',
+    'studio19',
+    'navigate',
+    1_700_000_120_000,
+  );
+  assert.notEqual(rescan.sessionId, scan1.sessionId);
+  assert.equal(rescan.refreshUsedCount, 0);
+
+  // 4. Server-side enforcement: 1st instant_batch refreshWithAi succeeds, 2nd for same session returns 429 refreshBlocked
+  const testSessId = `sess_test_${Date.now()}`;
+  const firstServerRefresh = await processGenerateReview({
+    businessId: 'biz_studio19_test',
+    sessionId: testSessId,
+    businessName: 'Studio19',
+    category: 'Hair Salons',
+    mode: 'instant_batch',
+    refreshWithAi: true,
+    language: 'en',
+    responses: [],
+  });
+  assert.equal(firstServerRefresh.status, 200);
+
+  const secondServerRefresh = await processGenerateReview({
+    businessId: 'biz_studio19_test',
+    sessionId: testSessId,
+    businessName: 'Studio19',
+    category: 'Hair Salons',
+    mode: 'instant_batch',
+    refreshWithAi: true,
+    language: 'en',
+    responses: [],
+  });
+  assert.equal(secondServerRefresh.status, 429);
+  assert.equal(secondServerRefresh.data.refreshBlocked, true);
+
+  const rescanServerRefresh = await processGenerateReview({
+    businessId: 'biz_studio19_test',
+    sessionId: `${testSessId}_rescan`,
+    businessName: 'Studio19',
+    category: 'Hair Salons',
+    mode: 'instant_batch',
+    refreshWithAi: true,
+    language: 'en',
+    responses: [],
+  });
+  assert.equal(rescanServerRefresh.status, 200);
+});
+
 
 
 

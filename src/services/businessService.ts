@@ -645,11 +645,7 @@ function hydrateBusiness(id: string, raw: Record<string, unknown>): Business {
 
 export async function checkIsAdmin(user: User): Promise<boolean> {
   const emailLower = normalizeEmail(user.email || '');
-  if (
-    BOOTSTRAPPED_ADMIN_EMAIL &&
-    user.emailVerified &&
-    emailLower === BOOTSTRAPPED_ADMIN_EMAIL
-  ) {
+  if (BOOTSTRAPPED_ADMIN_EMAIL && emailLower === BOOTSTRAPPED_ADMIN_EMAIL) {
     return true;
   }
   try {
@@ -954,28 +950,67 @@ export function subscribeToBusinessEvents(
   }
 
   const path = 'reviewEvents';
-  const q = isAdmin
-    ? query(collection(db, path), where('businessId', '==', businessId), limit(1000))
-    : isOwner
-      ? query(collection(db, path), where('ownerId', '==', viewerUid), limit(1000))
-      : query(collection(db, path), where('clientUid', '==', viewerUid), limit(1000));
+  const mapAndEmit = (snapshotDocs: Array<{ id: string; data: () => unknown }>) => {
+    const items: ReviewEvent[] = snapshotDocs
+      .map((docSnap) => ({
+        ...(docSnap.data() as Omit<ReviewEvent, 'id'>),
+        id: docSnap.id,
+      }))
+      .filter((item) => item.businessId === businessId)
+      .sort((a, b) => getEventTimeMs(b.createdAt) - getEventTimeMs(a.createdAt));
+    onData(items);
+  };
 
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const items: ReviewEvent[] = snapshot.docs
-        .map((docSnap) => ({
-          ...(docSnap.data() as Omit<ReviewEvent, 'id'>),
-          id: docSnap.id,
-        }))
-        .filter((item) => item.businessId === businessId)
-        .sort((a, b) => getEventTimeMs(b.createdAt) - getEventTimeMs(a.createdAt));
-      onData(items);
-    },
+  if (isAdmin) {
+    return onSnapshot(
+      query(collection(db, path), where('businessId', '==', businessId), limit(1000)),
+      (snapshot) => mapAndEmit(snapshot.docs),
+      (error) => {
+        if (onError) onError(error);
+      },
+    );
+  }
+
+  if (isOwner) {
+    return onSnapshot(
+      query(collection(db, path), where('ownerId', '==', viewerUid), limit(1000)),
+      (snapshot) => mapAndEmit(snapshot.docs),
+      (error) => {
+        if (onError) onError(error);
+      },
+    );
+  }
+
+  // Assigned client: query by businessId first so historical events recorded before clientUid linking
+  // are included, and fall back to clientUid query if older Firestore rules block the businessId lookup.
+  let activeUnsub: Unsubscribe = () => {};
+  let fallbackStarted = false;
+  let cancelled = false;
+
+  activeUnsub = onSnapshot(
+    query(collection(db, path), where('businessId', '==', businessId), limit(1000)),
+    (snapshot) => mapAndEmit(snapshot.docs),
     (error) => {
-      if (onError) onError(error);
+      if (cancelled || fallbackStarted) {
+        if (onError) onError(error);
+        return;
+      }
+      fallbackStarted = true;
+      activeUnsub();
+      activeUnsub = onSnapshot(
+        query(collection(db, path), where('clientUid', '==', viewerUid), limit(1000)),
+        (snapshot) => mapAndEmit(snapshot.docs),
+        (fallbackError) => {
+          if (onError) onError(fallbackError);
+        },
+      );
     },
   );
+
+  return () => {
+    cancelled = true;
+    activeUnsub();
+  };
 }
 
 export function subscribeToAdmins(
@@ -1282,7 +1317,11 @@ export async function createBusiness(
     await batch.commit();
     return businessId;
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `businesses/${businessId}`);
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `businesses/${businessId} (batch: publicProfiles/${finalSlug}, businessStats/${businessId})`,
+    );
   }
 }
 
@@ -2205,28 +2244,65 @@ export function subscribeToBusinessReviewDrafts(
   }
 
   const path = 'reviewDrafts';
-  const q = isAdmin
-    ? query(collection(db, path), where('businessId', '==', businessId), limit(500))
-    : isOwner
-      ? query(collection(db, path), where('ownerId', '==', viewerUid), limit(500))
-      : query(collection(db, path), where('clientUid', '==', viewerUid), limit(500));
+  const mapAndEmit = (snapshotDocs: Array<{ id: string; data: () => unknown }>) => {
+    const items: ReviewDraft[] = snapshotDocs
+      .map((docSnap) => ({
+        ...(docSnap.data() as Omit<ReviewDraft, 'id'>),
+        id: docSnap.id,
+      }))
+      .filter((item) => item.businessId === businessId)
+      .sort((a, b) => getEventTimeMs(b.createdAt) - getEventTimeMs(a.createdAt));
+    onData(items);
+  };
 
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const items: ReviewDraft[] = snapshot.docs
-        .map((docSnap) => ({
-          ...(docSnap.data() as Omit<ReviewDraft, 'id'>),
-          id: docSnap.id,
-        }))
-        .filter((item) => item.businessId === businessId)
-        .sort((a, b) => getEventTimeMs(b.createdAt) - getEventTimeMs(a.createdAt));
-      onData(items);
-    },
+  if (isAdmin) {
+    return onSnapshot(
+      query(collection(db, path), where('businessId', '==', businessId), limit(500)),
+      (snapshot) => mapAndEmit(snapshot.docs),
+      (error) => {
+        if (onError) onError(error);
+      },
+    );
+  }
+
+  if (isOwner) {
+    return onSnapshot(
+      query(collection(db, path), where('ownerId', '==', viewerUid), limit(500)),
+      (snapshot) => mapAndEmit(snapshot.docs),
+      (error) => {
+        if (onError) onError(error);
+      },
+    );
+  }
+
+  let activeUnsub: Unsubscribe = () => {};
+  let fallbackStarted = false;
+  let cancelled = false;
+
+  activeUnsub = onSnapshot(
+    query(collection(db, path), where('businessId', '==', businessId), limit(500)),
+    (snapshot) => mapAndEmit(snapshot.docs),
     (error) => {
-      if (onError) onError(error);
+      if (cancelled || fallbackStarted) {
+        if (onError) onError(error);
+        return;
+      }
+      fallbackStarted = true;
+      activeUnsub();
+      activeUnsub = onSnapshot(
+        query(collection(db, path), where('clientUid', '==', viewerUid), limit(500)),
+        (snapshot) => mapAndEmit(snapshot.docs),
+        (fallbackError) => {
+          if (onError) onError(fallbackError);
+        },
+      );
     },
   );
+
+  return () => {
+    cancelled = true;
+    activeUnsub();
+  };
 }
 
 export async function logAiUsage(input: {
@@ -2267,4 +2343,39 @@ export async function logAiUsage(input: {
   } catch {
     // Non-blocking telemetry log
   }
+}
+
+export async function setClientAccountPassword(input: {
+  email: string;
+  password: string;
+  businessId?: string;
+}): Promise<{ ok: boolean; created: boolean; uid: string; email: string }> {
+  const res = await apiFetch('/api/admin-client-password', {
+    method: 'POST',
+    requireAuth: true,
+    body: JSON.stringify({
+      email: normalizeEmail(input.email),
+      password: input.password,
+      ...(input.businessId ? { businessId: input.businessId } : {}),
+    }),
+  });
+  const parsed = await parseApiJson<{
+    ok?: boolean;
+    created?: boolean;
+    uid?: string;
+    email?: string;
+    error?: string;
+  }>(res);
+  if (!parsed.ok) {
+    throw new Error(
+      parsed.data?.error ||
+        `Unable to set client password (HTTP ${parsed.status}). Ensure FIREBASE_SERVICE_ACCOUNT_JSON is configured on the server.`,
+    );
+  }
+  return {
+    ok: Boolean(parsed.data?.ok),
+    created: Boolean(parsed.data?.created),
+    uid: parsed.data?.uid || '',
+    email: parsed.data?.email || normalizeEmail(input.email),
+  };
 }

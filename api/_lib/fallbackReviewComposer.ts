@@ -278,6 +278,11 @@ function pickBySeed<T>(items: T[], seed: number): T {
   return items[idx];
 }
 
+const BARE_SENTIMENT_WORDS = new Set([
+  'good', 'very good', 'great', 'awesome', 'excellent', 'nice', 'amazing', 'fantastic', 'wonderful',
+  'fine', 'okay', 'ok', 'decent', 'average', 'normal', 'mixed', 'bad', 'very bad', 'poor', 'very poor',
+]);
+
 function buildEnglishReview(
   businessName: string,
   highlights: string[],
@@ -286,147 +291,149 @@ function buildEnglishReview(
   style: FallbackReviewStyle,
   seed: number,
 ): string {
-  const formattedHighlights = highlights.map(lowercaseInitialIfPhrase);
-  const topList = joinNaturalList(formattedHighlights.slice(0, 3), 'and');
-  const extraList = joinNaturalList(formattedHighlights.slice(3, 5), 'and');
+  const substantiveHighlights = highlights
+    .map(lowercaseInitialIfPhrase)
+    .filter((h) => !BARE_SENTIMENT_WORDS.has(h.trim().toLowerCase()));
+  const topList = joinNaturalList(substantiveHighlights.slice(0, 3), 'and');
+  const extraList = joinNaturalList(substantiveHighlights.slice(3, 5), 'and');
   const cleanComment = comment ? normalizeSentenceEnd(comment) : '';
 
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      `Had a really good visit to ${businessName}.`,
-      `I was very happy with my visit to ${businessName}.`,
-      `Visited ${businessName} recently and came away very satisfied.`,
-      `My visit to ${businessName} went really well from start to finish.`,
+      `Really happy with how things turned out at ${businessName}.`,
+      `Pretty satisfied with my visit to ${businessName}... turned out nicer than I expected.`,
+      `${businessName} did a really good job.`,
+      `Glad I picked ${businessName}, left happy with the result.`,
     ],
     positive: [
-      `Had a pleasant visit to ${businessName}.`,
-      `Visited ${businessName} recently and had a good experience.`,
-      `Stopped by ${businessName} and everything went smoothly.`,
-      `My recent visit to ${businessName} was quite good.`,
+      `Pretty happy with ${businessName}.`,
+      `Things went smoothly at ${businessName}.`,
+      `${businessName} worked out nicely for me.`,
+      `Good, simple experience at ${businessName}.`,
     ],
     neutral: [
-      `Visited ${businessName} recently and the experience was decent overall.`,
-      `My visit to ${businessName} was okay and fairly standard.`,
-      `Stopped by ${businessName} and found things reasonably alright.`,
+      `Pretty decent overall at ${businessName}.`,
+      `${businessName} was okay, nothing too special.`,
+      `Things were alright overall at ${businessName}.`,
     ],
     mixed: [
-      `My recent visit to ${businessName} was a bit mixed.`,
-      `Had a mixed visit to ${businessName} with a few good parts and some room to improve.`,
-      `Visited ${businessName} recently; some parts went well while others could be better.`,
+      `Experience at ${businessName} felt a bit mixed.`,
+      `Some parts were good at ${businessName}, while a couple things could be better.`,
+      `${businessName} had good parts, though a few areas felt a bit slow.`,
     ],
     negative: [
-      `My visit to ${businessName} did not go as well as I hoped.`,
-      `Visited ${businessName} recently and felt there is clear room for improvement.`,
-      `Had a somewhat disappointing visit to ${businessName}.`,
+      `Things at ${businessName} didn't go as well as I hoped.`,
+      `Wasn't really satisfied with ${businessName} this time.`,
+      `Honestly a bit disappointed with my visit to ${businessName}.`,
     ],
     very_negative: [
-      `I was quite unhappy with my recent visit to ${businessName}.`,
-      `My visit to ${businessName} was far below what I expected.`,
-      `Had a poor visit to ${businessName} and left feeling disappointed.`,
+      `Wasn't happy with how things went at ${businessName}.`,
+      `${businessName} fell pretty short of what I expected.`,
+      `Left quite disappointed with ${businessName}.`,
     ],
   };
 
   const highlightLines = topList
     ? sentiment === 'negative' || sentiment === 'very_negative'
       ? [
-          `What stood out most during the visit was ${topList}.`,
-          `The main points from my visit were ${topList}.`,
+          `Main issue for me was ${topList}.`,
+          `What bothered me was ${topList}.`,
         ]
       : sentiment === 'mixed'
         ? [
-            `Specifically, I noticed ${topList}.`,
-            `Key things that stood out were ${topList}.`,
+            `Noticed ${topList}.`,
+            `Here, ${topList}.`,
           ]
         : [
-            `I especially appreciated ${topList}.`,
-            `What stood out for me was ${topList}.`,
-            `I was glad to see ${topList}.`,
+            `Liked the ${topList}.`,
+            `Really appreciated the ${topList}.`,
+            `Was glad with ${topList}.`,
           ]
     : [];
 
   const closings: Record<FallbackSentimentLevel, Record<FallbackReviewStyle, string[]>> = {
     very_positive: {
       short: [
-        'Would gladly visit again.',
+        'Would go back again.',
         'Happy to come back next time.',
       ],
       detailed: [
-        'Overall, it was a genuinely satisfying visit and I would gladly come back again.',
-        'Everything felt well looked after and I plan to visit again soon.',
+        'Overall, felt really worth it and I will probably go back.',
+        'Everything went well and I would gladly visit again.',
       ],
       professional: [
-        'Overall, the consistency and care made it a dependable place to visit again.',
-        'I appreciate the steady quality and would comfortably return in the future.',
+        'Steady work and polite people, happy to go back.',
+        'Left really satisfied with how everything went.',
       ],
     },
     positive: {
       short: [
-        'Worth stopping by again.',
-        'Would happily return.',
+        'Would visit again.',
+        'Will probably come back.',
       ],
       detailed: [
-        'Overall, it was a smooth and comfortable visit that left a good impression.',
-        'All in all, a solid visit and I would feel good about coming back.',
+        'Overall, a comfortable visit and I left happy.',
+        'All in all, a solid visit and happy to come back.',
       ],
       professional: [
-        'Overall, it was a reliable and well-managed visit.',
-        'The visit was handled well and met my expectations.',
+        'Overall, a calm and steady experience.',
+        'Everything went smoothly and matched what I needed.',
       ],
     },
     neutral: {
       short: [
-        'Overall, it got the job done.',
-        'A fairly standard visit overall.',
+        'It worked fine overall.',
+        'Fairly standard overall.',
       ],
       detailed: [
-        'Nothing major went wrong, though a little extra attention would make it even better.',
-        'Overall, it was fine for a quick visit and met basic expectations.',
+        'Nothing major went wrong, though a bit more care would make it nicer.',
+        'Overall it was okay and got the basic job done.',
       ],
       professional: [
-        'Overall, the visit was acceptable and met basic expectations.',
-        'It was a straightforward visit with scope for small improvements.',
+        'Overall it was okay and met basic needs.',
+        'Straightforward visit with small room to improve.',
       ],
     },
     mixed: {
       short: [
-        'A few adjustments would make the next visit much smoother.',
-        'Hoping the weaker areas improve next time.',
+        'Hope it feels smoother next time.',
+        'Hope the weaker parts get better.',
       ],
       detailed: [
-        'There are clear positives here, and smoothing out the rough spots would make a big difference.',
-        'Overall it was a mixed visit, and addressing the gaps would make it easier to return.',
+        'There are clear positives, and fixing a few small gaps would make it much nicer.',
+        'Mixed overall, and sorting out the slower parts would help next time.',
       ],
       professional: [
-        'With a bit more consistency across the board, the overall visit would be noticeably stronger.',
-        'Addressing the weaker points would bring the rest of the visit up to the same standard.',
+        'A bit more steadiness across the board would make it much better.',
+        'Smoothing out the weak spots would really help next time.',
       ],
     },
     negative: {
       short: [
-        'With a few small improvements, the next visit can be much better.',
-        'Looking forward to seeing these points addressed positively soon.',
+        'Hope things go better next time.',
+        'Hope these parts improve soon.',
       ],
       detailed: [
-        'With a little extra focus on these basics, I am confident the overall experience will be much smoother next time.',
-        'The team has good potential, and addressing these gaps will make future visits genuinely pleasant.',
+        'With a little more care on the basics, I hope things go smoother next time.',
+        'Hope the team works on these points so future visits go much better.',
       ],
       professional: [
-        'With timely attention to these details, I look forward to a much smoother experience on my next visit.',
-        'Sharing this feedback constructively in the hope of seeing even better service next time.',
+        'Hope to see these issues fixed for a smoother visit next time.',
+        'Sharing this honestly in the hope that things improve soon.',
       ],
     },
     very_negative: {
       short: [
-        'Hoping to see a much smoother experience on a future visit.',
-        'Wishing the team the best in improving these areas soon.',
+        'Hope things run much smoother next time.',
+        'Hope they fix these issues soon.',
       ],
       detailed: [
-        'With proper attention to these concerns, future guests will surely have a much better visit, and I look forward to positive improvements.',
-        'I share this feedback constructively and genuinely hope to see things run much more smoothly next time around.',
+        'With proper care on these points, I hope people have a much better experience next time.',
+        'Sharing this honestly and hoping things improve a lot before my next visit.',
       ],
       professional: [
-        'Sharing these points constructively with the hope of seeing meaningful improvements ahead.',
-        'Looking forward to seeing positive updates from the team on future visits.',
+        'Sharing this feedback honestly in the hope of real improvements ahead.',
+        'Hoping to see a much better experience next time around.',
       ],
     },
   };
@@ -441,16 +448,8 @@ function buildEnglishReview(
     parts.push(cleanComment);
   }
 
-  if (style === 'detailed') {
-    if (extraList) {
-      parts.push(`I also noticed ${extraList}.`);
-    } else if (parts.length < 3) {
-      parts.push(
-        sentiment === 'negative' || sentiment === 'very_negative'
-          ? 'Taking care of a few everyday details would easily lift the whole visit.'
-          : 'Overall the pace and setup felt easygoing and comfortable during the time spent there.',
-      );
-    }
+  if (style === 'detailed' && extraList) {
+    parts.push(`Also noticed ${extraList}.`);
   }
 
   if (style !== 'short' || parts.length < 2) {

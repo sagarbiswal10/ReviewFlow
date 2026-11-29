@@ -5,14 +5,13 @@ import {
   linkWithCredential,
   onAuthStateChanged,
   reauthenticateWithPopup,
-  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   type User,
 } from 'firebase/auth';
-import { AlertCircle, Loader2, MailCheck, PauseCircle, SearchX } from 'lucide-react';
+import { AlertCircle, Loader2, PauseCircle, SearchX } from 'lucide-react';
 import { auth, googleProvider } from './firebase';
 import type { Business, BusinessStats, PublicProfile, ReviewEvent } from './types';
 import { BUILTIN_DEMO_PROFILE } from './data/categoryPresets';
@@ -118,15 +117,12 @@ export default function App() {
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authActionError, setAuthActionError] = useState<AuthActionableError | null>(null);
-  const [verificationNotice, setVerificationNotice] = useState<string | null>(null);
-  const [isRefreshingVerification, setIsRefreshingVerification] = useState(false);
 
   // Scoped Data State
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [businessesLoaded, setBusinessesLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   useAutoDismiss(authError, () => setAuthError(null));
-  useAutoDismiss(verificationNotice, () => setVerificationNotice(null));
   useAutoDismiss(loadError, () => setLoadError(null));
   const [reloadSeq, setReloadSeq] = useState(0);
   const [statsMap, setStatsMap] = useState<Record<string, BusinessStats>>({});
@@ -147,7 +143,6 @@ export default function App() {
 
   const authIdentityRef = useRef<{
     uid: string;
-    emailVerified: boolean;
     email: string;
     displayName: string;
     providerSig: string;
@@ -259,18 +254,10 @@ export default function App() {
       window.clearTimeout(authFallbackTimer);
       setIsSigningIn(false);
 
-      if (!nextUser || !nextUser.emailVerified) {
-        authIdentityRef.current = nextUser
-          ? {
-              uid: nextUser.uid,
-              emailVerified: false,
-              email: nextUser.email || '',
-              displayName: nextUser.displayName || '',
-              providerSig: getProviderSignature(nextUser.providerData),
-            }
-          : null;
+      if (!nextUser) {
+        authIdentityRef.current = null;
         loadedStreamKeyRef.current = null;
-        setUser(nextUser);
+        setUser(null);
         setAuthReady(true);
         setIsAdmin(false);
         setRoleReady(true);
@@ -285,13 +272,12 @@ export default function App() {
       const nextDisplayName = nextUser.displayName || '';
       const nextProviderSig = getProviderSignature(nextUser.providerData);
       const prev = authIdentityRef.current;
-      const sameVerifiedIdentity =
+      const sameIdentity =
         Boolean(prev) &&
         prev?.uid === nextUser.uid &&
-        prev?.emailVerified === true &&
         prev?.email === normalizedEmail;
       const sameProfileMetadata =
-        sameVerifiedIdentity &&
+        sameIdentity &&
         prev?.displayName === nextDisplayName &&
         prev?.providerSig === nextProviderSig;
 
@@ -303,7 +289,6 @@ export default function App() {
 
       authIdentityRef.current = {
         uid: nextUser.uid,
-        emailVerified: true,
         email: normalizedEmail,
         displayName: nextDisplayName,
         providerSig: nextProviderSig,
@@ -311,8 +296,8 @@ export default function App() {
       setUser(nextUser);
       setAuthReady(true);
 
-      if (sameVerifiedIdentity) {
-        // Provider/profile updated on the same verified account without wiping listeners
+      if (sameIdentity) {
+        // Provider/profile updated on the same account without wiping listeners
         return;
       }
 
@@ -339,7 +324,6 @@ export default function App() {
 
   const userUid = user?.uid ?? '';
   const userEmail = user?.email ?? '';
-  const userEmailVerified = Boolean(user?.emailVerified);
   // Keep a consistent stream scope for admins across /admin and /portal so switching views never tears down listeners
   const streamScope: 'admin' | 'client' = isAdmin ? 'admin' : 'client';
 
@@ -348,7 +332,7 @@ export default function App() {
   // - Non-admin on '/admin' -> '/portal' (if client access) or '/'
   // - Client Portal users on login from '/' -> '/portal', while still allowing '/' Landing Page
   useEffect(() => {
-    if (!authReady || !roleReady || !userUid || !userEmailVerified) return;
+    if (!authReady || !roleReady || !userUid) return;
     if (route.kind === 'review') return;
 
     if (isAdmin) {
@@ -371,11 +355,11 @@ export default function App() {
         navigateTo('/portal', true);
       }
     }
-  }, [authReady, roleReady, userUid, userEmailVerified, isAdmin, route.kind, businessesLoaded, businesses.length, redirectAfterLogin]);
+  }, [authReady, roleReady, userUid, isAdmin, route.kind, businessesLoaded, businesses.length, redirectAfterLogin]);
 
   // Subscribe to role-appropriate Firestore streams without wiping loaded UI on route switches
   useEffect(() => {
-    if (!authReady || !roleReady || !userUid || !userEmailVerified) return;
+    if (!authReady || !roleReady || !userUid) return;
 
     let settled = false;
     const streamKey = `${userUid}:${streamScope}:${reloadSeq}`;
@@ -456,7 +440,7 @@ export default function App() {
       window.clearTimeout(timeoutId);
       unsubClientBiz();
     };
-  }, [authReady, roleReady, userUid, userEmail, userEmailVerified, streamScope, reloadSeq]);
+  }, [authReady, roleReady, userUid, userEmail, streamScope, reloadSeq]);
 
   const activeBusiness = useMemo(() => {
     if (businesses.length === 0) return null;
@@ -531,9 +515,7 @@ export default function App() {
     setAuthActionError(null);
     setRedirectAfterLogin(true);
     try {
-      const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
-      await sendEmailVerification(cred.user);
-      setVerificationNotice(`Verification email sent to ${cleanEmail}.`);
+      await createUserWithEmailAndPassword(auth, cleanEmail, password);
     } catch (err) {
       setRedirectAfterLogin(false);
       const classified = classifyAuthError(err, {
@@ -569,7 +551,7 @@ export default function App() {
     const currentUser = auth.currentUser;
     const email = (currentUser?.email || '').trim().toLowerCase();
     if (!currentUser || !email) {
-      throw new Error('You must be signed in with a verified email address to set a password.');
+      throw new Error('You must be signed in with an email address to set a password.');
     }
     const credential = EmailAuthProvider.credential(email, newPassword);
     try {
@@ -588,7 +570,6 @@ export default function App() {
     if (updatedUser) {
       authIdentityRef.current = {
         uid: updatedUser.uid,
-        emailVerified: Boolean(updatedUser.emailVerified),
         email: (updatedUser.email || '').trim().toLowerCase(),
         displayName: updatedUser.displayName || '',
         providerSig: getProviderSignature(updatedUser.providerData),
@@ -597,44 +578,11 @@ export default function App() {
     }
   };
 
-  const handleResendVerification = async () => {
-    if (!auth.currentUser) return;
-    setVerificationNotice(null);
-    try {
-      await sendEmailVerification(auth.currentUser);
-      setVerificationNotice(`Verification email resent to ${auth.currentUser.email}.`);
-    } catch (err) {
-      setVerificationNotice(formatAuthError(err));
-    }
-  };
-
-  const handleRefreshVerification = async () => {
-    if (!auth.currentUser) return;
-    setIsRefreshingVerification(true);
-    setVerificationNotice(null);
-    try {
-      await auth.currentUser.reload();
-      await auth.currentUser.getIdToken(true);
-      const refreshed = auth.currentUser;
-      setUser(refreshed);
-      if (refreshed.emailVerified) {
-        const adminStatus = await checkIsAdmin(refreshed);
-        setIsAdmin(adminStatus);
-        setRoleReady(true);
-      } else {
-        setVerificationNotice('Email is still unverified. Click the link in your inbox, then refresh.');
-      }
-    } finally {
-      setIsRefreshingVerification(false);
-    }
-  };
-
   const handleSignOut = async () => {
     setRedirectAfterLogin(false);
     setOpenAuthFromRoute(false);
     setAuthError(null);
     setAuthActionError(null);
-    setVerificationNotice(null);
     setShowOnboarding(false);
     setSelectedBusinessId(null);
     try {
@@ -780,56 +728,6 @@ export default function App() {
           authActionError={authActionError}
         />
       </Suspense>
-    );
-  }
-
-  // 3b. Email Verification Gate for Email/Password Signups
-  if (!user.emailVerified) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-8 text-center space-y-5">
-          <MailCheck className="w-10 h-10 text-teal-700 mx-auto" />
-          <div className="space-y-2">
-            <h1 className="font-display text-xl font-bold text-slate-900">
-              Verify Your Email Address
-            </h1>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              We sent a verification link to{' '}
-              <span className="font-mono text-slate-900">{user.email}</span>. Open that link to verify your account, then refresh below to enter your portal.
-            </p>
-          </div>
-          {verificationNotice && (
-            <p className="text-xs text-teal-800 bg-teal-50 border border-teal-200 rounded-xl px-3.5 py-2.5">
-              {verificationNotice}
-            </p>
-          )}
-          <div className="flex flex-col gap-2.5">
-            <button
-              type="button"
-              disabled={isRefreshingVerification}
-              onClick={handleRefreshVerification}
-              className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-            >
-              {isRefreshingVerification && <Loader2 className="w-4 h-4 animate-spin" />}
-              <span>I&apos;ve Verified — Continue</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleResendVerification}
-              className="w-full min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-            >
-              Resend Verification Email
-            </button>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="w-full py-2 text-xs font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
-            >
-              Sign out
-            </button>
-          </div>
-        </div>
-      </div>
     );
   }
 
