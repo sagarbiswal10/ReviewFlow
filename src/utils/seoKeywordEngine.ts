@@ -201,37 +201,35 @@ export function buildContextualSeoSuggestions(
   const allowedLangs: ReviewLanguage[] =
     tier === 'standard' ? ['en'] : ['en', 'hi', 'mr', 'hinglish'];
 
-  const AMBIGUOUS_LOC_ONLY_REGEX =
-    /^(?:sector|sec|phase|block|plot|ward|zone|pocket|gali|lane|street|road|marg|colony|stage|unit|floor|wing|shop|no)\s*[-#.]?\s*[a-z0-9-]+$/i;
+  const SECTOR_PHASE_TOKEN_REGEX =
+    /\b(?:sector|sec|phase|block|plot|ward|zone)\s*[-#.]?\s*(?:\d+[a-z-]*|[a-z])\b(?:\s*[-,])?/gi;
+  const stripGenericAreaTokens = (raw: string): string =>
+    raw
+      .replace(SECTOR_PHASE_TOKEN_REGEX, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^[,.\-\s]+|[,.\-\s]+$/g, '')
+      .trim();
 
-  const rawLocality = (input.locality || '').trim();
-  const rawCity = (input.city || '').trim();
-  const addressFallbackCity = !rawCity && input.address
-    ? input.address
-        .split(',')
-        .map((p) => p.replace(/\b\d{5,6}\b/g, '').trim())
-        .filter(
-          (p) =>
-            p.length >= 3 &&
-            p.length <= 40 &&
-            !/^\d+$/.test(p) &&
-            !AMBIGUOUS_LOC_ONLY_REGEX.test(p) &&
-            !/^(?:shop|plot|flat|unit|office|room|gala|sr\.?\s*no|no\.?)\s*[\dA-Za-z/-]+$/i.test(p),
-        )
-        .pop() || ''
-    : '';
-  const specificCity = rawCity && !AMBIGUOUS_LOC_ONLY_REGEX.test(rawCity) ? rawCity : addressFallbackCity;
+  const rawLocality = stripGenericAreaTokens(input.locality || '');
+  const rawCity = stripGenericAreaTokens(input.city || '');
+  const cleanAddressTokens = (input.address || '')
+    .split(',')
+    .map((p) => stripGenericAreaTokens(p.replace(/\b\d{5,6}\b/g, '').trim()))
+    .filter(
+      (p) =>
+        p.length >= 3 &&
+        p.length <= 40 &&
+        !/^\d+$/.test(p) &&
+        !/^(?:shop|plot|flat|unit|office|room|gala|sr\.?\s*no|no\.?)\s*[\dA-Za-z/-]+$/i.test(p),
+    );
 
-  let primaryArea = '';
-  if (rawLocality) {
-    if (AMBIGUOUS_LOC_ONLY_REGEX.test(rawLocality)) {
-      primaryArea = specificCity ? `${rawLocality}, ${specificCity}` : '';
-    } else {
-      primaryArea = rawLocality;
-    }
-  } else if (specificCity) {
-    primaryArea = specificCity;
-  }
+  const subLocalityFromAddress =
+    cleanAddressTokens.find((t) => t.toLowerCase() !== rawCity.toLowerCase()) || '';
+  const cityFallback =
+    cleanAddressTokens.length > 0 ? cleanAddressTokens[cleanAddressTokens.length - 1] : '';
+
+  const specificCity = rawCity || cityFallback;
+  const primaryArea = rawLocality || subLocalityFromAddress || specificCity;
 
   const secondaryArea =
     specificCity &&

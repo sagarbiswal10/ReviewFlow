@@ -43,9 +43,6 @@ function sanitizePhraseNoSuperlatives(raw?: string): string {
     .trim();
 }
 
-const AMBIGUOUS_STANDALONE_LOC_REGEX =
-  /^(?:sector|sec|phase|block|plot|ward|zone|pocket|gali|lane|street|road|marg|colony|stage|unit|floor|wing|shop|no)\s*[-#.]?\s*[a-z0-9-]+$/i;
-
 export function extractLocationCandidates(
   locality?: string,
   city?: string,
@@ -54,35 +51,18 @@ export function extractLocationCandidates(
   const candidates: string[] = [];
   const seen = new Set<string>();
 
-  const cleanCity = (city || '').trim();
-  const addressTokens = address
-    ? address
-        .split(',')
-        .map((p) => p.replace(/\b\d{5,6}\b/g, '').trim())
-        .filter(
-          (p) =>
-            p.length >= 3 &&
-            p.length <= 44 &&
-            !/^\d+$/.test(p) &&
-            !/^(shop|plot|flat|unit|office|room|gala|sr\.?\s*no|no\.?)\s*[\dA-Za-z/-]+$/i.test(p),
-        )
-    : [];
-  const fallbackCity =
-    cleanCity && !AMBIGUOUS_STANDALONE_LOC_REGEX.test(cleanCity)
-      ? cleanCity
-      : [...addressTokens]
-          .reverse()
-          .find((p) => !AMBIGUOUS_STANDALONE_LOC_REGEX.test(p)) || '';
+  const stripGenericArea = (raw: string): string =>
+    raw
+      .replace(/\b(?:sector|sec|phase|block|plot|ward|zone)\s*[-#.]?\s*(?:\d+[a-z-]*|[a-z])\b(?:\s*[-,])?/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^[,.\-\s]+|[,.\-\s]+$/g, '')
+      .trim();
 
   const push = (val: string) => {
-    let clean = val.replace(/\s+/g, ' ').trim();
+    const clean = stripGenericArea(val);
     if (clean.length < 3 || clean.length > 44) return;
     if (/^\d+$/.test(clean)) return;
-    if (AMBIGUOUS_STANDALONE_LOC_REGEX.test(clean)) {
-      if (!fallbackCity) return;
-      clean = `${clean}, ${fallbackCity}`;
-      if (clean.length > 48) return;
-    }
+    if (/^(shop|plot|flat|unit|office|room|gala|sr\.?\s*no|no\.?)\s*[\dA-Za-z/-]+$/i.test(clean)) return;
     const key = clean.toLowerCase();
     if (!seen.has(key)) {
       seen.add(key);
@@ -93,17 +73,16 @@ export function extractLocationCandidates(
   const cleanLocality = (locality || '').trim();
   if (cleanLocality && cleanLocality.length <= 40) push(cleanLocality);
 
-  if (addressTokens.length > 0) {
-    // Prioritize natural landmarks: Sector / Phase / Building / Plaza / Complex / Mall / Tower / Road
-    const prioritized = addressTokens.filter((p) =>
-      /\b(sector|sec|phase|plaza|arcade|complex|mall|tower|residency|heights|building|chawl|road|marg|colony|nagar|vihar|enclave|chowk|square|corner|landmark|centre|center|point)\b/i.test(
-        p,
-      ),
-    );
-    for (const item of prioritized) push(item);
-    for (const item of addressTokens) push(item);
-  }
+  const addressTokens = address
+    ? address
+        .split(',')
+        .map((p) => p.replace(/\b\d{5,6}\b/g, '').trim())
+        .filter((p) => p.length >= 3 && p.length <= 44 && !/^\d+$/.test(p))
+    : [];
 
+  for (const item of addressTokens) push(item);
+
+  const cleanCity = (city || '').trim();
   if (cleanCity && cleanCity.length <= 35) push(cleanCity);
 
   return candidates.slice(0, 6);
@@ -1015,17 +994,22 @@ function formatEnglishPhraseLower(phrase: string): string {
     .join(' ');
 }
 
-const AMBIGUOUS_LOC_ONLY_REGEX =
-  /^(?:sector|sec|phase|block|plot|ward|zone|pocket|gali|lane|street|road|marg|colony|stage|unit|floor|wing|shop|no)\s*[-#.]?\s*[a-z0-9-]+$/i;
+const SECTOR_PHASE_TOKEN_REGEX =
+  /\b(?:sector|sec|phase|block|plot|ward|zone)\s*[-#.]?\s*(?:\d+[a-z-]*|[a-z])\b(?:\s*[-,])?/gi;
+
+export function stripSectorPhaseTokens(raw: string): string {
+  return raw
+    .replace(SECTOR_PHASE_TOKEN_REGEX, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[,.\-\s]+|[,.\-\s]+$/g, '')
+    .trim();
+}
 
 function resolveSpecificLoc(loc: string, distinguishingArea?: string): string {
-  const cleanLoc = loc.trim();
-  if (!cleanLoc) return '';
-  if (AMBIGUOUS_LOC_ONLY_REGEX.test(cleanLoc)) {
-    const cleanCity = (distinguishingArea || '').trim();
-    return cleanCity && !AMBIGUOUS_LOC_ONLY_REGEX.test(cleanCity) ? `${cleanLoc}, ${cleanCity}` : '';
-  }
-  return cleanLoc;
+  const cleanLoc = stripSectorPhaseTokens(loc);
+  if (cleanLoc) return cleanLoc;
+  const fallback = stripSectorPhaseTokens(distinguishingArea || '');
+  return fallback;
 }
 
 export function normalizeEnglishSeoKeyword(
@@ -1060,15 +1044,12 @@ export function normalizeEnglishSeoKeyword(
     }
   }
 
-  // 3. Ends with structured locality label like "Sector 19", "Phase 2", "Block C"
+  // 3. Ends with structured locality label like "Sector 19", "Phase 2", "Block C" -> drop sector and use neighborhood/city or omit
   const structuredLocMatch = clean.match(
-    /^(.+?)\s+((?:sector|sec|phase|block|plot|ward|zone)\s*[-#]?\s*[a-z0-9-]+(?:\s+[a-z0-9-]+)?)$/i,
+    /^(.+?)\s+((?:sector|sec|phase|block|plot|ward|zone)\s*[-#.]?\s*(?:\d+[a-z-]*|[a-z])(?:\s*,\s*.*)?)$/i,
   );
   if (structuredLocMatch && structuredLocMatch[1].trim().length >= 2) {
-    const formattedLoc = structuredLocMatch[2]
-      .trim()
-      .replace(/^(sector|sec|phase|block|plot|ward|zone)\b/i, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
-    const resolved = resolveSpecificLoc(formattedLoc, distinguishingArea);
+    const resolved = resolveSpecificLoc(structuredLocMatch[2], distinguishingArea);
     const head = formatEnglishPhraseLower(structuredLocMatch[1]);
     return resolved ? `${head} in ${resolved}` : head;
   }
@@ -1102,29 +1083,31 @@ export function normalizeEnglishSeoKeyword(
     }
   }
 
-  return formatEnglishPhraseLower(clean);
+  return formatEnglishPhraseLower(stripSectorPhaseTokens(clean) || clean);
 }
 
 function getDistinguishingArea(locality?: string, city?: string, address?: string): string {
-  const cleanCity = (city || '').trim();
-  if (cleanCity && !AMBIGUOUS_LOC_ONLY_REGEX.test(cleanCity)) return cleanCity;
+  const cleanLocality = stripSectorPhaseTokens(locality || '');
+  if (cleanLocality) return cleanLocality;
+
+  const cleanCity = stripSectorPhaseTokens(city || '');
   if (address) {
     const tokens = address
       .split(',')
-      .map((p) => p.replace(/\b\d{5,6}\b/g, '').trim())
+      .map((p) => stripSectorPhaseTokens(p.replace(/\b\d{5,6}\b/g, '').trim()))
       .filter(
         (p) =>
           p.length >= 3 &&
           p.length <= 44 &&
           !/^\d+$/.test(p) &&
-          !AMBIGUOUS_LOC_ONLY_REGEX.test(p) &&
           !/^(?:shop|plot|flat|unit|office|room|gala|sr\.?\s*no|no\.?)\s*[\dA-Za-z/-]+$/i.test(p),
       );
+    // Prefer specific neighborhood/sub-locality over broad city if present in address
+    const subLocality = tokens.find((t) => t.toLowerCase() !== cleanCity.toLowerCase());
+    if (subLocality) return subLocality;
     if (tokens.length > 0) return tokens[tokens.length - 1];
   }
-  const cleanLocality = (locality || '').trim();
-  if (cleanLocality && !AMBIGUOUS_LOC_ONLY_REGEX.test(cleanLocality)) return cleanLocality;
-  return '';
+  return cleanCity;
 }
 
 export function selectContextualReadyDrafts(
@@ -1151,7 +1134,7 @@ export function selectContextualReadyDrafts(
     .map((k) =>
       input.language === 'en'
         ? normalizeEnglishSeoKeyword(k, areaPool, servicePool, distinguishingArea)
-        : sanitizePhraseNoSuperlatives(k),
+        : stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(k)),
     )
     .filter((k) => k.length >= 3 && k.toLowerCase() !== cleanBiz.toLowerCase());
 
@@ -1268,7 +1251,7 @@ export function getTrainingExemplarsFromBank(
     .map((k) =>
       input.language === 'en'
         ? normalizeEnglishSeoKeyword(k, areaPool, servicePool, distinguishingArea)
-        : sanitizePhraseNoSuperlatives(k),
+        : stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(k)),
     )
     .filter((k) => k.length >= 3 && k.toLowerCase() !== cleanBiz.toLowerCase());
 
