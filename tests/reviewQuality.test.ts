@@ -346,3 +346,40 @@ test('TC-QUAL-15: Rejects unsupported SEO superlative claims such as best, top-r
   assert.equal(hypedDraft.passed, false);
 });
 
+test('TC-QUAL-16: Master prompt blocks robotic corporate phrases and produces varied human conversational ready drafts', async () => {
+  const { selectContextualReadyDrafts } = await import('../api/_lib/reviewTemplateBank.ts');
+
+  const robotic = validateReviewQuality({
+    reviewText:
+      'Well-organized process from start to finish. Calm and well-coordinated, I appreciated the clear guidance regarding Hair coloring Sector 19.',
+    language: 'en',
+    businessName: 'Studio19',
+    category: 'Hair Salons',
+    responses: [{ question: 'Experience', answers: ['Great'] }],
+  });
+  assert.ok(robotic.clicheCount >= 2);
+  assert.equal(robotic.passed, false);
+
+  const drafts = selectContextualReadyDrafts({
+    businessName: 'Studio19',
+    category: 'Hair Salons',
+    ownerName: 'Shabana Maam',
+    locality: 'Sector 19',
+    city: 'Navi Mumbai',
+    servicesOffered: ['Haircut', 'Hair colouring', 'Keratin treatment'],
+    seoKeywords: ['Haircut and styling Mansarovar', 'Hair coloring Sector 19', 'Keratin treatment Kamothe'],
+    language: 'en',
+    count: 5,
+    seed: 1,
+  });
+  assert.equal(drafts.length, 5);
+  const banned = /well-organized process|from start to finish|well-coordinated|overseen smoothly|clear guidance regarding|stood out nicely|overall pace felt|upkeep looked neglected/i;
+  for (const d of drafts) {
+    assert.equal(banned.test(d), false, `Found robotic AI phrase in: ${d}`);
+  }
+  // Openings across positive drafts must vary
+  const openWords = drafts.slice(0, 3).map((d) => d.split(/\s+/).slice(0, 2).join(' ').toLowerCase());
+  assert.equal(new Set(openWords).size, 3, `Expected 3 distinct openings, got: ${openWords.join(', ')}`);
+});
+
+

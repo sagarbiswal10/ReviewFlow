@@ -293,84 +293,84 @@ function buildEnglishReview(
 
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      `Had a really good visit to ${businessName}.`,
-      `I was very happy with my visit to ${businessName}.`,
-      `Visited ${businessName} recently and came away very satisfied.`,
-      `My visit to ${businessName} went really well from start to finish.`,
+      `Had a really good visit to ${businessName}... honestly pretty happy with how it turned out.`,
+      `Went to ${businessName} recently and didn't expect it to turn out this good.`,
+      `Visited ${businessName} and really liked how everything went.`,
+      `Got this done at ${businessName} and left very happy with the result.`,
     ],
     positive: [
-      `Had a pleasant visit to ${businessName}.`,
-      `Visited ${businessName} recently and had a good experience.`,
-      `Stopped by ${businessName} and everything went smoothly.`,
-      `My recent visit to ${businessName} was quite good.`,
+      `Had a pretty good visit to ${businessName}.`,
+      `Stopped by ${businessName} recently and had a nice experience.`,
+      `Visited ${businessName} and everything went smoothly.`,
+      `Went to ${businessName} recently — pretty happy with it.`,
     ],
     neutral: [
-      `Visited ${businessName} recently and the experience was decent overall.`,
-      `My visit to ${businessName} was okay and fairly standard.`,
-      `Stopped by ${businessName} and found things reasonably alright.`,
+      `Visited ${businessName} recently... pretty decent experience overall.`,
+      `My visit to ${businessName} was okay, nothing too special.`,
+      `Stopped by ${businessName} and things were alright overall.`,
     ],
     mixed: [
       `My recent visit to ${businessName} was a bit mixed.`,
-      `Had a mixed visit to ${businessName} with a few good parts and some room to improve.`,
-      `Visited ${businessName} recently; some parts went well while others could be better.`,
+      `Had a mixed visit to ${businessName}... a few good parts and a couple things that could be better.`,
+      `Visited ${businessName} recently; some parts went well while others felt a bit slow.`,
     ],
     negative: [
-      `My visit to ${businessName} did not go as well as I hoped.`,
-      `Visited ${businessName} recently and felt there is clear room for improvement.`,
-      `Had a somewhat disappointing visit to ${businessName}.`,
+      `My visit to ${businessName} didn't go as well as I hoped.`,
+      `Visited ${businessName} recently and felt a few basics needed more care.`,
+      `Honestly a bit disappointed with my visit to ${businessName}.`,
     ],
     very_negative: [
-      `I was quite unhappy with my recent visit to ${businessName}.`,
-      `My visit to ${businessName} was far below what I expected.`,
-      `Had a poor visit to ${businessName} and left feeling disappointed.`,
+      `Wasn't happy with my recent visit to ${businessName}.`,
+      `My visit to ${businessName} fell quite short of what I expected.`,
+      `Had a rough visit to ${businessName} and left disappointed.`,
     ],
   };
 
   const highlightLines = topList
     ? sentiment === 'negative' || sentiment === 'very_negative'
       ? [
-          `What stood out most during the visit was ${topList}.`,
+          `Main things that bothered me were ${topList}.`,
           `The main points from my visit were ${topList}.`,
         ]
       : sentiment === 'mixed'
         ? [
             `Specifically, I noticed ${topList}.`,
-            `Key things that stood out were ${topList}.`,
+            `What stood out was ${topList}.`,
           ]
         : [
-            `I especially appreciated ${topList}.`,
-            `What stood out for me was ${topList}.`,
-            `I was glad to see ${topList}.`,
+            `Really liked ${topList}.`,
+            `What stood out most was ${topList}.`,
+            `Was glad to see ${topList}.`,
           ]
     : [];
 
   const closings: Record<FallbackSentimentLevel, Record<FallbackReviewStyle, string[]>> = {
     very_positive: {
       short: [
-        'Would gladly visit again.',
+        'Will probably visit again.',
         'Happy to come back next time.',
       ],
       detailed: [
-        'Overall, it was a genuinely satisfying visit and I would gladly come back again.',
-        'Everything felt well looked after and I plan to visit again soon.',
+        'Overall, it felt really worth it and I will probably visit again.',
+        'Everything was handled well and I plan to come back soon.',
       ],
       professional: [
-        'Overall, the consistency and care made it a dependable place to visit again.',
-        'I appreciate the steady quality and would comfortably return in the future.',
+        'Solid quality and care — I would comfortably come back again.',
+        'Consistent work and polite people, happy to visit again.',
       ],
     },
     positive: {
       short: [
         'Worth stopping by again.',
-        'Would happily return.',
+        'Will probably come back.',
       ],
       detailed: [
-        'Overall, it was a smooth and comfortable visit that left a good impression.',
-        'All in all, a solid visit and I would feel good about coming back.',
+        'Overall, a pretty comfortable visit and I left happy.',
+        'All in all, a solid visit and I would gladly return.',
       ],
       professional: [
-        'Overall, it was a reliable and well-managed visit.',
-        'The visit was handled well and met my expectations.',
+        'Overall, a steady and reliable visit.',
+        'Everything went well and met what I expected.',
       ],
     },
     neutral: {

@@ -86,6 +86,18 @@ const BANNED_AI_CLICHES = [
   'everything was just perfect',
   'zero complaints',
   'no complaints at all',
+  'well-organized process',
+  'from start to finish',
+  'well-coordinated',
+  'overseen smoothly',
+  'clear guidance regarding',
+  'stood out nicely',
+  'both the quality of work and',
+  'overall pace felt',
+  'upkeep looked neglected',
+  'dedicated team',
+  'a perfect blend',
+  'must-visit destination',
 ];
 
 const HINGLISH_STIFF_VOCAB = [
