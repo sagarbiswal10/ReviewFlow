@@ -38,9 +38,13 @@ import { composeGroundedFallbackReview, validateReviewQuality } from '../utils/r
 import { selectContextualReadyDrafts } from '../../api/_lib/reviewTemplateBank';
 import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import {
+  detectScanNavigationKind,
   formatQuotaCountdown,
   getAllowedLanguagesForTier,
+  INSTANT_REFRESH_MAX_PER_SCAN,
   isLanguageAllowedForTier,
+  markInstantRefreshUsed,
+  resolveScanSessionAndRefreshState,
   resolveVisitorQuotaState,
   sanitizeFormTemplate,
   sanitizePackageTier,
@@ -177,6 +181,8 @@ function readPersistedFlowState(businessId: string): PersistedCustomerFlowState 
   }
 }
 
+const INITIALIZED_SCAN_PAGE_SCOPES = new Set<string>();
+
 export function CustomerReviewFlow({
   profile,
   isPreview = false,
@@ -187,6 +193,22 @@ export function CustomerReviewFlow({
     () => (isPreview ? null : readPersistedFlowState(profile.businessId)),
     [isPreview, profile.businessId],
   );
+  const scanSessionState = useMemo(() => {
+    if (typeof window === 'undefined' || isPreview) {
+      return { sessionId: 'preview-session', refreshUsedCount: 0 };
+    }
+    const scopeKey = `${profile.businessId || profile.slug || 'default'}`;
+    const alreadyMountedInPageLoad = INITIALIZED_SCAN_PAGE_SCOPES.has(scopeKey);
+    INITIALIZED_SCAN_PAGE_SCOPES.add(scopeKey);
+    const navKind = alreadyMountedInPageLoad ? 'reload' : detectScanNavigationKind();
+    return resolveScanSessionAndRefreshState(
+      window.sessionStorage,
+      window.localStorage,
+      profile.businessId,
+      profile.slug,
+      navKind,
+    );
+  }, [isPreview, profile.businessId, profile.slug]);
   const visitorId = useMemo(() => getOrCreateVisitorId(isPreview), [isPreview]);
 
   const activeTemplate: FormTemplateId = sanitizeFormTemplate(profile.formTemplate);
@@ -287,6 +309,10 @@ export function CustomerReviewFlow({
   const [editingInstantIdx, setEditingInstantIdx] = useState<number | null>(null);
   const [copiedInstantIdx, setCopiedInstantIdx] = useState<number | null>(null);
   const [isRefreshingInstantAi, setIsRefreshingInstantAi] = useState<boolean>(false);
+  const [instantRefreshCount, setInstantRefreshCount] = useState<number>(() =>
+    isPreview ? 0 : scanSessionState.refreshUsedCount,
+  );
+  const hasUsedInstantRefresh = !isPreview && instantRefreshCount >= INSTANT_REFRESH_MAX_PER_SCAN;
 
   useEffect(() => {
     if (!isLanguageAllowedForTier(selectedLanguage, packageTier)) {
@@ -454,19 +480,8 @@ export function CustomerReviewFlow({
     const standCode = (params.get('stand') || '').trim().slice(0, 64);
     const standId = (params.get('sid') || '').trim().slice(0, 128);
     const standName = (params.get('sname') || '').trim().slice(0, 120);
-    const storageKey = `reviewflow_sid_${profile.businessId}`;
-    let sessionId = '';
-    try {
-      sessionId = window.sessionStorage.getItem(storageKey) || '';
-      if (!sessionId) {
-        sessionId = `sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-        window.sessionStorage.setItem(storageKey, sessionId);
-      }
-    } catch {
-      sessionId = `sess_${Date.now().toString(36)}`;
-    }
-    return { standId, standCode, standName, sessionId };
-  }, [isPreview, profile.businessId]);
+    return { standId, standCode, standName, sessionId: scanSessionState.sessionId };
+  }, [isPreview, scanSessionState.sessionId]);
 
   const isStandPaused = Boolean(
     !isPreview &&
@@ -1397,10 +1412,22 @@ export function CustomerReviewFlow({
 
   const handleRefreshInstantAiDrafts = async () => {
     if (isPreview) return;
+    if (hasUsedInstantRefresh || isRefreshingInstantAi) return;
+
     const nextSeed = (instantSeed % 55) + 1;
     setInstantSeed(nextSeed);
     setEditingInstantIdx(null);
     setCopiedInstantIdx(null);
+
+    const nextRefreshCount = markInstantRefreshUsed(
+      typeof window !== 'undefined' ? window.sessionStorage : null,
+      typeof window !== 'undefined' ? window.localStorage : null,
+      profile.businessId,
+      profile.slug,
+      instantRefreshCount + 1,
+    );
+    setInstantRefreshCount(nextRefreshCount);
+
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem(
@@ -1429,6 +1456,7 @@ export function CustomerReviewFlow({
           businessId: profile.businessId,
           standId: standContext.standId,
           visitorId,
+          sessionId: standContext.sessionId,
           businessName: profile.name,
           ownerName: profile.ownerName,
           category: profile.category,
@@ -1451,7 +1479,14 @@ export function CustomerReviewFlow({
           previousDrafts: instantDrafts.slice(0, 5),
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { drafts?: unknown };
+      const data = (await res.json().catch(() => ({}))) as {
+        drafts?: unknown;
+        refreshBlocked?: boolean;
+      };
+      if (res.status === 429 && data.refreshBlocked) {
+        setInstantRefreshCount(INSTANT_REFRESH_MAX_PER_SCAN);
+        return;
+      }
       if (res.ok && Array.isArray(data.drafts) && data.drafts.length >= 5) {
         const cleanBatch = data.drafts
           .filter((item): item is string => typeof item === 'string' && item.trim().length > 10)
@@ -1551,8 +1586,14 @@ export function CustomerReviewFlow({
           </div>
           <button
             type="button"
-            disabled={isPreview || isRefreshingInstantAi}
-            title={isPreview ? 'Refresh is disabled in Preview Mode' : 'Refresh AI drafts'}
+            disabled={isPreview || isRefreshingInstantAi || hasUsedInstantRefresh}
+            title={
+              isPreview
+                ? 'Refresh is disabled in Preview Mode'
+                : hasUsedInstantRefresh
+                  ? '1 refresh used for this scan. Scan the QR code again for fresh reviews.'
+                  : 'Refresh AI drafts (1 per scan)'
+            }
             onClick={handleRefreshInstantAiDrafts}
             className={`px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed ${
               isDarkTemplate
@@ -1563,9 +1604,27 @@ export function CustomerReviewFlow({
             <RefreshCw
               className={`w-3.5 h-3.5 ${isRefreshingInstantAi ? 'animate-spin' : ''}`}
             />
-            <span>{isRefreshingInstantAi ? '...' : instantUi.instantRefreshButton}</span>
+            <span>
+              {isRefreshingInstantAi
+                ? '...'
+                : hasUsedInstantRefresh
+                  ? 'Refresh Used'
+                  : instantUi.instantRefreshButton}
+            </span>
           </button>
         </div>
+
+        {hasUsedInstantRefresh && !isPreview && (
+          <div
+            className={`rounded-xl px-3.5 py-2 text-xs font-medium ${
+              isDarkTemplate
+                ? 'border border-amber-500/30 bg-amber-950/40 text-amber-200'
+                : 'border border-amber-200 bg-amber-50 text-amber-900'
+            }`}
+          >
+            Refresh limit reached (1/1 used for this scan). Scan the QR code again to get new drafts, or edit and copy any review below.
+          </div>
+        )}
 
         {/* Plan-enforced Language Selector (Standard = English only; Standard Plus = All 4 languages) */}
         <div className="space-y-1.5">

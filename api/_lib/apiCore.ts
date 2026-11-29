@@ -37,6 +37,7 @@ export interface GenerateReviewBody {
   businessId?: string;
   standId?: string;
   visitorId?: string;
+  sessionId?: string;
   packageTier?: 'standard' | 'standard_plus';
   mode?: 'guided' | 'instant_batch';
   count?: number;
@@ -1524,6 +1525,7 @@ export async function processGenerateReview(
     const businessId = typeof body.businessId === 'string' ? body.businessId.trim().slice(0, 128) : '';
     const standId = typeof body.standId === 'string' ? body.standId.trim().slice(0, 128) : '';
     const visitorId = typeof body.visitorId === 'string' ? body.visitorId.trim().slice(0, 128) : '';
+    const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim().slice(0, 128) : '';
 
     if (businessId === 'demo-stylish-hair-studio') {
       return {
@@ -1699,6 +1701,24 @@ export async function processGenerateReview(
       });
 
       const wantsAiRefresh = Boolean(body.refreshWithAi);
+      if (wantsAiRefresh && (businessId || sessionId || visitorId)) {
+        const refreshScope = `${businessId || 'biz'}:${sessionId || visitorId || 'anon'}`;
+        const refreshSlot = await consumePersistentRateLimitSlot(
+          `instant_refresh:${refreshScope}`,
+          1,
+          24 * 60 * 60 * 1000,
+        );
+        if (!refreshSlot.allowed) {
+          return {
+            status: 429,
+            data: {
+              error: 'You have used your 1 refresh for this scan. Scan the QR code again for fresh reviews.',
+              refreshBlocked: true,
+            },
+          };
+        }
+      }
+
       const geminiKey = getGeminiApiKey();
       const canUseAi =
         wantsAiRefresh &&

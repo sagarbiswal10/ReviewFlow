@@ -26,6 +26,9 @@ import {
   sanitizeWeeklyReportConfig,
   resolvePersistedInstantSeed,
   advancePersistedInstantSeed,
+  INSTANT_REFRESH_MAX_PER_SCAN,
+  resolveScanSessionAndRefreshState,
+  markInstantRefreshUsed,
   parseAndValidateRecipientEmails,
 } from '../src/utils/domainHelpers.ts';
 import {
@@ -60,6 +63,7 @@ import {
 import {
   buildWeeklyReportEmailContent,
   processDispatchWeeklyReportEmail,
+  processGenerateReview,
 } from '../api/_lib/apiCore.ts';
 import { composeGroundedFallbackReview } from '../api/_lib/fallbackReviewComposer.ts';
 import { BUSINESS_CATEGORIES } from '../src/types.ts';
@@ -870,6 +874,114 @@ test('TC-REVIEW-CARDS-01: Instant cards show Review 1..5 labels cleanly and Guid
     );
   }
 });
+
+test('TC-DOM-15: Blocks instant draft Refresh after 1 use across reloads until a fresh QR scan session begins', async () => {
+  const sessionMap = new Map<string, string>();
+  const localMap = new Map<string, string>();
+  const mockSession = {
+    getItem: (k: string) => sessionMap.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      sessionMap.set(k, v);
+    },
+  };
+  const mockLocal = {
+    getItem: (k: string) => localMap.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      localMap.set(k, v);
+    },
+  };
+
+  assert.equal(INSTANT_REFRESH_MAX_PER_SCAN, 1);
+
+  // 1. Fresh QR scan ('navigate') allows 1 refresh
+  const scan1 = resolveScanSessionAndRefreshState(
+    mockSession,
+    mockLocal,
+    'biz_studio19',
+    'studio19',
+    'navigate',
+    1_700_000_000_000,
+  );
+  assert.equal(scan1.refreshUsedCount, 0);
+  assert.ok(scan1.sessionId.startsWith('sess_'));
+
+  // 2. Customer clicks Refresh once -> blocked across subsequent reloads/back-forward
+  const used = markInstantRefreshUsed(mockSession, mockLocal, 'biz_studio19', 'studio19', 1);
+  assert.equal(used, 1);
+
+  const afterReload = resolveScanSessionAndRefreshState(
+    mockSession,
+    mockLocal,
+    'biz_studio19',
+    'studio19',
+    'reload',
+    1_700_000_005_000,
+  );
+  assert.equal(afterReload.sessionId, scan1.sessionId);
+  assert.equal(afterReload.refreshUsedCount, 1);
+
+  const afterBackForward = resolveScanSessionAndRefreshState(
+    mockSession,
+    mockLocal,
+    'biz_studio19',
+    'studio19',
+    'back_forward',
+    1_700_000_010_000,
+  );
+  assert.equal(afterBackForward.refreshUsedCount, 1);
+
+  // 3. Scanning the QR code again ('navigate') creates a new session and resets allowance
+  const rescan = resolveScanSessionAndRefreshState(
+    mockSession,
+    mockLocal,
+    'biz_studio19',
+    'studio19',
+    'navigate',
+    1_700_000_120_000,
+  );
+  assert.notEqual(rescan.sessionId, scan1.sessionId);
+  assert.equal(rescan.refreshUsedCount, 0);
+
+  // 4. Server-side enforcement: 1st instant_batch refreshWithAi succeeds, 2nd for same session returns 429 refreshBlocked
+  const testSessId = `sess_test_${Date.now()}`;
+  const firstServerRefresh = await processGenerateReview({
+    businessId: 'biz_studio19_test',
+    sessionId: testSessId,
+    businessName: 'Studio19',
+    category: 'Hair Salons',
+    mode: 'instant_batch',
+    refreshWithAi: true,
+    language: 'en',
+    responses: [],
+  });
+  assert.equal(firstServerRefresh.status, 200);
+
+  const secondServerRefresh = await processGenerateReview({
+    businessId: 'biz_studio19_test',
+    sessionId: testSessId,
+    businessName: 'Studio19',
+    category: 'Hair Salons',
+    mode: 'instant_batch',
+    refreshWithAi: true,
+    language: 'en',
+    responses: [],
+  });
+  assert.equal(secondServerRefresh.status, 429);
+  assert.equal(secondServerRefresh.data.refreshBlocked, true);
+
+  const rescanServerRefresh = await processGenerateReview({
+    businessId: 'biz_studio19_test',
+    sessionId: `${testSessId}_rescan`,
+    businessName: 'Studio19',
+    category: 'Hair Salons',
+    mode: 'instant_batch',
+    refreshWithAi: true,
+    language: 'en',
+    responses: [],
+  });
+  assert.equal(rescanServerRefresh.status, 200);
+});
+
 
 
 
