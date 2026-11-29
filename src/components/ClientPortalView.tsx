@@ -234,7 +234,7 @@ export function ClientPortalView({
   const [events, setEvents] = useState<ReviewEvent[]>([]);
   const [reviewDrafts, setReviewDrafts] = useState<ReviewDraft[]>([]);
   const [eventsAccessError, setEventsAccessError] = useState<string | null>(null);
-  const [reportPeriod, setReportPeriod] = useState<ReportPeriod>('7d');
+  const [reportPeriod, setReportPeriod] = useState<ReportPeriod>('all');
   const [selectedDate, setSelectedDate] = useState<string>(() => toLocalDateStr(new Date()));
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -621,7 +621,14 @@ export function ClientPortalView({
     });
   }, [events, reportPeriod, selectedDate, todayIso, reportWindowMeta.startMs, reportWindowMeta.endMs]);
 
-  const useLifetimeStats = reportPeriod === 'all' || !canReadEventHistory;
+  const hasAnyStats = Boolean(
+    stats && (stats.scans > 0 || stats.generated > 0 || stats.redirects > 0),
+  );
+  const useLifetimeStats =
+    reportPeriod === 'all' ||
+    !canReadEventHistory ||
+    Boolean(eventsAccessError) ||
+    (events.length === 0 && hasAnyStats);
   const scansCount = useLifetimeStats
     ? (stats?.scans ?? 0)
     : periodEvents.filter((e) => e.eventType === 'scan').length;
@@ -1920,7 +1927,9 @@ export function ClientPortalView({
                   {/* 4 KPI Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div className={`${surfaceCard} rounded-2xl p-4 sm:p-5`}>
-                      <p className={`text-xs font-medium ${surfaceMuted}`}>QR Scans</p>
+                      <p className={`text-xs font-medium ${surfaceMuted}`}>
+                        QR Scans · {reportWindowMeta.shortLabel}
+                      </p>
                       <p className={`mt-1.5 font-display text-3xl font-bold tabular-nums ${textPrimary}`}>
                         {scansCount}
                       </p>
