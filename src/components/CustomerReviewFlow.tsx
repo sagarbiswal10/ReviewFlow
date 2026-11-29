@@ -272,6 +272,7 @@ export function CustomerReviewFlow({
   const hasGeneratedOnceRef = useRef(false);
 
   const hasUserInteractedInstantRef = useRef(false);
+  const poolBatchCacheRef = useRef<Record<string, string[]>>({});
   const fetchedPoolKeysRef = useRef<Set<string>>(new Set());
 
   // Derive a distinct seed per QR scan session so every scan sees different reviews (never stuck at 1)
@@ -288,25 +289,35 @@ export function CustomerReviewFlow({
     if (isPreview) return 1;
     return deriveScanSeed(scanSessionState.sessionId);
   });
+  const shouldFetchRemoteInstantPool =
+    reviewFlowMode === 'ai_drafted_instant' &&
+    !isPreview &&
+    !isDemoPreviewProfile &&
+    Boolean(profile.businessId);
+  const [isLoadingInstantPool, setIsLoadingInstantPool] = useState<boolean>(
+    shouldFetchRemoteInstantPool,
+  );
   const [instantDrafts, setInstantDrafts] = useState<string[]>(() =>
-    selectContextualReadyDrafts({
-      businessName: profile.name,
-      category: profile.category,
-      ownerName: profile.ownerName,
-      locality: profile.locality,
-      city: profile.city,
-      address: profile.address,
-      servicesOffered: profile.servicesOffered,
-      productsOffered: profile.productsOffered,
-      seoKeywords:
-        profile.seoKeywordsByLanguage?.[initialLang]?.length
-          ? profile.seoKeywordsByLanguage[initialLang]
-          : profile.seoKeywords,
-      referenceReviews: profile.referenceReviews,
-      language: initialLang,
-      count: 5,
-      seed: instantSeed,
-    }),
+    shouldFetchRemoteInstantPool
+      ? []
+      : selectContextualReadyDrafts({
+          businessName: profile.name,
+          category: profile.category,
+          ownerName: profile.ownerName,
+          locality: profile.locality,
+          city: profile.city,
+          address: profile.address,
+          servicesOffered: profile.servicesOffered,
+          productsOffered: profile.productsOffered,
+          seoKeywords:
+            profile.seoKeywordsByLanguage?.[initialLang]?.length
+              ? profile.seoKeywordsByLanguage[initialLang]
+              : profile.seoKeywords,
+          referenceReviews: profile.referenceReviews,
+          language: initialLang,
+          count: 5,
+          seed: instantSeed,
+        }),
   );
   const [editingInstantIdx, setEditingInstantIdx] = useState<number | null>(null);
   const [copiedInstantIdx, setCopiedInstantIdx] = useState<number | null>(null);
@@ -328,48 +339,6 @@ export function CustomerReviewFlow({
   )
     ? selectedLanguage
     : 'en';
-
-  useEffect(() => {
-    if (reviewFlowMode !== 'ai_drafted_instant') return;
-    const seoForLang =
-      profile.seoKeywordsByLanguage?.[effectiveInstantLanguage]?.length
-        ? profile.seoKeywordsByLanguage[effectiveInstantLanguage]
-        : profile.seoKeywords;
-    setInstantDrafts(
-      selectContextualReadyDrafts({
-        businessName: profile.name,
-        category: profile.category,
-        ownerName: profile.ownerName,
-        locality: profile.locality,
-        city: profile.city,
-        address: profile.address,
-        servicesOffered: profile.servicesOffered,
-        productsOffered: profile.productsOffered,
-        seoKeywords: seoForLang,
-        referenceReviews: profile.referenceReviews,
-        language: effectiveInstantLanguage,
-        count: 5,
-        seed: instantSeed,
-      }),
-    );
-    setEditingInstantIdx(null);
-    setCopiedInstantIdx(null);
-  }, [
-    reviewFlowMode,
-    effectiveInstantLanguage,
-    instantSeed,
-    profile.name,
-    profile.category,
-    profile.ownerName,
-    profile.locality,
-    profile.city,
-    profile.address,
-    profile.servicesOffered,
-    profile.productsOffered,
-    profile.seoKeywords,
-    profile.seoKeywordsByLanguage,
-    profile.referenceReviews,
-  ]);
 
   const [draftText, setDraftText] = useState(persistedInitial?.draftText || '');
   const [currentDraftId, setCurrentDraftId] = useState(persistedInitial?.currentDraftId || '');
@@ -509,15 +478,55 @@ export function CustomerReviewFlow({
 
   useEffect(() => {
     if (reviewFlowMode !== 'ai_drafted_instant') return;
-    if (isPreview || isDemoPreviewProfile || !profile.businessId || isStandPaused) return;
-    const poolKey = `${profile.businessId}:${scanSessionState.sessionId}:${effectiveInstantLanguage}`;
-    if (fetchedPoolKeysRef.current.has(poolKey)) return;
-    fetchedPoolKeysRef.current.add(poolKey);
 
     const seoForLang =
       profile.seoKeywordsByLanguage?.[effectiveInstantLanguage]?.length
         ? profile.seoKeywordsByLanguage[effectiveInstantLanguage]
         : profile.seoKeywords;
+
+    const buildLocalBatch = () =>
+      selectContextualReadyDrafts({
+        businessName: profile.name,
+        category: profile.category,
+        ownerName: profile.ownerName,
+        locality: profile.locality,
+        city: profile.city,
+        address: profile.address,
+        servicesOffered: profile.servicesOffered,
+        productsOffered: profile.productsOffered,
+        seoKeywords: seoForLang,
+        referenceReviews: profile.referenceReviews,
+        language: effectiveInstantLanguage,
+        count: 5,
+        seed: instantSeed,
+      });
+
+    if (isPreview || isDemoPreviewProfile || !profile.businessId || isStandPaused) {
+      setInstantDrafts(buildLocalBatch());
+      setEditingInstantIdx(null);
+      setCopiedInstantIdx(null);
+      setIsLoadingInstantPool(false);
+      return;
+    }
+
+    const poolKey = `${profile.businessId}:${scanSessionState.sessionId}:${effectiveInstantLanguage}`;
+    const cached = poolBatchCacheRef.current[poolKey];
+    if (cached && cached.length === 5) {
+      setInstantDrafts(cached);
+      setEditingInstantIdx(null);
+      setCopiedInstantIdx(null);
+      setIsLoadingInstantPool(false);
+      return;
+    }
+
+    if (fetchedPoolKeysRef.current.has(poolKey)) {
+      return;
+    }
+    fetchedPoolKeysRef.current.add(poolKey);
+
+    setIsLoadingInstantPool(true);
+    setEditingInstantIdx(null);
+    setCopiedInstantIdx(null);
 
     let active = true;
     void apiFetch('/api/generate-review', {
@@ -549,49 +558,43 @@ export function CustomerReviewFlow({
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { drafts?: unknown } | null) => {
-        if (!active || hasUserInteractedInstantRef.current) return;
-        if (data && Array.isArray(data.drafts) && data.drafts.length >= 5) {
-          const cleanBatch = data.drafts
-            .filter((item): item is string => typeof item === 'string' && item.trim().length > 10)
-            .map((item) => item.trim())
-            .slice(0, 5);
-          if (cleanBatch.length === 5) {
-            setInstantDrafts(cleanBatch);
-          }
-        }
+        if (!active) return;
+        const cleanBatch =
+          data && Array.isArray(data.drafts)
+            ? data.drafts
+                .filter((item): item is string => typeof item === 'string' && item.trim().length > 10)
+                .map((item) => item.trim())
+                .slice(0, 5)
+            : [];
+        const finalBatch = cleanBatch.length === 5 ? cleanBatch : buildLocalBatch();
+        poolBatchCacheRef.current[poolKey] = finalBatch;
+        setInstantDrafts(finalBatch);
       })
       .catch(() => {
-        // Keep synchronous contextual drafts on offline fallback
+        if (!active) return;
+        const fallbackBatch = buildLocalBatch();
+        poolBatchCacheRef.current[poolKey] = fallbackBatch;
+        setInstantDrafts(fallbackBatch);
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoadingInstantPool(false);
+        }
       });
 
     return () => {
       active = false;
     };
+    // Intentionally scoped to scan session, business, and language so drafts remain 100% static once loaded
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     reviewFlowMode,
     effectiveInstantLanguage,
-    instantSeed,
     isPreview,
     isDemoPreviewProfile,
     isStandPaused,
     profile.businessId,
-    profile.name,
-    profile.category,
-    profile.ownerName,
-    profile.locality,
-    profile.city,
-    profile.address,
-    profile.servicesOffered,
-    profile.productsOffered,
-    profile.businessHighlights,
-    profile.seoKeywords,
-    profile.seoKeywordsByLanguage,
-    profile.referenceReviews,
-    packageTier,
     scanSessionState.sessionId,
-    standContext.standId,
-    visitorId,
-    selectedStyle,
   ]);
 
   useEffect(() => {
@@ -1524,7 +1527,7 @@ export function CustomerReviewFlow({
 
   const handleRefreshInstantAiDrafts = async () => {
     if (isPreview) return;
-    if (hasUsedInstantRefresh || isRefreshingInstantAi) return;
+    if (isLoadingInstantPool || hasUsedInstantRefresh || isRefreshingInstantAi) return;
 
     hasUserInteractedInstantRef.current = true;
     const currentShown = instantDrafts.slice(0, 5);
@@ -1542,14 +1545,40 @@ export function CustomerReviewFlow({
     );
     setInstantRefreshCount(nextRefreshCount);
 
-    if (isDemoPreviewProfile) {
-      return;
-    }
-
     const seoForLang =
       profile.seoKeywordsByLanguage?.[effectiveInstantLanguage]?.length
         ? profile.seoKeywordsByLanguage[effectiveInstantLanguage]
         : profile.seoKeywords;
+
+    const applyRefreshedBatch = (batch: string[]) => {
+      if (profile.businessId) {
+        const poolKey = `${profile.businessId}:${scanSessionState.sessionId}:${effectiveInstantLanguage}`;
+        poolBatchCacheRef.current[poolKey] = batch;
+      }
+      setInstantDrafts(batch);
+    };
+
+    const buildFallbackRefresh = () =>
+      selectContextualReadyDrafts({
+        businessName: profile.name,
+        category: profile.category,
+        ownerName: profile.ownerName,
+        locality: profile.locality,
+        city: profile.city,
+        address: profile.address,
+        servicesOffered: profile.servicesOffered,
+        productsOffered: profile.productsOffered,
+        seoKeywords: seoForLang,
+        referenceReviews: profile.referenceReviews,
+        language: effectiveInstantLanguage,
+        count: 5,
+        seed: nextSeed,
+      });
+
+    if (isDemoPreviewProfile) {
+      applyRefreshedBatch(buildFallbackRefresh());
+      return;
+    }
 
     setIsRefreshingInstantAi(true);
     try {
@@ -1597,11 +1626,13 @@ export function CustomerReviewFlow({
           .map((item) => item.trim())
           .slice(0, 5);
         if (cleanBatch.length === 5) {
-          setInstantDrafts(cleanBatch);
+          applyRefreshedBatch(cleanBatch);
+          return;
         }
       }
+      applyRefreshedBatch(buildFallbackRefresh());
     } catch {
-      // Bank rotation via instantSeed already provides 5+ instant contextual drafts cleanly
+      applyRefreshedBatch(buildFallbackRefresh());
     } finally {
       setIsRefreshingInstantAi(false);
     }
@@ -1711,7 +1742,7 @@ export function CustomerReviewFlow({
           </div>
           <button
             type="button"
-            disabled={isPreview || isRefreshingInstantAi || hasUsedInstantRefresh}
+            disabled={isPreview || isLoadingInstantPool || isRefreshingInstantAi || hasUsedInstantRefresh}
             title={
               isPreview
                 ? 'Refresh is disabled in Preview Mode'
@@ -1809,7 +1840,49 @@ export function CustomerReviewFlow({
 
       {/* Minimum 5+ Ready AI Draft Cards */}
       <div className="space-y-3.5">
-        {instantDrafts.map((draft, idx) => {
+        {isLoadingInstantPool ? (
+          Array.from({ length: 5 }).map((_, idx) => (
+            <div
+              key={`loading-instant-${idx}`}
+              className={`rounded-2xl p-4 sm:p-5 space-y-3 animate-pulse ${
+                isDarkTemplate
+                  ? 'bg-[#131C31] border border-slate-800'
+                  : 'bg-white border border-slate-200 shadow-xs'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div
+                  className={`h-3 w-20 rounded ${
+                    isDarkTemplate ? 'bg-slate-700' : 'bg-slate-200'
+                  }`}
+                />
+                <div
+                  className={`h-6 w-14 rounded-lg ${
+                    isDarkTemplate ? 'bg-slate-800' : 'bg-slate-100'
+                  }`}
+                />
+              </div>
+              <div className="space-y-2">
+                <div
+                  className={`h-3.5 w-full rounded ${
+                    isDarkTemplate ? 'bg-slate-700/80' : 'bg-slate-200/80'
+                  }`}
+                />
+                <div
+                  className={`h-3.5 w-5/6 rounded ${
+                    isDarkTemplate ? 'bg-slate-700/80' : 'bg-slate-200/80'
+                  }`}
+                />
+              </div>
+              <div
+                className={`h-11 w-full rounded-xl ${
+                  isDarkTemplate ? 'bg-slate-800' : 'bg-slate-100'
+                }`}
+              />
+            </div>
+          ))
+        ) : (
+          instantDrafts.map((draft, idx) => {
           const isEditingThis = editingInstantIdx === idx;
           const isCopiedThis = copiedInstantIdx === idx;
           return (
@@ -1920,7 +1993,8 @@ export function CustomerReviewFlow({
               </div>
             </div>
           );
-        })}
+        })
+        )}
       </div>
     </div>
     );
