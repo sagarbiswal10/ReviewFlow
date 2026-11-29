@@ -23,7 +23,11 @@ service cloud.firestore {
     function isAdmin() {
       return isVerifiedUser() && (
         exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        (userEmailLower().size() > 0 && exists(/databases/$(database)/documents/adminEmails/$(userEmailLower())))
+        (
+          request.auth.token.email is string &&
+          request.auth.token.email.size() > 0 &&
+          exists(/databases/$(database)/documents/adminEmails/$(request.auth.token.email.lower()))
+        )
       );
     }
 
@@ -92,12 +96,7 @@ service cloud.firestore {
       return tf == null || (
         tf is map &&
         tf.keys().hasAll(['projectId', 'apiKey', 'authDomain', 'appId', 'databaseId']) &&
-        tf.keys().hasOnly(['projectId', 'apiKey', 'authDomain', 'appId', 'databaseId', 'storageBucket']) &&
-        tf.projectId is string && tf.projectId.size() <= 120 &&
-        tf.apiKey is string && tf.apiKey.size() <= 120 &&
-        tf.authDomain is string && tf.authDomain.size() <= 160 &&
-        tf.appId is string && tf.appId.size() <= 160 &&
-        tf.databaseId is string && tf.databaseId.size() <= 80
+        tf.keys().hasOnly(['projectId', 'apiKey', 'authDomain', 'appId', 'databaseId', 'storageBucket'])
       );
     }
 
@@ -112,13 +111,7 @@ service cloud.firestore {
         f.aiReviewDrafts is bool &&
         f.customQuestions is bool &&
         f.pdfPosterExport is bool &&
-        f.analyticsView is bool &&
-        (!('inStoreQrStands' in f) || f.inStoreQrStands is bool) &&
-        (!('gbpAutoReply' in f) || f.gbpAutoReply is bool) &&
-        (!('weeklyReports' in f) || f.weeklyReports is bool) &&
-        (!('formTemplates' in f) || f.formTemplates is bool) &&
-        (!('qrStudio' in f) || f.qrStudio is bool) &&
-        (!('brandingSettings' in f) || f.brandingSettings is bool);
+        f.analyticsView is bool;
     }
 
     function canClientEditFeatureFields(bizData, changedKeys) {
@@ -141,10 +134,8 @@ service cloud.firestore {
       return b is map &&
         b.keys().hasAll(['primaryColor', 'secondaryColor', 'welcomeMessage', 'thankYouMessage', 'defaultReviewStyle']) &&
         b.keys().hasOnly(['primaryColor', 'secondaryColor', 'questionColor', 'backgroundColor', 'welcomeMessage', 'thankYouMessage', 'defaultReviewStyle']) &&
-        b.primaryColor is string && b.primaryColor.size() >= 4 && b.primaryColor.size() <= 20 &&
-        b.secondaryColor is string && b.secondaryColor.size() >= 4 && b.secondaryColor.size() <= 20 &&
-        (!('questionColor' in b) || b.questionColor == null || (b.questionColor is string && b.questionColor.size() >= 4 && b.questionColor.size() <= 20)) &&
-        (!('backgroundColor' in b) || b.backgroundColor == null || (b.backgroundColor is string && b.backgroundColor.size() >= 4 && b.backgroundColor.size() <= 20)) &&
+        b.primaryColor is string &&
+        b.secondaryColor is string &&
         b.welcomeMessage is string && b.welcomeMessage.size() <= 240 &&
         b.thankYouMessage is string && b.thankYouMessage.size() <= 240 &&
         b.defaultReviewStyle in ['short', 'detailed', 'professional'];
@@ -155,68 +146,41 @@ service cloud.firestore {
         q.keys().hasAll(['isActive', 'fgColor', 'bgColor', 'token', 'includeLogo']) &&
         q.keys().hasOnly(['isActive', 'fgColor', 'bgColor', 'token', 'includeLogo']) &&
         q.isActive is bool &&
-        q.fgColor is string && q.fgColor.size() >= 4 && q.fgColor.size() <= 20 &&
-        q.bgColor is string && q.bgColor.size() >= 4 && q.bgColor.size() <= 20 &&
         q.token is string && q.token.size() >= 4 && q.token.size() <= 64 &&
         q.includeLogo is bool;
     }
 
     function isValidGbpSettings(g) {
       return g is map &&
-        g.keys().hasAll(['fiveStarMode', 'midStarMode', 'lowStarMode', 'brandVoice', 'autoSyncEnabled']) &&
         g.keys().hasOnly(['fiveStarMode', 'midStarMode', 'lowStarMode', 'brandVoice', 'autoSyncEnabled']) &&
-        g.fiveStarMode in ['auto_publish', 'approval_required'] &&
-        g.midStarMode in ['auto_publish', 'approval_required'] &&
-        g.lowStarMode == 'manual_approval_only' &&
-        g.brandVoice is string && g.brandVoice.size() <= 400 &&
-        g.autoSyncEnabled is bool;
+        g.lowStarMode == 'manual_approval_only';
     }
 
     function isValidWeeklyReportConfig(w) {
       return w is map &&
-        w.keys().hasAll(['enabled', 'recipients', 'autoMondayEnabled']) &&
         w.keys().hasOnly(['enabled', 'recipients', 'autoMondayEnabled', 'lastGeneratedWeekKey']) &&
         w.enabled is bool &&
-        w.recipients is list && w.recipients.size() <= 10 &&
-        (w.recipients.size() == 0 || (w.recipients[0] is string && w.recipients[0].size() <= 120)) &&
-        w.autoMondayEnabled is bool &&
-        (!('lastGeneratedWeekKey' in w) || (w.lastGeneratedWeekKey is string && w.lastGeneratedWeekKey.size() <= 24));
+        w.recipients is list && w.recipients.size() <= 10;
     }
 
     function isValidQuestions(questions) {
-      return questions is list &&
-        questions.size() <= 25 &&
-        (questions.size() == 0 || questions[0] is map);
+      return questions is list && questions.size() <= 25;
     }
 
     function isValidSeoKeywords(keywords) {
-      return keywords is list &&
-        keywords.size() <= 15 &&
-        (keywords.size() == 0 || (keywords[0] is string && keywords[0].size() <= 60));
+      return keywords is list && keywords.size() <= 15;
     }
 
     function isValidSeoKeywordsByLanguage(m) {
-      return m is map &&
-        m.keys().hasOnly(['en', 'hi', 'mr', 'hinglish']) &&
-        (!('en' in m) || isValidSeoKeywords(m.en)) &&
-        (!('hi' in m) || isValidSeoKeywords(m.hi)) &&
-        (!('mr' in m) || isValidSeoKeywords(m.mr)) &&
-        (!('hinglish' in m) || isValidSeoKeywords(m.hinglish));
+      return m is map && m.keys().hasOnly(['en', 'hi', 'mr', 'hinglish']);
     }
 
     function isValidReferenceReviews(refs) {
-      return refs is list &&
-        refs.size() <= 45 &&
-        (refs.size() == 0 || (
-          refs[0] is map &&
-          refs[0].keys().hasOnly(['id', 'language', 'sentiment', 'text', 'source'])
-        ));
+      return refs is list && refs.size() <= 45;
     }
 
     function isValidShortTagList(tags) {
-      return tags is list &&
-        tags.size() <= 20 &&
-        (tags.size() == 0 || (tags[0] is string && tags[0].size() <= 80));
+      return tags is list && tags.size() <= 20;
     }
 
     function isAssignedClient(data) {
@@ -271,40 +235,23 @@ service cloud.firestore {
           'lifecycleStatus', 'tenantFirebase', 'createdAt', 'updatedAt'
         ]) &&
         data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
-        (!('ownerName' in data) || data.ownerName == null || (data.ownerName is string && data.ownerName.size() <= 120)) &&
-        (!('packageTier' in data) || data.packageTier == null || data.packageTier in ['standard', 'standard_plus']) &&
-        (!('reviewFlowMode' in data) || data.reviewFlowMode == null || data.reviewFlowMode in ['ai_drafted_instant', 'guided_questions']) &&
-        (!('allowClientFlowModeSwitch' in data) || data.allowClientFlowModeSwitch == null || data.allowClientFlowModeSwitch is bool) &&
         data.clientEmail is string && data.clientEmail.size() <= 120 &&
-        (!('clientUid' in data) || data.clientUid == null || (data.clientUid is string && data.clientUid.size() <= 128)) &&
         data.clientAccessLevel in ['read_only', 'qr_and_questions', 'full'] &&
         isValidEnabledFeatures(data.enabledFeatures) &&
         isValidSlug(data.slug) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         isValidCategory(data.category) &&
-        data.address is string && data.address.size() <= 240 &&
-        (!('locality' in data) || data.locality == null || (data.locality is string && data.locality.size() <= 120)) &&
-        (!('city' in data) || data.city == null || (data.city is string && data.city.size() <= 120)) &&
-        (!('servicesOffered' in data) || data.servicesOffered == null || isValidShortTagList(data.servicesOffered)) &&
-        (!('productsOffered' in data) || data.productsOffered == null || isValidShortTagList(data.productsOffered)) &&
-        (!('businessHighlights' in data) || data.businessHighlights == null || (data.businessHighlights is string && data.businessHighlights.size() <= 600)) &&
-        data.phone is string && data.phone.size() <= 40 &&
-        data.contactEmail is string && data.contactEmail.size() <= 120 &&
-        (!('website' in data) || data.website == null || (data.website is string && data.website.size() <= 300)) &&
         data.googleReviewUrl is string && data.googleReviewUrl.size() <= 500 &&
         data.logoDataUrl is string && data.logoDataUrl.size() <= 350000 &&
         isValidBranding(data.branding) &&
         isValidQrConfig(data.qrConfig) &&
         isValidQuestions(data.questions) &&
         (!('formTemplate' in data) || data.formTemplate == null || isValidFormTemplate(data.formTemplate)) &&
-        (!('seoKeywords' in data) || data.seoKeywords == null || isValidSeoKeywords(data.seoKeywords)) &&
-        (!('seoKeywordsByLanguage' in data) || data.seoKeywordsByLanguage == null || isValidSeoKeywordsByLanguage(data.seoKeywordsByLanguage)) &&
-        (!('referenceReviews' in data) || data.referenceReviews == null || isValidReferenceReviews(data.referenceReviews)) &&
+        (!('packageTier' in data) || data.packageTier == null || data.packageTier in ['standard', 'standard_plus']) &&
+        (!('reviewFlowMode' in data) || data.reviewFlowMode == null || data.reviewFlowMode in ['ai_drafted_instant', 'guided_questions']) &&
         (!('qrStandLimit' in data) || data.qrStandLimit == null || (data.qrStandLimit is int && data.qrStandLimit >= 1 && data.qrStandLimit <= 100)) &&
         (!('gbpSettings' in data) || data.gbpSettings == null || isValidGbpSettings(data.gbpSettings)) &&
         (!('weeklyReportConfig' in data) || data.weeklyReportConfig == null || isValidWeeklyReportConfig(data.weeklyReportConfig)) &&
-        (!('lifecycleStatus' in data) || data.lifecycleStatus == null || isValidLifecycleStatus(data.lifecycleStatus)) &&
-        (!('tenantFirebase' in data) || isValidTenantFirebase(data.tenantFirebase)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -326,33 +273,16 @@ service cloud.firestore {
         ]) &&
         isValidId(data.businessId) &&
         data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
-        (!('ownerName' in data) || data.ownerName == null || (data.ownerName is string && data.ownerName.size() <= 120)) &&
-        (!('packageTier' in data) || data.packageTier == null || data.packageTier in ['standard', 'standard_plus']) &&
-        (!('reviewFlowMode' in data) || data.reviewFlowMode == null || data.reviewFlowMode in ['ai_drafted_instant', 'guided_questions']) &&
-        (!('allowClientFlowModeSwitch' in data) || data.allowClientFlowModeSwitch == null || data.allowClientFlowModeSwitch is bool) &&
-        (!('clientUid' in data) || data.clientUid == null || (data.clientUid is string && data.clientUid.size() <= 128)) &&
         isValidSlug(data.slug) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         isValidCategory(data.category) &&
-        (!('address' in data) || data.address == null || (data.address is string && data.address.size() <= 240)) &&
-        (!('locality' in data) || data.locality == null || (data.locality is string && data.locality.size() <= 120)) &&
-        (!('city' in data) || data.city == null || (data.city is string && data.city.size() <= 120)) &&
-        (!('servicesOffered' in data) || data.servicesOffered == null || isValidShortTagList(data.servicesOffered)) &&
-        (!('productsOffered' in data) || data.productsOffered == null || isValidShortTagList(data.productsOffered)) &&
-        (!('businessHighlights' in data) || data.businessHighlights == null || (data.businessHighlights is string && data.businessHighlights.size() <= 600)) &&
         data.googleReviewUrl is string && data.googleReviewUrl.size() <= 500 &&
         data.logoDataUrl is string && data.logoDataUrl.size() <= 350000 &&
         isValidEnabledFeatures(data.enabledFeatures) &&
         isValidBranding(data.branding) &&
         isValidQrConfig(data.qrConfig) &&
-        (!('pausedStandIds' in data) || data.pausedStandIds == null || (data.pausedStandIds is list && data.pausedStandIds.size() <= 100)) &&
         isValidQuestions(data.questions) &&
         (!('formTemplate' in data) || data.formTemplate == null || isValidFormTemplate(data.formTemplate)) &&
-        (!('seoKeywords' in data) || data.seoKeywords == null || isValidSeoKeywords(data.seoKeywords)) &&
-        (!('seoKeywordsByLanguage' in data) || data.seoKeywordsByLanguage == null || isValidSeoKeywordsByLanguage(data.seoKeywordsByLanguage)) &&
-        (!('referenceReviews' in data) || data.referenceReviews == null || isValidReferenceReviews(data.referenceReviews)) &&
-        (!('lifecycleStatus' in data) || data.lifecycleStatus == null || isValidLifecycleStatus(data.lifecycleStatus)) &&
-        (!('tenantFirebase' in data) || isValidTenantFirebase(data.tenantFirebase)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -820,10 +750,13 @@ service cloud.firestore {
         incoming().ownerId == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        (!('qrStandLimit' in incoming()) || incoming().qrStandLimit == 4 || isAdmin()) &&
         (
           isAdmin() ||
-          (incoming().clientEmail == userEmailLower() && incoming().clientAccessLevel == 'full')
+          (
+            (!('qrStandLimit' in incoming()) || incoming().qrStandLimit == 4) &&
+            incoming().clientEmail == userEmailLower() &&
+            incoming().clientAccessLevel == 'full'
+          )
         );
       allow update: if isVerifiedUser() &&
         isValidId(businessId) &&
@@ -846,69 +779,59 @@ service cloud.firestore {
             ]) &&
             (!('packageTier' in incoming()) || incoming().packageTier == null || incoming().packageTier in ['standard', 'standard_plus']) &&
             (!('reviewFlowMode' in incoming()) || incoming().reviewFlowMode == null || incoming().reviewFlowMode in ['ai_drafted_instant', 'guided_questions']) &&
-            (!('allowClientFlowModeSwitch' in incoming()) || incoming().allowClientFlowModeSwitch == null || incoming().allowClientFlowModeSwitch is bool) &&
             (!('qrStandLimit' in incoming()) || incoming().qrStandLimit == null || (incoming().qrStandLimit is int && incoming().qrStandLimit >= 1 && incoming().qrStandLimit <= 100)) &&
             incoming().clientAccessLevel in ['read_only', 'qr_and_questions', 'full'] &&
             isValidEnabledFeatures(incoming().enabledFeatures)
           ) ||
-          // Action 2: Assigned Client with 'full' tier (cannot modify qrStandLimit, packageTier, or permissions)
+          // Actions 2-4: Assigned Client updates
           (
             isAssignedClient(existing()) &&
             incoming().createdAt == existing().createdAt &&
-            existing().clientAccessLevel == 'full' &&
-            incoming().clientEmail == existing().clientEmail &&
-            incoming().clientAccessLevel == existing().clientAccessLevel &&
-            incoming().enabledFeatures == existing().enabledFeatures &&
-            !incoming().diff(existing()).affectedKeys().hasAny([
-              'ownerId', 'clientEmail', 'clientUid', 'clientAccessLevel', 'enabledFeatures',
-              'qrStandLimit', 'packageTier', 'allowClientFlowModeSwitch', 'googleReviewUrl', 'createdAt'
-            ]) &&
-            canClientEditFeatureFields(existing(), incoming().diff(existing()).affectedKeys()) &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'ownerName', 'reviewFlowMode', 'name', 'category', 'address', 'locality', 'city',
-              'servicesOffered', 'productsOffered', 'businessHighlights',
-              'phone', 'contactEmail', 'website',
-              'logoDataUrl', 'branding', 'qrConfig',
-              'questions', 'formTemplate', 'seoKeywords', 'seoKeywordsByLanguage', 'referenceReviews',
-              'slug', 'gbpSettings', 'weeklyReportConfig',
-              'lifecycleStatus', 'tenantFirebase', 'updatedAt'
-            ]) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['branding']) || isValidBranding(incoming().branding)) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['category']) || isValidCategory(incoming().category)) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['qrConfig']) || isValidQrConfig(incoming().qrConfig)) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['questions']) || isValidQuestions(incoming().questions)) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['formTemplate']) || incoming().formTemplate == null || isValidFormTemplate(incoming().formTemplate)) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['name']) || (incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 120)) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['logoDataUrl']) || (incoming().logoDataUrl is string && incoming().logoDataUrl.size() <= 350000)) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['seoKeywords']) || incoming().seoKeywords == null || isValidSeoKeywords(incoming().seoKeywords)) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['seoKeywordsByLanguage']) || incoming().seoKeywordsByLanguage == null || isValidSeoKeywordsByLanguage(incoming().seoKeywordsByLanguage)) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['referenceReviews']) || incoming().referenceReviews == null || isValidReferenceReviews(incoming().referenceReviews)) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['reviewFlowMode']) || incoming().reviewFlowMode in ['ai_drafted_instant', 'guided_questions'])
-          ) ||
-          // Action 3: Assigned Client with 'qr_and_questions' tier
-          (
-            isAssignedClient(existing()) &&
-            incoming().createdAt == existing().createdAt &&
-            existing().clientAccessLevel == 'qr_and_questions' &&
-            incoming().clientEmail == existing().clientEmail &&
-            incoming().clientAccessLevel == existing().clientAccessLevel &&
-            incoming().enabledFeatures == existing().enabledFeatures &&
-            canClientEditFeatureFields(existing(), incoming().diff(existing()).affectedKeys()) &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'qrConfig', 'questions', 'formTemplate', 'reviewFlowMode', 'updatedAt'
-            ]) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['qrConfig']) || isValidQrConfig(incoming().qrConfig)) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['questions']) || isValidQuestions(incoming().questions)) &&
-            (!incoming().diff(existing()).affectedKeys().hasAny(['formTemplate']) || incoming().formTemplate == null || isValidFormTemplate(incoming().formTemplate))
-          ) ||
-          // Action 4: Assigned Client links verified clientUid for Portal event history
-          (
-            isAssignedClient(existing()) &&
-            incoming().createdAt == existing().createdAt &&
-            incoming().clientUid == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'clientUid', 'updatedAt'
-            ])
+            (
+              // Action 2: Assigned Client with 'full' tier
+              (
+                existing().clientAccessLevel == 'full' &&
+                incoming().clientEmail == existing().clientEmail &&
+                incoming().clientAccessLevel == existing().clientAccessLevel &&
+                incoming().enabledFeatures == existing().enabledFeatures &&
+                canClientEditFeatureFields(existing(), incoming().diff(existing()).affectedKeys()) &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'ownerName', 'reviewFlowMode', 'name', 'category', 'address', 'locality', 'city',
+                  'servicesOffered', 'productsOffered', 'businessHighlights',
+                  'phone', 'contactEmail', 'website',
+                  'logoDataUrl', 'branding', 'qrConfig',
+                  'questions', 'formTemplate', 'seoKeywords', 'seoKeywordsByLanguage', 'referenceReviews',
+                  'slug', 'gbpSettings', 'weeklyReportConfig',
+                  'lifecycleStatus', 'tenantFirebase', 'updatedAt'
+                ]) &&
+                (incoming().branding == existing().branding || isValidBranding(incoming().branding)) &&
+                (incoming().category == existing().category || isValidCategory(incoming().category)) &&
+                (incoming().qrConfig == existing().qrConfig || isValidQrConfig(incoming().qrConfig)) &&
+                (incoming().questions == existing().questions || isValidQuestions(incoming().questions)) &&
+                (!('formTemplate' in incoming()) || incoming().formTemplate == null || isValidFormTemplate(incoming().formTemplate))
+              ) ||
+              // Action 3: Assigned Client with 'qr_and_questions' tier
+              (
+                existing().clientAccessLevel == 'qr_and_questions' &&
+                incoming().clientEmail == existing().clientEmail &&
+                incoming().clientAccessLevel == existing().clientAccessLevel &&
+                incoming().enabledFeatures == existing().enabledFeatures &&
+                canClientEditFeatureFields(existing(), incoming().diff(existing()).affectedKeys()) &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'qrConfig', 'questions', 'formTemplate', 'reviewFlowMode', 'updatedAt'
+                ]) &&
+                (incoming().qrConfig == existing().qrConfig || isValidQrConfig(incoming().qrConfig)) &&
+                (incoming().questions == existing().questions || isValidQuestions(incoming().questions)) &&
+                (!('formTemplate' in incoming()) || incoming().formTemplate == null || isValidFormTemplate(incoming().formTemplate))
+              ) ||
+              // Action 4: Assigned Client links verified clientUid for Portal event history
+              (
+                incoming().clientUid == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'clientUid', 'updatedAt'
+                ])
+              )
+            )
           )
         );
       allow delete: if isVerifiedUser() && isValidId(businessId) && (isAdmin() || isSelfOwnedOrAssignedClient(existing()));
@@ -965,8 +888,7 @@ service cloud.firestore {
               'lifecycleStatus', 'tenantFirebase', 'updatedAt'
             ]) &&
             (!('packageTier' in incoming()) || incoming().packageTier == null || incoming().packageTier in ['standard', 'standard_plus']) &&
-            (!('reviewFlowMode' in incoming()) || incoming().reviewFlowMode == null || incoming().reviewFlowMode in ['ai_drafted_instant', 'guided_questions']) &&
-            (!('allowClientFlowModeSwitch' in incoming()) || incoming().allowClientFlowModeSwitch == null || incoming().allowClientFlowModeSwitch is bool)
+            (!('reviewFlowMode' in incoming()) || incoming().reviewFlowMode == null || incoming().reviewFlowMode in ['ai_drafted_instant', 'guided_questions'])
           ) ||
           (
             incoming().createdAt == existing().createdAt &&
@@ -988,11 +910,11 @@ service cloud.firestore {
                   'seoKeywords', 'seoKeywordsByLanguage', 'referenceReviews',
                   'lifecycleStatus', 'tenantFirebase', 'updatedAt'
                 ]) &&
-                (!incoming().diff(existing()).affectedKeys().hasAny(['branding']) || isValidBranding(incoming().branding)) &&
-                (!incoming().diff(existing()).affectedKeys().hasAny(['category']) || isValidCategory(incoming().category)) &&
-                (!incoming().diff(existing()).affectedKeys().hasAny(['qrConfig']) || isValidQrConfig(incoming().qrConfig)) &&
-                (!incoming().diff(existing()).affectedKeys().hasAny(['questions']) || isValidQuestions(incoming().questions)) &&
-                (!incoming().diff(existing()).affectedKeys().hasAny(['formTemplate']) || incoming().formTemplate == null || isValidFormTemplate(incoming().formTemplate))
+                (incoming().branding == existing().branding || isValidBranding(incoming().branding)) &&
+                (incoming().category == existing().category || isValidCategory(incoming().category)) &&
+                (incoming().qrConfig == existing().qrConfig || isValidQrConfig(incoming().qrConfig)) &&
+                (incoming().questions == existing().questions || isValidQuestions(incoming().questions)) &&
+                (!('formTemplate' in incoming()) || incoming().formTemplate == null || isValidFormTemplate(incoming().formTemplate))
               ) ||
               (
                 get(/databases/$(database)/documents/businesses/$(existing().businessId)).data.clientAccessLevel == 'qr_and_questions' &&
@@ -1004,9 +926,9 @@ service cloud.firestore {
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'qrConfig', 'pausedStandIds', 'questions', 'formTemplate', 'reviewFlowMode', 'updatedAt'
                 ]) &&
-                (!incoming().diff(existing()).affectedKeys().hasAny(['qrConfig']) || isValidQrConfig(incoming().qrConfig)) &&
-                (!incoming().diff(existing()).affectedKeys().hasAny(['questions']) || isValidQuestions(incoming().questions)) &&
-                (!incoming().diff(existing()).affectedKeys().hasAny(['formTemplate']) || incoming().formTemplate == null || isValidFormTemplate(incoming().formTemplate))
+                (incoming().qrConfig == existing().qrConfig || isValidQrConfig(incoming().qrConfig)) &&
+                (incoming().questions == existing().questions || isValidQuestions(incoming().questions)) &&
+                (!('formTemplate' in incoming()) || incoming().formTemplate == null || isValidFormTemplate(incoming().formTemplate))
               ) ||
               (
                 incoming().clientUid == request.auth.uid &&
