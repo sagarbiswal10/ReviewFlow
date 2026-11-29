@@ -482,9 +482,11 @@ test('TC-QUAL-18: Drafts follow natural writing priority (varied non-formulaic o
         `Seed ${seed} started with formulaic banned opening: ${d}`,
       );
       assert.equal(
-        /last weekend|friend recommended|tight schedule|fairly busy hour|waiting area/i.test(d),
+        /last weekend|friend recommended|tight schedule|fairly busy hour|waiting area|nothing felt rushed|warm without being pushy|walked out feeling pleased|simple and clear|no complaints at all|glad i picked them for/i.test(
+          d,
+        ),
         false,
-        `Seed ${seed} included invented storytelling: ${d}`,
+        `Seed ${seed} included flagged template phrasing: ${d}`,
       );
     }
 

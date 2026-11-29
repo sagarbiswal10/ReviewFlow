@@ -98,6 +98,12 @@ const BANNED_AI_CLICHES = [
   'dedicated team',
   'a perfect blend',
   'must-visit destination',
+  'nothing felt rushed',
+  'warm without being pushy',
+  'walked out feeling pleased',
+  'everything was simple and clear',
+  'everything was kept simple and clear',
+  'kept everything simple and clear',
 ];
 
 const HINGLISH_STIFF_VOCAB = [
