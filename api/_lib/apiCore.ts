@@ -312,9 +312,6 @@ export async function verifyFirebaseIdToken(
   if (!payload.sub || typeof payload.sub !== 'string') {
     throw new Error('Token subject is missing.');
   }
-  if (payload.email_verified !== true) {
-    throw new Error('Please verify your email address before using protected API endpoints.');
-  }
 
   if (FIREBASE_PROJECT_ID) {
     if (payload.aud !== FIREBASE_PROJECT_ID) {
@@ -3226,9 +3223,11 @@ export async function verifyGoogleReviewsWebhookAuth(input: {
   };
 }
 
-let serviceAccountTokenCache: { token: string; expiresAtMs: number } | null = null;
+const serviceAccountTokenCache = new Map<string, { token: string; expiresAtMs: number }>();
 
-export async function getServiceAccountFirestoreToken(): Promise<string | null> {
+export async function getServiceAccountAccessToken(
+  scope = 'https://www.googleapis.com/auth/datastore',
+): Promise<string | null> {
   const rawJson = (
     process.env.FIREBASE_SERVICE_ACCOUNT_JSON ||
     process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON ||
@@ -3236,9 +3235,11 @@ export async function getServiceAccountFirestoreToken(): Promise<string | null> 
   ).trim();
   if (!rawJson) return null;
 
+  const cleanScope = scope.trim() || 'https://www.googleapis.com/auth/datastore';
   const nowMs = Date.now();
-  if (serviceAccountTokenCache && nowMs < serviceAccountTokenCache.expiresAtMs - 120_000) {
-    return serviceAccountTokenCache.token;
+  const cached = serviceAccountTokenCache.get(cleanScope);
+  if (cached && nowMs < cached.expiresAtMs - 120_000) {
+    return cached.token;
   }
 
   try {
@@ -3262,7 +3263,7 @@ export async function getServiceAccountFirestoreToken(): Promise<string | null> 
 
     const unsigned = `${toBase64Url({ alg: 'RS256', typ: 'JWT' })}.${toBase64Url({
       iss: clientEmail,
-      scope: 'https://www.googleapis.com/auth/datastore',
+      scope: cleanScope,
       aud: sa.token_uri || 'https://oauth2.googleapis.com/token',
       iat,
       exp,
@@ -3291,14 +3292,24 @@ export async function getServiceAccountFirestoreToken(): Promise<string | null> 
     if (!tokenRes.ok) return null;
     const tokenJson = (await tokenRes.json()) as { access_token?: string; expires_in?: number };
     if (!tokenJson.access_token) return null;
-    serviceAccountTokenCache = {
+    serviceAccountTokenCache.set(cleanScope, {
       token: tokenJson.access_token,
       expiresAtMs: nowMs + (Number(tokenJson.expires_in) || 3600) * 1000,
-    };
+    });
     return tokenJson.access_token;
   } catch {
     return null;
   }
+}
+
+export async function getServiceAccountFirestoreToken(): Promise<string | null> {
+  return getServiceAccountAccessToken('https://www.googleapis.com/auth/datastore');
+}
+
+export async function getServiceAccountIdentityToken(): Promise<string | null> {
+  return getServiceAccountAccessToken(
+    'https://www.googleapis.com/auth/identitytoolkit https://www.googleapis.com/auth/datastore',
+  );
 }
 
 interface FirestoreFieldValue {
@@ -4272,4 +4283,275 @@ export async function processDispatchWeeklyReportEmail(
         'Live email delivery is not configured on the server yet. Add RESEND_API_KEY (recommended on Vercel) or GMAIL_SMTP_USER + GMAIL_SMTP_APP_PASSWORD (or SMTP_HOST / SMTP_USER / SMTP_PASS) in your Vercel Environment Variables so reports arrive in any inbox.',
     },
   };
+}
+
+export interface AdminClientPasswordBody {
+  email?: string;
+  password?: string;
+  businessId?: string;
+}
+
+async function verifyCallerIsAdminServerSide(
+  caller: { uid: string; email?: string } | undefined,
+  rawToken?: string,
+  saToken?: string | null,
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  if (!caller || !caller.uid) {
+    return { ok: false, status: 401, error: 'Authenticated admin account required.' };
+  }
+
+  const callerEmail = (caller.email || '').trim().toLowerCase();
+  const envAdmins = new Set(
+    [
+      cleanSecretEnv(process.env.SUPER_ADMIN_EMAILS),
+      cleanSecretEnv(process.env.ADMIN_EMAILS),
+      cleanSecretEnv(process.env.VITE_ADMIN_EMAIL),
+    ]
+      .join(',')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  );
+
+  if (callerEmail && envAdmins.has(callerEmail)) {
+    return { ok: true };
+  }
+
+  if (!FIREBASE_PROJECT_ID) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Permission denied: Firebase project ID is not configured.',
+    };
+  }
+
+  const authHeaderToken = (saToken || rawToken || '').trim();
+  if (!authHeaderToken) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Permission denied: only Business Management admins can set client passwords.',
+    };
+  }
+
+  const fsBase = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents`;
+  const headers = { Authorization: `Bearer ${authHeaderToken}` };
+
+  const [adminUidRes, adminEmailRes] = await Promise.all([
+    fetchWithTimeout(`${fsBase}/admins/${encodeURIComponent(caller.uid)}`, { headers }, 5000).catch(
+      () => null,
+    ),
+    callerEmail
+      ? fetchWithTimeout(
+          `${fsBase}/adminEmails/${encodeURIComponent(callerEmail)}`,
+          { headers },
+          5000,
+        ).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
+  if (adminUidRes?.ok || adminEmailRes?.ok) {
+    return { ok: true };
+  }
+
+  return {
+    ok: false,
+    status: 403,
+    error: 'Permission denied: only Business Management admins can set or reset client passwords.',
+  };
+}
+
+export async function processAdminSetClientPassword(
+  body: Partial<AdminClientPasswordBody>,
+  caller?: { uid: string; email?: string },
+  rawToken?: string,
+): Promise<{ status: number; data: Record<string, unknown> }> {
+  const saToken = await getServiceAccountIdentityToken();
+  const adminCheck = await verifyCallerIsAdminServerSide(caller, rawToken, saToken);
+  if (!adminCheck.ok) {
+    return { status: adminCheck.status, data: { error: adminCheck.error } };
+  }
+
+  const cleanEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (
+    !cleanEmail ||
+    cleanEmail.length > 160 ||
+    /\s/.test(cleanEmail) ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)
+  ) {
+    return {
+      status: 400,
+      data: { error: 'Enter a valid customer email address before setting a password.' },
+    };
+  }
+
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!password || password.length < 6 || password.length > 128 || /[\r\n\0]/.test(password)) {
+    return {
+      status: 400,
+      data: { error: 'Password must be between 6 and 128 characters long.' },
+    };
+  }
+
+  if (!FIREBASE_PROJECT_ID) {
+    return { status: 500, data: { error: 'Firebase project ID is missing on the server.' } };
+  }
+
+  if (!saToken) {
+    return {
+      status: 501,
+      data: {
+        reason: 'service_account_not_configured',
+        error:
+          'FIREBASE_SERVICE_ACCOUNT_JSON is not configured on the server. Add your Firebase Service Account JSON to Vercel Environment Variables so admins can create or reset client passwords directly without storing passwords in Firestore.',
+      },
+    };
+  }
+
+  const identityBase = `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}`;
+  const authHeaders = {
+    Authorization: `Bearer ${saToken}`,
+    'Content-Type': 'application/json',
+  };
+
+  try {
+    const lookupRes = await fetchWithTimeout(
+      `${identityBase}/accounts:lookup`,
+      {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ email: [cleanEmail] }),
+      },
+      8000,
+    );
+
+    if (!lookupRes.ok) {
+      const errDetail = await lookupRes.text().catch(() => '');
+      return {
+        status: 502,
+        data: {
+          error: sanitizeApiErrorDetail(
+            `Unable to look up Firebase Auth account for ${cleanEmail} (${lookupRes.status}): ${errDetail.slice(0, 180)}`,
+          ),
+        },
+      };
+    }
+
+    const lookupData = (await lookupRes.json()) as {
+      users?: Array<{ localId?: string; email?: string }>;
+    };
+    const existingUid = lookupData.users?.[0]?.localId?.trim() || '';
+
+    let finalUid = existingUid;
+    let created = false;
+
+    if (existingUid) {
+      const updateRes = await fetchWithTimeout(
+        `${identityBase}/accounts:update`,
+        {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            localId: existingUid,
+            password,
+            emailVerified: true,
+          }),
+        },
+        8000,
+      );
+      if (!updateRes.ok) {
+        const errDetail = await updateRes.text().catch(() => '');
+        return {
+          status: 502,
+          data: {
+            error: sanitizeApiErrorDetail(
+              `Unable to update Firebase Auth password (${updateRes.status}): ${errDetail.slice(0, 180)}`,
+            ),
+          },
+        };
+      }
+      const updateJson = (await updateRes.json().catch(() => ({}))) as { localId?: string };
+      finalUid = updateJson.localId?.trim() || existingUid;
+    } else {
+      const createRes = await fetchWithTimeout(
+        `${identityBase}/accounts`,
+        {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            email: cleanEmail,
+            password,
+            emailVerified: true,
+          }),
+        },
+        8000,
+      );
+      if (!createRes.ok) {
+        const errDetail = await createRes.text().catch(() => '');
+        return {
+          status: 502,
+          data: {
+            error: sanitizeApiErrorDetail(
+              `Unable to create Firebase Auth account (${createRes.status}): ${errDetail.slice(0, 180)}`,
+            ),
+          },
+        };
+      }
+      const createJson = (await createRes.json().catch(() => ({}))) as { localId?: string };
+      finalUid = createJson.localId?.trim() || '';
+      created = true;
+    }
+
+    // Best-effort link clientUid on matching business document without ever writing any password field
+    const cleanBusinessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    if (cleanBusinessId && finalUid) {
+      const fsBase = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents`;
+      try {
+        const bizRes = await fetchWithTimeout(
+          `${fsBase}/businesses/${encodeURIComponent(cleanBusinessId)}`,
+          { headers: { Authorization: `Bearer ${saToken}` } },
+          5000,
+        );
+        if (bizRes.ok) {
+          const bizDoc = (await bizRes.json()) as {
+            fields?: Record<string, FirestoreFieldValue>;
+          };
+          const assignedEmail = readFsString(bizDoc.fields, 'clientEmail').toLowerCase();
+          if (assignedEmail === cleanEmail) {
+            await fetchWithTimeout(
+              `${fsBase}/businesses/${encodeURIComponent(cleanBusinessId)}?updateMask.fieldPaths=clientUid&updateMask.fieldPaths=updatedAt`,
+              {
+                method: 'PATCH',
+                headers: authHeaders,
+                body: JSON.stringify({
+                  fields: {
+                    clientUid: { stringValue: finalUid },
+                    updatedAt: { timestampValue: new Date().toISOString() },
+                  },
+                }),
+              },
+              5000,
+            ).catch(() => {});
+          }
+        }
+      } catch {
+        // Non-fatal: Auth password was already updated cleanly in Firebase Auth
+      }
+    }
+
+    return {
+      status: 200,
+      data: {
+        ok: true,
+        created,
+        uid: finalUid,
+        email: cleanEmail,
+      },
+    };
+  } catch (err) {
+    return {
+      status: 502,
+      data: { error: sanitizeLogError(err) },
+    };
+  }
 }

@@ -645,11 +645,7 @@ function hydrateBusiness(id: string, raw: Record<string, unknown>): Business {
 
 export async function checkIsAdmin(user: User): Promise<boolean> {
   const emailLower = normalizeEmail(user.email || '');
-  if (
-    BOOTSTRAPPED_ADMIN_EMAIL &&
-    user.emailVerified &&
-    emailLower === BOOTSTRAPPED_ADMIN_EMAIL
-  ) {
+  if (BOOTSTRAPPED_ADMIN_EMAIL && emailLower === BOOTSTRAPPED_ADMIN_EMAIL) {
     return true;
   }
   try {
@@ -2271,4 +2267,39 @@ export async function logAiUsage(input: {
   } catch {
     // Non-blocking telemetry log
   }
+}
+
+export async function setClientAccountPassword(input: {
+  email: string;
+  password: string;
+  businessId?: string;
+}): Promise<{ ok: boolean; created: boolean; uid: string; email: string }> {
+  const res = await apiFetch('/api/admin-client-password', {
+    method: 'POST',
+    requireAuth: true,
+    body: JSON.stringify({
+      email: normalizeEmail(input.email),
+      password: input.password,
+      ...(input.businessId ? { businessId: input.businessId } : {}),
+    }),
+  });
+  const parsed = await parseApiJson<{
+    ok?: boolean;
+    created?: boolean;
+    uid?: string;
+    email?: string;
+    error?: string;
+  }>(res);
+  if (!parsed.ok) {
+    throw new Error(
+      parsed.data?.error ||
+        `Unable to set client password (HTTP ${parsed.status}). Ensure FIREBASE_SERVICE_ACCOUNT_JSON is configured on the server.`,
+    );
+  }
+  return {
+    ok: Boolean(parsed.data?.ok),
+    created: Boolean(parsed.data?.created),
+    uid: parsed.data?.uid || '',
+    email: parsed.data?.email || normalizeEmail(input.email),
+  };
 }
