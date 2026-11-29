@@ -1286,3 +1286,103 @@ export function getTrainingExemplarsFromBank(
   }
   return exemplars;
 }
+
+/**
+ * Builds a large, deduplicated contextual review pool (~75-85 unique reviews per language)
+ * combining all PATTERN_BANKS rounds, all 55+ language-bank templates, and business referenceReviews.
+ */
+export function buildBackendPoolReviewsForLanguage(
+  input: ContextualReadyDraftInput,
+): string[] {
+  const bank = getBankForLanguage(input.language);
+  const cleanBiz = (input.businessName || '').trim() || 'this business';
+  const cleanOwner = (input.ownerName || '').trim();
+  const areaPool = extractLocationCandidates(input.locality, input.city, input.address);
+  const distinguishingArea = getDistinguishingArea(input.locality, input.city, input.address);
+  const servicePool = [
+    ...(Array.isArray(input.servicesOffered) ? input.servicesOffered : []),
+    ...(Array.isArray(input.productsOffered) ? input.productsOffered : []),
+  ]
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const seoPool = (Array.isArray(input.seoKeywords) ? input.seoKeywords : [])
+    .map((k) =>
+      input.language === 'en'
+        ? normalizeEnglishSeoKeyword(k, areaPool, servicePool, distinguishingArea)
+        : stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(k)),
+    )
+    .filter((k) => k.length >= 3 && k.toLowerCase() !== cleanBiz.toLowerCase());
+
+  const seen = new Set<string>();
+  const pool: string[] = [];
+  const pushUnique = (rawText: string) => {
+    const cleaned = stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(rawText))
+      .replace(/\s+/g, ' ')
+      .replace(/\s+([.,!?])/g, '$1')
+      .trim();
+    if (cleaned.length < 18) return;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      pool.push(cleaned);
+    }
+  };
+
+  // 1. Business-specific reference reviews in this language (skipping any superlatives/sector tokens)
+  if (Array.isArray(input.referenceReviews)) {
+    for (const ref of input.referenceReviews) {
+      if (!ref || typeof ref.text !== 'string') continue;
+      if (ref.language && ref.language !== input.language) continue;
+      pushUnique(ref.text);
+    }
+  }
+
+  // 2. Positive contextual drafts from PATTERN_BANKS across seeds 1..6 (short, professional, detailed)
+  const baseSeed = Math.max(1, Math.round(input.seed ?? 1));
+  for (let roundOffset = 0; roundOffset < 6; roundOffset += 1) {
+    const roundDrafts = selectContextualReadyDrafts({
+      ...input,
+      count: 5,
+      seed: baseSeed + roundOffset,
+    });
+    // Include the 3 positive slots + 1 average across rounds so Ready AI Drafts stay helpful & varied
+    for (const txt of roundDrafts.slice(0, roundOffset % 2 === 0 ? 4 : 3)) {
+      pushUnique(txt);
+    }
+  }
+
+  // 3. Full 55-per-language template bank rendered contextually for this business
+  for (let i = 0; i < bank.length; i += 1) {
+    const idx = (i * 7 + baseSeed) % bank.length;
+    const rawSvc =
+      servicePool.length > 0
+        ? servicePool[(i + baseSeed) % servicePool.length]
+        : defaultServiceNoun(input.category, input.language);
+    const svc = input.language === 'en' ? formatEnglishPhraseLower(rawSvc) : rawSvc;
+    const seo = seoPool.length > 0 ? seoPool[(i + baseSeed) % seoPool.length] : '';
+    const areaChoice = areaPool.length > 0 ? areaPool[(i + baseSeed) % areaPool.length] : '';
+    const seoAlreadyHasPlace =
+      Boolean(seo) &&
+      (/\bin\b|\bat\b|\bnear\b|\baround\b/i.test(seo) ||
+        areaPool.some((a) => seo.toLowerCase().includes(a.toLowerCase())) ||
+        seo.trim().split(/\s+/).length >= 3);
+    const rendered = bank[idx](
+      {
+        biz: cleanBiz,
+        service: svc,
+        area: areaChoice,
+        owner: cleanOwner,
+        seo,
+      },
+      {
+        useBiz: (i + baseSeed) % 4 !== 3,
+        useArea: !seoAlreadyHasPlace && Boolean(areaChoice) && i % 3 === 0,
+        useOwner: Boolean(cleanOwner) && i % 9 === 1,
+        useSeo: Boolean(seo) && i % 2 === 0,
+      },
+    );
+    pushUnique(rendered);
+  }
+
+  return pool;
+}
