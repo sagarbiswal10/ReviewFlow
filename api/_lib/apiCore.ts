@@ -6,7 +6,9 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { composeGroundedFallbackReview } from './fallbackReviewComposer.js';
 import { validateReviewQuality, type QualityReviewLanguage, type ReviewQualityReport } from './reviewQualityCore.js';
 import {
+  extractLocationCandidates,
   getTrainingExemplarsFromBank,
+  normalizeEnglishSeoKeyword,
   selectContextualReadyDrafts,
 } from './reviewTemplateBank.js';
 
@@ -1328,9 +1330,10 @@ export async function processGenerateSeoKeywords(
       'Strict SEO Rules:',
       '1. Derive terms ONLY from business category, actual locality/city, and real services or products. Do NOT return the business name alone as a keyword.',
       '2. NEVER include unrelated categories or unsupported superlative claims ("best", "top-rated", "number one", "#1", "most popular").',
-      '3. Always join service + location grammatically with a preposition (e.g., "haircut in Sector 19", "hair coloring in Kamothe", "accha salon Kamothe mein") — NEVER output bare ungrammatical pairs like "Hair coloring Sector 19".',
-      '4. In English, write generic service/category words in lowercase so they fit smoothly mid-sentence, keeping proper place names and acronyms capitalized (e.g., "haircut and styling in Sector 19", "AC repair in Baner"). Keep concise (1 to 5 words, max 50 chars), zero hashtags.',
-      '5. In hi/mr use natural Devanagari search terms. In hinglish, write authentic Roman-script Hindi phrases using conversational Hindi words (e.g., "accha", "badhiya", "sahi daam", "bharosemand", "dukaan", "sewa", "mein", "ke liye", "kharidari", "kapde", "sone ke gehne", "khana", "saaf jagah") — NEVER return pure English phrases in hinglish.',
+      '3. Always join service + location grammatically with a preposition (e.g., "haircut in Sector 19, Navi Mumbai", "hair coloring in Kamothe, Navi Mumbai", "accha salon Kamothe mein") — NEVER output bare ungrammatical pairs like "Hair coloring Sector 19".',
+      '4. CRITICAL LOCATION SPECIFICITY: Generic numbered areas like "Sector 19", "Phase 2", or "Block C" exist in many cities and hurt local ranking if left alone. ALWAYS pair them with the city or specific sub-locality (e.g., "haircut in Sector 19, Navi Mumbai"). If no city/distinguishing area is provided, OMIT the ambiguous location completely.',
+      '5. In English, write generic service/category words in lowercase so they fit smoothly mid-sentence, keeping proper place names and acronyms capitalized. Keep concise (1 to 6 words, max 55 chars), zero hashtags.',
+      '6. In hi/mr use natural Devanagari search terms. In hinglish, write authentic Roman-script Hindi phrases using conversational Hindi words (e.g., "accha", "badhiya", "sahi daam", "bharosemand", "dukaan", "sewa", "mein", "ke liye", "kharidari", "kapde", "sone ke gehne", "khana", "saaf jagah") — NEVER return pure English phrases in hinglish.',
     ].join('\n');
 
     let genResult: GeminiGenerationResult;
@@ -1645,6 +1648,28 @@ export async function processGenerateReview(
       return { status: 400, data: { error: 'Business name is required.' } };
     }
 
+    const promptAreaPool = extractLocationCandidates(
+      locality,
+      city,
+      typeof body.address === 'string' ? body.address : '',
+    );
+    const promptDistinguishingArea =
+      promptAreaPool.find((a) => !a.includes(',')) || (city || '').trim();
+    const promptServicePool = [...servicesOffered, ...productsOffered];
+    const promptSeoKeywords =
+      language === 'en'
+        ? seoKeywords
+            .map((k) =>
+              normalizeEnglishSeoKeyword(
+                k,
+                promptAreaPool,
+                promptServicePool,
+                promptDistinguishingArea,
+              ),
+            )
+            .filter((k) => k.length >= 3 && k.toLowerCase() !== businessName.toLowerCase())
+        : seoKeywords;
+
     const mode = body.mode === 'instant_batch' ? 'instant_batch' : 'guided';
 
     if (mode === 'instant_batch') {
@@ -1683,8 +1708,8 @@ export async function processGenerateReview(
                   : 'English (Natural conversational English)';
 
           const seoHint =
-            seoKeywords.length > 0
-              ? `Target SEO Keywords to weave into drafts 1, 2, and 3: ${seoKeywords.slice(0, 6).join(', ')} (CRITICAL: adapt any bare phrase like "Hair coloring Sector 19" into natural grammar like "hair coloring in Sector 19" — NEVER paste raw title-cased SEO tags mid-sentence, NEVER skip "in/for", and NEVER add hype words like "best", "top-rated", "number one", "#1", or "most popular").`
+            promptSeoKeywords.length > 0
+              ? `Target SEO Keywords to weave into drafts 1, 2, and 3: ${promptSeoKeywords.slice(0, 6).join(', ')} (CRITICAL: keep phrasing grammatical and specific, e.g. "hair coloring in Sector 19, Navi Mumbai" rather than bare "Sector 19" — if no specific city is known for a sector/phase, omit the location completely and NEVER add hype words like "best", "top-rated", "number one", "#1", or "most popular").`
               : 'Naturally mention the business category/service in drafts 1, 2, and 3 without superlatives like "best", "top-rated", "number one", or "most popular".';
 
           const batchSystem = [
@@ -1708,8 +1733,8 @@ export async function processGenerateReview(
               ? `7. Only use "${ownerName}" lightly in at most 1 draft with simple conversational wording (e.g. "${ownerName} was really helpful... explained everything properly before starting") — NEVER invent other staff names or fake prices.`
               : '7. Do NOT invent any owner or staff names or fake service prices.',
             locationSummary
-              ? `8. Only mention "${locationSummary}" when natural (at most 1-2 drafts, never alongside an SEO keyword that already contains a place name).`
-              : '8. Never force address strings.',
+              ? `8. When mentioning location ("${locationSummary}"), ALWAYS be specific (pair generic sectors/phases like "Sector 19" with city e.g. "Sector 19, Navi Mumbai"); NEVER write ambiguous bare "Sector 19" without a city — or omit location cleanly. Never double locations with an SEO keyword.`
+              : '8. Never force address strings or ambiguous standalone sector/phase names.',
             `9. ${seoHint} Never use "best", "cheapest", "top-rated", or "number one".`,
           ].join('\n');
 
@@ -1983,10 +2008,10 @@ export async function processGenerateReview(
         : '';
 
     const seoKeywordsBlock =
-      seoKeywords.length > 0
+      promptSeoKeywords.length > 0
         ? language === 'hinglish'
-          ? `Business Local SEO Context (weave at most 1 compatible idea naturally in everyday Roman Hindi meaning alongside the customer's answers — NEVER force stiff English words or superlatives): ${seoKeywords.join(', ')}`
-          : `Target Local SEO Keywords for ${businessName}: ${seoKeywords.join(', ')} (prefer at most 1 relevant keyword where it fits naturally in ${languageLabel}; ALWAYS adapt bare tag syntax like "Haircut Sector 19" or "Keratin treatment Kamothe" into grammatical speech like "my haircut in Sector 19" or "keratin treatment in Kamothe" — NEVER drop ungrammatical mid-sentence caps, repeat location, or add superlatives like "best", "cheapest", "top-rated", "number one", or "most popular").`
+          ? `Business Local SEO Context (weave at most 1 compatible idea naturally in everyday Roman Hindi meaning alongside the customer's answers — NEVER force stiff English words or superlatives): ${promptSeoKeywords.join(', ')}`
+          : `Target Local SEO Keywords for ${businessName}: ${promptSeoKeywords.join(', ')} (prefer at most 1 relevant keyword only if it fits naturally in ${languageLabel}; ALWAYS include the city alongside generic sectors/phases like "Sector 19, Navi Mumbai" or omit ambiguous location names altogether; NEVER repeat location or add superlatives like "best", "cheapest", "top-rated", "number one", or "most popular").`
         : '';
 
     const identityLines = [

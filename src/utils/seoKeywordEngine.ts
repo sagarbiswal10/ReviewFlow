@@ -201,11 +201,44 @@ export function buildContextualSeoSuggestions(
   const allowedLangs: ReviewLanguage[] =
     tier === 'standard' ? ['en'] : ['en', 'hi', 'mr', 'hinglish'];
 
-  const locParts = [input.locality?.trim(), input.city?.trim()].filter(
-    (v): v is string => Boolean(v && v.length > 0),
-  );
-  const primaryArea = locParts[0] || '';
-  const secondaryArea = locParts[1] || '';
+  const AMBIGUOUS_LOC_ONLY_REGEX =
+    /^(?:sector|sec|phase|block|plot|ward|zone|pocket|gali|lane|street|road|marg|colony|stage|unit|floor|wing|shop|no)\s*[-#.]?\s*[a-z0-9-]+$/i;
+
+  const rawLocality = (input.locality || '').trim();
+  const rawCity = (input.city || '').trim();
+  const addressFallbackCity = !rawCity && input.address
+    ? input.address
+        .split(',')
+        .map((p) => p.replace(/\b\d{5,6}\b/g, '').trim())
+        .filter(
+          (p) =>
+            p.length >= 3 &&
+            p.length <= 40 &&
+            !/^\d+$/.test(p) &&
+            !AMBIGUOUS_LOC_ONLY_REGEX.test(p) &&
+            !/^(?:shop|plot|flat|unit|office|room|gala|sr\.?\s*no|no\.?)\s*[\dA-Za-z/-]+$/i.test(p),
+        )
+        .pop() || ''
+    : '';
+  const specificCity = rawCity && !AMBIGUOUS_LOC_ONLY_REGEX.test(rawCity) ? rawCity : addressFallbackCity;
+
+  let primaryArea = '';
+  if (rawLocality) {
+    if (AMBIGUOUS_LOC_ONLY_REGEX.test(rawLocality)) {
+      primaryArea = specificCity ? `${rawLocality}, ${specificCity}` : '';
+    } else {
+      primaryArea = rawLocality;
+    }
+  } else if (specificCity) {
+    primaryArea = specificCity;
+  }
+
+  const secondaryArea =
+    specificCity &&
+    specificCity.toLowerCase() !== primaryArea.toLowerCase() &&
+    !primaryArea.toLowerCase().includes(specificCity.toLowerCase())
+      ? specificCity
+      : '';
 
   const services = (input.servicesOffered || [])
     .map((s) => s.trim())

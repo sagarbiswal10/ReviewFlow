@@ -43,6 +43,9 @@ function sanitizePhraseNoSuperlatives(raw?: string): string {
     .trim();
 }
 
+const AMBIGUOUS_STANDALONE_LOC_REGEX =
+  /^(?:sector|sec|phase|block|plot|ward|zone|pocket|gali|lane|street|road|marg|colony|stage|unit|floor|wing|shop|no)\s*[-#.]?\s*[a-z0-9-]+$/i;
+
 export function extractLocationCandidates(
   locality?: string,
   city?: string,
@@ -50,10 +53,36 @@ export function extractLocationCandidates(
 ): string[] {
   const candidates: string[] = [];
   const seen = new Set<string>();
+
+  const cleanCity = (city || '').trim();
+  const addressTokens = address
+    ? address
+        .split(',')
+        .map((p) => p.replace(/\b\d{5,6}\b/g, '').trim())
+        .filter(
+          (p) =>
+            p.length >= 3 &&
+            p.length <= 44 &&
+            !/^\d+$/.test(p) &&
+            !/^(shop|plot|flat|unit|office|room|gala|sr\.?\s*no|no\.?)\s*[\dA-Za-z/-]+$/i.test(p),
+        )
+    : [];
+  const fallbackCity =
+    cleanCity && !AMBIGUOUS_STANDALONE_LOC_REGEX.test(cleanCity)
+      ? cleanCity
+      : [...addressTokens]
+          .reverse()
+          .find((p) => !AMBIGUOUS_STANDALONE_LOC_REGEX.test(p)) || '';
+
   const push = (val: string) => {
-    const clean = val.replace(/\s+/g, ' ').trim();
+    let clean = val.replace(/\s+/g, ' ').trim();
     if (clean.length < 3 || clean.length > 44) return;
     if (/^\d+$/.test(clean)) return;
+    if (AMBIGUOUS_STANDALONE_LOC_REGEX.test(clean)) {
+      if (!fallbackCity) return;
+      clean = `${clean}, ${fallbackCity}`;
+      if (clean.length > 48) return;
+    }
     const key = clean.toLowerCase();
     if (!seen.has(key)) {
       seen.add(key);
@@ -64,27 +93,17 @@ export function extractLocationCandidates(
   const cleanLocality = (locality || '').trim();
   if (cleanLocality && cleanLocality.length <= 40) push(cleanLocality);
 
-  if (address) {
-    const rawParts = address
-      .split(',')
-      .map((p) => p.replace(/\b\d{5,6}\b/g, '').trim())
-      .filter((p) => p.length >= 3 && p.length <= 44 && !/^\d+$/.test(p));
-
+  if (addressTokens.length > 0) {
     // Prioritize natural landmarks: Sector / Phase / Building / Plaza / Complex / Mall / Tower / Road
-    const prioritized = rawParts.filter((p) =>
+    const prioritized = addressTokens.filter((p) =>
       /\b(sector|sec|phase|plaza|arcade|complex|mall|tower|residency|heights|building|chawl|road|marg|colony|nagar|vihar|enclave|chowk|square|corner|landmark|centre|center|point)\b/i.test(
         p,
       ),
     );
     for (const item of prioritized) push(item);
-    for (const item of rawParts) {
-      if (!/^(shop|plot|flat|unit|office|room|gala|sr\.?\s*no|no\.?)\s*[\dA-Za-z/-]+$/i.test(item)) {
-        push(item);
-      }
-    }
+    for (const item of addressTokens) push(item);
   }
 
-  const cleanCity = (city || '').trim();
   if (cleanCity && cleanCity.length <= 35) push(cleanCity);
 
   return candidates.slice(0, 6);
@@ -996,10 +1015,24 @@ function formatEnglishPhraseLower(phrase: string): string {
     .join(' ');
 }
 
-function normalizeEnglishSeoKeyword(
+const AMBIGUOUS_LOC_ONLY_REGEX =
+  /^(?:sector|sec|phase|block|plot|ward|zone|pocket|gali|lane|street|road|marg|colony|stage|unit|floor|wing|shop|no)\s*[-#.]?\s*[a-z0-9-]+$/i;
+
+function resolveSpecificLoc(loc: string, distinguishingArea?: string): string {
+  const cleanLoc = loc.trim();
+  if (!cleanLoc) return '';
+  if (AMBIGUOUS_LOC_ONLY_REGEX.test(cleanLoc)) {
+    const cleanCity = (distinguishingArea || '').trim();
+    return cleanCity && !AMBIGUOUS_LOC_ONLY_REGEX.test(cleanCity) ? `${cleanLoc}, ${cleanCity}` : '';
+  }
+  return cleanLoc;
+}
+
+export function normalizeEnglishSeoKeyword(
   raw: string,
   areaPool: string[],
   servicePool: string[],
+  distinguishingArea?: string,
 ): string {
   const clean = sanitizePhraseNoSuperlatives(raw).replace(/\s+/g, ' ').trim();
   if (clean.length < 3) return '';
@@ -1009,8 +1042,9 @@ function normalizeEnglishSeoKeyword(
   if (prepMatch) {
     const head = formatEnglishPhraseLower(prepMatch[1]);
     const prep = prepMatch[2].toLowerCase();
-    const tail = prepMatch[3].trim();
-    return head ? `${head} ${prep} ${tail}` : `${prep} ${tail}`;
+    const resolvedTail = resolveSpecificLoc(prepMatch[3].trim(), distinguishingArea);
+    if (!resolvedTail) return head;
+    return head ? `${head} ${prep} ${resolvedTail}` : `${prep} ${resolvedTail}`;
   }
 
   // 2. Ends with one of the business's known locality/city candidates (longest first)
@@ -1020,19 +1054,23 @@ function normalizeEnglishSeoKeyword(
     const areaSuffixRegex = new RegExp(`^(.+?)\\s+(${escaped})$`, 'i');
     const m = clean.match(areaSuffixRegex);
     if (m && m[1].trim().length >= 2) {
-      return `${formatEnglishPhraseLower(m[1])} in ${candidate}`;
+      const resolved = resolveSpecificLoc(candidate, distinguishingArea);
+      const head = formatEnglishPhraseLower(m[1]);
+      return resolved ? `${head} in ${resolved}` : head;
     }
   }
 
   // 3. Ends with structured locality label like "Sector 19", "Phase 2", "Block C"
   const structuredLocMatch = clean.match(
-    /^(.+?)\s+((?:sector|sec|phase|block|plot|ward|zone)\s*[-#]?\s*[a-z0-9]+(?:\s+[a-z0-9]+)?)$/i,
+    /^(.+?)\s+((?:sector|sec|phase|block|plot|ward|zone)\s*[-#]?\s*[a-z0-9-]+(?:\s+[a-z0-9-]+)?)$/i,
   );
   if (structuredLocMatch && structuredLocMatch[1].trim().length >= 2) {
     const formattedLoc = structuredLocMatch[2]
       .trim()
       .replace(/^(sector|sec|phase|block|plot|ward|zone)\b/i, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
-    return `${formatEnglishPhraseLower(structuredLocMatch[1])} in ${formattedLoc}`;
+    const resolved = resolveSpecificLoc(formattedLoc, distinguishingArea);
+    const head = formatEnglishPhraseLower(structuredLocMatch[1]);
+    return resolved ? `${head} in ${resolved}` : head;
   }
 
   // 4. Starts with a configured service/product followed by a trailing place token ("Hair Coloring Kamothe")
@@ -1045,7 +1083,9 @@ function normalizeEnglishSeoKeyword(
       const rest = m[2].trim();
       const restWords = rest.toLowerCase().split(/\s+/);
       if (restWords.length <= 3 && !restWords.every((w) => COMMON_TRAILING_NON_PLACE_WORDS.has(w))) {
-        return `${formatEnglishPhraseLower(m[1])} in ${rest}`;
+        const resolved = resolveSpecificLoc(rest, distinguishingArea);
+        const head = formatEnglishPhraseLower(m[1]);
+        return resolved ? `${head} in ${resolved}` : head;
       }
     }
   }
@@ -1056,11 +1096,35 @@ function normalizeEnglishSeoKeyword(
     const tailTokens = trailingPlaceMatch[2].toLowerCase().split(/\s+/);
     const tailLooksGeneric = tailTokens.some((t) => COMMON_TRAILING_NON_PLACE_WORDS.has(t));
     if (!tailLooksGeneric) {
-      return `${formatEnglishPhraseLower(trailingPlaceMatch[1])} in ${trailingPlaceMatch[2].trim()}`;
+      const resolved = resolveSpecificLoc(trailingPlaceMatch[2].trim(), distinguishingArea);
+      const head = formatEnglishPhraseLower(trailingPlaceMatch[1]);
+      return resolved ? `${head} in ${resolved}` : head;
     }
   }
 
   return formatEnglishPhraseLower(clean);
+}
+
+function getDistinguishingArea(locality?: string, city?: string, address?: string): string {
+  const cleanCity = (city || '').trim();
+  if (cleanCity && !AMBIGUOUS_LOC_ONLY_REGEX.test(cleanCity)) return cleanCity;
+  if (address) {
+    const tokens = address
+      .split(',')
+      .map((p) => p.replace(/\b\d{5,6}\b/g, '').trim())
+      .filter(
+        (p) =>
+          p.length >= 3 &&
+          p.length <= 44 &&
+          !/^\d+$/.test(p) &&
+          !AMBIGUOUS_LOC_ONLY_REGEX.test(p) &&
+          !/^(?:shop|plot|flat|unit|office|room|gala|sr\.?\s*no|no\.?)\s*[\dA-Za-z/-]+$/i.test(p),
+      );
+    if (tokens.length > 0) return tokens[tokens.length - 1];
+  }
+  const cleanLocality = (locality || '').trim();
+  if (cleanLocality && !AMBIGUOUS_LOC_ONLY_REGEX.test(cleanLocality)) return cleanLocality;
+  return '';
 }
 
 export function selectContextualReadyDrafts(
@@ -1074,6 +1138,7 @@ export function selectContextualReadyDrafts(
   const cleanBiz = (input.businessName || '').trim() || 'this business';
   const cleanOwner = (input.ownerName || '').trim();
   const areaPool = extractLocationCandidates(input.locality, input.city, input.address);
+  const distinguishingArea = getDistinguishingArea(input.locality, input.city, input.address);
 
   const servicePool = [
     ...(Array.isArray(input.servicesOffered) ? input.servicesOffered : []),
@@ -1085,7 +1150,7 @@ export function selectContextualReadyDrafts(
   const seoPool = (Array.isArray(input.seoKeywords) ? input.seoKeywords : [])
     .map((k) =>
       input.language === 'en'
-        ? normalizeEnglishSeoKeyword(k, areaPool, servicePool)
+        ? normalizeEnglishSeoKeyword(k, areaPool, servicePool, distinguishingArea)
         : sanitizePhraseNoSuperlatives(k),
     )
     .filter((k) => k.length >= 3 && k.toLowerCase() !== cleanBiz.toLowerCase());
@@ -1192,6 +1257,7 @@ export function getTrainingExemplarsFromBank(
   const cleanBiz = (input.businessName || '').trim() || 'this business';
   const cleanOwner = (input.ownerName || '').trim();
   const areaPool = extractLocationCandidates(input.locality, input.city, input.address);
+  const distinguishingArea = getDistinguishingArea(input.locality, input.city, input.address);
   const servicePool = [
     ...(Array.isArray(input.servicesOffered) ? input.servicesOffered : []),
     ...(Array.isArray(input.productsOffered) ? input.productsOffered : []),
@@ -1201,7 +1267,7 @@ export function getTrainingExemplarsFromBank(
   const seoPool = (Array.isArray(input.seoKeywords) ? input.seoKeywords : [])
     .map((k) =>
       input.language === 'en'
-        ? normalizeEnglishSeoKeyword(k, areaPool, servicePool)
+        ? normalizeEnglishSeoKeyword(k, areaPool, servicePool, distinguishingArea)
         : sanitizePhraseNoSuperlatives(k),
     )
     .filter((k) => k.length >= 3 && k.toLowerCase() !== cleanBiz.toLowerCase());

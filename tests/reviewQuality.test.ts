@@ -396,8 +396,11 @@ test('TC-QUAL-17: SEO keywords normalize bare "<Service> <Area>" tags grammatica
 
   const enSeo = generated.en ?? [];
   assert.equal(enSeo.includes('Studio19'), false, 'Bare business name must not pollute EN SEO keywords');
-  assert.ok(enSeo.includes('hair coloring in Sector 19'), `Expected grammatical SEO phrase, got: ${enSeo.join(', ')}`);
-  assert.ok(enSeo.includes('haircut and styling in Sector 19'));
+  assert.ok(
+    enSeo.includes('hair coloring in Sector 19, Navi Mumbai'),
+    `Expected city-qualified SEO phrase, got: ${enSeo.join(', ')}`,
+  );
+  assert.ok(enSeo.includes('haircut and styling in Sector 19, Navi Mumbai'));
   assert.equal(
     enSeo.some((k) => /Hair coloring Sector 19|Haircut and styling Sector 19/.test(k)),
     false,
@@ -431,10 +434,10 @@ test('TC-QUAL-17: SEO keywords normalize bare "<Service> <Area>" tags grammatica
       `Seed ${seed} leaked ungrammatical SEO string:\n${positiveJoined}`,
     );
     assert.ok(
-      /hair coloring in Sector 19|haircut and styling in Sector 19|keratin treatment in Kamothe|men grooming in Kamothe/.test(
+      /hair coloring in Sector 19, Navi Mumbai|haircut and styling in Sector 19, Navi Mumbai|keratin treatment in Kamothe|men grooming in Kamothe/.test(
         positiveJoined,
       ),
-      `Seed ${seed} should include normalized lowercase grammatical SEO phrase`,
+      `Seed ${seed} should include normalized city-specific SEO phrase`,
     );
   }
 
@@ -515,6 +518,61 @@ test('TC-QUAL-18: Drafts follow natural writing priority (varied non-formulaic o
   });
   assert.equal(/haircut and good/i.test(guided.reviewText), false, `Found awkward sentiment merge: ${guided.reviewText}`);
 });
+
+test('TC-QUAL-19: Ambiguous locations like "Sector 19" must be paired with city or omitted when city is unavailable', async () => {
+  const { buildContextualSeoSuggestions } = await import('../src/utils/seoKeywordEngine.ts');
+  const { selectContextualReadyDrafts, extractLocationCandidates } = await import(
+    '../api/_lib/reviewTemplateBank.ts'
+  );
+
+  // Case 1: With city ("Navi Mumbai"), never emit bare "Sector 19" without ", Navi Mumbai"
+  const qualifiedDrafts = selectContextualReadyDrafts({
+    businessName: 'Studio19',
+    category: 'Hair Salon',
+    locality: 'Sector 19',
+    city: 'Navi Mumbai',
+    servicesOffered: ['Hair coloring'],
+    seoKeywords: ['Hair coloring Sector 19', 'hair salon in Sector 19'],
+    language: 'en',
+    seed: 1,
+  });
+  for (const d of qualifiedDrafts) {
+    assert.equal(
+      /\bSector 19\b(?!,\s*Navi Mumbai)/i.test(d),
+      false,
+      `Found bare ambiguous "Sector 19" without city in: ${d}`,
+    );
+  }
+  assert.ok(extractLocationCandidates('Sector 19', 'Navi Mumbai').includes('Sector 19, Navi Mumbai'));
+
+  // Case 2: Without city/neighborhood, omit ambiguous "Sector 19" completely
+  const noCitySeo = buildContextualSeoSuggestions({
+    businessName: 'Studio19',
+    category: 'Hair Salon',
+    locality: 'Sector 19',
+    servicesOffered: ['Hair coloring', 'Haircut'],
+  });
+  for (const lang of ['en', 'hi', 'mr', 'hinglish'] as const) {
+    for (const kw of noCitySeo[lang] ?? []) {
+      assert.equal(/sector 19/i.test(kw), false, `Unexpected bare "Sector 19" in ${lang} SEO: ${kw}`);
+    }
+  }
+  assert.deepEqual(extractLocationCandidates('Sector 19'), []);
+
+  const unqualifiedDrafts = selectContextualReadyDrafts({
+    businessName: 'Studio19',
+    category: 'Hair Salon',
+    locality: 'Sector 19',
+    servicesOffered: ['Hair coloring'],
+    seoKeywords: ['Hair coloring Sector 19', 'hair salon in Sector 19'],
+    language: 'en',
+    seed: 2,
+  });
+  for (const d of unqualifiedDrafts) {
+    assert.equal(/sector 19/i.test(d), false, `Found bare "Sector 19" when no city provided: ${d}`);
+  }
+});
+
 
 
 
