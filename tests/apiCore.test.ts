@@ -6,6 +6,7 @@ import {
   VISITOR_QUOTA_MAX_GENERATIONS,
   VISITOR_QUOTA_WINDOW_MS,
   checkRateLimit,
+  clearMemoryReviewPoolsForTest,
   consumeRateLimitSlot,
   isOriginAllowed,
   processAdminSetClientPassword,
@@ -486,6 +487,146 @@ test('TC-API-14: processAdminSetClientPassword enforces admin authz, password va
     else process.env.FIREBASE_SERVICE_ACCOUNT_JSON = prevSa;
     if (prevGoogleSa === undefined) delete process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
     else process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON = prevGoogleSa;
+  }
+});
+
+test('TC-API-15: Review pool serves different drafts per QR scan, never repeats used reviews, and replenishes per-language when exhausted', async () => {
+  const prevSa = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  const prevGoogleSa = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+  const prevGemini = process.env.GEMINI_API_KEY;
+  const prevApiKey = process.env.API_KEY;
+  clearMemoryReviewPoolsForTest();
+
+  try {
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = '';
+    process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON = '';
+    process.env.GEMINI_API_KEY = '';
+    process.env.API_KEY = '';
+
+    const basePayload = {
+      businessId: 'biz_pool_test_studio19',
+      businessName: 'Studio19',
+      category: 'Hair Salons',
+      locality: 'Kamothe',
+      city: 'Navi Mumbai',
+      servicesOffered: ['Haircut', 'Hair coloring', 'Keratin treatment'],
+      seoKeywords: ['haircut in Kamothe', 'hair coloring in Kamothe'],
+      packageTier: 'standard_plus' as const,
+      responses: [],
+      style: 'short' as const,
+    };
+
+    // 1. Scan 1 in English fetches initial batch
+    const scan1 = await processGenerateReview({
+      ...basePayload,
+      mode: 'instant_pool_fetch',
+      language: 'en',
+      sessionId: 'qr_scan_session_001',
+      variationSeed: 1,
+    });
+    assert.equal(scan1.status, 200);
+    const scan1Drafts = scan1.data.drafts as string[];
+    assert.equal(scan1Drafts.length, 5);
+    assert.ok(Number(scan1.data.poolRemaining) >= 30);
+    assert.equal(scan1.data.generationRound, 1);
+
+    // 2. Reload on SAME scan session stays stable
+    const reload1 = await processGenerateReview({
+      ...basePayload,
+      mode: 'instant_pool_fetch',
+      language: 'en',
+      sessionId: 'qr_scan_session_001',
+      variationSeed: 1,
+    });
+    assert.deepEqual(reload1.data.drafts, scan1Drafts);
+
+    // 3. Different QR scan session receives DIFFERENT drafts immediately
+    const scan2 = await processGenerateReview({
+      ...basePayload,
+      mode: 'instant_pool_fetch',
+      language: 'en',
+      sessionId: 'qr_scan_session_002',
+      variationSeed: 7,
+    });
+    assert.equal(scan2.status, 200);
+    const scan2Drafts = scan2.data.drafts as string[];
+    assert.equal(scan2Drafts.length, 5);
+    assert.notDeepEqual(scan2Drafts, scan1Drafts);
+
+    // 4. Mark a selected review as used -> removed permanently from pool and never repeats
+    const chosenReview = scan1Drafts[0];
+    const initialRemaining = Number(scan2.data.poolRemaining);
+    const markRes = await processGenerateReview({
+      ...basePayload,
+      mode: 'instant_pool_mark_used',
+      language: 'en',
+      sessionId: 'qr_scan_session_001',
+      usedReviewText: chosenReview,
+    });
+    assert.equal(markRes.status, 200);
+    assert.equal(markRes.data.ok, true);
+    assert.equal(markRes.data.poolRemaining, initialRemaining - 1);
+
+    // 5. Mark all remaining English reviews used until < 5 remain -> next fetch triggers Round 2 refill ONLY in English
+    let remaining = Number(markRes.data.poolRemaining);
+    let safety = 0;
+    while (remaining >= 5 && safety < 40) {
+      safety += 1;
+      const probe = await processGenerateReview({
+        ...basePayload,
+        mode: 'instant_pool_fetch',
+        language: 'en',
+        sessionId: `qr_drain_${safety}`,
+        variationSeed: safety,
+      });
+      const probeDrafts = probe.data.drafts as string[];
+      assert.equal(probeDrafts.includes(chosenReview), false, 'Used review must never reappear');
+      for (const txt of probeDrafts) {
+        const m = await processGenerateReview({
+          ...basePayload,
+          mode: 'instant_pool_mark_used',
+          language: 'en',
+          usedReviewText: txt,
+        });
+        remaining = Number(m.data.poolRemaining);
+        if (remaining < 5) break;
+      }
+    }
+
+    assert.ok(remaining < 5, `Expected pool to drain below 5, got ${remaining}`);
+    const refilledFetch = await processGenerateReview({
+      ...basePayload,
+      mode: 'instant_pool_fetch',
+      language: 'en',
+      sessionId: 'qr_scan_after_exhaustion',
+      variationSeed: 12,
+    });
+    assert.equal(refilledFetch.status, 200);
+    assert.equal((refilledFetch.data.drafts as string[]).length, 5);
+    assert.equal((refilledFetch.data.drafts as string[]).includes(chosenReview), false);
+    assert.equal(refilledFetch.data.generationRound, 2);
+
+    // 6. Verify Hindi pool remained completely independent at Round 1
+    const hiFetch = await processGenerateReview({
+      ...basePayload,
+      mode: 'instant_pool_fetch',
+      language: 'hi',
+      sessionId: 'qr_scan_hi_001',
+      variationSeed: 3,
+    });
+    assert.equal(hiFetch.status, 200);
+    assert.equal(hiFetch.data.generationRound, 1);
+    assert.match((hiFetch.data.drafts as string[])[0], /[\u0900-\u097F]/);
+  } finally {
+    clearMemoryReviewPoolsForTest();
+    if (prevSa === undefined) delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    else process.env.FIREBASE_SERVICE_ACCOUNT_JSON = prevSa;
+    if (prevGoogleSa === undefined) delete process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+    else process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON = prevGoogleSa;
+    if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prevGemini;
+    if (prevApiKey === undefined) delete process.env.API_KEY;
+    else process.env.API_KEY = prevApiKey;
   }
 });
 

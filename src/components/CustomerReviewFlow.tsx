@@ -271,20 +271,22 @@ export function CustomerReviewFlow({
   });
   const hasGeneratedOnceRef = useRef(false);
 
-  // Instant Ready AI Drafts Mode state (stays stable across page reloads; only rotates when clicking Refresh)
-  const [instantSeed, setInstantSeed] = useState<number>(() => {
-    try {
-      if (typeof window === 'undefined' || !window.localStorage) return 1;
-      const key = `reviewflow_instant_seed_${profile.slug || 'default'}`;
-      const prev = Number.parseInt(window.localStorage.getItem(key) || '', 10);
-      if (Number.isFinite(prev) && prev >= 1 && prev <= 55) {
-        return prev;
-      }
-      window.localStorage.setItem(key, '1');
-      return 1;
-    } catch {
-      return 1;
+  const hasUserInteractedInstantRef = useRef(false);
+  const fetchedPoolKeysRef = useRef<Set<string>>(new Set());
+
+  // Derive a distinct seed per QR scan session so every scan sees different reviews (never stuck at 1)
+  const deriveScanSeed = (sessionId: string): number => {
+    let hash = 0;
+    for (let i = 0; i < sessionId.length; i += 1) {
+      hash = (hash * 31 + sessionId.charCodeAt(i)) >>> 0;
     }
+    return (hash % 55) + 1;
+  };
+
+  // Instant Ready AI Drafts Mode state (rotates uniquely per new QR scan session and on Refresh)
+  const [instantSeed, setInstantSeed] = useState<number>(() => {
+    if (isPreview) return 1;
+    return deriveScanSeed(scanSessionState.sessionId);
   });
   const [instantDrafts, setInstantDrafts] = useState<string[]>(() =>
     selectContextualReadyDrafts({
@@ -389,7 +391,10 @@ export function CustomerReviewFlow({
   useAutoDismiss(validationError, () => setValidationError(null));
   const [copied, setCopied] = useState(Boolean(persistedInitial?.copied));
   const [openedGoogle, setOpenedGoogle] = useState(Boolean(persistedInitial?.openedGoogle));
-  const [variationSeed, setVariationSeed] = useState(persistedInitial?.variationSeed || 1);
+  const [variationSeed, setVariationSeed] = useState(
+    persistedInitial?.variationSeed ||
+      (isPreview ? 1 : deriveScanSeed(scanSessionState.sessionId)),
+  );
   const [previousDrafts, setPreviousDrafts] = useState<string[]>(
     persistedInitial?.previousDrafts || [],
   );
@@ -501,6 +506,93 @@ export function CustomerReviewFlow({
       });
     }
   }, [isPreview, profile, standContext, isStandPaused]);
+
+  useEffect(() => {
+    if (reviewFlowMode !== 'ai_drafted_instant') return;
+    if (isPreview || isDemoPreviewProfile || !profile.businessId || isStandPaused) return;
+    const poolKey = `${profile.businessId}:${scanSessionState.sessionId}:${effectiveInstantLanguage}`;
+    if (fetchedPoolKeysRef.current.has(poolKey)) return;
+    fetchedPoolKeysRef.current.add(poolKey);
+
+    const seoForLang =
+      profile.seoKeywordsByLanguage?.[effectiveInstantLanguage]?.length
+        ? profile.seoKeywordsByLanguage[effectiveInstantLanguage]
+        : profile.seoKeywords;
+
+    let active = true;
+    void apiFetch('/api/generate-review', {
+      method: 'POST',
+      body: JSON.stringify({
+        businessId: profile.businessId,
+        standId: standContext.standId,
+        visitorId,
+        sessionId: scanSessionState.sessionId,
+        businessName: profile.name,
+        ownerName: profile.ownerName,
+        category: profile.category,
+        address: profile.address,
+        locality: profile.locality,
+        city: profile.city,
+        servicesOffered: profile.servicesOffered,
+        productsOffered: profile.productsOffered,
+        businessHighlights: profile.businessHighlights,
+        packageTier,
+        mode: 'instant_pool_fetch',
+        count: 5,
+        seoKeywords: (seoForLang || []).slice(0, 15),
+        referenceReviews: (profile.referenceReviews || []).slice(0, 25),
+        responses: [],
+        style: selectedStyle,
+        language: effectiveInstantLanguage,
+        variationSeed: instantSeed,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { drafts?: unknown } | null) => {
+        if (!active || hasUserInteractedInstantRef.current) return;
+        if (data && Array.isArray(data.drafts) && data.drafts.length >= 5) {
+          const cleanBatch = data.drafts
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 10)
+            .map((item) => item.trim())
+            .slice(0, 5);
+          if (cleanBatch.length === 5) {
+            setInstantDrafts(cleanBatch);
+          }
+        }
+      })
+      .catch(() => {
+        // Keep synchronous contextual drafts on offline fallback
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    reviewFlowMode,
+    effectiveInstantLanguage,
+    instantSeed,
+    isPreview,
+    isDemoPreviewProfile,
+    isStandPaused,
+    profile.businessId,
+    profile.name,
+    profile.category,
+    profile.ownerName,
+    profile.locality,
+    profile.city,
+    profile.address,
+    profile.servicesOffered,
+    profile.productsOffered,
+    profile.businessHighlights,
+    profile.seoKeywords,
+    profile.seoKeywordsByLanguage,
+    profile.referenceReviews,
+    packageTier,
+    scanSessionState.sessionId,
+    standContext.standId,
+    visitorId,
+    selectedStyle,
+  ]);
 
   useEffect(() => {
     if (isPreview || typeof window === 'undefined') return;
@@ -1336,6 +1428,26 @@ export function CustomerReviewFlow({
     setCopied(true);
     setDraftStatus('Copied');
 
+    if (!isPreview && !isDemoPreviewProfile && profile.businessId && draftText.trim().length >= 10) {
+      void apiFetch('/api/generate-review', {
+        method: 'POST',
+        keepalive: true,
+        body: JSON.stringify({
+          businessId: profile.businessId,
+          standId: standContext.standId,
+          sessionId: scanSessionState.sessionId,
+          businessName: profile.name,
+          category: profile.category,
+          packageTier,
+          mode: 'instant_pool_mark_used',
+          language: selectedLanguage,
+          usedReviewText: draftText.trim(),
+          responses: [],
+          style: selectedStyle,
+        }),
+      }).catch(() => {});
+    }
+
     const isRemoteDraftId =
       Boolean(currentDraftId) &&
       !currentDraftId.startsWith('local_dr_') &&
@@ -1414,6 +1526,8 @@ export function CustomerReviewFlow({
     if (isPreview) return;
     if (hasUsedInstantRefresh || isRefreshingInstantAi) return;
 
+    hasUserInteractedInstantRef.current = true;
+    const currentShown = instantDrafts.slice(0, 5);
     const nextSeed = (instantSeed % 55) + 1;
     setInstantSeed(nextSeed);
     setEditingInstantIdx(null);
@@ -1427,17 +1541,6 @@ export function CustomerReviewFlow({
       instantRefreshCount + 1,
     );
     setInstantRefreshCount(nextRefreshCount);
-
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem(
-          `reviewflow_instant_seed_${profile.slug || 'default'}`,
-          String(nextSeed),
-        );
-      }
-    } catch {
-      // Ignore storage quota failures
-    }
 
     if (isDemoPreviewProfile) {
       return;
@@ -1476,7 +1579,8 @@ export function CustomerReviewFlow({
           style: selectedStyle,
           language: effectiveInstantLanguage,
           variationSeed: nextSeed,
-          previousDrafts: instantDrafts.slice(0, 5),
+          previousDrafts: currentShown,
+          excludeDrafts: currentShown,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -1507,6 +1611,7 @@ export function CustomerReviewFlow({
     if (isPreview) return;
     const cleanText = textToCopy.trim();
     if (!cleanText) return;
+    hasUserInteractedInstantRef.current = true;
     setEditingInstantIdx(null);
     try {
       await navigator.clipboard.writeText(cleanText);
@@ -1525,6 +1630,26 @@ export function CustomerReviewFlow({
       }
     }
     setCopiedInstantIdx(idx);
+
+    if (!isPreview && !isDemoPreviewProfile && profile.businessId) {
+      void apiFetch('/api/generate-review', {
+        method: 'POST',
+        keepalive: true,
+        body: JSON.stringify({
+          businessId: profile.businessId,
+          standId: standContext.standId,
+          sessionId: scanSessionState.sessionId,
+          businessName: profile.name,
+          category: profile.category,
+          packageTier,
+          mode: 'instant_pool_mark_used',
+          language: effectiveInstantLanguage,
+          usedReviewText: cleanText,
+          responses: [],
+          style: selectedStyle,
+        }),
+      }).catch(() => {});
+    }
 
     if (!isPreview) {
       const instantHighlights = [
