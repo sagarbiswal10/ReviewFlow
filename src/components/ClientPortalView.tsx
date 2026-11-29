@@ -1153,8 +1153,14 @@ export function ClientPortalView({
             {(user.email || 'U').slice(0, 1).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <p className={`text-xs font-semibold truncate ${textPrimary}`}>
-              {user.displayName || user.email?.split('@')[0] || 'Client'}
+            <p
+              title={user.email || undefined}
+              className={`text-xs font-semibold truncate ${textPrimary}`}
+            >
+              {activeBusiness?.name?.trim() ||
+                activeBusiness?.ownerName?.trim() ||
+                user.email?.split('@')[0] ||
+                'Client'}
             </p>
             <p className={`text-[10px] truncate ${surfaceMuted}`}>
               {activeBusiness ? ACCESS_LABELS[accessLevel] : 'Client Account'}
@@ -1438,7 +1444,7 @@ export function ClientPortalView({
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
                     <div>
                       <h1 className={`font-display text-2xl sm:text-3xl font-bold tracking-tight ${textPrimary}`}>
-                        {getPortalTimeGreeting()}, {user.displayName?.trim() || activeBusiness.name || user.email?.split('@')[0] || 'there'}
+                        {getPortalTimeGreeting()}, {activeBusiness.name?.trim() || activeBusiness.ownerName?.trim() || user.email?.split('@')[0] || 'there'}
                       </h1>
                       <p className={`text-xs sm:text-sm mt-1 ${surfaceMuted}`}>
                         Here is the live review overview for {activeBusiness.name}.
