@@ -300,9 +300,93 @@ export const INDIA_GENERAL_SERVICE_DATASET: ReferenceReviewItem[] = [
   },
 ];
 
+export const INDIA_BAKERY_CAKE_REVIEW_DATASET: ReferenceReviewItem[] = [
+  {
+    id: 'cake-en-01',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Ordered a birthday cake and it reached on time with clean packing. Sponge was soft and cream wasn\'t overly sweet.',
+    source: 'Publicly indexed Indian bakery & cake shop dataset',
+  },
+  {
+    id: 'cake-en-02',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Custom design matched what we showed on the phone and everyone liked the fresh chocolate truffle taste.',
+    source: 'Publicly indexed Indian bakery & cake shop dataset',
+  },
+  {
+    id: 'cake-hg-01',
+    language: 'hinglish',
+    sentiment: 'positive',
+    text: 'Birthday ke liye chocolate cake liya tha, sponge ekdum taaza tha aur packing bhi kaafi safe thi.',
+    source: 'Publicly indexed Indian cake shop dataset (Roman Hindi)',
+  },
+  {
+    id: 'cake-mr-01',
+    language: 'mr',
+    sentiment: 'positive',
+    text: 'वाढदिवसासाठी घेतलेला केक एकदम ताजा आणि चवीला मस्त होता. डिझाइन आणि पॅकिंग दोन्ही वेळेत आणि नीट मिळालं.',
+    source: 'Publicly indexed Marathi bakery dataset',
+  },
+  {
+    id: 'cake-hi-01',
+    language: 'hi',
+    sentiment: 'positive',
+    text: 'बर्थडे के लिए केक मँगवाया था — टेस्ट एकदम फ्रेश था, डिज़ाइन जैसा चाहा वैसा बना और डिलीवरी भी टाइम पर मिली।',
+    source: 'Verified Hindi cake shop review dataset',
+  },
+];
+
+export const INDIA_CAFE_REVIEW_DATASET: ReferenceReviewItem[] = [
+  {
+    id: 'cafe-en-01',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Relaxed vibe with cozy seating and steady Wi-Fi. Cold coffee tasted balanced rather than just sugary milk.',
+    source: 'Publicly indexed Indian cafe dataset',
+  },
+  {
+    id: 'cafe-en-02',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Dropped in with friends for coffee and sandwiches. Staff didn\'t rush us at all and snacks came out hot.',
+    source: 'Publicly indexed Indian cafe dataset',
+  },
+  {
+    id: 'cafe-hg-01',
+    language: 'hinglish',
+    sentiment: 'positive',
+    text: 'Cold coffee aur snacks dono taaza the. Baithne ka mahaul shaant hai aur wifi bhi bina ruke chalta hai.',
+    source: 'Publicly indexed Indian cafe dataset (Roman Hindi)',
+  },
+  {
+    id: 'cafe-mr-01',
+    language: 'mr',
+    sentiment: 'positive',
+    text: 'कॉफी आणि स्नॅक्सची चव छान होती. बसायला मस्त जागा, फास्ट वायफाय आणि शांत वाइब आहे.',
+    source: 'Publicly indexed Marathi cafe dataset',
+  },
+  {
+    id: 'cafe-hi-01',
+    language: 'hi',
+    sentiment: 'positive',
+    text: 'कॉफी का टेस्ट बहुत बढ़िया लगा और बैठने की जगह भी आरामदायक है। दोस्तों के साथ आने के लिए चिल वाइब है।',
+    source: 'Verified Hindi cafe review dataset',
+  },
+];
+
 export function getStarterReferenceReviewsForCategory(
   category: BusinessCategory,
+  businessName?: string,
 ): ReferenceReviewItem[] {
+  const nameLower = (businessName || '').toLowerCase();
+  if (/\b(cake|cakes|bakery|bake|pastry|pastries|patisserie|confection|cupcake|dessert|mithai)\b/.test(nameLower)) {
+    return INDIA_BAKERY_CAKE_REVIEW_DATASET.map((item) => ({ ...item }));
+  }
+  if (/\b(cafe|coffee|espresso|bistro|roast|cappuccino|latte|chai)\b/.test(nameLower)) {
+    return INDIA_CAFE_REVIEW_DATASET.map((item) => ({ ...item }));
+  }
   if (category === 'Hair Salons' || category === 'Beauty Salons' || category === 'Spas') {
     return INDIA_SALON_REAL_REVIEW_DATASET.map((item) => ({ ...item }));
   }

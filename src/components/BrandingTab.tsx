@@ -208,8 +208,8 @@ export function BrandingTab({
       : seoKeywordsByLanguage[activeSeoLang] || [];
 
   const starterRefsAvailable = useMemo(
-    () => getStarterReferenceReviewsForCategory(category),
-    [category],
+    () => getStarterReferenceReviewsForCategory(category, name),
+    [category, name],
   );
 
   const styleSummary = useMemo(
