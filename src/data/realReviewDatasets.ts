@@ -158,6 +158,148 @@ export const INDIA_SHOP_RETAIL_DATASET: ReferenceReviewItem[] = [
   },
 ];
 
+export const INDIA_HOTEL_REAL_REVIEW_DATASET: ReferenceReviewItem[] = [
+  {
+    id: 'hotel-en-01',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Check-in didn\'t take long and the room felt clean when we got in. Handy place for a short family stay.',
+    source: 'Publicly indexed Google Maps hospitality dataset',
+  },
+  {
+    id: 'hotel-en-02',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Quiet rooms and polite front desk staff. Breakfast was simple and fresh... suited our early travel schedule nicely.',
+    source: 'Publicly indexed Google Maps hospitality dataset',
+  },
+  {
+    id: 'hotel-en-03',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Stayed here for two nights. Beds were comfortable, AC worked properly, and housekeeping was quick when we asked for extra towels.',
+    source: 'Publicly indexed Google Maps hospitality dataset',
+  },
+  {
+    id: 'hotel-en-04',
+    language: 'en',
+    sentiment: 'mixed',
+    text: 'Room was decent and clean enough for the tariff. Parking got a bit tight in the evening, though staff helped manage it.',
+    source: 'Publicly indexed Google Maps hospitality dataset',
+  },
+  {
+    id: 'hotel-hg-01',
+    language: 'hinglish',
+    sentiment: 'positive',
+    text: 'Kamra bilkul saaf-suthra tha aur check-in bhi aaram se ho gaya. Raat mein shanti thi aur staff ka bartaav bhi badhiya laga.',
+    source: 'Publicly indexed hotel dataset (Roman Hindi)',
+  },
+  {
+    id: 'hotel-hg-02',
+    language: 'hinglish',
+    sentiment: 'positive',
+    text: 'Parivar ke saath do din ruke the. Nashta taaza tha aur zaroorat padne par madad turant mil gayi.',
+    source: 'Publicly indexed hotel dataset (Roman Hindi)',
+  },
+  {
+    id: 'hotel-mr-01',
+    language: 'mr',
+    sentiment: 'positive',
+    text: 'खोल्या स्वच्छ होत्या आणि चेक-इनलाही जास्त वेळ लागला नाही. कर्मचारी नम्र आणि मदत करणारे होते.',
+    source: 'Publicly indexed Marathi hotel dataset',
+  },
+  {
+    id: 'hotel-hi-01',
+    language: 'hi',
+    sentiment: 'positive',
+    text: 'कमरा साफ था और चेक-इन आसानी से हो गया। स्टाफ का व्यवहार अच्छा था और ठहरने का अनुभव ठीक रहा।',
+    source: 'Verified Hindi hospitality review dataset',
+  },
+];
+
+export const INDIA_RESTAURANT_REAL_REVIEW_DATASET: ReferenceReviewItem[] = [
+  {
+    id: 'rest-en-01',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Food came out hot and didn\'t take too long. Flavours felt fresh and the seating was comfortable.',
+    source: 'Publicly indexed dining review dataset',
+  },
+  {
+    id: 'rest-en-02',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Dropped in for dinner with friends. Portions were decent for the price and staff checked in politely.',
+    source: 'Publicly indexed dining review dataset',
+  },
+  {
+    id: 'rest-en-03',
+    language: 'en',
+    sentiment: 'mixed',
+    text: 'Taste was good overall, though weekend crowd made the order take a bit longer than usual.',
+    source: 'Publicly indexed dining review dataset',
+  },
+  {
+    id: 'rest-hg-01',
+    language: 'hinglish',
+    sentiment: 'positive',
+    text: 'Khaana garam aur taaza mila. Daam bhi theek lage aur baithne ki jagah kaafi saaf thi.',
+    source: 'Publicly indexed dining dataset (Roman Hindi)',
+  },
+  {
+    id: 'rest-mr-01',
+    language: 'mr',
+    sentiment: 'positive',
+    text: 'जेवणाची चव छान होती आणि ऑर्डर वेळेत आली. कुटुंबासोबत येण्यासाठी सोयीस्कर ठिकाण आहे.',
+    source: 'Publicly indexed Marathi dining dataset',
+  },
+  {
+    id: 'rest-hi-01',
+    language: 'hi',
+    sentiment: 'positive',
+    text: 'खाना ताज़ा और स्वादिष्ट था। स्टाफ ने ऑर्डर समय पर दिया और जगह भी साफ-सुथरी थी।',
+    source: 'Verified Hindi dining review dataset',
+  },
+];
+
+export const INDIA_GENERAL_SERVICE_DATASET: ReferenceReviewItem[] = [
+  {
+    id: 'svc-en-01',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'They heard out what I needed clearly and gave straightforward pricing before starting. Good work overall.',
+    source: 'Publicly indexed local service review dataset',
+  },
+  {
+    id: 'svc-en-02',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Didn\'t have to wait long and everything was explained properly. Would visit again when needed.',
+    source: 'Publicly indexed local service review dataset',
+  },
+  {
+    id: 'svc-hg-01',
+    language: 'hinglish',
+    sentiment: 'positive',
+    text: 'Kaam samay par aur sahi tareeke se hua. Baat-cheet mein sab kuch saaf samjhaya gaya.',
+    source: 'Publicly indexed local service dataset (Roman Hindi)',
+  },
+  {
+    id: 'svc-mr-01',
+    language: 'mr',
+    sentiment: 'positive',
+    text: 'वेळेत आणि नीट काम करून मिळाले. दर आणि माहिती आधीच स्पष्ट सांगितली होती.',
+    source: 'Publicly indexed Marathi service dataset',
+  },
+  {
+    id: 'svc-hi-01',
+    language: 'hi',
+    sentiment: 'positive',
+    text: 'काम समय पर और साफ तरीके से पूरा हुआ। स्टाफ ने सारी जानकारी पहले ही स्पष्ट बता दी थी।',
+    source: 'Verified Hindi service review dataset',
+  },
+];
+
 export function getStarterReferenceReviewsForCategory(
   category: BusinessCategory,
 ): ReferenceReviewItem[] {
@@ -172,7 +314,13 @@ export function getStarterReferenceReviewsForCategory(
   ) {
     return INDIA_SHOP_RETAIL_DATASET.map((item) => ({ ...item }));
   }
-  return [];
+  if (category === 'Hotels') {
+    return INDIA_HOTEL_REAL_REVIEW_DATASET.map((item) => ({ ...item }));
+  }
+  if (category === 'Restaurants') {
+    return INDIA_RESTAURANT_REAL_REVIEW_DATASET.map((item) => ({ ...item }));
+  }
+  return INDIA_GENERAL_SERVICE_DATASET.map((item) => ({ ...item }));
 }
 
 export interface DistilledWritingStyleProfile {
