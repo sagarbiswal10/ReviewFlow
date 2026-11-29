@@ -542,10 +542,10 @@ export function TemplatesTab({
       <div className="liquid-glass rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <h2 className="font-display text-xl font-bold text-slate-900">
-            Customer Form Templates
+            Customer Form &amp; AI Draft Templates
           </h2>
           <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
-            Pick any feedback UI layout for <span className="font-semibold text-slate-900">{business.name}</span>. Switching templates automatically maps your {business.questions.length} existing questions and brand colors with zero data loss.
+            Pick any UI layout for <span className="font-semibold text-slate-900">{business.name}</span>. Switching templates automatically styles both <span className="font-semibold text-slate-800">Ready AI Drafts</span> and your {business.questions.length} guided questions with zero data loss.
           </p>
         </div>
 

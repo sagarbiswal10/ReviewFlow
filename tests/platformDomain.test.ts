@@ -982,6 +982,35 @@ test('TC-DOM-15: Blocks instant draft Refresh after 1 use across reloads until a
   assert.equal(rescanServerRefresh.status, 200);
 });
 
+test('TC-TEMPLATES-AI-01: AI Drafts view supports all 10 Form Templates in CustomerReviewFlow', () => {
+  const flowSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/CustomerReviewFlow.tsx'),
+    'utf8',
+  );
+  const start = flowSrc.indexOf('const renderInstantReadyReviewsView = () => {');
+  const end = flowSrc.indexOf('const outerShellClass =', start);
+  assert.ok(start > 0 && end > start, 'Expected renderInstantReadyReviewsView block');
+  const instantSlice = flowSrc.slice(start, end);
+
+  for (const tplCheck of [
+    'spatial_glass_3d',
+    'neo_brutal_3d',
+    'obsidian_cyber_3d',
+    'clay_soft_3d',
+    'warm_editorial',
+    'split_executive',
+    'quick_tap_express',
+    'emoji_checklist_light',
+    'isDarkTemplate',
+  ]) {
+    assert.ok(
+      instantSlice.includes(tplCheck),
+      `Expected renderInstantReadyReviewsView to handle template token "${tplCheck}"`,
+    );
+  }
+});
+
+
 
 
 
