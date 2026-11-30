@@ -468,88 +468,88 @@ function buildHinglishReview(
 ): string {
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      `${businessName} par aakar bahut accha anubhav raha.`,
-      `${businessName} mein mera anubhav kaafi badiya raha.`,
-      `${businessName} aakar kaafi khushi hui aur sab kuch sahi raha.`,
+      `${businessName} par aakar bhot mast laga, sach mai majja aagaya.`,
+      `${businessName} ka kaam ekdm kadak tha, bilkul jhakaas.`,
+      `Pehli baar ${businessName} aya tha aur bhot acha laga yaar.`,
     ],
     positive: [
-      `${businessName} par mera anubhav accha raha.`,
-      `${businessName} mein sab kuch kaafi theek aur aaramdayak tha.`,
-      `${businessName} par aakar accha laga.`,
+      `${businessName} idhr kaam bhot acha rha.`,
+      `${businessName} par sab kuch ekdm sahi aur aaram se hogya.`,
+      `${businessName} ka scene kaafi bhari aur sahi hai.`,
     ],
     neutral: [
-      `${businessName} par anubhav theek-thaak raha.`,
-      `${businessName} mein sab kuch jaisa socha tha waisa hi tha.`,
-      `${businessName} ka anubhav bas chal gaya aur theek laga.`,
+      `${businessName} par kaam theek-thaak hogya, koi jhanjhat nahi rha.`,
+      `${businessName} mai sab normal aur theek laga.`,
+      `Bas chal gaya yaar, ${businessName} ka kaam theek tha.`,
     ],
     mixed: [
-      `${businessName} par kuch cheezein acchi thi lekin kuch aur behtar ho sakti thi.`,
-      `${businessName} mein mera anubhav mila-jula raha.`,
-      `${businessName} mein kuch baatein theek lagi par thoda sudhaar zaroori hai.`,
+      `${businessName} mai kuch cheezein bhot achi thi par kuch aur behtar ho sakti thi.`,
+      `${businessName} par mera anubhav thoda mila-jula rha.`,
+      `Ek baat hai, ${businessName} mai kuch baatein sahi lagi par thoda sudhaar zaroori hai.`,
     ],
     negative: [
-      `${businessName} par anubhav utna accha nahi laga.`,
-      `${businessName} mein isse behtar ummeed thi.`,
-      `${businessName} par sach kahun toh kuch khaas nahi raha.`,
+      `${businessName} par kaam utna acha nahi laga yaar.`,
+      `${businessName} mai isse behtar ummeed thi, sach mai maza nahi aya.`,
+      `${businessName} par sach bolu toh kuch khaas nahi rha.`,
     ],
     very_negative: [
-      `${businessName} par bahut hi kharab anubhav raha.`,
-      `${businessName} mein bilkul accha nahi laga aur kaafi niraash hue.`,
-      `${businessName} ka anubhav ummeed se bilkul alag aur kharab nikla.`,
+      `${businessName} par bhot hi kharab anubhav rha.`,
+      `${businessName} mai bilkul acha nahi laga, kaafi niraash hogya.`,
+      `Jaisa socha tha usse bilkul alag nikla ${businessName}, bhot bura laga.`,
     ],
   };
 
   const middles: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      'Yahan ka vyavahaar aur kaam dono kaafi pasand aaye.',
-      'Yahan samay par aur acche tareeke se dhyaan diya gaya.',
+      'Staff ne ache se samjhaya aur jaisa bola tha waisa hi kia.',
+      'Kaam ekdm time par aur poora paisa vasool hogya.',
     ],
     positive: [
-      'Yahan ka mahaul aur kaam ka tareeka theek laga.',
-      'Sab kuch bina kisi dikkat ke aasani se ho gaya.',
+      'Idhr ka mahaul shaant tha aur staff ka bartaav bhot acha laga.',
+      'Sab kuch bina kisi dikkat ke aaram se hogya.',
     ],
     neutral: [
-      'Koi badi dikkat nahi hui lekin kuch khaas alag bhi nahi laga.',
-      'Aam taur par sab theek raha aur kaam ho gaya.',
+      'Koi badi dikkat nahi hui par kuch alag bhi nahi laga.',
+      'Aam taur par sab theek rha aur kaam nipat gaya.',
     ],
     mixed: [
-      'Thoda aur dhyaan diya jaye toh poora anubhav kaafi accha ho sakta hai.',
-      'Kuch hisse pasand aaye par baaki cheezon mein sudhaar ki zaroorat hai.',
+      'Thoda aur dhyan diya jaye toh poora kaam aur kadak ho sakta hai.',
+      'Kuch hisse pasand aye par baaki cheezon mai sudhaar chahiye.',
     ],
     negative: [
-      'Yahan ki suvidha aur vyavastha par aur dhyaan dene ki zaroorat hai.',
+      'Idhr ki suvidha aur time par aur dhyan dene ki zaroorat hai.',
       'Agar buniyadi cheezon ko sudhara jaye toh behtar hoga.',
     ],
     very_negative: [
-      'Yahan ki vyavastha aur dhyaan dono mein kaafi kami mehsoos hui.',
-      'Is tarah ke anubhav ke baad sudhaar bahut zaroori lagta hai.',
+      'Idhr ke kaam aur dhyan dono mai kaafi kami mehsoos hui.',
+      'Is tarah ke haal ke baad sudhaar bhot zaroori lagta hai.',
     ],
   };
 
   const closings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      'Aage bhi yahan zaroor aana chahunga.',
-      'Dobara aane ka mann zaroor karega.',
+      'Ab next time idhrich aane ka, bilkul sahi jagah hai.',
+      'Sach mai dobara zaroor aana chahunga.',
     ],
     positive: [
-      'Aage mauka mila toh phir se aana theek rahega.',
-      'Kul milakar accha laga aur phir aa sakte hain.',
+      'Next time mauka mila toh idhr hi wapas aayenge.',
+      'Kul milakar bhot acha laga, sahi hai.',
     ],
     neutral: [
-      'Kul milakar anubhav theek raha.',
+      'Kul milakar theek rha.',
       'Aam zaroorat ke liye jagah theek hai.',
     ],
     mixed: [
       'Ummeed hai agli baar sab cheezein aur behtar milengi.',
-      'Sudhaar hone par agli baar accha lagega.',
+      'Sudhaar hone par agli baar aur acha lagega.',
     ],
     negative: [
-      'Ummeed hai aage is par dhyaan diya jayega aur agli baar anubhav aur accha hoga.',
-      'Behtar vyavastha ke saath agli baar zaroor accha anubhav milne ki ummeed hai.',
+      'Ummeed hai aage is par dhyan diya jayega aur agli baar anubhav behtar hoga.',
+      'Thode sudhaar ke saath agli baar acha hone ki ummeed hai.',
     ],
     very_negative: [
-      'Ummeed hai in kamiyon ko jaldi sudhara jayega, aur agli baar sab kuch behtar milega.',
-      'Thode sudhaar ke saath aane wale samay mein yeh jagah aur accha anubhav de sakti hai.',
+      'Ummeed hai in kamiyon ko jaldi sudhara jayega aur aage sab theek milega.',
+      'Sudhaar ke saath aane wale waqt mai yeh jagah behtar ho sakti hai.',
     ],
   };
 
@@ -562,8 +562,8 @@ function buildHinglishReview(
   if (style === 'detailed') {
     parts.push(
       sentiment === 'negative' || sentiment === 'very_negative'
-        ? 'Chhoti-chhoti baaton par dhyaan dene se poori vyavastha kaafi behtar ban sakti hai.'
-        : 'Logon ka bartaav aur poore kaam ka tareeka samajhdari bhara aur aasaan laga.',
+        ? 'Chhoti-chhoti baaton par dhyan dene se poori vyavastha kaafi sudhar sakti hai, isliye yeh feedback share kia.'
+        : 'Staff ka bartaav aur poore kaam ka tareeka bhot samajhdari bhara aur aasaan laga, bilkul jaldbazi nahi dikhi.',
     );
   }
   if (style !== 'short' || parts.length < 2) {

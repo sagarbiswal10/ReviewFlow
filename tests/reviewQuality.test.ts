@@ -710,6 +710,181 @@ test('TC-QUAL-20: Master Prompt delivers natural spoken Salon, Cake Shop, and Ca
   assert.ok(cafeRefs.some((r) => /coffee|कॉफी/i.test(r.text)));
 });
 
+test('TC-QUAL-21: Mumbai Hinglish Review Engine works across Mode One pools, Mode Two guided fallback, script validation, and used-hash tracking', async () => {
+  const { buildBackendPoolReviewsForLanguage } = await import(
+    '../api/_lib/reviewTemplateBank.ts'
+  );
+  const { composeGroundedFallbackReview } = await import(
+    '../api/_lib/fallbackReviewComposer.ts'
+  );
+  const {
+    processGenerateReview,
+    clearMemoryReviewPoolsForTest,
+    hashReviewPoolText,
+  } = await import('../api/_lib/apiCore.ts');
+
+  const mumbaiMarkers =
+    /\b(bhot|bohot|ekdm|hogya|hogye|agaya|rha|acha|muje|kia|idhr|idhrich|kadak|kadakkk|jhakaas|mast|masttt|bhari|majja|paisa vasool|sahi hai|sach mai|staff)\b/i;
+  const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const bannedSuperlativeOrSector =
+    /\b(best|top-rated|top rated|number one|#1|no\.?\s*1|most popular|sector\s*\d+|phase\s*\d+)\b/i;
+
+  // 1. Validate Mumbai Hinglish sentence passes script & quality checks
+  const mumbaiValidation = validateReviewQuality({
+    reviewText: 'Baal ekdm smooth hogye. Staff ne ache se samjhaya. Sach mai majja aagaya, paisa vasool tha.',
+    language: 'hinglish',
+    businessName: 'Studio19 Salon',
+    category: 'Hair Salon',
+    responses: [
+      { question: 'Service', answers: ['Haircut', 'Smooth'] },
+      { question: 'Staff', answers: ['Polite'] },
+      { question: 'Value', answers: ['Worth the price'] },
+    ],
+  });
+  assert.equal(mumbaiValidation.scriptCompliant, true);
+  assert.equal(mumbaiValidation.passed, true);
+
+  // 2. Mode One backend pool generation in Hinglish for Salon, Cake Shop, and Cafe
+  const domainCases = [
+    {
+      businessName: 'Studio19 Hair Salon',
+      category: 'Beauty Salon',
+      servicesOffered: ['Haircut', 'Keratin treatment', 'Hydra Facial'],
+    },
+    {
+      businessName: 'Sweet Crumb Cake Shop',
+      category: 'Bakery',
+      productsOffered: ['Chocolate Truffle Cake', 'Custom Birthday Cake'],
+    },
+    {
+      businessName: 'Brew House Cafe',
+      category: 'Cafe',
+      productsOffered: ['Cold Coffee', 'Hazelnut Latte'],
+    },
+  ];
+
+  for (const dc of domainCases) {
+    const pool = buildBackendPoolReviewsForLanguage({
+      businessName: dc.businessName,
+      category: dc.category,
+      city: 'Navi Mumbai',
+      locality: 'Kamothe',
+      servicesOffered: dc.servicesOffered,
+      productsOffered: dc.productsOffered,
+      language: 'hinglish',
+      seed: 1,
+    });
+    assert.ok(pool.length >= 60, `Expected >=60 Hinglish drafts for ${dc.businessName}`);
+    const joined = pool.slice(0, 15).join(' ');
+    assert.ok(
+      mumbaiMarkers.test(joined),
+      `Expected Mumbai Hinglish vocabulary in ${dc.businessName}: ${joined}`,
+    );
+    for (const draft of pool) {
+      assert.equal(/[\u0900-\u097F]/.test(draft), false, `Devanagari leaked into Hinglish: ${draft}`);
+      assert.equal(emojiRegex.test(draft), false, `Emoji leaked into Hinglish: ${draft}`);
+      assert.equal(
+        bannedSuperlativeOrSector.test(draft),
+        false,
+        `Superlative/sector leaked into Hinglish: ${draft}`,
+      );
+    }
+  }
+
+  // 3. Mode Two grounded fallback composer in Hinglish (positive + negative/mixed)
+  const positiveGuided = composeGroundedFallbackReview({
+    businessName: 'Studio19',
+    category: 'Hair Salon',
+    responses: [
+      { question: 'Service', answers: ['Haircut'] },
+      { question: 'Overall Experience', answers: ['Great'] },
+      { question: 'Staff', answers: ['Friendly'] },
+    ],
+    style: 'detailed',
+    language: 'hinglish',
+    variationSeed: 1,
+  });
+  assert.ok(
+    mumbaiMarkers.test(positiveGuided.reviewText),
+    `Guided Hinglish positive review missed Mumbai expressions: ${positiveGuided.reviewText}`,
+  );
+  assert.equal(emojiRegex.test(positiveGuided.reviewText), false);
+  assert.equal(/[\u0900-\u097F]/.test(positiveGuided.reviewText), false);
+
+  const negativeGuided = composeGroundedFallbackReview({
+    businessName: 'Studio19',
+    category: 'Hair Salon',
+    responses: [
+      { question: 'Service', answers: ['Haircut'] },
+      { question: 'Overall Experience', answers: ['Poor'] },
+    ],
+    style: 'professional',
+    language: 'hinglish',
+    variationSeed: 2,
+  });
+  assert.equal(
+    negativeGuided.sentiment === 'negative' || negativeGuided.sentiment === 'very_negative',
+    true,
+    `Expected negative sentiment, got ${negativeGuided.sentiment}: ${negativeGuided.reviewText}`,
+  );
+  assert.equal(
+    /majja aagaya|jhakaas|kadak/i.test(negativeGuided.reviewText),
+    false,
+    `Negative review leaked overly hyped praise: ${negativeGuided.reviewText}`,
+  );
+
+  // 4. processGenerateReview instant_pool_fetch + pool_mark_used with poolVersion
+  clearMemoryReviewPoolsForTest();
+  const bizId = `biz_mumbai_${Date.now()}`;
+  const firstFetch = await processGenerateReview({
+    mode: 'instant_pool_fetch',
+    businessId: bizId,
+    businessName: 'Studio19 Salon',
+    category: 'Beauty Salon',
+    city: 'Navi Mumbai',
+    locality: 'Kamothe',
+    servicesOffered: ['Haircut', 'Keratin treatment'],
+    language: 'hinglish',
+    sessionId: 'sess-1',
+    variationSeed: 1,
+  });
+  assert.equal(firstFetch.status, 200);
+  const firstDrafts = Array.isArray(firstFetch.data.drafts) ? (firstFetch.data.drafts as string[]) : [];
+  assert.equal(firstDrafts.length, 5);
+  assert.ok(mumbaiMarkers.test(firstDrafts.join(' ')));
+
+  const copiedReview = firstDrafts[0];
+  const markRes = await processGenerateReview({
+    mode: 'instant_pool_mark_used',
+    businessId: bizId,
+    businessName: 'Studio19 Salon',
+    language: 'hinglish',
+    usedReviewText: copiedReview,
+  });
+  assert.equal(markRes.status, 200);
+
+  const secondFetch = await processGenerateReview({
+    mode: 'instant_pool_fetch',
+    businessId: bizId,
+    businessName: 'Studio19 Salon',
+    category: 'Beauty Salon',
+    city: 'Navi Mumbai',
+    locality: 'Kamothe',
+    servicesOffered: ['Haircut', 'Keratin treatment'],
+    language: 'hinglish',
+    sessionId: 'sess-2',
+    variationSeed: 2,
+  });
+  assert.equal(secondFetch.status, 200);
+  const secondDrafts = Array.isArray(secondFetch.data.drafts) ? (secondFetch.data.drafts as string[]) : [];
+  assert.equal(
+    secondDrafts.some((d) => hashReviewPoolText(d) === hashReviewPoolText(copiedReview)),
+    false,
+    'Copied review must stay excluded via usedHashes across fetches',
+  );
+});
+
+
 
 
 

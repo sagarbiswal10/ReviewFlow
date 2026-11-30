@@ -1518,6 +1518,8 @@ export async function processGenerateSeoKeywords(
   }
 }
 
+const REVIEW_POOL_ENGINE_VERSION = 2;
+
 interface ReviewPoolState {
   businessId: string;
   language: ReviewLanguage;
@@ -1525,6 +1527,7 @@ interface ReviewPoolState {
   usedHashes: string[];
   scanCursor: number;
   generationRound: number;
+  poolVersion?: number;
   sessionAssignments: Record<string, string[]>;
   updatedAt: string;
 }
@@ -1589,6 +1592,7 @@ async function loadReviewPool(
       .filter(Boolean);
     const scanCursor = Math.max(0, Number(fields.scanCursor?.integerValue || '0') || 0);
     const generationRound = Math.max(1, Number(fields.generationRound?.integerValue || '1') || 1);
+    const poolVersion = Math.max(1, Number(fields.poolVersion?.integerValue || '1') || 1);
 
     const sessionAssignments: Record<string, string[]> = {};
     const rawAssignMap = fields.sessionAssignments?.mapValue?.fields;
@@ -1610,6 +1614,7 @@ async function loadReviewPool(
       usedHashes,
       scanCursor,
       generationRound,
+      poolVersion,
       sessionAssignments,
       updatedAt: fields.updatedAt?.timestampValue || new Date().toISOString(),
     };
@@ -1681,6 +1686,11 @@ async function saveReviewPool(state: ReviewPoolState): Promise<void> {
             generationRound: {
               integerValue: String(Math.max(1, Math.round(normalizedState.generationRound))),
             },
+            poolVersion: {
+              integerValue: String(
+                Math.max(1, Math.round(normalizedState.poolVersion ?? REVIEW_POOL_ENGINE_VERSION)),
+              ),
+            },
             sessionAssignments: {
               mapValue: { fields: assignFields },
             },
@@ -1738,9 +1748,9 @@ function buildIndianMasterPromptGuidance(input: {
   } else if (/\b(cafe|coffee|espresso|bistro|roast|cappuccino|latte|chai)\b/.test(haystack)) {
     domainCue =
       'Priority Domain (Cafe / Coffee Shop): capture genuine hangout details — coffee aroma/taste, cozy seating, chill ambiance/vibe, snacks/food, stable Wi-Fi, and friendly counter staff without rushing customers.';
-  } else if (/\b(salon|parlour|parlor|bridal|makeup|haircut|keratin|facial|manicure|pedicure|beauty|unisex|spa)\b/.test(haystack)) {
+  } else if (/\b(salon|parlour|parlor|bridal|makeup|haircut|keratin|facial|manicure|pedicure|beauty|unisex|spa|botox|nanoplastia|grooming)\b/.test(haystack)) {
     domainCue =
-      'Priority Domain (Salon / Beauty Parlour): capture vivid, trustworthy grooming details — haircut/styling, facial/cleanup, bridal/makeup look, hygiene (clean towels/sanitized tools), gentle/patient staff behaviour, timing, and natural result.';
+      'Priority Domain (Salon / Beauty Parlour): capture authentic grooming details naturally (Haircut, Hair styling, Hair colouring, Hair treatment, Hair Botox, NanoPlastia, Keratin treatment, Hydra Facial, Korean Facial, Men\'s grooming, Hair wash), hygiene (clean towels/tools), gentle staff behaviour, waiting time, and result — never invent unmentioned services.';
   }
 
   const languageToneRule =
@@ -1749,13 +1759,19 @@ function buildIndianMasterPromptGuidance(input: {
       : input.language === 'mr'
         ? 'Marathi (Devanagari): Write natural everyday spoken Marathi used in Pune/Mumbai (conversational flow like "मस्त जमून आलं", "अजिबात घाई केली नाही", "थोडं थांबावं लागलं", "परत नक्की येईन", plus natural Devanagari loanwords like हेअरकट, केक, पॅकिंग, कॉफी, वायफाय, स्टाफ). NEVER write stiff textbook Marathi like "व्यावसायिक शिस्त", "प्रकर्षाने जाणवतात", or "संपूर्ण प्रक्रियेत".'
         : input.language === 'hinglish'
-          ? 'Hinglish (Roman Script): Write warm, authentic Mumbai/Pune/Delhi/Bangalore conversational Roman Hindi grammar ("ekdum mast", "bina jaldbazi ke", "kaafi pasand aaya", "paisa vasool", "waqt par"). Keep everyday Hindi vocabulary (baal/cutting, kaam, swaad, taaza, mahaul, saaf-safai, bartaav, log, daam) and NEVER slip into full English sentences or checklist English words.'
+          ? [
+              'MUMBAI / MAHARASHTRA HINGLISH REVIEW ENGINE (Roman script, ZERO Devanagari, ZERO emojis):',
+              '- Write like ordinary Mumbai/Maharashtra customers texting on WhatsApp — conversational, personal, simple, relatable, NEVER corporate marketing or robotic textbook sentences.',
+              '- Natural vocabulary & texting spelling variations (use genuinely without forcing slang): bhot/bohot, ekdm, hogya, agaya, rha, acha, muje, kia, idhr/idhrich, bhai, yaar, arey, kadak, jhakaas, mast, bhari, majja aagaya, paisa vasool, sahi hai, sach mai, bilkul (and light Mumbai flavour like apun/bhendi/bachi/re only if it genuinely fits).',
+              '- Occasional stretched words (masttt, bhaiii, bhottt, kadakkk, sahi haiii) and natural pauses ("Sach mai...", "Ek baat hai...", "Arey...") where appropriate.',
+              '- Informal spoken grammar ("Baal ekdm smooth hogye.", "Staff ne ache se samjhaya.", "Jaisa bola tha waisa hi kiya.", "Pehli baar aya tha yaha.", "Ab next time idhrich aane ka.") — mix short & medium sentences without repeating the same pattern.',
+            ].join(' ')
           : 'English (Indian Everyday): Write warm, authentic conversational Indian-English like real customers in Mumbai, Pune, Delhi, or Bangalore — relaxed, grounded, zero corporate PR phrasing.';
 
   const groundingClause =
     input.mode === 'guided'
-      ? 'GUIDED MODE FACTUAL GUARDRAIL: ONLY use details explicitly supported by the customer answers, written note, or confirmed business profile — never invent unmentioned dishes, staff names, waiting times, prices, or backstories.'
-      : 'POOL DIVERSITY GOAL: Rich narrative/detailed reviews should land naturally around 45-85 words with vivid specific details, mixed cleanly with crisp 1-2 sentence and 2-3 sentence positive reviews so Google never sees repeated templates or AI patterns.';
+      ? 'GUIDED MODE FACTUAL GUARDRAIL: ONLY use details explicitly supported by customer-provided answers, written note, or confirmed business profile — NEVER invent unmentioned services, staff interactions/names, dishes, waiting times, prices, or backstories.'
+      : 'POOL DIVERSITY GOAL: Mix crisp Short (20-35w), Medium (35-60w), and Rich Detailed (60-90w) reviews naturally so Google never sees repeated templates or AI patterns.';
 
   return [
     'MASTER PROMPT — INDIAN LOCAL CUSTOMER REVIEW VOICE (Mumbai / Pune / Delhi / Bangalore style):',
@@ -1813,7 +1829,7 @@ async function generateFreshReviewPoolBatchForLanguage(input: {
           : input.language === 'mr'
             ? 'Marathi (Devanagari script only)'
             : input.language === 'hinglish'
-              ? 'Hinglish (Natural everyday Roman Hindi only, NO English sentences)'
+              ? 'Hinglish (Natural Mumbai/Maharashtra Hinglish WhatsApp-style Roman mix, ZERO emojis)'
               : 'English (Natural conversational Indian-English)';
 
       const poolSystem = [
@@ -1827,9 +1843,11 @@ async function generateFreshReviewPoolBatchForLanguage(input: {
           productsOffered: input.productsOffered,
           mode: 'pool',
         }),
-        'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 crisp 1-2 sentence positive, ~5 warm 2-3 sentence positive, ~4 rich detailed 45-85 word positive reviews, ~1 balanced average, ~1 honest mild critical).',
+        input.language === 'hinglish'
+          ? 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 Short 20-35w reviews, ~5 Medium 35-60w conversational reviews, ~4 Detailed 60-90w reviews with specific details, ~1 balanced average review, ~1 calm constructive poor review). Vary tone casually across everyday conversational Mumbai Hinglish — zero emojis.'
+          : 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 crisp 1-2 sentence positive, ~5 warm 2-3 sentence positive, ~4 rich detailed 45-85 word positive reviews, ~1 balanced average, ~1 honest mild critical).',
         'ANTI-AI DETECTION RULES:',
-        '1. Sound like genuine Mumbai/Pune/Delhi/Bangalore customers — warm, human, conversational. Never bookish, stiff PR, or AI clichés ("nothing felt rushed", "warm without being pushy", "walked out feeling pleased", "from start to finish", "exceptional", "seamless", "highly recommended").',
+        '1. Sound like genuine Mumbai/Maharashtra/Indian customers — warm, human, conversational. Never bookish, stiff PR, or AI clichés ("nothing felt rushed", "warm without being pushy", "walked out feeling pleased", "from start to finish", "exceptional", "seamless", "highly recommended").',
         '2. Vary opening lines, rhythm, and sentence structure completely across all 15 reviews — NEVER repeat templates or start repeatedly with "Came here", "Visited", "Had an experience", or "Got my".',
         '3. Mention services/products naturally, use owner/staff name lightly in at most 2 reviews, and weave at most 1 SEO phrase where natural.',
         '4. NEVER write "best", "top-rated", "number one", "#1", or generic sector/phase/block numbers like "Sector 19" or "Phase 2". No hashtags, quotes, bullet lists, or emojis.',
@@ -2135,6 +2153,7 @@ export async function processGenerateReview(
           usedHashes: [],
           scanCursor: 0,
           generationRound: 1,
+          poolVersion: 1,
           sessionAssignments: {},
           updatedAt: new Date().toISOString(),
         };
@@ -2208,9 +2227,31 @@ export async function processGenerateReview(
           usedHashes: [],
           scanCursor: 0,
           generationRound: 1,
+          poolVersion: REVIEW_POOL_ENGINE_VERSION,
           sessionAssignments: {},
           updatedAt: new Date().toISOString(),
         };
+      } else if (!pool.poolVersion || pool.poolVersion < REVIEW_POOL_ENGINE_VERSION) {
+        const usedHashSetEarly = new Set(pool.usedHashes);
+        const upgradedSeeded = buildBackendPoolReviewsForLanguage({
+          businessName,
+          category,
+          ownerName,
+          locality,
+          city,
+          address: typeof body.address === 'string' ? body.address : '',
+          servicesOffered,
+          productsOffered,
+          seoKeywords,
+          referenceReviews: rawReferenceReviews,
+          language,
+          seed: variationSeed,
+        }).filter((item) => !usedHashSetEarly.has(hashReviewPoolText(item)));
+        pool.available = upgradedSeeded;
+        pool.scanCursor = 0;
+        pool.poolVersion = REVIEW_POOL_ENGINE_VERSION;
+        pool.sessionAssignments = {};
+        await saveReviewPool(pool);
       }
 
       const usedHashSet = new Set(pool.usedHashes);
@@ -2370,7 +2411,7 @@ export async function processGenerateReview(
               : language === 'mr'
                 ? 'Marathi (Devanagari script only)'
                 : language === 'hinglish'
-                  ? 'Hinglish (Natural everyday Roman Hindi only, NO English words)'
+                  ? 'Hinglish (Natural Mumbai/Maharashtra Hinglish WhatsApp-style Roman mix, ZERO emojis)'
                   : 'English (Natural conversational English)';
 
           const seoHint =
@@ -2390,9 +2431,15 @@ export async function processGenerateReview(
               mode: 'pool',
             }),
             'Return ONLY valid JSON: {"drafts": [string, string, string, string, string]} with EXACTLY 5 drafts in this EXACT order:',
-            '- Slot 1 (index 0): SHORT positive review (1-2 short, straightforward everyday sentences) with at most 1 relevant SEO keyword placed naturally after sentence 1 when possible.',
-            '- Slot 2 (index 1): WARM MEDIUM positive review (2-3 natural conversational sentences — genuine Mumbai/Pune/Delhi/Bangalore customer vibe) weaving 1 SEO keyword naturally where it fits.',
-            '- Slot 3 (index 2): DETAILED RICH positive review (45-85 words, specific human details matching category/services) weaving 1 relevant SEO keyword naturally.',
+            language === 'hinglish'
+              ? '- Slot 1 (index 0): SHORT positive review (20-35 words, crisp casual Mumbai Hinglish) with at most 1 relevant SEO keyword placed naturally.'
+              : '- Slot 1 (index 0): SHORT positive review (1-2 short, straightforward everyday sentences) with at most 1 relevant SEO keyword placed naturally after sentence 1 when possible.',
+            language === 'hinglish'
+              ? '- Slot 2 (index 1): WARM MEDIUM positive review (35-60 words, conversational Mumbai Hinglish WhatsApp-style flow, natural pause/expression) weaving 1 SEO keyword naturally where it fits.'
+              : '- Slot 2 (index 1): WARM MEDIUM positive review (2-3 natural conversational sentences — genuine Mumbai/Pune/Delhi/Bangalore customer vibe) weaving 1 SEO keyword naturally where it fits.',
+            language === 'hinglish'
+              ? '- Slot 3 (index 2): DETAILED RICH positive review (60-90 words, specific grounded details matching category/services, natural Mumbai Hinglish flow) weaving 1 relevant SEO keyword naturally.'
+              : '- Slot 3 (index 2): DETAILED RICH positive review (45-85 words, specific human details matching category/services) weaving 1 relevant SEO keyword naturally.',
             '- Slot 4 (index 3): AVERAGE 3-star balanced review (pretty decent overall with mild room to improve — no invented drama).',
             '- Slot 5 (index 4): POOR 1-2 star honest constructive critical review (simple disappointment with hope it improves next time — no invented queues/cleanliness accusations).',
             `Target Language: ${langLabel}.`,
@@ -2401,7 +2448,7 @@ export async function processGenerateReview(
             '2. AVOID predictable storytelling templates (do NOT force every review through Intro -> Staff behaviour -> Service quality -> Positive closing). Mix direct casual thoughts cleanly.',
             '3. NEVER start repeatedly with "Came here", "Visited", "Had an experience", or "Got my". Never insert location SEO keywords awkwardly or force them into Sentence 1.',
             '4. Avoid invented backstories/scenes unrelated to the business context and avoid promotional marketing copy.',
-            '5. STRICTLY FORBIDDEN TEMPLATE PHRASES: NEVER use "nothing felt rushed", "warm without being pushy", "walked out feeling pleased", "everything was simple and clear", "kept everything simple and clear", "no complaints at all", "Had an amazing experience", "seamless", "well-coordinated", "well-organized process", "from start to finish", "exceptional", "clear guidance", "stood out nicely", "highly recommended", "a perfect blend", "truly exceeded my expectations", "must-visit destination", or "everything was perfect".',
+            '5. STRICTLY FORBIDDEN TEMPLATE PHRASES: NEVER use "nothing felt rushed", "warm without being pushy", "walked out feeling pleased", "everything was simple and clear", "kept everything simple and clear", "no complaints at all", "Had an amazing experience", "seamless", "well-coordinated", "well-organized process", "from start to finish", "exceptional", "clear guidance", "stood out nicely", "highly recommended", "a perfect blend", "truly exceeded my expectations", "must-visit destination", or "everything was perfect". Zero emojis or emoticons.',
             `6. Use business name "${businessName}" naturally in 3-4 out of 5 drafts (never force or repeat it).`,
             ownerName
               ? `7. Only use "${ownerName}" lightly in at most 1 draft with simple conversational wording — NEVER invent other staff names or fake prices.`
@@ -2586,9 +2633,12 @@ export async function processGenerateReview(
     const styleGuidance: Record<ReviewStyle, string> =
       language === 'hinglish'
         ? {
-            short: 'Write 1-2 short, natural everyday Roman Hindi sentences covering the main takeaway.',
-            detailed: 'Write a detailed 45-85 word (4-6 natural sentences) review in warm Mumbai/Pune/Delhi Roman Hindi weaving all selected feedback points, price/staff if supplied, and 1 compatible SEO idea smoothly without padding.',
-            professional: 'Write 2-4 calm, believable, conversational Roman Hindi sentences with steady rhythm.',
+            short:
+              'Short length (20-35 words): 1-2 crisp, casual Mumbai Hinglish sentences covering the main takeaway.',
+            detailed:
+              'Detailed length (60-90 words): 4-6 natural Mumbai Hinglish sentences weaving selected customer answers, conversational pauses ("Sach mai...", "Ek baat hai..."), staff/result/product only when supplied, and at most 1 compatible SEO idea without inventing anything.',
+            professional:
+              'Medium length (35-60 words): 2-4 everyday conversational Mumbai Hinglish sentences with natural rhythm and zero corporate tone.',
           }
         : {
             short: 'Keep it short, direct, and everyday conversational (1-2 simple sentences, natural contractions like "didn\'t" / "it\'s").',
@@ -2629,38 +2679,21 @@ export async function processGenerateReview(
         'Good natural Marathi example: "इथलं जेवण खूप मस्त होतं आणि स्टाफ पण खूप मदत करणारा वाटला. फक्त सर्व्हिसला थोडा वेळ लागला, बाकी अनुभव एकदम छान होता."',
       ].join('\n'),
       hinglish: [
-        'REVIEWFLOW – NATURAL ROMAN HINDI REVIEW GENERATION PROMPT',
-        '1. ROLE & MOST IMPORTANT RULE: You are a natural Hindi-language review writer for ReviewFlow. Convert customer questionnaire answers into a natural, simple, conversational Hindi review written using English letters (Roman Hindi). DO NOT USE ENGLISH VOCABULARY in the generated review — use Hindi words written in English letters ONLY.',
-        '2. STRICT LANGUAGE RULES:',
-        '   - Write ONLY in everyday Hindi using English letters (Roman script). ZERO Devanagari script.',
-        '   - DO NOT use English vocabulary, even if commonly used in India (e.g. do NOT write "food", "staff", "service", "ambience", "experience", "overall", "good", "average", "price", "room", "stay", "check-in", "helpful", "clean", "nice").',
-        '   - Business names, personal names, and unavoidable official names may remain unchanged.',
-        '   - Never use formal, literary, or dictionary-style Hindi; avoid word-for-word translation; never copy English words just because the questionnaire contains them.',
-        '3. ENGLISH-TO-HINDI VOCABULARY PREFERENCES (choose what sounds natural, not forced):',
-        '   - Honestly -> Sach kahun toh | Overall -> Kul milakar | Experience -> Anubhav / Tajurba',
-        '   - Staff -> Wahan ke log / Karmchari | Service -> Sewa / Madad | Behaviour -> Bartaav',
-        '   - Food -> Khana | Quality -> Gunvatta / Khane ka swaad | Ambience -> Wahan ka mahaul | Location -> Jagah',
-        '   - Price -> Daam | Value for money -> Daam ke hisaab se accha | Cleanliness -> Safai | Hygiene -> Saaf-safai',
-        '   - Booking -> Pehle se jagah pakki karna | Check-in -> Andar aane ki prakriya | Check-out -> Bahar jaane ki prakriya',
-        '   - Room -> Kamra | Stay -> Wahan rehna | Facilities -> Suvidhayein | Support -> Madad | Helpful -> Madad karne wale',
-        '   - Comfortable -> Aaramdayak | Convenient -> Aasaan | Satisfied -> Khush | Disappointed -> Niraash',
-        '   - Amazing -> Bahut badhiya | Excellent -> Bahut accha | Average -> Theek-thaak | Poor -> Kharab | Recommended -> Jaane layak | Definitely -> Pakka | Worth it -> Paise vasool',
-        '4. SENTIMENT-BASED EXPRESSIONS (examples ONLY — never force or repeat, never exaggerate):',
-        '   - very_positive: "Ekdum badhiya tha.", "Bahut maza aaya.", "Dil khush ho gaya.", "Sach mein bahut accha laga.", "Poora paisa vasool tha."',
-        '   - positive: "Kaafi accha laga.", "Sab kuch badhiya tha.", "Kaafi khush hue.", "Dobara zaroor aayenge."',
-        '   - neutral: "Theek-thaak tha.", "Bas chal gaya.", "Kuch khaas nahi tha.", "Jaisa socha tha waisa hi tha."',
-        '   - mixed: "Kuch cheezein acchi thi lekin kuch aur behtar ho sakti thi.", "Shuruaat acchi thi lekin baad mein utna maza nahi aaya.", "Kul milakar anubhav mila-jula raha."',
-        '   - negative: "Utna accha nahi laga.", "Sach kahun toh kuch khaas nahi tha.", "Kaafi bura laga.", "Isse behtar ummeed thi.", "Dobara aane ka mann nahi karega."',
-        '   - very_negative: "Bahut hi kharab anubhav raha.", "Bilkul accha nahi laga.", "Kaafi niraash hue.", "Jaisa socha tha usse bilkul alag nikla."',
-        '5. UNIVERSAL BUSINESS UNDERSTANDING & NO QUESTIONNAIRE LABEL COPYING:',
-        '   - Understand any business category dynamically without copying English field labels. Example:',
-        '     BAD: "Check-in easily ho gaya tha aur concierge ne help ki. Overall stay kuch khaas nahi raha."',
-        '     GOOD: "Andar aane ka kaam aasani se ho gaya tha aur madad bhi mil gayi. Lekin baaki logon ka bartaav accha nahi laga. Sach kahun toh poora anubhav kuch khaas nahi raha."',
-        '6. FACTUAL ACCURACY & NO GENERALIZING:',
-        '   - Never generalize one person\'s helpful or poor behaviour to the entire team. Preserve positive and negative points accurately without inventing anything.',
-        '7. SENTENCE FLOW, PUNCTUATION & FINAL ENGLISH VOCABULARY CHECK:',
-        '   - Keep punctuation minimal (prefer "Sach kahun toh poora anubhav kuch khaas nahi raha." over unnecessary commas); avoid repeated exclamation marks and unrequested emojis. Use 2-4 concise sentences.',
-        '   - Before returning JSON, check EVERY word of the review: if any English word slipped in, rewrite that sentence in natural Roman Hindi and confirm validation.english_vocabulary_found = false.',
+        'MASTER SYSTEM PROMPT – REVIEWFLOW HINGLISH REVIEW ENGINE (MODE TWO – GUIDED CUSTOMER REVIEW):',
+        '1. ROLE & VOICE: Help real customers turn their exact questionnaire answers into natural, personal, conversational Hinglish (Mumbai / Maharashtra WhatsApp-style Roman script ONLY, ZERO Devanagari, ZERO emojis or emoticons). NEVER sound like corporate marketing, formal Hindi translation, SEO spam, or templated AI.',
+        '2. MUMBAI / MAHARASHTRA HINGLISH PERSONALITY & TEXTING BEHAVIOUR:',
+        '   - Mix everyday Hindi and natural service nouns smoothly in Roman script while keeping sentence grammar predominantly Roman Hindi (never full English paragraphs).',
+        '   - Natural vocabulary (use only where genuinely fitting — never force slang into every review): bhot/bohot, ekdm, hogya, agaya, rha, acha/accha, muje, kia/kiya, idhr/idhar/idhrich, bhai, yaar, arey, kadak, jhakaas, mast, bhari, majja aagaya, paisa vasool, sahi hai, bilkul, sach mai (and light Mumbai words like apun/bhendi/bachi/re only if the tone genuinely supports them).',
+        '   - Occasional light stretched words (masttt, bhaiii, bhottt, kadakkk, sahi haiii) and natural pauses ("Sach mai...", "Ek baat hai...", "Arey...") where appropriate.',
+        '   - Informal spoken construction: "Baal ekdm smooth hogye.", "Staff ne ache se samjhaya.", "Jaisa bola tha waisa hi kiya.", "Pehli baar aya tha yaha.", "Ab next time idhrich aane ka." Mix short and medium sentences with natural punctuation ("...", ",", ".", light "!").',
+        '3. STRICT FACTUAL GROUNDING (NEVER INVENT ANYTHING):',
+        '   - Start with the main customer experience where appropriate and mention only the service/product they actually received or selected (for salons e.g. Haircut, Hair styling, Hair colouring, Hair treatment, Hair Botox, NanoPlastia, Keratin treatment, Hydra Facial, Korean Facial, Men\'s grooming, Hair wash — ONLY if supplied).',
+        '   - Include staff experience, results, or products ONLY when provided by the customer. NEVER invent unmentioned services, staff interactions, names, wait times, prices, or backstories.',
+        '   - Never generalize one person\'s good or poor behaviour to the whole team.',
+        '4. HONEST MIXED / NEGATIVE HANDLING:',
+        '   - Preserve negative, average, or mixed sentiment faithfully — NEVER force fake positivity or change disappointment into praise. Keep honest critiques calm and human (e.g. "Thoda intezar zyada hogya, baaki kaam theek tha." / "Jaisa socha tha waisa nateeja nahi mila.").',
+        '5. STYLE LENGTH TARGETS: Short = 20-35 words | Medium/Professional = 35-60 words | Detailed = 60-90 words.',
+        '6. FINAL CHECK: Keep it 100% authentic Roman Hinglish with ZERO Devanagari and ZERO emojis.',
       ].join('\n'),
     };
 
@@ -2670,7 +2703,7 @@ export async function processGenerateReview(
         : language === 'mr'
           ? 'Marathi (मराठी)'
           : language === 'hinglish'
-            ? 'Hinglish (Natural Roman Hindi)'
+            ? 'Hinglish (Mumbai / Maharashtra Roman Hinglish)'
             : 'English';
 
     const calibrationBlock =

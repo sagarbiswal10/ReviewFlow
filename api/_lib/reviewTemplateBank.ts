@@ -552,115 +552,115 @@ const MR_REVIEW_BANK: TemplateBuilder[] = [
 // =============================================================================
 const HINGLISH_REVIEW_BANK: TemplateBuilder[] = [
   (s, f) =>
-    `${f.useBiz ? `${s.biz}` : 'Yahan'}${f.useArea ? ` (${s.area})` : ''} aakar ${s.service} karwaya. Kaam bahut aaram aur safai ke saath kiya gaya, bilkul jaldbazi nahi thi.`,
+    `${f.useBiz ? `${s.biz}` : 'Idhr'}${f.useArea ? ` (${s.area})` : ''} aakar ${s.service} karwaya. Kaam ekdm aaram aur safai se kia, bilkul jaldbazi nahi rhi.`,
   (s, f) =>
-    `${f.useOwner ? `${s.owner} ne meri baat dhyan se suni aur sahi salah di.` : 'Yahan ke logon ne meri zaroorat ko dhyan se suna aur sahi bataya.'} Kul milakar tajurba kaafi accha raha.`,
+    `${f.useOwner ? `${s.owner} ne muje ache se samjhaya aur sahi salah di.` : 'Idhr ke staff ne meri baat dhyan se suni aur ache se samjhaya.'} Sach mai bhot acha laga.`,
   (s, f) =>
-    `Saaf-safai aur bartaav dono pasand aaye.${f.useSeo ? ` ${s.seo} ke liye gaya tha aur kaam poori tarah theek raha.` : ` Mera ${s.service} samay par poora ho gaya.`}`,
+    `Saaf-safai aur bartaav dono kadak lage.${f.useSeo ? ` ${s.seo} ke liye aya tha aur kaam sahi mai mast hogya.` : ` Mera ${s.service} time par hogya.`}`,
   (s, f) =>
-    `Pehli baar${f.useBiz ? ` ${s.biz}` : ' yahan'} aaya tha aur mahaul kaafi shaant aur aaramdayak laga. Koi faltu cheez thopne ki koshish nahi ki gayi.`,
+    `Pehli baar${f.useBiz ? ` ${s.biz}` : ' yaha'} aya tha aur mahaul bhot shaant aur sahi hai. Koi faltu cheez chipkane ka try nahi kia.`,
   (s, f) =>
-    `${f.useArea ? `${s.area} ke paas` : 'Yahan'} sahi samay par kaam aur theek daam dono mile. Wahan ke log kaafi milansaar aur madad karne wale hain.`,
+    `${f.useArea ? `${s.area} side` : 'Idhr'} time par kaam aur theek daam dono mile. Staff bhi kaafi milansaar aur bhari hai.`,
   (s, f) =>
-    `Mera ${s.service} bahut hi saleeke se kiya gaya.${f.useBiz ? ` ${s.biz} ki poori toli` : ' Yahan ke log'} har chhoti baat ka dhyan rakhte hain.`,
+    `Mera ${s.service} ekdm saleeke se hogya.${f.useBiz ? ` ${s.biz} ke log` : ' Idhr ke log'} har chhoti baat ka dhyan rakhte hai.`,
   (s, f) =>
-    `Andar aate hi accha laga kyunki poori jagah saaf-suthri rakhi hui thi.${f.useSeo ? ` ${s.seo} ke liye gaya tha aur ummeed ke hisaab se madad mili.` : ''}`,
+    `Andar aate hi acha laga kyunki poori jagah saaf-suthri rakhi thi.${f.useSeo ? ` ${s.seo} ke liye aya tha, ummeed se badhkar kaam hogya.` : ''}`,
   (s, f) =>
-    `Zyada intezar nahi karna pada aur kaam ki gunvatta bhi kaafi acchi lagi.${f.useOwner ? ` ${s.owner} ne khud dhyan diya ki sab theek rahe.` : ''}`,
+    `Zyada rukna nahi pada aur kaam ki quality bhot kadak rhi.${f.useOwner ? ` ${s.owner} ne khud dhyan diya ki sab sahi rahe.` : ''}`,
   (s, f) =>
-    `Dobara aane layak jagah hai. Kaam mein safai dikhti hai aur pehle se hi saari baat saaf bata di jaati hai.`,
+    `Ab next time idhrich aane ka yaar. Kaam mai safai dikhti hai aur pehle se saari baat saaf bata dete hai.`,
   (s, f) =>
-    `${f.useBiz ? `${s.biz} mein` : 'Yahan'} mera tajurba bahut aaramdayak raha. Sabhi ke baat karne ka dhang bahut narm tha.`,
+    `${f.useBiz ? `${s.biz} mai` : 'Idhr'} bhot aaram se kaam hogya. Sabhi ke baat karne ka dhang ekdm mast aur apnaapan wala tha.`,
   (s, f) =>
-    `Gharwalon ke saath gaya tha aur kisi ko koi shikayat nahi hui.${f.useArea ? ` ${s.area} mein yeh ek bharosemand jagah hai.` : ''}`,
+    `Gharwalon ke saath aya tha, kisi ko koi dikkat nahi hui.${f.useArea ? ` ${s.area} mai bharosemand jagah hai.` : ''}`,
   (s, f) =>
-    `Jaisa maine bataya tha bilkul waisa hi ${s.service} mila. Kaam ke prati unka dhyan dekhkar dil khush ho gaya.`,
+    `Jaisa maine bola tha bilkul waisa hi ${s.service} kia. Kaam dekhkar sach mai dil khush hogya.`,
   (s, f) =>
-    `${f.useSeo ? `${s.seo} ke liye` : `${s.service} ke liye`} ek badhiya jagah hai. Saaf saaman, shaant mahaul aur samay ki pabandi acchi lagi.`,
+    `${f.useSeo ? `${s.seo} ke liye` : `${s.service} ke liye`} sahi jagah hai bhai. Saaf saaman, shaant mahaul aur kaam ekdm jhakaas.`,
   (s, f) =>
-    `Daam ke hisaab se kaam kaafi santoshjanak laga. Bina kisi jhanjhat ke poora kaam samay par nipat gaya.`,
+    `Daam ke hisaab se poora paisa vasool laga. Bina kisi jhanjhat ke kaam time par nipat gaya.`,
   (s, f) =>
-    `${f.useOwner ? `${s.owner} ka bartaav bahut apnaapan wala laga.` : 'Yahan kaam karne walon ka bartaav bahut apnaapan wala tha.'} Aage bhi yahin aana pasand karunga.`,
+    `${f.useOwner ? `${s.owner} ka bartaav bhot bhari laga.` : 'Staff ka bartaav bhot bhari aur madad karne wala tha.'} Next time bhi yahin aane ka hai.`,
   (s, f) =>
-    `Bheed hone ke bawajood kisi ne jaldbazi nahi dikhayi aur mera ${s.service} poore dhyan se kiya gaya.`,
+    `Bheed hone ke baad bhi kisi ne ghai nahi ki aur mera ${s.service} poore dhyan se kia gaya.`,
   (s, f) =>
-    `${f.useBiz ? `${s.biz}` : 'Yeh jagah'} safai par kaafi zor deti hai. Kaam shuru karne se pehle har baat saaf taur par samjhayi gayi.`,
+    `${f.useBiz ? `${s.biz}` : 'Yeh jagah'} safai par bhot dhyan deti hai. Kaam shuru karne se pehle har baat clear bata di gayi.`,
   (s, f) =>
-    `Dost ke kehne par${f.useArea ? ` ${s.area} mein` : ''} yahan aaya tha aur sach kahun toh anubhav waqai accha raha.`,
+    `Dost ke bolne par${f.useArea ? ` ${s.area} mai` : ''} yaha aya tha... sach mai majja aagaya yaar.`,
   (s, f) =>
-    `Seedhe aur sachche sujhav mile, koi dikhawa nahi tha.${f.useSeo ? ` ${s.seo} se kaafi khush hoon.` : ''}`,
+    `Seedhi aur sachchi salah mili, koi faltu dikhawa nahi tha.${f.useSeo ? ` ${s.seo} se bhot khush hoon.` : ''}`,
   (s, f) =>
-    `Baithne ki jagah saaf aur aaramdayak thi. Logon ne muskura kar swagat kiya aur poora kaam acche se sambhala.`,
+    `Baithne ki jagah ekdm saaf thi. Staff ne pyaar se baat ki aur poora kaam ache se sambhala.`,
   (s, f) =>
-    `Doosri baar${f.useBiz ? ` ${s.biz}` : ' yahan'} aaya hoon aur kaam ka star aaj bhi pehle jaisa hi badhiya bana hua hai.`,
+    `Second time${f.useBiz ? ` ${s.biz}` : ' idhr'} aya hoon aur kaam aaj bhi utna hi kadak bana hua hai.`,
   (s, f) =>
-    `Chhoti-chhoti baaton par dhyan dena inki sabse badi khoobi lagi. Kaam mein poori safai aur dhyan dikhta hai.`,
+    `Ek baat hai... chhoti-chhoti baaton par dhyan dena inki sabse badi khaasiyat hai.`,
   (s, f) =>
-    `${f.useOwner ? `${s.owner} ne meri suvidha ke hisaab se poora samay diya.` : 'Wahan ke logon ne meri suvidha ka poora khayal rakha.'} Anubhav bahut aasaan raha.`,
+    `${f.useOwner ? `${s.owner} ne muje poora time diya.` : 'Staff ne meri suvidha ka poora khayal rakha.'} Kaam bhot aasani se hogya.`,
   (s, f) =>
-    `${s.service} karwate waqt bilkul jhijhak mehsoos nahi hui. Mahaul kaafi shaant aur sukoon bhara tha.`,
+    `${s.service} karwate waqt bilkul awkward nahi laga. Mahaul bhot shaant aur mast tha.`,
   (s, f) =>
-    `${f.useArea ? `${s.area} ilake mein` : 'Aas-paas'} agar koi saaf-suthri jagah dhoondh raha hai toh yahan aa sakta hai.`,
+    `${f.useArea ? `${s.area} mai` : 'Aas-paas'} agar koi saaf-suthri aur bharosemand jagah dhoondh rha hai toh idhr aa sakta hai.`,
   (s, f) =>
-    `${f.useBiz ? `${s.biz} ki` : 'Yahan ki'} sabse acchi baat yeh hai ki woh grahak ki baat dhairya se sunte hain.`,
+    `${f.useBiz ? `${s.biz} ki` : 'Yaha ki'} sabse badi baat yeh hai ki woh customer ki baat aaram se sunte hai.`,
   (s, f) =>
-    `${f.useSeo ? `${s.seo} ke tajurbe se` : `Apne ${s.service} ke tajurbe se`} poori tarah khush hoon. Kaam bina dikhawe ke imaandari se kiya gaya.`,
+    `${f.useSeo ? `${s.seo} se` : `Apne ${s.service} se`} ekdm khush hoon bhai. Bina dikhawe ke imaandari se kaam kia.`,
   (s, f) =>
-    `Mere paas samay kam tha lekin phir bhi unhone gunvatta kam kiye bina waqt par kaam poora kar diya.`,
+    `Mere paas time kam tha lekin phir bhi unhone bina jhanjhat time par mast kaam kar diya.`,
   (s, f) =>
-    `Har cheez pehle se saaf thi, koi chhupa hua kharch nahi tha. Bartaav aur kaam dono se poora santosh mila.`,
+    `Har cheez pehle se clear thi, koi extra kharch nahi joda. Bartaav aur kaam dono sahi hai.`,
   (s, f) =>
-    `Saaf-safai dekhkar hi mann khush ho gaya.${f.useBiz ? ` ${s.biz}` : ' Yahan'} ke log apne kaam mein kaafi maahir hain.`,
+    `Saaf-safai dekhkar hi mood ban gaya.${f.useBiz ? ` ${s.biz}` : ' Idhr'} ke log apne kaam mai ekdm mahir hai.`,
   (s, f) =>
-    `Jaisa maine socha tha usse bilkul bhatke bina, sateek aur saaf kaam kiya gaya. Shukriya.`,
+    `Jaisa muje chahiye tha bilkul waisa hi kia bhai. Sach mai bohot acha laga.`,
   (s, f) =>
-    `${f.useOwner ? `${s.owner} khud har kaam ki dekhrekh karte hain, yeh dekhkar bharosa badha.` : 'Yahan sabhi log acche taalmel ke saath kaam karte hain.'}`,
+    `${f.useOwner ? `${s.owner} khud har kaam dekhte hai, dekhkar bharosa banta hai.` : 'Yaha sab staff ache taalmel ke saath kaam karte hai.'}`,
   (s, f) =>
-    `Shaam ke waqt aaya tha, shor-sharaba kam tha aur sewa bhi jaldi mil gayi.`,
+    `Shaam ko aya tha, shor bilkul kam tha aur kaam bhi jaldi hogya.`,
   (s, f) =>
-    `${f.useArea ? `${s.area} mein` : 'Yahan'} main pehle bhi aa chuka hoon aur har baar kaam ek jaisa accha milta hai.`,
+    `${f.useArea ? `${s.area} mai` : 'Idhr'} pehle bhi aa chuka hoon, har baar ek jaisa mast kaam milta hai.`,
   (s, f) =>
-    `Baithne ki sahi suvidha, saaf jagah aur narm bartaav — kul milakar sab kuch badhiya raha.`,
+    `Aaram se baithne ki jagah, saaf setup aur bhari staff — overall acha tha yaar.`,
   (s, f) =>
-    `${f.useSeo ? `${s.seo} ke liye` : ''} kaafi suljha hua tareeka apnaya jaata hai. Kisi tarah ki hadbadi nahi dikhi.`,
+    `${f.useSeo ? `${s.seo} ke liye` : ''} bhot suljha hua tareeka hai inka. Koi hadbadi nahi dikhi.`,
   (s, f) =>
-    `${f.useBiz ? `${s.biz}` : 'Yeh jagah'} grahak ki pasand ko aage rakhti hai. Nateeja jaisa chahiye tha waisa hi nikla.`,
+    `${f.useBiz ? `${s.biz}` : 'Yeh jagah'} customer ki pasand ko aage rakhti hai. Nateeja ekdm sahi nikla.`,
   (s, f) =>
-    `Pehli hi mulaqat mein bharosa ban gaya. Kaam saaf, samay par aur sahi daam mein ho gaya.`,
+    `Pehli baar mai hi bharosa bangaya. Kaam saaf, time par aur sahi daam mai hogya.`,
   (s, f) =>
-    `Mere har sawal ka bina chidhe aaram se jawab diya gaya aur poori jankari mili.`,
+    `Muje jo doubt tha uska bina chidhe aaram se jawab diya aur poori baat samjhayi.`,
   (s, f) =>
-    `Intezar kam aur kaam par dhyan zyada — isi wajah se yahan ka tajurba khaas laga.`,
+    `Waiting kam aur kaam par dhyan zyada — isliye yaha ka scene bhot sahi lagta hai.`,
   (s, f) =>
-    `${f.useOwner ? `${s.owner} ke bharose aur dekhrekh mein` : 'Wahan ke logon ki madad se'} mera ${s.service} badhiya raha.`,
+    `${f.useOwner ? `${s.owner} ki dekhrekh mai` : 'Staff ki madad se'} mera ${s.service} ekdm jhakaas rha.`,
   (s, f) =>
-    `Kisi ne jaldi nahi machayi aur aakhir mein yeh bhi poocha ki sab theek laga ya nahi.`,
+    `Kisi ne jaldi nahi machayi aur last mai poocha bhi ki sab theek laga ya nahi.`,
   (s, f) =>
-    `Aane mein koi dikkat nahi hui${f.useArea ? `, ${s.area} mein aasani se mil gaya` : ''} aur kaam bhi badhiya hua.`,
+    `Aane mai koi dikkat nahi hui${f.useArea ? `, ${s.area} mai aasani se mil gaya` : ''} aur kaam bhi kadak hua.`,
   (s, f) =>
-    `${f.useBiz ? `${s.biz}` : 'Yahan'} aakar mehsoos hua ki grahak ke samay ki keemat samjhi jaati hai.`,
+    `${f.useBiz ? `${s.biz}` : 'Idhr'} aakar laga ki customer ke time ki keemat samjhte hai yeh log.`,
   (s, f) =>
-    `Accha mahaul aur saaf kaam${f.useSeo ? ` — ${s.seo} ke liye badhiya jagah` : ''}. Poori tarah santusht hoon.`,
+    `Mast mahaul aur saaf kaam${f.useSeo ? ` — ${s.seo} ke liye bhari jagah` : ''}. Sach mai khush hoon.`,
   (s, f) =>
-    `Kaam ke beech mein meri pasand poochi gayi, jisse aakhiri nateeja bilkul sahi aaya.`,
+    `Kaam ke beech mai meri pasand poochi, jisse last mai result ekdm sahi aya.`,
   (s, f) =>
-    `Safai aur dhang dekhkar bahut accha laga. Pakka phir se aana chahunga.`,
+    `Safai aur kaam karne ka tareeka dekhkar dil khush hogya. Pakka wapas aayenge.`,
   (s, f) =>
-    `Sahi salah aur saada bartaav hi is jagah ki pehchaan hai. Mera ${s.service} aasani se poora ho gaya.`,
+    `Sahi salah aur saada bartaav idhr ki pehchaan hai. Mera ${s.service} bina tension poora hogya.`,
   (s, f) =>
-    `${f.useBiz ? `${s.biz} ke log` : 'Yahan ke log'} kaam ko bojh samajhkar nahi balki dil se aur dhyan se karte hain.`,
+    `${f.useBiz ? `${s.biz} ke log` : 'Yaha ka staff'} kaam ko bojh nahi samjhte, dil se aur dhyan se karte hai.`,
   (s, f) =>
-    `${f.useArea ? `${s.area}` : 'Is taraf'} shaant aur vyavasthit sewa ke liye yeh jagah kaafi sahi lagi.`,
+    `${f.useArea ? `${s.area} side` : 'Idhr'} shaant aur bharosemand kaam ke liye yeh jagah bhot sahi hai.`,
   (s, f) =>
-    `Kaam ki raftar aur safai dono mein accha taalmel tha. Bina thakaan ke poora kaam nipat gaya.`,
+    `Speed aur safai dono ekdm balanced thi. Bina thake poora kaam mast hogya.`,
   (s, f) =>
-    `${f.useOwner ? `${s.owner} ne khud poora dhyan diya` : 'Sabhi logon ne khud poora dhyan diya'} aur kaam ummeed ke mutabik poora hua.`,
+    `${f.useOwner ? `${s.owner} ne khud poora dhyan diya` : 'Sabhi logon ne khud poora dhyan diya'} aur kaam ummeed se acha hua.`,
   (s, f) =>
-    `Saada, swachh aur bharosemand tajurba${f.useSeo ? ` (${s.seo})` : ''}. Kisi cheez ki kami mehsoos nahi hui.`,
+    `Simple, saaf aur bharosemand jagah${f.useSeo ? ` (${s.seo})` : ''}. Kisi cheez ki kami nahi lagi.`,
   (s, f) =>
-    `Jo bataya gaya wahi mila aur kaam ka star bhi saaf dikha. Samay accha beeta.`,
+    `Jo bataya wahi kia bhai, kaam ka level bhot acha tha. Time mast beeta.`,
   (s, f) =>
-    `${f.useBiz ? `${s.biz}` : 'Yahan'} se bahar nikalte waqt poori khushi mehsoos hui. Sabka bartaav accha tha.`,
+    `${f.useBiz ? `${s.biz}` : 'Idhr'} se nikalte waqt sach mai acha laga. Sabka nature bhot sahi hai.`,
 ];
 
 // =============================================================================
@@ -922,73 +922,73 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
   hinglish: {
     short: [
       (s, f) =>
-        `${f.useBiz ? `${s.biz}` : 'Yahan'}${f.useArea ? ` (${s.area})` : ''} par ${f.useSeo && s.seo ? s.seo : s.service} karwa ke kaafi khush hoon. Kaam ekdum saaf aur samay par hua.`,
+        `${f.useBiz ? `${s.biz}` : 'Idhr'}${f.useArea ? ` (${s.area})` : ''} par ${f.useSeo && s.seo ? s.seo : s.service} karwaya... sach mai bhot acha laga, ekdm kadak kaam hua yaar.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} ke liye ekdum badiya aur saaf-suthri jagah hai. Logon ka bartaav bhi kaafi apnaapan wala tha.`,
+        `${f.useSeo && s.seo ? s.seo : s.service} ke liye sahi jagah hai bhai. Staff ekdm mast hai aur bina jaldbazi kaam waqt par hogya.`,
       (s, f) =>
-        `Bina kisi jhanjhat ke mera ${f.useSeo && s.seo ? s.seo : s.service} aasani se ho gaya.${f.useBiz ? ` ${s.biz}` : ' Yahan'} ka mahaul kaafi pasand aaya.`,
+        `Pehli baar aya tha idhr, mera ${f.useSeo && s.seo ? s.seo : s.service} ekdm aaram se hogya.${f.useBiz ? ` ${s.biz}` : ' Idhr'} ka scene bhot sahi hai.`,
       (s, f) =>
-        `Safai aur samay ki kadar dono dekhar dil khush ho gaya. ${f.useSeo && s.seo ? s.seo : s.service} ekdum sahi raha.`,
+        `Safai aur waqt dono par dhyan dia inhone. ${f.useSeo && s.seo ? s.seo : s.service} karwa ke dil khush hogya, paisa vasool hai.`,
       (s, f) =>
-        `${f.useArea ? `${s.area} ke paas ` : ''}${f.useSeo && s.seo ? s.seo : s.service} ke liye sahi jagah hai. Dobara zaroor aayenge.`,
+        `${f.useArea ? `${s.area} side ` : ''}${f.useSeo && s.seo ? s.seo : s.service} ke liye jhakaas jagah hai. Agli baar bhi idhrich aane ka.`,
       (s, f) =>
-        `Kam waqt mein mast kaam aur theek daam. ${f.useSeo && s.seo ? s.seo : s.service} poora paisa vasool raha.`,
+        `Kam waqt mai bhot bhari kaam aur sahi daam mila. ${f.useSeo && s.seo ? s.seo : s.service} dekhkar majja aagaya bhai.`,
     ],
     professional: [
       (s, f) =>
-        `${f.useBiz ? `${s.biz} mein` : 'Yahan'} ${f.useSeo && s.seo ? s.seo : s.service} kaafi aaram aur saleeke se hua.${f.useOwner ? ` ${s.owner} ne pehle saari baat saaf samjha di` : ' Wahan ke logon ne pehle hi saari baat saaf bata di'}, bilkul uljhan nahi rahi.`,
+        `${f.useBiz ? `${s.biz} mai` : 'Idhr'} ${f.useSeo && s.seo ? s.seo : s.service} bhot aaram aur saleeke se hogya.${f.useOwner ? ` ${s.owner} ne muje ache se samjhaya` : ' Staff ne pehle hi har baat ache se samjhaya'}, jaisa bola tha waisa hi kia aur koi confusion nahi rha.`,
       (s, f) =>
-        `${f.useArea ? `${s.area} side ` : ''}${f.useSeo && s.seo ? s.seo : s.service} ke liye yeh ek bharosemand jagah lagi. Kisi ne bhi faltu cheez thopne ki koshish nahi ki aur kaam waqt par poora ho gaya.`,
+        `${f.useArea ? `${s.area} mai ` : ''}${f.useSeo && s.seo ? s.seo : s.service} ke liye yeh ekdm bharosemand jagah hai yaar. Kisi ne faltu cheez chipkane ki koshish nahi ki aur kaam waqt par hogya.`,
       (s, f) =>
-        `Andar aate hi saaf-safai aur shaant mahaul dekhkar accha laga. ${f.useSeo && s.seo ? s.seo : s.service} ke baare mein seedhi aur sachchi salah mili.`,
+        `Andar aate hi saaf-safai aur shaant mahaul dekhkar acha laga. ${f.useSeo && s.seo ? s.seo : s.service} ko lekar staff ne seedhi aur sachchi salah di, jo bhot kaam aayi.`,
       (s, f) =>
-        `${f.useBiz ? `${s.biz} ke logon` : 'Wahan ke logon'} ne meri zaroorat dhyan se suni aur jaisa kaha tha bilkul waisa hi ${f.useSeo && s.seo ? s.seo : s.service} kar ke diya.`,
+        `${f.useBiz ? `${s.biz} ke staff` : 'Idhr ke staff'} ne meri zaroorat dhyan se suni aur jaisa maine bola tha bilkul waisa hi ${f.useSeo && s.seo ? s.seo : s.service} kar ke diya. Ekdm sahi hai.`,
       (s, f) =>
-        `Narm bartaav, saaf jagah aur bina chhupe kharch wale hisaab ki wajah se ${f.useSeo && s.seo ? s.seo : s.service} ka tajurba kaafi accha raha.`,
+        `Acha bartaav, saaf jagah aur bina chhupe kharch wale hisaab ki wajah se ${f.useSeo && s.seo ? s.seo : s.service} karwa ke bhot khush hoon. Poora paisa vasool rha.`,
       (s, f) =>
-        `Chhoti-chhoti baaton par dhyan aur samay ki keemat yahan saaf dikhti hai. ${f.useSeo && s.seo ? s.seo : s.service} ke liye bina soche yahan aa sakte ho.`,
+        `Chhoti-chhoti baaton par dhyan aur customer ke waqt ki keemat yaha saaf dikhti hai. ${f.useSeo && s.seo ? s.seo : s.service} ke liye bina soche idhr aa sakte ho.`,
     ],
     detailed: [
       (s, f) =>
-        `Aaj main${f.useBiz ? ` ${s.biz}` : ''}${f.useArea ? ` (${s.area})` : ''} par ${f.useSeo && s.seo ? s.seo : s.service} ke liye gaya tha aur sach kahun toh poora tajurba kaafi mast raha. Sabse acchi baat yeh lagi ki wahan ke logon ne pehle meri baat dhyan se suni aur har cheez aaram se samjhayi. Poori jagah saaf-suthri thi aur bheed hone ke baad bhi kisi ne bilkul jaldbazi nahi dikhayi. Dobara pakka aunga.`,
+        `Pehli baar${f.useBiz ? ` ${s.biz}` : ' idhr'}${f.useArea ? ` (${s.area})` : ''} aya tha ${f.useSeo && s.seo ? s.seo : s.service} ke liye aur sach mai majja aagaya yaar. Sabse bhari baat yeh lagi ki staff ne pehle meri baat dhyan se suni aur ache se samjhaya ki kya suit karega. Poori jagah ekdm saaf thi aur thodi bheed hone ke baad bhi kisi ne bilkul ghai nahi ki. Agli baar bhi idhrich aane ka pakka hai.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} ke liye${f.useBiz ? ` ${s.biz}` : ' yahan'} jaane ka faisla ekdum sahi nikla.${f.useOwner ? ` ${s.owner} ne khud dhyan rakha ki kisi cheez ki kami na rahe.` : ''} Intezaar bilkul zyada nahi karna pada, mahaul shaant tha aur daam bhi wahi laga jo shuru mein bataya gaya tha. Nateeja bilkul ummeed ke hisaab se aaya.`,
+        `${f.useSeo && s.seo ? s.seo : s.service} ke liye${f.useBiz ? ` ${s.biz}` : ' yaha'} aane ka faisla ekdm kadak nikla bhai.${f.useOwner ? ` ${s.owner} ne khud dhyan rakha ki muje koi dikkat na ho.` : ''} Zyada waiting bhi nahi karna pada, mahaul bhot shaant tha aur hisaab bhi wahi laga jo shuru mai bataya tha. Jaisa bola tha bilkul waisa hi nateeja mila, sach mai bhot acha laga.`,
       (s, f) =>
-        `Dost ke kehne par${f.useArea ? ` ${s.area} mein` : ''} yahan ${f.useSeo && s.seo ? s.seo : s.service} karwane aaya tha. Andar jaate hi acche se baat hui, har cheez saaf rakhi hui thi aur kaam ke beech mein bhi meri pasand poochi gayi. Bina kisi dikkat ke poora kaam waqt par ho gaya aur daam ke hisaab se poora paisa vasool laga.`,
+        `Dost ke bolne par${f.useArea ? ` ${s.area} mai` : ''} yaha ${f.useSeo && s.seo ? s.seo : s.service} karwane aya tha aur bilkul niraash nahi hua. Andar jaate hi pyaar se baat hui, saaman saaf rakha tha aur kaam ke beech mai meri pasand poochi gayi. Bina kisi jhanjhat ke poora kaam waqt par nipat gaya aur daam ke hisaab se poora paisa vasool laga.`,
       (s, f) =>
-        `Shaam ko thodi bheed thi phir bhi${f.useBiz ? ` ${s.biz}` : ' yahan'} ke logon ne shaanti se sabhi ko poora samay diya. Mera ${f.useSeo && s.seo ? s.seo : s.service} bade dhyan se kiya gaya aur aakhir mein poocha bhi gaya ki sab theek laga ya nahi. Aajkal itna accha bartaav aur imaandar kaam kam hi jagah dekhne ko milta hai.`,
+        `Shaam ko thodi bheed thi phir bhi${f.useBiz ? ` ${s.biz}` : ' idhr'} ke staff ne bina chidhe sabhi ko barabar waqt diya. Mera ${f.useSeo && s.seo ? s.seo : s.service} poore dhyan se kia gaya aur aakhir mai poocha bhi ki sab theek laga ya nahi. Ek baat hai... aajkal itna acha bartaav aur imaandar kaam kam hi jagah dekhne ko milta hai.`,
       (s, f) =>
-        `Gharwalon ke saath aakar ${f.useSeo && s.seo ? s.seo : s.service} liya aur sabko yahan ka kaam aur mahaul dono pasand aaye. Baithne ki aaramdayak jagah, saaf saaman aur milansaar logon ki wajah se waqt kab nikal gaya pata hi nahi chala. Koi faltu kharch bhi nahi tha.`,
+        `Gharwalon ke saath aakar ${f.useSeo && s.seo ? s.seo : s.service} liya aur sach mai sabko yaha ka kaam aur mahaul dono bhot pasand aye. Baithne ki aaramdayak jagah, saaf setup aur bhari staff ki wajah se waqt kab nikal gaya pata hi nahi chala. Koi faltu kharch bhi nahi tha, sab ekdm saaf aur jhakaas rha.`,
       (s, f) =>
-        `Pehli baar aaya tha par pehli hi mulaqat mein bharosa ban gaya. ${f.useSeo && s.seo ? s.seo : s.service} ke dauran unhone jaldi niptane ke bajay sahi nateeje aur safai par dhyan diya. Saaf aur seedha kaam pasand karne walon ke liye yeh jagah kaafi sahi hai.`,
+        `Kya bolu ab... pehli baar idhr aya tha par pehli hi baar mai poora bharosa bangaya. ${f.useSeo && s.seo ? s.seo : s.service} ke dauran unhone jaldi niptane ke bajay sahi nateeje aur safai par dhyan diya. Agar tumhe bina dikhawe ke bhari aur seedha kaam chahiye toh yeh jagah ekdm sahi hai.`,
     ],
     average: [
       (s, f) =>
-        `${f.useBiz ? `${s.biz} mein` : 'Yahan'} kul milakar tajurba theek-thaak raha. ${s.service} ka kaam toh ho gaya, lekin thoda zyada intezaar karna pada.`,
+        `${f.useBiz ? `${s.biz} mai` : 'Idhr'} sab milakar acha tha par kuch khaas alag nahi laga yaar. ${s.service} ka kaam toh hogya, lekin thoda zyada intezaar karna pada.`,
       (s, f) =>
-        `Saadhaaran anubhav tha — logon ka bartaav theek tha, par kaam ki raftar thodi aur tezz ho sakti thi.`,
+        `Theek-thaak scene tha bhai — staff ka bartaav sahi laga, par kaam ki raftar thodi aur tezz ho sakti thi.`,
       (s, f) =>
-        `Jagah lagbhag saaf thi aur ${s.service} theek-thaak raha. Na kuch bahut khaas laga aur na hi koi badi dikkat aayi.`,
+        `Jagah saaf thi aur ${s.service} theek-thaak rha. Na bhot masttt laga aur na hi koi badi dikkat aayi, bas chal gaya.`,
       (s, f) =>
-        `Daam aur kaam dono aam lage. Counter par taalmel thoda aur sudhar sakta hai.`,
+        `Daam aur kaam dono theek-thaak lage. Counter par dhyan thoda aur sudhar jaye toh bhot acha hoga.`,
       (s, f) =>
-        `Rozmarra ke kaam ke liye theek hai, lekin safai aur samay ke hisaab se thoda aur behtar ho sakta tha.`,
+        `Roz ke hisaab se jagah theek hai, par safai aur waqt par thoda aur dhyan diya jaata toh aur bhari lagta.`,
       (s, f) =>
-        `${f.useArea ? `${s.area} mein` : 'Yahan'} kaam chalta-firta aur saadhaaran raha. Agli baar thodi aur tezi ki ummeed rahegi.`,
+        `${f.useArea ? `${s.area} mai` : 'Idhr'} kaam mila-jula rha. Agli baar thodi aur tezzi aur behtar dhyan ki ummeed rahegi.`,
     ],
     poor: [
       (s, f) =>
-        `Aaj ka tajurba utna accha nahi raha${f.useBiz ? ` (${s.biz})` : ''}. Bahut der tak intezaar karna pada, kisi ne sahi jankari nahi di aur ${s.service} jaldbazi mein nipta diya gaya.`,
+        `Aaj sach mai maza nahi aya${f.useBiz ? ` ${s.biz} mai` : ''}. Bhot der tak rukna pada, kisi ne seedhe jankari nahi di aur ${s.service} jaldbazi mai nipta diya yaar.`,
       (s, f) =>
-        `Safai aur samay dono mein kaafi kami dikhi. Ek hi baat do baar bolne par bhi kisi ne dhyan se nahi suna.`,
+        `Safai aur waqt dono mai bhot kami dikhi bhai. Ek hi baat do baar bolne ke baad bhi kisi ne dhyan se nahi suna.`,
       (s, f) =>
-        `Ummeed ke hisaab se kaam bilkul kamzor tha. Kam bheed hone par bhi kaam bahut dheema chala aur bartaav bhi madadgaar nahi laga.`,
+        `Jaisa socha tha waisa bilkul nahi nikla. Bheed kam hone ke baad bhi kaam bhot dheema chala aur staff ka mood bhi off laga.`,
       (s, f) =>
-        `${s.service} ke liye aaye the par poori vyavastha bikhri hui lagi. Waqt bhi zaya hua aur nateeja bhi theek nahi aaya.`,
+        `${s.service} ke liye aya tha par poori vyavastha bikhri hui lagi. Waqt bhi kharab hua aur nateeja bhi theek nahi aya.`,
       (s, f) =>
-        `Jaisa bataya gaya tha waisa bilkul nahi mila. Yahan ki dekhrekh aur kaam ke tareeke mein kaafi sudhaar ki zaroorat hai.`,
+        `Jo bataya gaya tha waisa kaam bilkul nahi mila. Idhr ki dekhrekh aur tareeke mai bhot sudhaar chahiye.`,
       (s, f) =>
-        `Hisaab aur kaam dono mein uljhan thi. Grahak ki baat par dhyan nahi diya gaya, jisse poora mood kharab ho gaya.`,
+        `Hisaab aur kaam dono mai uljhan thi. Grahak ki baat par dhyan nahi diya gaya, jisse poora mood kharab hogya.`,
     ],
   },
 };
@@ -1051,17 +1051,17 @@ const DOMAIN_SPECIALIZED_BANKS: Record<
     ],
     hinglish: [
       (s, f) =>
-        `Aaj main${f.useBiz ? ` ${s.biz}` : ' yahan'}${f.useArea ? ` (${s.area})` : ''} par baal katwane aur setting ke liye gaya tha, aur sach kahun toh nateeja ekdum mast aaya. ${f.useOwner ? `${s.owner} ne pehle aaram se samjha ki mujhe kaisa look chahiye` : 'Wahan ke logon ne pehle dhyan se suna ki mujhe kaisa style chahiye'}, uske baad hi kaam shuru kiya. Towel aur saaman ekdum saaf-suthra tha.`,
+        `Aaj${f.useBiz ? ` ${s.biz}` : ' idhr'}${f.useArea ? ` (${s.area})` : ''} pe haircut aur hair styling karwaya tha, sach mai nateeja ekdm kadak aaya. ${f.useOwner ? `${s.owner} ne pehle ache se samjhaya aur suna ki muje kaisa look chahiye` : 'Staff ne pehle dhyan se suna ki muje kaisa look chahiye'}, fir kaam shuru kia. Baal ekdm smooth hogye, ab agli baar idhrich aane ka.`,
       (s, f) =>
-        `Ghar ke function ke liye facial aur cleanup karwaya tha. Bilkul halke haath se aur aaram se kaam kiya gaya, skin par thodi si bhi jalan nahi hui aur chehre par glow dikh raha hai. Safai dekhkar hi dil khush ho gaya, koi faltu cheez thopne ki zidd bhi nahi ki.`,
+        `Ghar ke function ke liye Hydra facial aur cleanup karwaya idhr. Bhot halke haath se aur bina jaldbazi ke kaam kia, skin pe thodi bhi jalan nahi hui aur chehre pe masttt glow agaya. Safai dekhkar hi majja aagaya bhai, koi faltu cheez thopne ki zidd bhi nahi ki.`,
       (s, f) =>
-        `Behen ke bridal makeup look ke liye${f.useBiz ? ` ${s.biz}` : ' yahan'} aaya tha. Waqt par poori tayari ho gayi aur makeup bilkul natural lag raha tha, zyada bhari nahi tha. Sabhi logon ka bartaav bahut apnaapan wala tha aur mahaul kaafi shaant laga.`,
+        `Behen ke bridal makeup look ke liye${f.useBiz ? ` ${s.biz}` : ' idhr'} aya tha. Waqt pe poori tayari hogayi aur makeup ekdm natural lag rha tha, bilkul bhari nahi laga. Sabhi staff ka bartaav bhot acha tha aur mahaul kaafi shaant rha.`,
       (s, f) =>
-        `${f.useArea ? `${s.area} side` : 'Yahan'} pehli baar cutting aur beard set karwane gaya tha. Zyada intezar nahi karna pada, jaisa style bataya tha bilkul waisa hi bana ke diya aur daam bhi theek lage. Dobara zaroor aunga.`,
+        `${f.useArea ? `${s.area} side` : 'Idhr'} pehli baar aya tha hair wash aur men's grooming ke liye. Jyada intezar nahi karna pada, jaisa bola tha waisa hi kia aur daam bhi sahi hai. Ekdm paisa vasool kaam hogya yaar.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} ke liye gaya tha aur sabse acchi baat yeh lagi ki unhone bekaar ka kharch nahi karwaya. Baal aur skin ke hisaab se seedhi aur sachchi salah di. Poora kaam waqt par aur saaf-safai ke saath poora hua.`,
+        `${f.useSeo && s.seo ? s.seo : s.service} karwaya aur ek baat hai... inhone bekaar ka kharch nahi karwaya. Baal aur skin ke hisaab se sach mai seedhi salah di. Kaam waqt pe aur poori saaf-safai ke saath hogya, bilkul jhakaas.`,
       (s, f) =>
-        `Weekend par bheed hone ke bawajood kisi ne jaldbazi nahi dikhayi. Shampoo aur blow-dry ke baad aakhir mein poocha bhi ki baal sahi set hue ya nahi. Poora paisa vasool tajurba raha.`,
+        `Weekend pe bheed hone ke bawajood kisi ne jaldbazi nahi ki. Keratin aur blow-dry ke baad staff ne khud poocha ki baal sahi set hue ya nahi. Sach mai... bhari kaam kia, paisa vasool tajurba rha.`,
     ],
   },
 
@@ -1110,17 +1110,17 @@ const DOMAIN_SPECIALIZED_BANKS: Record<
     ],
     hinglish: [
       (s, f) =>
-        `Papa ke birthday ke liye${f.useBiz ? ` ${s.biz}` : ' yahan'} se chocolate truffle cake mangwaya tha aur swaad sach mein lajawab tha. Sponge ekdum taaza aur naram tha, meetha bhi zyada nahi laga. Packing itni majboot thi ki ghar laate waqt icing bilkul nahi bigdi aur order bhi waqt par mil gaya.`,
+        `Papa ke birthday ke liye${f.useBiz ? ` ${s.biz}` : ' idhr'} se chocolate truffle cake mangwaya tha aur swaad sach mai kadakkk tha. Sponge ekdm taaza aur naram tha, meetha bhi jyada nahi laga. Packing itni majboot thi ki ghar laate waqt icing bilkul nahi bigdi aur order bhi waqt pe mil gya.`,
       (s, f) =>
-        `Mummy-papa ki anniversary ke liye theme cake banwaya tha. Jaisa design phone par dikhaya tha bilkul waisa hi bana ke diya. Upar naam bhi saaf likha tha aur ghar mein sabko flavour pasand aaya. Counter ekdum saaf-suthra tha aur box sambhal ke pack kiya gaya.`,
+        `Mummy-papa ki anniversary ke liye custom cake banwaya tha. Jaisa design phone pe dikhaya tha bilkul waisa hi bana ke diya. Upar naam bhi saaf likha tha aur ghar mai sabko flavour bhot acha laga. Counter ekdm saaf-suthra tha aur staff ne box sambhal ke pack kia.`,
       (s, f) =>
-        `Beti ke birthday party par${f.useArea ? ` ${s.area} mein` : ' yahan'} se cartoon wala cake aur pastries li thi. Cake katne ke waqt se pehle hi taaza order mil gaya aur bachchon ko swaad itna pasand aaya ki ek piece bhi nahi bacha. Daam ke hisaab se poora paisa vasool raha.`,
+        `Beti ki birthday party pe${f.useArea ? ` ${s.area} mai` : ' idhr'} se cartoon wala cake aur pastries li thi. Cake katne se pehle hi taaza order mil gya aur bachchon ko swaad itna pasand aya ki ek piece bhi nahi bacha. Daam ke hisaab se ekdm paisa vasool rha.`,
       (s, f) =>
-        `Yahan ki eggless pastry aur brownie li thi. Aksar cake purana lagta hai par yahan ka sponge ekdum halka aur taaza tha, cream bhi bhari nahi lagi. ${f.useOwner ? `${s.owner} ne khud dhyan dekar box pack karwaya.` : 'Wahan ke logon ne bahut pyar se baat ki aur sahi salah di.'}`,
+        `Idhr ki eggless pastry aur brownie khayi thi. Aksar cake purana lagta hai par idhr ka sponge ekdm halka aur taaza tha, cream bhi bhari nahi lagi. ${f.useOwner ? `${s.owner} ne khud dhyan dekar box pack karwaya.` : 'Staff ne bhot pyar se baat ki aur sahi salah di, majja aagaya.'}`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} ke liye kai baar yahan se cake liya hai. Taaze cake ki mehek bahar se hi aati hai, packing bilkul safe milti hai aur har celebration ke liye yeh ek bharosemand jagah hai.`,
+        `${f.useSeo && s.seo ? s.seo : s.service} ke liye kai baar idhrich se cake mangwaya hai. Taaze cake ki mehek bahar se hi aati hai, packing ekdm safe milti hai aur har celebration ke liye sahi hai bhai.`,
       (s, f) =>
-        `Achanak shaam ko surprise celebration ke liye cake chahiye tha aur unhone adhe ghante mein taaza cake ready kar diya. Box ke saath knife aur candle bhi diya, aur swaad bhi sabko pasand aaya.`,
+        `Achanak shaam ko surprise ke liye cake chahiye tha aur inhone adhe ghante mai taaza cake ready kar diya. Box ke saath knife aur candle bhi diya, aur swaad bhi ghar mai sabko jhakaas laga.`,
     ],
   },
 
@@ -1169,17 +1169,17 @@ const DOMAIN_SPECIALIZED_BANKS: Record<
     ],
     hinglish: [
       (s, f) =>
-        `Doston ke saath shaam ko${f.useBiz ? ` ${s.biz}` : ' yahan'}${f.useArea ? ` (${s.area})` : ''} par cold coffee aur snacks lene gaya tha aur vibe itni chill lagi ki do ghante aaram se nikal gaye. Seating kaafi aaramdayak hai, wifi bina ruke chalta hai aur coffee ka swaad ekdum mast tha.`,
+        `Doston ke saath shaam ko${f.useBiz ? ` ${s.biz}` : ' idhr'}${f.useArea ? ` (${s.area})` : ''} pe cold coffee aur sandwich lene gaya tha aur vibe itni masttt lagi ki do ghante aaram se nikal gaye. Seating kaafi aaramdayak hai, wifi bina ruke chalta hai aur coffee ka swaad ekdm kadak tha.`,
       (s, f) =>
-        `Yahan ki sabse acchi baat yahan ka shaant mahaul aur halka music hai jahan baithkar aaram se baat ho sakti hai. Cappuccino garam aur badhiya foam ke saath aayi, sandwich aur fries bhi ekdum taaza lage. Logon ka bartaav bahut apnaapan wala hai aur kisi ne uthne ki jaldi nahi dikhayi.`,
+        `Idhr ki sabse achi baat yahan ka shaant mahaul aur halka music hai jahan baithkar aaram se baat ho sakti hai. Cappuccino garam aur bhari foam ke saath aayi, fries bhi ekdm taaza lage. Staff ka bartaav bhot acha rha aur kisi ne uthne ki jaldi nahi ki.`,
       (s, f) =>
-        `Laptop par thoda kaam niptane yahan aaya tha. Corner table par charging plug aur bina ruke chalne wala wifi dono mil gaya. ${f.useOwner ? `${s.owner} ne khud poocha ki coffee sahi bani hai ya nahi.` : 'Counter par log jaldi sunte hain aur muskura kar order dete hain.'} Chill karne aur kaam karne dono ke liye sahi jagah hai.`,
+        `Laptop pe thoda kaam niptane idhr aya tha. Corner table pe charging plug aur bina ruke chalne wala wifi dono mil gya. ${f.useOwner ? `${s.owner} ne khud poocha ki coffee sahi bani hai ya nahi.` : 'Counter pe staff jaldi sunte hain aur muskura kar order dete hain.'} Chill karne aur kaam karne dono ke liye sahi jagah hai.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} ke liye yeh jagah kaafi pasand aayi. Hazelnut coffee aur garlic bread liya tha — bilkul taaza laga aur zyada meetha ya bhari nahi tha. Doston ke saath baithne ke liye bilkul sahi vibe aur daam bhi theek hain.`,
+        `${f.useSeo && s.seo ? s.seo : s.service} ke liye yeh jagah bhot pasand aayi. Hazelnut coffee aur garlic bread lia tha, bilkul taaza laga aur jyada meetha ya bhari nahi tha. Doston ke saath baithne ke liye jhakaas vibe aur daam bhi sahi hai.`,
       (s, f) =>
-        `Chhoti si par ekdum saaf-suthri aur pyari jagah hai${f.useBiz ? ` (${s.biz})` : ''}. Baithne ka hisaab kaafi sahi rakha hai aur shaam ko thakan utaarne ke liye mahaul ekdum shaant milta hai.`,
+        `Chhoti si par ekdm saaf-suthri aur pyari jagah hai${f.useBiz ? ` (${s.biz})` : ''}. Baithne ka hisaab kaafi sahi rakha hai aur shaam ko thakan utaarne ke liye mahaul ekdm shaant milta hai. Ab agli baar idhrich aane ka.`,
       (s, f) =>
-        `Weekend par thodi bheed hone ke bawajood order samay par aa gaya. Coffee ki mehek aur swaad dono asli lage, sirf meetha doodh nahi tha. Dobara zaroor aayenge.`,
+        `Weekend pe thodi bheed hone ke bawajood order waqt pe agaya. Coffee ki mehek aur swaad dono asli lage, sirf meetha doodh nahi tha. Sach mai... majja aagaya, dobara pakka aunga.`,
     ],
   },
 };
