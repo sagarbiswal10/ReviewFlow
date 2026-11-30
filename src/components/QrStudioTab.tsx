@@ -288,7 +288,7 @@ export function QrStudioTab({ business, isAdmin = false }: QrStudioTabProps) {
               window.history.pushState(
                 { internalReviewNav: true },
                 '',
-                `/review/${business.slug}?v=${token}`,
+                `/review/${business.slug}?v=${token}&source=portal`,
               );
               window.dispatchEvent(new PopStateEvent('popstate'));
             }}

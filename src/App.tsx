@@ -50,16 +50,18 @@ type AppRoute =
   | { kind: 'home' }
   | { kind: 'admin' }
   | { kind: 'portal' }
-  | { kind: 'review'; slug: string; tokenParam: string | null };
+  | { kind: 'review'; slug: string; tokenParam: string | null; isPortalPreview: boolean };
 
 function parseRoute(pathname: string, search: string): AppRoute {
   const reviewMatch = pathname.match(/^\/review\/([a-z0-9-]+)\/?$/i);
   const params = new URLSearchParams(search);
+  const isPortalPreview = params.get('source') === 'portal';
   if (reviewMatch) {
     return {
       kind: 'review',
       slug: reviewMatch[1].toLowerCase(),
       tokenParam: params.get('v'),
+      isPortalPreview,
     };
   }
   const querySlug = params.get('review');
@@ -68,6 +70,7 @@ function parseRoute(pathname: string, search: string): AppRoute {
       kind: 'review',
       slug: querySlug.toLowerCase(),
       tokenParam: params.get('v'),
+      isPortalPreview,
     };
   }
   if (/^\/admin\/?$/i.test(pathname)) {
@@ -82,7 +85,11 @@ function parseRoute(pathname: string, search: string): AppRoute {
 function routesEqual(a: AppRoute, b: AppRoute): boolean {
   if (a.kind !== b.kind) return false;
   if (a.kind === 'review' && b.kind === 'review') {
-    return a.slug === b.slug && a.tokenParam === b.tokenParam;
+    return (
+      a.slug === b.slug &&
+      a.tokenParam === b.tokenParam &&
+      a.isPortalPreview === b.isPortalPreview
+    );
   }
   return true;
 }
@@ -150,9 +157,7 @@ export default function App() {
   const loadedStreamKeyRef = useRef<string | null>(null);
 
   const navigateTo = (path: string, replace = false) => {
-    if (path.startsWith('/review/')) {
-      setNavigatedInternally(true);
-    }
+    setNavigatedInternally(path.startsWith('/review/'));
     if (replace) {
       window.history.replaceState({}, '', path);
     } else {
@@ -165,9 +170,7 @@ export default function App() {
   useEffect(() => {
     const onPopState = () => {
       const state = window.history.state as { internalReviewNav?: boolean } | null;
-      if (state?.internalReviewNav) {
-        setNavigatedInternally(true);
-      }
+      setNavigatedInternally(Boolean(state?.internalReviewNav));
       const nextRoute = parseRoute(window.location.pathname, window.location.search);
       setRoute((prev) => (routesEqual(prev, nextRoute) ? prev : nextRoute));
     };
@@ -680,6 +683,7 @@ export default function App() {
         <CustomerReviewFlow
           profile={publicState.profile}
           isPreview={publicState.isBuiltinDemo}
+          skipAnalytics={navigatedInternally || route.isPortalPreview}
           tokenMismatch={tokenMismatch}
           onExit={
             publicState.isBuiltinDemo || navigatedInternally

@@ -1359,7 +1359,7 @@ export function ClientPortalView({
                   window.history.pushState(
                     { internalReviewNav: true },
                     '',
-                    `/review/${activeBusiness.slug}?v=${activeBusiness.qrConfig.token}`,
+                    `/review/${activeBusiness.slug}?v=${activeBusiness.qrConfig.token}&source=portal`,
                   );
                   window.dispatchEvent(new PopStateEvent('popstate'));
                 }}

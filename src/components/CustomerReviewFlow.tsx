@@ -67,6 +67,7 @@ import { SpatialTilt } from './ui/spatial-tilt';
 interface CustomerReviewFlowProps {
   profile: PublicProfile;
   isPreview?: boolean;
+  skipAnalytics?: boolean;
   tokenMismatch?: boolean;
   onExit?: () => void;
 }
@@ -186,9 +187,15 @@ const INITIALIZED_SCAN_PAGE_SCOPES = new Set<string>();
 export function CustomerReviewFlow({
   profile,
   isPreview = false,
+  skipAnalytics = false,
   tokenMismatch = false,
   onExit,
 }: CustomerReviewFlowProps) {
+  const hasPortalSourceParam =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('source') === 'portal';
+  const shouldSkipAnalytics = Boolean(isPreview || skipAnalytics || hasPortalSourceParam);
+
   const persistedInitial = useMemo(
     () => (isPreview ? null : readPersistedFlowState(profile.businessId)),
     [isPreview, profile.businessId],
@@ -465,7 +472,7 @@ export function CustomerReviewFlow({
   );
 
   useEffect(() => {
-    if (!isPreview && !scanLoggedRef.current && profile.qrConfig?.isActive && !isStandPaused) {
+    if (!shouldSkipAnalytics && !scanLoggedRef.current && profile.qrConfig?.isActive && !isStandPaused) {
       scanLoggedRef.current = true;
       recordReviewEvent(profile, 'scan', {
         standId: standContext.standId,
@@ -474,7 +481,7 @@ export function CustomerReviewFlow({
         sessionId: standContext.sessionId,
       });
     }
-  }, [isPreview, profile, standContext, isStandPaused]);
+  }, [shouldSkipAnalytics, profile, standContext, isStandPaused]);
 
   useEffect(() => {
     if (reviewFlowMode !== 'ai_drafted_instant') return;
@@ -663,7 +670,7 @@ export function CustomerReviewFlow({
   }, []);
 
   const markFormStarted = () => {
-    if (isPreview || formStartedLoggedRef.current || !profile.qrConfig?.isActive) return;
+    if (shouldSkipAnalytics || formStartedLoggedRef.current || !profile.qrConfig?.isActive) return;
     formStartedLoggedRef.current = true;
     recordReviewEvent(profile, 'form_start', {
       standId: standContext.standId,
@@ -742,7 +749,7 @@ export function CustomerReviewFlow({
   const ensureFeedbackSubmission = async (): Promise<string> => {
     if (feedbackSubmissionId) return feedbackSubmissionId;
     const { responses, additionalComments } = buildStructuredPayload();
-    if (isPreview) {
+    if (shouldSkipAnalytics) {
       const previewSubId = `preview_fb_${Date.now()}`;
       setFeedbackSubmissionId(previewSubId);
       return previewSubId;
@@ -852,7 +859,7 @@ export function CustomerReviewFlow({
           estimatedCostUsd?: number;
         },
       ) => {
-        if (isPreview) {
+        if (shouldSkipAnalytics) {
           setCurrentDraftId(`preview_dr_${Date.now()}`);
           return;
         }
@@ -1183,7 +1190,7 @@ export function CustomerReviewFlow({
       const { responses, additionalComments } = buildStructuredPayload();
       setSavedResponses(responses);
       setSavedAdditionalComments(additionalComments);
-      const submissionPromise: Promise<string> = !isPreview
+      const submissionPromise: Promise<string> = !shouldSkipAnalytics
         ? saveFeedbackSubmission({
             profile,
             responses,
@@ -1277,7 +1284,7 @@ export function CustomerReviewFlow({
       setDraftDeleted(false);
       setStep('draft');
 
-      if (!isPreview) {
+      if (!shouldSkipAnalytics) {
         const subId = feedbackSubmissionId;
         void (async () => {
           try {
@@ -1469,7 +1476,7 @@ export function CustomerReviewFlow({
   const handleOpenGoogleReview = () => {
     if (isPreview) return;
     setOpenedGoogle(true);
-    if (!isPreview) {
+    if (!shouldSkipAnalytics) {
       recordReviewEvent(profile, 'copy_redirect', {
         reviewStyle: selectedStyle,
         sentiment: sentimentValue,
@@ -1662,7 +1669,7 @@ export function CustomerReviewFlow({
     }
     setCopiedInstantIdx(idx);
 
-    if (!isPreview && !isDemoPreviewProfile && profile.businessId) {
+    if (!shouldSkipAnalytics && !isDemoPreviewProfile && profile.businessId) {
       void apiFetch('/api/generate-review', {
         method: 'POST',
         keepalive: true,
@@ -1682,7 +1689,7 @@ export function CustomerReviewFlow({
       }).catch(() => {});
     }
 
-    if (!isPreview) {
+    if (!shouldSkipAnalytics) {
       const instantHighlights = [
         'instant-ai-draft',
         'Mode: Ready AI Drafts',
@@ -3951,6 +3958,13 @@ export function CustomerReviewFlow({
           <div className="mb-4 rounded-xl border border-amber-300/70 bg-amber-50/95 px-4 py-2.5 text-xs font-medium text-amber-900 flex items-center justify-between gap-2 shadow-xs">
             <span>
               <strong>Preview Mode:</strong> Review generation, refresh, and Google redirect buttons stay visible for layout testing and are disabled here.
+            </span>
+          </div>
+        )}
+        {!isPreview && shouldSkipAnalytics && (
+          <div className="mb-4 rounded-xl border border-teal-300/60 bg-teal-50/95 px-4 py-2.5 text-xs font-medium text-teal-900 flex items-center justify-between gap-2 shadow-xs">
+            <span>
+              <strong>Dashboard View:</strong> QR Scan &amp; analytics counters are paused for portal clicks so your own visits never affect business metrics.
             </span>
           </div>
         )}
