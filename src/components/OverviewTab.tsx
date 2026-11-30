@@ -127,7 +127,7 @@ export function OverviewTab({ business, events, onNavigateTab }: OverviewTabProp
               window.history.pushState(
                 { internalReviewNav: true },
                 '',
-                `/review/${business.slug}?v=${business.qrConfig.token}`,
+                `/review/${business.slug}?v=${business.qrConfig.token}&source=portal`,
               );
               window.dispatchEvent(new PopStateEvent('popstate'));
             }}

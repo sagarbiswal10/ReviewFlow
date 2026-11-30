@@ -722,7 +722,7 @@ export function QrStandsTab({
                         window.history.pushState(
                           { internalReviewNav: true },
                           '',
-                          `/review/${business.slug}?v=${business.qrConfig.token}&stand=${encodeURIComponent(stand.standCode)}&sid=${encodeURIComponent(stand.id)}&sname=${encodeURIComponent(stand.name)}`,
+                          `/review/${business.slug}?v=${business.qrConfig.token}&stand=${encodeURIComponent(stand.standCode)}&sid=${encodeURIComponent(stand.id)}&sname=${encodeURIComponent(stand.name)}&source=portal`,
                         );
                         window.dispatchEvent(new PopStateEvent('popstate'));
                       }}

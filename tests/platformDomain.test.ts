@@ -1010,6 +1010,59 @@ test('TC-TEMPLATES-AI-01: AI Drafts view supports all 10 Form Templates in Custo
   }
 });
 
+test('TC-ANALYTICS-PORTAL-01: Opening review page from Client/Admin portal skips QR scan analytics while QR codes still track scans', () => {
+  const clientPortalSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/ClientPortalView.tsx'),
+    'utf8',
+  );
+  const overviewSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/OverviewTab.tsx'),
+    'utf8',
+  );
+  const qrStudioSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/QrStudioTab.tsx'),
+    'utf8',
+  );
+  const qrStandsSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/QrStandsTab.tsx'),
+    'utf8',
+  );
+  const appSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+  const flowSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/CustomerReviewFlow.tsx'),
+    'utf8',
+  );
+
+  // Portal/Dashboard internal buttons include &source=portal
+  assert.ok(clientPortalSrc.includes('&source=portal'));
+  assert.ok(overviewSrc.includes('&source=portal'));
+  assert.ok(qrStudioSrc.includes('&source=portal'));
+  assert.ok(qrStandsSrc.includes('&source=portal'));
+
+  // Encoded QR reviewUrl / buildStandUrl must NOT inject source=portal so customer QR scans track normally
+  assert.ok(
+    qrStudioSrc.includes('const reviewUrl = `${publicBaseUrl}/review/${business.slug}?v=${token}`;'),
+  );
+  assert.ok(
+    qrStandsSrc.includes('return `${publicBaseUrl}/review/${business.slug}?${params.toString()}`;'),
+  );
+
+  // App and CustomerReviewFlow gate analytics on internal navigation / source=portal
+  assert.ok(appSrc.includes("params.get('source') === 'portal'"));
+  assert.ok(appSrc.includes('skipAnalytics={navigatedInternally || route.isPortalPreview}'));
+  assert.ok(
+    flowSrc.includes(
+      'if (!shouldSkipAnalytics && !scanLoggedRef.current && profile.qrConfig?.isActive && !isStandPaused)',
+    ),
+  );
+  assert.ok(
+    flowSrc.includes(
+      'if (shouldSkipAnalytics || formStartedLoggedRef.current || !profile.qrConfig?.isActive) return;',
+    ),
+  );
+});
+
+
 
 
 
