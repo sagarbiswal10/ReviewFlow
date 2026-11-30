@@ -194,7 +194,24 @@ export function CustomerReviewFlow({
   const hasPortalSourceParam =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('source') === 'portal';
-  const shouldSkipAnalytics = Boolean(isPreview || skipAnalytics || hasPortalSourceParam);
+  const hasPortalReferrer =
+    typeof window !== 'undefined' &&
+    typeof document !== 'undefined' &&
+    Boolean(document.referrer) &&
+    (() => {
+      try {
+        const refUrl = new URL(document.referrer);
+        return (
+          refUrl.origin === window.location.origin &&
+          /^\/(?:admin|portal)\b/i.test(refUrl.pathname)
+        );
+      } catch {
+        return false;
+      }
+    })();
+  const shouldSkipAnalytics = Boolean(
+    isPreview || skipAnalytics || hasPortalSourceParam || hasPortalReferrer,
+  );
 
   const persistedInitial = useMemo(
     () => (isPreview ? null : readPersistedFlowState(profile.businessId)),

@@ -13,6 +13,7 @@ import {
   Coins,
   Copy,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   FileBarChart2,
@@ -1467,9 +1468,26 @@ export function ManagementConsoleView({
                     <ArrowLeft className="w-4 h-4 shrink-0" />
                     <span>Back to All Businesses</span>
                   </button>
-                  <span className="text-xs font-medium text-slate-500 hidden sm:inline truncate">
-                    Managing <strong className="text-slate-800">{selectedBiz.name}</strong>
-                  </span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="text-xs font-medium text-slate-500 hidden sm:inline truncate">
+                      Managing <strong className="text-slate-800">{selectedBiz.name}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        window.history.pushState(
+                          { internalReviewNav: true },
+                          '',
+                          `/review/${selectedBiz.slug}?v=${selectedBiz.qrConfig.token}&source=portal`,
+                        );
+                        window.dispatchEvent(new PopStateEvent('popstate'));
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
+                    >
+                      <span>Open Live Review Page</span>
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="w-full overflow-x-auto pb-1">
