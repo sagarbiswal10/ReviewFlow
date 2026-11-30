@@ -1027,6 +1027,10 @@ test('TC-ANALYTICS-PORTAL-01: Opening review page from Client/Admin portal skips
     path.resolve(process.cwd(), 'src/components/QrStandsTab.tsx'),
     'utf8',
   );
+  const adminConsoleSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/ManagementConsoleView.tsx'),
+    'utf8',
+  );
   const appSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
   const flowSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/CustomerReviewFlow.tsx'),
@@ -1038,6 +1042,7 @@ test('TC-ANALYTICS-PORTAL-01: Opening review page from Client/Admin portal skips
   assert.ok(overviewSrc.includes('&source=portal'));
   assert.ok(qrStudioSrc.includes('&source=portal'));
   assert.ok(qrStandsSrc.includes('&source=portal'));
+  assert.ok(adminConsoleSrc.includes('&source=portal'));
 
   // Encoded QR reviewUrl / buildStandUrl must NOT inject source=portal so customer QR scans track normally
   assert.ok(
@@ -1047,9 +1052,10 @@ test('TC-ANALYTICS-PORTAL-01: Opening review page from Client/Admin portal skips
     qrStandsSrc.includes('return `${publicBaseUrl}/review/${business.slug}?${params.toString()}`;'),
   );
 
-  // App and CustomerReviewFlow gate analytics on internal navigation / source=portal
+  // App and CustomerReviewFlow gate analytics on internal navigation / source=portal / portal referrer
   assert.ok(appSrc.includes("params.get('source') === 'portal'"));
   assert.ok(appSrc.includes('skipAnalytics={navigatedInternally || route.isPortalPreview}'));
+  assert.ok(flowSrc.includes('hasPortalReferrer'));
   assert.ok(
     flowSrc.includes(
       'if (!shouldSkipAnalytics && !scanLoggedRef.current && profile.qrConfig?.isActive && !isStandPaused)',
