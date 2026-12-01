@@ -884,6 +884,192 @@ test('TC-QUAL-21: Mumbai Hinglish Review Engine works across Mode One pools, Mod
   );
 });
 
+test('TC-QUAL-22: Natural Local Hindi Review Generation Engine works across Mode One pools, Mode Two fallback, Devanagari validation, and used-hash tracking', async () => {
+  const { buildBackendPoolReviewsForLanguage } = await import(
+    '../api/_lib/reviewTemplateBank.ts'
+  );
+  const { composeGroundedFallbackReview } = await import(
+    '../api/_lib/fallbackReviewComposer.ts'
+  );
+  const {
+    processGenerateReview,
+    clearMemoryReviewPoolsForTest,
+    hashReviewPoolText,
+  } = await import('../api/_lib/apiCore.ts');
+
+  const spokenHindiMarkers =
+    /बहुत अच्छा|बहुत बढ़िया|एकदम बढ़िया|मस्त|जबरदस्त|गजब|क्या बात है|मजा आ गया|दिल खुश|पैसा वसूल|सही में|इधर|कमाल कर दिया|झकास/;
+  const formalHindiBanned = /अत्यंत अच्छा|अत्यधिक सुंदर|पुनः आऊँगा|संतुष्ट हूँ|कार्यप्रणाली|नियमित मानकों/;
+  const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const bannedSuperlativeOrSector =
+    /\b(best|top-rated|top rated|number one|#1|no\.?\s*1|most popular|sector\s*\d+|phase\s*\d+)\b/i;
+
+  // 1. Phone-typed natural Devanagari Hindi passes quality & script checks
+  const hindiValidation = validateReviewQuality({
+    reviewText: 'बाल एकदम बढ़िया कर दिया। आप लोगों का व्यवहार बहुत अच्छा लगा... अब तो इधर ही आने का।',
+    language: 'hi',
+    businessName: 'Studio19 Salon',
+    category: 'Hair Salon',
+    responses: [
+      { question: 'Service', answers: ['Haircut'] },
+      { question: 'Staff', answers: ['Friendly'] },
+    ],
+  });
+  assert.equal(hindiValidation.scriptCompliant, true);
+  assert.equal(hindiValidation.passed, true);
+
+  // 2. Mode One Hindi pool generation for Salon, Cake Shop, and Cafe
+  const domainCases = [
+    {
+      businessName: 'Studio19 Salon',
+      category: 'Beauty Salon',
+      servicesOffered: ['Haircut and Styling', 'Hydra Facial', 'Hair Botox'],
+    },
+    {
+      businessName: 'Sweet Crumb Cake Shop',
+      category: 'Bakery',
+      productsOffered: ['Chocolate Truffle Cake', 'Anniversary Cake'],
+    },
+    {
+      businessName: 'Brew House Cafe',
+      category: 'Cafe',
+      servicesOffered: ['Cold Coffee', 'Cappuccino'],
+    },
+  ];
+
+  for (const dc of domainCases) {
+    const pool = buildBackendPoolReviewsForLanguage({
+      businessName: dc.businessName,
+      category: dc.category,
+      city: 'Mumbai',
+      locality: 'Andheri',
+      servicesOffered: dc.servicesOffered,
+      productsOffered: dc.productsOffered,
+      language: 'hi',
+      seed: 1,
+    });
+    assert.ok(pool.length >= 60, `Expected >=60 Hindi drafts for ${dc.businessName}`);
+    const joined = pool.slice(0, 15).join(' ');
+    assert.ok(
+      spokenHindiMarkers.test(joined),
+      `Expected natural spoken Hindi vocabulary in ${dc.businessName}: ${joined}`,
+    );
+
+    let firstVisitOpenerCount = 0;
+    for (const draft of pool) {
+      assert.ok(/[\u0900-\u097F]/.test(draft), `Missing Devanagari script: ${draft}`);
+      assert.equal(formalHindiBanned.test(draft), false, `Formal textbook Hindi leaked: ${draft}`);
+      assert.equal(emojiRegex.test(draft), false, `Emoji leaked into Hindi: ${draft}`);
+      assert.equal(
+        bannedSuperlativeOrSector.test(draft),
+        false,
+        `Superlative/sector leaked into Hindi: ${draft}`,
+      );
+      if (/^(आज )?(मैं )?पहली बार/.test(draft.trim())) {
+        firstVisitOpenerCount += 1;
+      }
+    }
+    assert.ok(
+      firstVisitOpenerCount <= 2,
+      `Overused "पहली बार आया था" opening in ${dc.businessName} (${firstVisitOpenerCount} times)`,
+    );
+  }
+
+  // 3. Mode Two grounded fallback composer in Hindi (positive + negative)
+  const positiveGuided = composeGroundedFallbackReview({
+    businessName: 'Studio19',
+    category: 'Beauty Salon',
+    responses: [
+      { question: 'Service', answers: ['Haircut'] },
+      { question: 'Overall Experience', answers: ['Great'] },
+      { question: 'Staff', answers: ['Polite'] },
+    ],
+    style: 'detailed',
+    language: 'hi',
+    variationSeed: 1,
+  });
+  assert.ok(/[\u0900-\u097F]/.test(positiveGuided.reviewText));
+  assert.ok(
+    spokenHindiMarkers.test(positiveGuided.reviewText),
+    `Guided Hindi positive review missed spoken expressions: ${positiveGuided.reviewText}`,
+  );
+  assert.equal(formalHindiBanned.test(positiveGuided.reviewText), false);
+  assert.equal(emojiRegex.test(positiveGuided.reviewText), false);
+
+  const negativeGuided = composeGroundedFallbackReview({
+    businessName: 'Studio19',
+    category: 'Beauty Salon',
+    responses: [
+      { question: 'Service', answers: ['Haircut'] },
+      { question: 'Overall Experience', answers: ['Poor'] },
+    ],
+    style: 'professional',
+    language: 'hi',
+    variationSeed: 2,
+  });
+  assert.equal(
+    negativeGuided.sentiment === 'negative' || negativeGuided.sentiment === 'very_negative',
+    true,
+    `Expected negative sentiment, got ${negativeGuided.sentiment}: ${negativeGuided.reviewText}`,
+  );
+  assert.equal(
+    /मजा आ गया|दिल खुश|झकास|पैसा वसूल/.test(negativeGuided.reviewText),
+    false,
+    `Negative Hindi review leaked hyped praise: ${negativeGuided.reviewText}`,
+  );
+
+  // 4. processGenerateReview instant_pool_fetch + instant_pool_mark_used in Hindi
+  clearMemoryReviewPoolsForTest();
+  const bizId = `biz_hindi_${Date.now()}`;
+  const firstFetch = await processGenerateReview({
+    mode: 'instant_pool_fetch',
+    businessId: bizId,
+    businessName: 'Studio19 Salon',
+    category: 'Beauty Salon',
+    city: 'Mumbai',
+    locality: 'Andheri',
+    servicesOffered: ['Haircut and Styling', 'Hydra Facial'],
+    language: 'hi',
+    sessionId: 'sess-hi-1',
+    variationSeed: 1,
+  });
+  assert.equal(firstFetch.status, 200);
+  const firstDrafts = Array.isArray(firstFetch.data.drafts) ? (firstFetch.data.drafts as string[]) : [];
+  assert.equal(firstDrafts.length, 5);
+  assert.ok(spokenHindiMarkers.test(firstDrafts.join(' ')));
+
+  const copiedReview = firstDrafts[0];
+  const markRes = await processGenerateReview({
+    mode: 'instant_pool_mark_used',
+    businessId: bizId,
+    businessName: 'Studio19 Salon',
+    language: 'hi',
+    usedReviewText: copiedReview,
+  });
+  assert.equal(markRes.status, 200);
+
+  const secondFetch = await processGenerateReview({
+    mode: 'instant_pool_fetch',
+    businessId: bizId,
+    businessName: 'Studio19 Salon',
+    category: 'Beauty Salon',
+    city: 'Mumbai',
+    locality: 'Andheri',
+    servicesOffered: ['Haircut and Styling', 'Hydra Facial'],
+    language: 'hi',
+    sessionId: 'sess-hi-2',
+    variationSeed: 2,
+  });
+  assert.equal(secondFetch.status, 200);
+  const secondDrafts = Array.isArray(secondFetch.data.drafts) ? (secondFetch.data.drafts as string[]) : [];
+  assert.equal(
+    secondDrafts.some((d) => hashReviewPoolText(d) === hashReviewPoolText(copiedReview)),
+    false,
+    'Copied Hindi review must stay excluded via usedHashes across fetches',
+  );
+});
+
+
 
 
 
