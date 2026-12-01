@@ -779,15 +779,19 @@ export function ClientPortalView({
       .sort((a, b) => b.redirects + b.drafted + b.scans - (a.redirects + a.drafted + a.scans))
       .slice(0, 6);
 
+    const visibleLanguageEntries = isStandardPlan
+      ? Object.entries(langBuckets).filter(([k]) => k === 'en')
+      : Object.entries(langBuckets);
+
     return {
       readyAiDrafted,
       readyAiRedirects,
       guidedDrafted,
       guidedRedirects,
-      languages: Object.entries(langBuckets),
+      languages: visibleLanguageEntries,
       stands,
     };
-  }, [filteredPeriodEvents]);
+  }, [filteredPeriodEvents, isStandardPlan]);
 
   const funnelColumns = useMemo(
     () => [
@@ -1798,8 +1802,9 @@ export function ClientPortalView({
                           {activeTemplateDef.name.split('·')[0].trim()}
                         </h2>
                         <p className={`text-xs leading-relaxed ${surfaceMuted}`}>
-                          Supports English, हिंदी, मराठी &amp; Hinglish across Short, Detailed, and
-                          Professional tones.
+                          {isStandardPlan
+                            ? 'Supports English Ready AI Drafts across Short, Detailed, and Professional tones.'
+                            : 'Supports English, हिंदी, मराठी & Hinglish across Short, Detailed, and Professional tones.'}
                         </p>
                       </div>
 
@@ -1999,7 +2004,9 @@ export function ClientPortalView({
                               AI Drafts &amp; Google Redirect Breakdown ({reportWindowMeta.shortLabel})
                             </h2>
                             <p className={`text-xs mt-0.5 ${surfaceMuted}`}>
-                              Ready AI Drafts &amp; Guided Form counts by language and QR stand source.
+                              {isStandardPlan
+                                ? 'Ready AI Drafts counts in English and by QR stand source.'
+                                : 'Ready AI Drafts & Guided Form counts by language and QR stand source.'}
                             </p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -2011,14 +2018,16 @@ export function ClientPortalView({
                               Ready AI Drafts: <strong>{destinationStats.readyAiDrafted}</strong> drafted →{' '}
                               <strong className="text-emerald-400">{destinationStats.readyAiRedirects}</strong> Google
                             </span>
-                            <span
-                              className={`px-2.5 py-1 rounded-lg font-medium border ${borderHairline} ${
-                                isDark ? 'bg-[#121218] text-slate-200' : 'bg-slate-50 text-slate-800'
-                              }`}
-                            >
-                              Guided Questions: <strong>{destinationStats.guidedDrafted}</strong> drafted →{' '}
-                              <strong className="text-emerald-400">{destinationStats.guidedRedirects}</strong> Google
-                            </span>
+                            {!isStandardPlan && (
+                              <span
+                                className={`px-2.5 py-1 rounded-lg font-medium border ${borderHairline} ${
+                                  isDark ? 'bg-[#121218] text-slate-200' : 'bg-slate-50 text-slate-800'
+                                }`}
+                              >
+                                Guided Questions: <strong>{destinationStats.guidedDrafted}</strong> drafted →{' '}
+                                <strong className="text-emerald-400">{destinationStats.guidedRedirects}</strong> Google
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -2027,7 +2036,13 @@ export function ClientPortalView({
                             <p className={`text-[11px] font-semibold uppercase tracking-wider ${surfaceMuted}`}>
                               By Language (AI Drafted → Google Redirect)
                             </p>
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                            <div
+                              className={`grid gap-2 text-xs ${
+                                destinationStats.languages.length === 1
+                                  ? 'grid-cols-1 max-w-[220px]'
+                                  : 'grid-cols-2 sm:grid-cols-4'
+                              }`}
+                            >
                               {destinationStats.languages.map(([langKey, bucket]) => (
                                 <div
                                   key={langKey}

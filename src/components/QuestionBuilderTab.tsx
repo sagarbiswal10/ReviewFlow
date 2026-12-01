@@ -20,6 +20,7 @@ import {
   transliterateRomanToDevanagari,
 } from '../data/localizedQuestions';
 import { updateBusiness } from '../services/businessService';
+import { getAllowedLanguagesForTier } from '../utils/domainHelpers';
 import { apiFetch } from '../utils/apiClient';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 
@@ -43,6 +44,14 @@ export function QuestionBuilderTab({
   canEdit = true,
   onOpenPreview,
 }: QuestionBuilderTabProps) {
+  const allowedLanguages = useMemo(
+    () => getAllowedLanguagesForTier(business.packageTier),
+    [business.packageTier],
+  );
+  const visibleLanguageTabs = useMemo(
+    () => QUESTION_LANGUAGE_TABS.filter((tab) => allowedLanguages.includes(tab.id)),
+    [allowedLanguages],
+  );
   const [questions, setQuestions] = useState<FeedbackQuestion[]>(business.questions);
   const [newOptionDrafts, setNewOptionDrafts] = useState<Record<string, string>>({});
   const [editingLanguage, setEditingLanguage] = useState<ReviewLanguage>('en');
@@ -65,6 +74,12 @@ export function QuestionBuilderTab({
     () => transliterateRomanToDevanagari(phoneticInput),
     [phoneticInput],
   );
+
+  useEffect(() => {
+    if (!allowedLanguages.includes(editingLanguage)) {
+      setEditingLanguage('en');
+    }
+  }, [allowedLanguages, editingLanguage]);
 
   useEffect(() => {
     return () => {
@@ -525,7 +540,7 @@ export function QuestionBuilderTab({
               <Languages className="w-4 h-4 text-teal-700" />
               Editing Language:
             </span>
-            {QUESTION_LANGUAGE_TABS.map((tab) => {
+            {visibleLanguageTabs.map((tab) => {
               const active = editingLanguage === tab.id;
               return (
                 <button
