@@ -734,11 +734,12 @@ export function validateReviewQuality(input: QualityValidationInput): ReviewQual
 
   // 4c. Version 2.0 Minimal punctuation & robotic sentence construction checks
   if (language === 'hinglish') {
-    if (/;|!{2,}|\?{2,}|!\?|\?!|\.{3,}|…/.test(reviewText)) {
+    const ellipsisMatches = reviewText.match(/\.{3,}|…/g) || [];
+    if (/;|!{2,}|\?{2,}|!\?|\?!/.test(reviewText) || ellipsisMatches.length > 2) {
       issues.push({
         type: 'formatting_violation',
         severity: 'warning',
-        message: 'Keep Hinglish punctuation minimal (avoid semicolons, repeated exclamation marks, or ellipses).',
+        message: 'Keep Hinglish punctuation minimal (avoid semicolons, repeated exclamation marks, or too many ellipses).',
       });
     }
 

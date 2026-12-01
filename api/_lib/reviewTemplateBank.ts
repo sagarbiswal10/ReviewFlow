@@ -677,10 +677,10 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
   en: {
     short: [
       (s, f) =>
-        `${f.useBiz ? `Happy with ${s.biz}.` : 'Happy with how it turned out.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} for ${s.service}.` : `Needed ${s.seo} and they did a nice job.`) : `They did a good job on my ${s.service}.`}`,
+        `${f.useBiz ? `Reallyyy happy with ${s.biz}.` : 'Sooo happy with how it turned out.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} for ${s.service}.` : `Needed ${s.seo} and they did a nice job.`) : `They did a nice job on my ${s.service}.`}`,
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `${svcEarly ? `My ${s.service} turned out nicely` : 'Turned out really nicely'}${f.useBiz ? ` at ${s.biz}` : ''}. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Reliable ${s.seo}.` : `Tried ${s.seo} and liked how it came out.`) : `${f.useArea ? `Handy spot in ${s.area}.` : 'Will go back.'}`}`;
+        return `${svcEarly ? `My ${s.service} turned out reallyy nice` : 'Turned out niiiice'}...${f.useBiz ? ` at ${s.biz}.` : '.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Reliable ${s.seo}.` : `Tried ${s.seo} and liked how it came out.`) : `${f.useArea ? `Handy spot in ${s.area}.` : 'Will go back.'}`}`;
       },
       (s, f) =>
         `Pretty pleased${f.useBiz ? ` with ${s.biz}` : ''}. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Solid ${s.seo} for ${s.service}.` : `Happy with how ${s.seo} turned out.`) : 'Will probably go back.'}`,
@@ -691,7 +691,7 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
         return `Liked how ${svcEarly ? `my ${s.service}` : 'it all'} went${f.useBiz ? ` at ${s.biz}` : ''}. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Glad I checked out this ${s.seo}.` : `Tried ${s.seo} and was happy with it.`) : 'Pricing felt fair.'}`;
       },
       (s, f) =>
-        `${f.useBiz ? `${s.biz} did a decent job.` : 'Did a decent job.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Helpful ${s.seo} for ${s.service}.` : `Really happy with ${s.seo}.`) : 'Would visit again.'}`,
+        `${f.useBiz ? `${s.biz} did a superr job.` : 'Did a superr job.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Helpful ${s.seo} for ${s.service}.` : `Really happy with ${s.seo}.`) : 'Would visit again.'}`,
     ],
     professional: [
       (s, f) => {
@@ -714,17 +714,17 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Honestly satisfied${f.useBiz ? ` with ${s.biz}` : ''}. ${f.useOwner ? `${s.owner} made sure I got what I asked for.` : `The result matched what I asked for${svcEarly ? ` on my ${s.service}` : ''}.`} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} overall.` : `Needed ${s.seo} and it worked out well.`) : `${f.useArea ? `Handy around ${s.area}.` : 'Turned out well.'}`}`;
+        return `Honestlyyy satisfied${f.useBiz ? ` with ${s.biz}` : ''}. ${f.useOwner ? `${s.owner} made sure I got what I asked for.` : `The result matched what I asked for${svcEarly ? ` on my ${s.service}` : ''}.`} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} overall.` : `Needed ${s.seo} and it worked out well.`) : `${f.useArea ? `Handy around ${s.area}.` : 'Turned out well.'}`}`;
       },
     ],
     detailed: [
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Honestly glad I picked${f.useBiz ? ` ${s.biz}` : ' this place'}. They took a minute to hear what I wanted${svcEarly ? ` for my ${s.service}` : ''} instead of guessing. The rates were fair and the finish matched what I had in mind. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} if you want straightforward work.` : `Happy with how ${s.seo} came out.`) : `${f.useArea ? `Easy to find in ${s.area} too.` : 'Would go back.'}`}`;
+        return `Honestly glad I picked${f.useBiz ? ` ${s.biz}` : ' this place'}. They took a minute to hear what I wanted${svcEarly ? ` for my ${s.service}` : ''} instead of guessing. The rates were sooo fair and the finish matched what I had in mind. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} if you want straightforward work.` : `Happy with how ${s.seo} came out.`) : `${f.useArea ? `Easy to find in ${s.area} too.` : 'Would go back.'}`}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Really liked the outcome${f.useBiz ? ` at ${s.biz}` : ''}${svcEarly ? ` for my ${s.service}` : ''}. ${f.useOwner ? `${s.owner} listened properly and explained the steps before starting.` : 'They listened properly first instead of guessing, which helped.'} Didn't take too long either, and it looks natural. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} to keep in mind.` : `Would go back again for ${s.seo}.`) : `${f.useArea ? `Handy place in ${s.area}.` : 'Happy overall.'}`}`;
+        return `Reallyyy liked the outcome${f.useBiz ? ` at ${s.biz}` : ''}${svcEarly ? ` for my ${s.service}` : ''}. ${f.useOwner ? `${s.owner} listened properly and explained the steps before starting.` : 'They listened properly first instead of guessing, which helped.'} Didn't take too long either, and it looks natural. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} to keep in mind.` : `Would go back again for ${s.seo}.`) : `${f.useArea ? `Handy place in ${s.area}.` : 'Happy overall.'}`}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
@@ -732,11 +732,11 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `${f.useBiz ? `${s.biz} made ${svcEarly ? `my ${s.service}` : 'things'} easy.` : `Things felt straightforward${svcEarly ? ` for my ${s.service}` : ''}.`} Nobody pushed extra stuff I didn't ask for, and they checked if it looked right before finishing. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Steady ${s.seo} for regular visits.` : `Tried ${s.seo} and was happy with it.`) : 'Left pretty happy.'}`;
+        return `${f.useBiz ? `${s.biz} made ${svcEarly ? `my ${s.service}` : 'things'} niiiice and easy.` : `Things felt straightforward${svcEarly ? ` for my ${s.service}` : ''}.`} Nobody pushed extra stuff I didn't ask for, and they checked if it looked right before finishing. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Steady ${s.seo} for regular visits.` : `Tried ${s.seo} and was happy with it.`) : 'Left pretty happy.'}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Been${f.useBiz ? ` to ${s.biz}` : ' here'} before${svcEarly ? ` for ${s.service}` : ''} and the work stays consistent. They tell you the rate upfront, listen to what you prefer, and take proper care. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Glad to have a good ${s.seo} nearby.` : `Needed ${s.seo} and it went smoothly.`) : `${f.useArea ? `Convenient around ${s.area}.` : 'Decent every time.'}`}`;
+        return `Been${f.useBiz ? ` to ${s.biz}` : ' here'} before${svcEarly ? ` for ${s.service}` : ''}... and the work stays reallyy consistent. They tell you the rate upfront, listen to what you prefer, and take proper care. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Glad to have a good ${s.seo} nearby.` : `Needed ${s.seo} and it went smoothly.`) : `${f.useArea ? `Convenient around ${s.area}.` : 'Decent every time.'}`}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
@@ -776,11 +776,11 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
   hi: {
     short: [
       (s, f) =>
-        `${f.useBiz ? `${s.biz} में` : 'इधर'}${f.useArea ? ` (${s.area})` : ''} ${f.useSeo && s.seo ? s.seo : s.service} करवाकर बहुत अच्छा लगा। बढ़िया काम कर दिया वो भी टाइम पर।`,
+        `${f.useBiz ? `${s.biz} में` : 'इधर'}${f.useArea ? ` (${s.area})` : ''} ${f.useSeo && s.seo ? s.seo : s.service} करवाकर बहुतत अच्छा लगा। बढ़िया काम कर दिया वो भी टाइम पर।`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} के लिए एकदम मस्त जगह है। आप लोगों का व्यवहार बहुत अच्छा लगा, कोई जल्दबाजी नहीं थी।`,
+        `${f.useSeo && s.seo ? s.seo : s.service} के लिए एकदम मस्तत जगह है। आप लोगों का व्यवहार बहुत अच्छा लगा, कोई जल्दबाजी नहीं थी।`,
       (s, f) =>
-        `बिना किसी झंझट के ${f.useSeo && s.seo ? s.seo : s.service} आराम से हो गया...${f.useBiz ? ` ${s.biz}` : ' इधर'} की सफाई और माहौल दोनों कमाल के लगे।`,
+        `बिना किसी झंझट के ${f.useSeo && s.seo ? s.seo : s.service} आराम से हो गया...${f.useBiz ? ` ${s.biz}` : ' इधर'} की सफाई और माहौल दोनों कमालल के लगे।`,
       (s, f) =>
         `साफ-सफाई और टाइम दोनों का पूरा ध्यान रखा। ${f.useSeo && s.seo ? s.seo : s.service} जैसा बोला था वैसा ही करके दिया।`,
       (s, f) =>
@@ -792,7 +792,7 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
       (s, f) =>
         `${f.useBiz ? `${s.biz} में` : 'इधर'} ${f.useSeo && s.seo ? s.seo : s.service} बहुत आराम से और सफाई से कर दिया।${f.useOwner ? ` ${s.owner} ने खुद हर चीज अच्छे से समझाई` : ' स्टाफ ने भी पहले से सब साफ बता दिया'}, कहीं कोई उलझन नहीं रही।`,
       (s, f) =>
-        `${f.useArea ? `${s.area} साइड ` : ''}${f.useSeo && s.seo ? s.seo : s.service} के लिए काफी भरोसेमंद जगह लगी। आप लोगों का व्यवहार अच्छा लगा और किसी ने फालतू कुछ एक्स्ट्रा बेचने की कोशिश नहीं की।`,
+        `${f.useArea ? `${s.area} साइड ` : ''}${f.useSeo && s.seo ? s.seo : s.service} के लिए काफी भरोसेमंद जगह लगी। आप लोगों का व्यवहार बढ़ियाा लगा और किसी ने फालतू कुछ एक्स्ट्रा बेचने की कोशिश नहीं की।`,
       (s, f) =>
         `अंदर आते ही सफाई और शांत माहौल देखकर दिल खुश कर दिया। ${f.useSeo && s.seo ? s.seo : s.service} के लिए इन्होंने सही सलाह दी और काम भी टाइम पर पूरा हो गया।`,
       (s, f) =>
@@ -804,7 +804,7 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
     ],
     detailed: [
       (s, f) =>
-        `आज${f.useBiz ? ` ${s.biz}` : ' इधर'}${f.useArea ? ` (${s.area})` : ''} में ${f.useSeo && s.seo ? s.seo : s.service} करवाया और सही में मजा आ गया... सबसे अच्छी बात ये लगी कि स्टाफ ने पहले आराम से मेरी बात सुनी और सारे ऑप्शन समझाए। पूरी जगह साफ-सुथरी थी और भीड़ होने के बाद भी किसी ने हड़बड़ी नहीं की। क्या काम किया है भाई, फिर से आऊँगा।`,
+        `आज${f.useBiz ? ` ${s.biz}` : ' इधर'}${f.useArea ? ` (${s.area})` : ''} में ${f.useSeo && s.seo ? s.seo : s.service} करवाया और सही में मजा आ गया... सबसे अच्छी बात ये लगी कि स्टाफ ने पहले आराम से मेरी बात सुनी और सारे ऑप्शन समझाए। पूरी जगह साफ-सुथरी थी और भीड़ होने के बाद भी किसी ने हड़बड़ी नहीं की। क्या काम किया है भाईी, फिर से आऊँगा।`,
       (s, f) =>
         `${f.useSeo && s.seo ? s.seo : s.service} के लिए${f.useBiz ? ` ${s.biz}` : ' इधर'} आकर दिल खुश कर दिया।${f.useOwner ? ` ${s.owner} ने खुद ध्यान रखा कि सब आराम से हो जाए।` : ''} ज्यादा इंतजार भी नहीं करना पड़ा, माहौल शांत था और जो दाम पहले बताया था वही लिया गया। काम में पूरी सफाई दिखी और पैसा वसूल रहा।`,
       (s, f) =>
@@ -812,7 +812,7 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
       (s, f) =>
         `काफी समय से इधर आ रहा हूँ और काम हमेशा गजब रहता है। शाम के टाइम थोड़ी भीड़ थी फिर भी${f.useBiz ? ` ${s.biz}` : ' यहाँ'} के स्टाफ ने बिना चिढ़े सबको बराबर टाइम दिया। मेरा ${s.service} बड़े ध्यान से किया और आखिर में पूछा भी कि कुछ और ठीक करना है क्या। अब तो ये अपनी फिक्स जगह है।`,
       (s, f) =>
-        `घर में सबको यहाँ का काम पसंद है, साथ आकर ${f.useSeo && s.seo ? s.seo : s.service} करवाया था। बैठने की आरामदायक जगह, साफ सेटअप और मिलनसार लोगों की वजह से बहुत अच्छा लगा। कोई छिपा खर्च भी नहीं था, दाम के हिसाब से काम एकदम बढ़िया रहा।`,
+        `घर में सबको यहाँ का काम पसंद है, साथ आकर ${f.useSeo && s.seo ? s.seo : s.service} करवाया था। बैठने की आरामदायक जगह, साफ सेटअप और मिलनसार लोगों की वजह से बहुत अच्छा लगा। कोई छिपा खर्च भी नहीं था, दाम के हिसाब से काम एकदम मस्तत रहा।`,
       (s, f) =>
         `काम देखकर पूरा भरोसा बन गया... ${f.useSeo && s.seo ? s.seo : s.service} में इन्होंने जल्दी निपटाने की बजाय सही फिनिश और सफाई पर ध्यान दिया। अगर आपको बिना दिखावे के ईमानदार और बढ़िया काम चाहिए तो इधर जरूर आना।`,
     ],
@@ -849,15 +849,15 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
   mr: {
     short: [
       (s, f) =>
-        `${f.useBiz ? `${s.biz}` : 'इथे'}${f.useArea ? ` (${s.area})` : ''} मध्ये ${f.useSeo && s.seo ? s.seo : s.service} खूप मस्त झालं. काम स्वच्छ आणि वेळेत करून दिलं.`,
+        `${f.useBiz ? `${s.biz}` : 'इथे'}${f.useArea ? ` (${s.area})` : ''} मध्ये ${f.useSeo && s.seo ? s.seo : s.service} खूपप मस्तत झालं. काम स्वच्छ आणि वेळेत करून दिलं.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} साठी एकदम छान आणि स्वच्छ ठिकाण आहे. स्टाफ खूप मनमिळाऊ आणि समजूतदार वाटला.`,
+        `${f.useSeo && s.seo ? s.seo : s.service} साठी एकदम छानन आणि स्वच्छ ठिकाण आहे. स्टाफ खूप मनमिळाऊ आणि समजूतदार वाटला.`,
       (s, f) =>
-        `काहीही गडबड न होता ${f.useSeo && s.seo ? s.seo : s.service} आरामात पार पडलं.${f.useBiz ? ` ${s.biz}` : ' इथली'} व्यवस्था मनापासून आवडली.`,
+        `काहीही गडबड न होता ${f.useSeo && s.seo ? s.seo : s.service} आरामात पार पडलं...${f.useBiz ? ` ${s.biz}` : ' इथली'} व्यवस्था मनापासून आवडली.`,
       (s, f) =>
         `स्वच्छता आणि वेळेचं नियोजन दोन्ही मस्त होतं. ${f.useSeo && s.seo ? s.seo : s.service} अगदी हवं तसं झालं.`,
       (s, f) =>
-        `${f.useArea ? `${s.area} मध्ये ` : ''}${f.useSeo && s.seo ? s.seo : s.service} साठी उत्तम जागा आहे. परत नक्की येईन.`,
+        `${f.useArea ? `${s.area} मध्ये ` : ''}${f.useSeo && s.seo ? s.seo : s.service} साठी भारीचच जागा आहे... परत नक्की येईन.`,
       (s, f) =>
         `कमी वेळेत चांगलं काम आणि योग्य दर. ${f.useSeo && s.seo ? s.seo : s.service} चा अनुभव एकदम पैसा वसूल होता.`,
     ],
@@ -867,19 +867,19 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
       (s, f) =>
         `${f.useArea ? `${s.area} भागात ` : ''}${f.useSeo && s.seo ? s.seo : s.service} साठी ही जागा खरंच विश्वासार्ह आहे. कोणाचीही घाई नाही आणि उगाच काही एक्स्ट्रा घ्यायची सक्ती नाही.`,
       (s, f) =>
-        `आत येताच स्वच्छता आणि शांत वातावरण पाहून खूप छान वाटलं. ${f.useSeo && s.seo ? s.seo : s.service} बद्दल प्रामाणिक सल्ला मिळाला आणि कामही वेळेत पूर्ण झालं.`,
+        `आत येताच स्वच्छता आणि शांत वातावरण पाहून खूपप छान वाटलं. ${f.useSeo && s.seo ? s.seo : s.service} बद्दल प्रामाणिक सल्ला मिळाला आणि कामही वेळेत पूर्ण झालं.`,
       (s, f) =>
         `${f.useBiz ? `${s.biz} च्या टीमने` : 'इथल्या लोकांनी'} माझं म्हणणं शांतपणे ऐकून घेतलं आणि अगदी तसंच ${f.useSeo && s.seo ? s.seo : s.service} करून दिलं.`,
       (s, f) =>
-        `आपुलकीचं बोलणं, स्वच्छ जागा आणि स्पष्ट बिलिंग यामुळे ${f.useSeo && s.seo ? s.seo : s.service} चा अनुभव खूप सकारात्मक राहिला.`,
+        `आपुलकीचं बोलणं, स्वच्छ जागा आणि स्पष्ट बिलिंग... यामुळे ${f.useSeo && s.seo ? s.seo : s.service} चा अनुभव एकदमम मस्त राहिला.`,
       (s, f) =>
         `छोट्या गोष्टींकडे लक्ष आणि वेळेची कदर इथे लगेच जाणवते. ${f.useSeo && s.seo ? s.seo : s.service} साठी निवांतपणे इथे येऊ शकता.`,
     ],
     detailed: [
       (s, f) =>
-        `आज मी${f.useBiz ? ` ${s.biz}` : ''}${f.useArea ? ` (${s.area})` : ''} इथे ${f.useSeo && s.seo ? s.seo : s.service} साठी आलो होतो आणि अनुभव खूपच छान आला. स्टाफने आधी मला नेमकं काय हवंय ते शांतपणे विचारून घेतलं आणि सगळे पर्याय नीट समजावून सांगितले. जागा अगदी स्वच्छ होती आणि गर्दी असूनही अजिबात घाई केली नाही. कामाचा दर्जा आणि वागणूक दोन्ही खूप आवडलं.`,
+        `आज${f.useBiz ? ` ${s.biz}` : ' इथे'}${f.useArea ? ` (${s.area})` : ''} मध्ये ${f.useSeo && s.seo ? s.seo : s.service} करून घेतलं आणि अनुभव खूपच छानन आला... स्टाफने आधी मला नेमकं काय हवंय ते शांतपणे विचारून घेतलं आणि सगळे पर्याय नीट समजावून सांगितले. जागा अगदी स्वच्छ होती आणि गर्दी असूनही अजिबात घाई केली नाही. कामाचा दर्जा आणि वागणूक दोन्ही खूप आवडलं.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} साठी${f.useBiz ? ` ${s.biz}` : ' इथे'} येण्याचा अनुभव अपेक्षेपेक्षा जास्त चांगला होता.${f.useOwner ? ` ${s.owner} यांनी स्वतः सगळ्या गोष्टींकडे लक्ष दिलं.` : ''} फार वेळ थांबावं लागलं नाही, वातावरण शांत होतं आणि जे दर आधी ठरले होते अगदी तेवढेच घेतले. कामात कुठेही निष्काळजीपणा नव्हता.`,
+        `${f.useSeo && s.seo ? s.seo : s.service} साठी${f.useBiz ? ` ${s.biz}` : ' इथे'} येण्याचा अनुभव अपेक्षेपेक्षा जास्त चांगला होता.${f.useOwner ? ` ${s.owner} यांनी स्वतः सगळ्या गोष्टींकडे लक्ष दिलं.` : ''} फार वेळ थांबावं लागलं नाही, वातावरण शांत होतं आणि जे दर आधी ठरले होते अगदी तेवढेच घेतले. काम एकदम मस्तत झालं.`,
       (s, f) =>
         `मित्राने सांगितलं म्हणून${f.useArea ? ` ${s.area} मध्ये` : ''} ${f.useSeo && s.seo ? s.seo : s.service} साठी आलो होतो. आत येताच आपुलकीने स्वागत झालं, स्वच्छतेची पूर्ण काळजी घेतली गेली आणि कामाच्या मध्ये मला पसंतीही विचारली गेली. कोणतीही कटकट न होता सगळं काम वेळेत पूर्ण झालं, परत नक्की येईन.`,
       (s, f) =>
@@ -887,7 +887,7 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
       (s, f) =>
         `फॅमिलीसोबत इथे आलो होतो आणि घरातल्या सगळ्यांनाच ${f.useSeo && s.seo ? s.seo : s.service} चा अनुभव आवडला. बसायची नीटनेटकी सोय, स्वच्छ परिसर आणि मदत करणाऱ्या स्टाफमुळे वेळ खूप छान गेला. कोणताही छुपा खर्च नव्हता आणि पैशांचा योग्य मोबदला मिळाला.`,
       (s, f) =>
-        `पहिल्यांदाच आलो होतो पण कामातला नीटनेटकेपणा आणि स्वच्छता पाहून खूप छान वाटलं. ${f.useSeo && s.seo ? s.seo : s.service} करताना त्यांनी वेळ देऊन चांगलं रिझल्ट दिलं. ज्यांना दिखाव्याशिवाय प्रामाणिक आणि व्यवस्थित काम हवंय त्यांच्यासाठी ही जागा उत्तम आहे.`,
+        `कामातला नीटनेटकेपणा आणि स्वच्छता पाहून खूपप छान वाटलं... ${f.useSeo && s.seo ? s.seo : s.service} करताना त्यांनी वेळ देऊन चांगलं रिझल्ट दिलं. ज्यांना दिखाव्याशिवाय प्रामाणिक आणि व्यवस्थित काम हवंय त्यांच्यासाठी ही जागा उत्तम आहे.`,
     ],
     average: [
       (s, f) =>
@@ -897,7 +897,7 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
       (s, f) =>
         `जागा बऱ्यापैकी स्वच्छ होती आणि ${s.service} साधारण ठीक वाटलं. फार वेगळं काही नाही पण काम झालं.`,
       (s, f) =>
-        `दर आणि काम दोन्ही ठीक होते. रिसेप्शनवरचं नियोजन थोडं अजून नीट होऊ शकतं.`,
+        `दर आणि काम दोन्ही ठीक होते... रिसेप्शनवरचं नियोजन थोडं अजून नीट होऊ शकतं.`,
       (s, f) =>
         `नेहमीच्या कामासाठी जागा ठीक आहे, पण स्वच्छता आणि वेळेच्या व्यवस्थापनात थोडी सुधारणा हवी.`,
       (s, f) =>
@@ -909,7 +909,7 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
       (s, f) =>
         `स्वच्छता आणि वेळेचं नियोजन अजिबात ठीक वाटलं नाही. एकच गोष्ट दोनदा सांगूनही कोणी लक्ष दिलं नाही.`,
       (s, f) =>
-        `अपेक्षेप्रमाणे काम झालं नाही. गर्दी नसतानाही काम खूप संथ चालू होतं आणि बोलण्याची पद्धतही मदतगार नव्हती.`,
+        `अपेक्षेप्रमाणे काम झालं नाही... गर्दी नसतानाही काम खूप संथ चालू होतं आणि बोलण्याची पद्धतही मदतगार नव्हती.`,
       (s, f) =>
         `${s.service} साठी आलो होतो पण सगळी व्यवस्था गोंधळलेली वाटली. बराच वेळ वाया गेला आणि निकालही समाधानकारक नव्हता.`,
       (s, f) =>
