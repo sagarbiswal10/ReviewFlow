@@ -1530,7 +1530,7 @@ export async function processGenerateSeoKeywords(
   }
 }
 
-const REVIEW_POOL_ENGINE_VERSION = 3;
+const REVIEW_POOL_ENGINE_VERSION = 4;
 
 interface ReviewPoolState {
   businessId: string;
@@ -1771,11 +1771,11 @@ function buildIndianMasterPromptGuidance(input: {
           'NATURAL LOCAL HINDI REVIEW GENERATION ENGINE (Devanagari script ONLY, ZERO emojis, ZERO Roman English sentences):',
           '- Write like an ordinary Indian customer typing Hindi on their phone — personal, relatable, conversational, NEVER textbook/literary Hindi ("अत्यंत", "अत्यधिक", "पुनः आऊँगा", "कार्यप्रणाली", "अनुशासन", "नियमित मानकों", "मार्गदर्शन") or ad copy.',
           '- Preferred natural vocabulary (use according to customer personality without forcing slang): बहुत अच्छा, एकदम बढ़िया, मस्त, जबरदस्त, गजब, क्या बात है, मजा आ गया, दिल खुश कर दिया, पैसा वसूल, बढ़िया काम, सही में, अपना, इधर, उधर, बार बार, अच्छा लगा, कमाल कर दिया, अलग ही लेवल, झकास (plus natural Hindi terms like हेयरकट, हेयर स्टाइलिंग, हेयर कलर, हेयर बोटॉक्स, हेयर ट्रीटमेंट, फेशियल, हाइड्रा फेशियल, पुरुषों की ग्रूमिंग).',
-          '- Natural phone typing patterns: use "..." occasionally for pauses, Hindi danda "।" or light casual sentence endings, spoken grammar ("क्या काम किया है भाई", "बाल एकदम बढ़िया कर दिया", "अब तो इधर ही आने का", "मैम को अब पता है मुझे कैसा चाहिए", "मेरे दोस्त भी अब यहीं आते हैं").',
+          '- Natural phone typing patterns: use "..." occasionally for pauses, Hindi danda "।" or light casual sentence endings, and occasional natural stretched words ("मस्तत", "बढ़ियाा", "बहुतत", "भाईी", "कमालल") sparingly where tone fits ("क्या काम किया है भाईी", "बाल एकदम बढ़िया कर दिया", "अब तो इधर ही आने का"). Never overuse them.',
           '- Customer relationship awareness: adapt naturally when First-time / Occasional / Regular / Long-time / Monthly / Friends & Family is indicated — NEVER force customer type or repeatedly open with "पहली बार आया था।".',
         ].join(' ')
       : input.language === 'mr'
-        ? 'Marathi (Devanagari): Write natural everyday spoken Marathi used in Pune/Mumbai (conversational flow like "मस्त जमून आलं", "अजिबात घाई केली नाही", "थोडं थांबावं लागलं", "परत नक्की येईन", plus natural Devanagari loanwords like हेअरकट, केक, पॅकिंग, कॉफी, वायफाय, स्टाफ). NEVER write stiff textbook Marathi like "व्यावसायिक शिस्त", "प्रकर्षाने जाणवतात", or "संपूर्ण प्रक्रियेत".'
+        ? 'Marathi (Devanagari): Write natural everyday spoken Marathi used in Pune/Mumbai (conversational flow like "मस्त जमून आलं", "अजिबात घाई केली नाही", "थोडं थांबावं लागलं", "परत नक्की येईन", plus natural Devanagari loanwords like हेअरकट, केक, पॅकिंग, कॉफी, वायफाय, स्टाफ). Include natural phone-typing quirks sparingly where fitting: "..." pauses and occasional stretched words ("खूपप", "मस्तत", "छानन", "एकदमम", "भारीचच") — NEVER stiff textbook Marathi like "व्यावसायिक शिस्त", "प्रकर्षाने जाणवतात", or "संपूर्ण प्रक्रियेत".'
         : input.language === 'hinglish'
           ? [
               'MUMBAI / MAHARASHTRA HINGLISH REVIEW ENGINE (Roman script, ZERO Devanagari, ZERO emojis):',
@@ -1784,7 +1784,7 @@ function buildIndianMasterPromptGuidance(input: {
               '- Occasional stretched words (masttt, bhaiii, bhottt, kadakkk, sahi haiii) and natural pauses ("Sach mai...", "Ek baat hai...", "Arey...") where appropriate.',
               '- Informal spoken grammar ("Baal ekdm smooth hogye.", "Staff ne ache se samjhaya.", "Jaisa bola tha waisa hi kiya.", "Pehli baar aya tha yaha.", "Ab next time idhrich aane ka.") — mix short & medium sentences without repeating the same pattern.',
             ].join(' ')
-          : 'English (Indian Everyday): Write warm, authentic conversational Indian-English like real customers in Mumbai, Pune, Delhi, or Bangalore — relaxed, grounded, zero corporate PR phrasing.';
+          : 'English (Indian Everyday): Write warm, authentic conversational Indian-English like real customers typing on their phones in Mumbai, Pune, Delhi, or Bangalore — relaxed, grounded, zero corporate PR phrasing. Include subtle natural typing quirks sparingly (in some drafts, never forced every sentence): occasional "..." pauses ("honestly...", "turned out great...") and light stretched words ("sooo", "reallyy", "niiiice", "superr", "honestlyyy").';
 
   const groundingClause =
     input.mode === 'guided'
@@ -2822,9 +2822,9 @@ export async function processGenerateReview(
     const languageRules: Record<ReviewLanguage, string> = {
       en: [
         'Target Language: English.',
-        'Write entirely in simple, everyday conversational Indian-English like a normal customer sharing their visit on Google Maps (Roman script only).',
-        'Use natural contractions ("didn\'t", "wasn\'t", "it\'s", "really") and occasional conversational pauses ("...") only where natural. Avoid overly formal or grammatically rigid sentences.',
-        'Good natural examples: "Got my haircut done here... honestly pretty happy with how it turned out. Staff were really helpful." OR "Dropped by with friends for coffee... didn\'t expect the vibe to be this chill."',
+        'Write entirely in simple, everyday conversational Indian-English like a normal customer texting their visit on Google Maps (Roman script only).',
+        'Use natural contractions ("didn\'t", "wasn\'t", "it\'s", "really"), occasional "..." conversational pauses ("Got my haircut done here... honestlyyy pretty happy"), and light stretched words sparingly where the tone fits ("sooo", "reallyy", "niiiice", "superr") — NEVER overuse or break readability.',
+        'Good natural examples: "Got my haircut done here... honestlyyy pretty happy with how it turned out. Staff were really helpful." OR "Dropped by with friends for coffee... didn\'t expect the vibe to be sooo chill."',
         'Bad AI-sounding style to AVOID: "Had an amazing experience. Well-organized process from start to finish. Exceptional hospitality and courteous staff."',
       ].join('\n'),
       hi: [
@@ -2833,7 +2833,7 @@ export async function processGenerateReview(
         '2. NATURAL LOCAL HINDI VOCABULARY & TYPING STYLE:',
         '   - Preferred spoken words (use naturally without forcing slang into every line): बहुत अच्छा, एकदम बढ़िया, मस्त, जबरदस्त, गजब, क्या बात है, मजा आ गया, दिल खुश कर दिया, पैसा वसूल, बढ़िया काम, सही में, अपना, इधर, उधर, बार बार, अच्छा लगा, कमाल कर दिया, अलग ही लेवल, झकास.',
         '   - Informal conversions: use "बहुत बढ़िया" (not "अत्यंत अच्छा"), "एकदम मस्त" (not "अत्यधिक सुंदर"), "फिर से आऊँगा" (not "पुनः आऊँगा"), "आप लोगों का व्यवहार" (not "आपका व्यवहार"), "मुझे बहुत अच्छा लगा" (not "संतुष्ट हूँ"). Never use sarkari words like "कार्यप्रणाली", "अनुशासन", "नियमित मानकों", "मार्गदर्शन".',
-        '   - Conversational structures & phone typing: allow "..." for pauses, Hindi danda "।" or casual sentence endings without forced perfection (e.g. "क्या काम किया है भाई", "बाल एकदम बढ़िया कर दिया", "अब तो इधर ही आने का", "मैम को अब पता है मुझे कैसा चाहिए", "मेरे दोस्त भी अब यहीं आते हैं").',
+        '   - Conversational structures & phone typing: allow "..." for pauses, Hindi danda "।" or casual sentence endings, and occasional natural stretched words ("मस्तत", "बढ़ियाा", "बहुतत", "भाईी", "कमालल") sparingly where tone fits (e.g. "क्या काम किया है भाईी", "बाल एकदम बढ़िया कर दिया", "अब तो इधर ही आने का...").',
         '3. CUSTOMER RELATIONSHIP CONTEXT (ONLY WHEN CONFIRMED BY CUSTOMER TYPE OR FEEDBACK):',
         '   - Adapt naturally to First-time, Occasional, Regular ("अब तो यहाँ अपना आना जाना लगा रहता है।"), Long-time ("काफी समय से इधर आ रहा हूँ और काम हमेशा अच्छा रहता है।"), Monthly visitor, or Friends & Family ("मेरे दोस्त भी अब यहीं आते हैं।" / "घर में सबको यहाँ का काम पसंद है।") — NEVER invent friendships, repeat visits, or recommendations if unconfirmed, and NEVER repeatedly start with "पहली बार आया था।" / "आज पहली बार आया हूँ।".',
         '4. STRICT FACTUAL GROUNDING & SALON DOMAIN UNDERSTANDING:',
@@ -2846,10 +2846,10 @@ export async function processGenerateReview(
       ].join('\n'),
       mr: [
         'Target Language: Marathi (मराठी, Devanagari script ONLY).',
-        'Write the ENTIRE review in warm, natural spoken Marathi using Devanagari script (मराठी) — authentic Pune/Mumbai customer tone.',
+        'Write the ENTIRE review in warm, natural spoken Marathi using Devanagari script (मराठी) — authentic Pune/Mumbai phone-typing customer tone.',
         'Use everyday conversational Marathi ("मस्त जमून आलं", "अजिबात घाई केली नाही", "थोडं थांबावं लागलं", "परत नक्की येईन", plus natural Devanagari loanwords like हेअरकट, केक, पॅकिंग, कॉफी, स्टाफ) — NEVER stiff textbook Marathi.',
-        'Do NOT mix full English sentences or Roman script unless a business/person proper name requires it.',
-        'Good natural Marathi example: "इथलं जेवण खूप मस्त होतं आणि स्टाफ पण खूप मदत करणारा वाटला. फक्त सर्व्हिसला थोडा वेळ लागला, बाकी अनुभव एकदम छान होता."',
+        'Include subtle phone-typing human touches sparingly where natural: "..." pauses and occasional stretched words ("खूपप", "मस्तत", "छानन", "एकदमम", "भारीचच"). Do NOT force them into every sentence, and zero emojis.',
+        'Good natural Marathi example: "इथलं जेवण खूपप मस्तत होतं... आणि स्टाफ पण खूप मदत करणारा वाटला. फक्त सर्व्हिसला थोडा वेळ लागला, बाकी अनुभव एकदम छान होता."',
       ].join('\n'),
       hinglish: [
         'MASTER SYSTEM PROMPT – REVIEWFLOW HINGLISH REVIEW ENGINE (MODE TWO – GUIDED CUSTOMER REVIEW):',

@@ -300,34 +300,34 @@ function buildEnglishReview(
 
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      `Really happy with how things turned out at ${businessName}.`,
-      `Pretty satisfied with my visit to ${businessName}... turned out nicer than I expected.`,
-      `${businessName} did a really good job.`,
-      `Glad I picked ${businessName}, left happy with the result.`,
+      `Reallyyy happy with how things turned out at ${businessName}.`,
+      `Sooo satisfied with my visit to ${businessName}... turned out nicer than I expected.`,
+      `${businessName} did a superr job.`,
+      `Glad I picked ${businessName}... left happy with the result.`,
     ],
     positive: [
-      `Pretty happy with ${businessName}.`,
-      `Things went smoothly at ${businessName}.`,
-      `${businessName} worked out nicely for me.`,
+      `Pretty happy with ${businessName}...`,
+      `Things went reallyy smoothly at ${businessName}.`,
+      `${businessName} worked out niiiice for me.`,
       `Good, simple experience at ${businessName}.`,
     ],
     neutral: [
-      `Pretty decent overall at ${businessName}.`,
+      `Pretty decent overall at ${businessName}...`,
       `${businessName} was okay, nothing too special.`,
       `Things were alright overall at ${businessName}.`,
     ],
     mixed: [
-      `Experience at ${businessName} felt a bit mixed.`,
+      `Experience at ${businessName} felt a bit mixed...`,
       `Some parts were good at ${businessName}, while a couple things could be better.`,
       `${businessName} had good parts, though a few areas felt a bit slow.`,
     ],
     negative: [
-      `Things at ${businessName} didn't go as well as I hoped.`,
+      `Things at ${businessName} didn't go as well as I hoped...`,
       `Wasn't really satisfied with ${businessName} this time.`,
       `Honestly a bit disappointed with my visit to ${businessName}.`,
     ],
     very_negative: [
-      `Wasn't happy with how things went at ${businessName}.`,
+      `Wasn't happy with how things went at ${businessName}...`,
       `${businessName} fell pretty short of what I expected.`,
       `Left quite disappointed with ${businessName}.`,
     ],
@@ -468,34 +468,34 @@ function buildHinglishReview(
 ): string {
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      `${businessName} par aakar bhot mast laga, sach mai majja aagaya.`,
-      `${businessName} ka kaam ekdm kadak tha, bilkul jhakaas.`,
-      `Pehli baar ${businessName} aya tha aur bhot acha laga yaar.`,
+      `${businessName} par aakar bhottt masttt laga... sach mai majja aagaya.`,
+      `${businessName} ka kaam ekdm kadakkk tha, bilkul jhakaas.`,
+      `Pehli baar ${businessName} aya tha... aur bhot acha laga yaar.`,
     ],
     positive: [
-      `${businessName} idhr kaam bhot acha rha.`,
-      `${businessName} par sab kuch ekdm sahi aur aaram se hogya.`,
-      `${businessName} ka scene kaafi bhari aur sahi hai.`,
+      `${businessName} idhr kaam bhottt acha rha...`,
+      `${businessName} par sab kuch ekdm masttt aur aaram se hogya.`,
+      `${businessName} ka scene kaafi bhari aur sahi hai...`,
     ],
     neutral: [
-      `${businessName} par kaam theek-thaak hogya, koi jhanjhat nahi rha.`,
+      `${businessName} par kaam theek-thaak hogya... koi jhanjhat nahi rha.`,
       `${businessName} mai sab normal aur theek laga.`,
       `Bas chal gaya yaar, ${businessName} ka kaam theek tha.`,
     ],
     mixed: [
-      `${businessName} mai kuch cheezein bhot achi thi par kuch aur behtar ho sakti thi.`,
+      `${businessName} mai kuch cheezein bhot achi thi... par kuch aur behtar ho sakti thi.`,
       `${businessName} par mera anubhav thoda mila-jula rha.`,
-      `Ek baat hai, ${businessName} mai kuch baatein sahi lagi par thoda sudhaar zaroori hai.`,
+      `Ek baat hai... ${businessName} mai kuch baatein sahi lagi par thoda sudhaar zaroori hai.`,
     ],
     negative: [
-      `${businessName} par kaam utna acha nahi laga yaar.`,
+      `${businessName} par kaam utna acha nahi laga yaar...`,
       `${businessName} mai isse behtar ummeed thi, sach mai maza nahi aya.`,
-      `${businessName} par sach bolu toh kuch khaas nahi rha.`,
+      `${businessName} par sach bolu toh kuch khaas nahi rha...`,
     ],
     very_negative: [
-      `${businessName} par bhot hi kharab anubhav rha.`,
+      `${businessName} par bhot hi kharab anubhav rha...`,
       `${businessName} mai bilkul acha nahi laga, kaafi niraash hogya.`,
-      `Jaisa socha tha usse bilkul alag nikla ${businessName}, bhot bura laga.`,
+      `Jaisa socha tha usse bilkul alag nikla ${businessName}... bhot bura laga.`,
     ],
   };
 
@@ -582,16 +582,16 @@ function buildHindiReview(
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
       `${businessName} में काम करवाके सही में मजा आ गया...`,
-      `${businessName} का काम एकदम मस्त लगा, दिल खुश कर दिया।`,
-      `क्या काम किया है भाई ${businessName} में, एकदम जबरदस्त।`,
+      `${businessName} का काम एकदम मस्तत लगा, दिल खुश कर दिया।`,
+      `क्या काम किया है भाईी ${businessName} में, एकदम जबरदस्त।`,
     ],
     positive: [
-      `${businessName} में अनुभव बहुत अच्छा लगा।`,
-      `${businessName} का काम बढ़िया लगा, कोई झंझट नहीं हुई।`,
+      `${businessName} में अनुभव बहुतत अच्छा लगा...`,
+      `${businessName} का काम बढ़ियाा लगा, कोई झंझट नहीं हुई।`,
       `सही में ${businessName} में काम एकदम बढ़िया कर दिया।`,
     ],
     neutral: [
-      `${businessName} में अनुभव ठीक-ठाक रहा।`,
+      `${businessName} में अनुभव ठीक-ठाक रहा...`,
       `${businessName} में सब कुछ सामान्य और ठीक लगा।`,
     ],
     mixed: [
@@ -599,11 +599,11 @@ function buildHindiReview(
       `${businessName} का काम ठीक था... पर थोड़ा और ध्यान दिया जा सकता था।`,
     ],
     negative: [
-      `${businessName} में जैसा सोचा था वैसा अनुभव नहीं रहा।`,
+      `${businessName} में जैसा सोचा था वैसा अनुभव नहीं रहा...`,
       `${businessName} में इस बार काम थोड़ा कमजोर लगा...`,
     ],
     very_negative: [
-      `${businessName} का अनुभव बिल्कुल अच्छा नहीं रहा।`,
+      `${businessName} का अनुभव बिल्कुल अच्छा नहीं रहा...`,
       `${businessName} में इस बार बहुत दिक्कत हुई... उम्मीद से काफी अलग रहा।`,
     ],
   };
@@ -636,8 +636,8 @@ function buildHindiReview(
   };
 
   const closings: Record<FallbackSentimentLevel, string[]> = {
-    very_positive: ['अब तो इधर ही आने का, फिर से आऊँगा।', 'अब बार बार यहीं आने का मन करेगा।'],
-    positive: ['आगे भी इधर ही आना पसंद करूँगा।', 'सही में बढ़िया जगह है, फिर से आऊँगा।'],
+    very_positive: ['अब तो इधर ही आने का... फिर से आऊँगा।', 'अब बार बार यहीं आने का मन करेगा।'],
+    positive: ['आगे भी इधर ही आना पसंद करूँगा।', 'सही में बढ़ियाा जगह है, फिर से आऊँगा।'],
     neutral: ['कुल मिलाकर अनुभव ठीक रहा।', 'काम चल गया, अनुभव ठीक था।'],
     mixed: ['उम्मीद है अगली बार और बेहतर अनुभव मिलेगा।', 'थोड़े सुधार के बाद काफी अच्छा हो जाएगा।'],
     negative: ['उम्मीद है आगे इन बातों में सुधार होगा और अगली बार अनुभव अच्छा रहेगा।', 'थोड़े और ध्यान के साथ आगे यहाँ का अनुभव सुधर सकता है।'],
@@ -672,65 +672,65 @@ function buildMarathiReview(
 ): string {
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      `${businessName} येथे येण्याचा अनुभव खूप छान होता.`,
-      `${businessName} मधील माझा अनुभव अत्यंत चांगला होता.`,
+      `${businessName} मध्ये काम करून खरंच खूपप छान वाटलं...`,
+      `${businessName} मधला अनुभव एकदम मस्तत होता, मन खुश झालं.`,
     ],
     positive: [
-      `${businessName} येथे येऊन छान वाटले.`,
-      `${businessName} मधील अनुभव चांगला आणि सोयीस्कर होता.`,
+      `${businessName} इथे येऊन खूप छानन वाटलं...`,
+      `${businessName} मधलं काम एकदमम नीट आणि सोयीस्कर झालं.`,
     ],
     neutral: [
-      `${businessName} चा अनुभव ठीकठाक होता.`,
-      `${businessName} मध्ये सर्व काही साधारण आणि ठीक होते.`,
+      `${businessName} चा अनुभव ठीकठाक होता...`,
+      `${businessName} मध्ये सगळं नेहमीसारखं आणि ठीक होतं.`,
     ],
     mixed: [
-      `${businessName} मध्ये काही गोष्टी छान होत्या पण काही बाबी अजून चांगल्या होऊ शकतात.`,
-      `${businessName} मध्ये काही गोष्टी आवडल्या आणि काही ठिकाणी अजून सुधारणा हवी असं वाटलं.`,
+      `${businessName} मध्ये काही गोष्टी मस्त होत्या, पण काही बाबी अजून चांगल्या होऊ शकतात...`,
+      `${businessName} चं काम ठीक होतं... फक्त थोडं अजून लक्ष द्यायला हवं होतं.`,
     ],
     negative: [
-      `${businessName} येथील अनुभव अपेक्षेइतका चांगला नव्हता.`,
-      `${businessName} मध्ये यापेक्षा चांगल्या सेवेची अपेक्षा होती.`,
+      `${businessName} मधला अनुभव अपेक्षेइतका चांगला नव्हता...`,
+      `${businessName} मध्ये यापेक्षा चांगल्या कामाची अपेक्षा होती.`,
     ],
     very_negative: [
-      `${businessName} मधील अनुभव खूपच खराब होता.`,
-      `${businessName} येथील अनुभवामुळे निराशा झाली.`,
+      `${businessName} मधला अनुभव अजिबात चांगला नव्हता...`,
+      `${businessName} इथे या वेळी खूप अडचण आली...`,
     ],
   };
 
   const middles: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      'येथील व्यवस्था आणि वागणूक दोन्ही खूप आवडल्या.',
-      'सर्व काही वेळेत आणि नीटनेटके पार पडले.',
+      'इथली व्यवस्था आणि बोलण्याची पद्धत दोन्ही खूप आवडली.',
+      'सगळं वेळेत आणि स्वच्छतेने करून दिलं, अजिबात घाई नाही.',
     ],
     positive: [
-      'येथील वातावरण आणि कामाची पद्धत चांगली वाटली.',
-      'कोणत्याही अडचणीशिवाय सर्व काही व्यवस्थित झाले.',
+      'इथलं वातावरण छान वाटलं आणि काम पण आरामात झालं.',
+      'कोणत्याही कटकटीशिवाय सगळं नीट पार पडलं.',
     ],
     neutral: [
-      'कोणतीही मोठी अडचण आली नाही आणि काम व्यवस्थित झाले.',
-      'एकूणच सर्व काही नेहमीसारखे ठीक होते.',
+      'कोणतीही मोठी अडचण आली नाही, काम ठीक झालं.',
+      'साधारण कामासाठी जागा ठीक आहे.',
     ],
     mixed: [
-      'थोडे अजून लक्ष दिल्यास एकूण अनुभव नक्कीच अधिक चांगला होईल.',
-      'काही बाबी चांगल्या आहेत पण काही ठिकाणी सुधारणा हवी आहे.',
+      'थोडं अजून लक्ष दिल्यास अनुभव नक्कीच अजून मस्त होईल.',
+      'काही गोष्टी चांगल्या आहेत पण थोडी सुधारणा हवी आहे.',
     ],
     negative: [
-      'येथील व्यवस्था आणि सेवेत सुधारणा होणे गरजेचे आहे.',
-      'मूलभूत गोष्टींकडे अधिक लक्ष देणे आवश्यक वाटले.',
+      'इथली व्यवस्था आणि सेवेत सुधारणा होणं गरजेचं आहे.',
+      'मूलभूत गोष्टींकडे जास्त लक्ष द्यायला हवं.',
     ],
     very_negative: [
-      'येथील व्यवस्थेत बऱ्याच उणिवा जाणवल्या.',
+      'इथल्या व्यवस्थेत बऱ्याच उणिवा जाणवल्या.',
       'या गोष्टींकडे तातडीने लक्ष देण्याची गरज आहे.',
     ],
   };
 
   const closings: Record<FallbackSentimentLevel, string[]> = {
-    very_positive: ['पुन्हा नक्कीच येथे यायला आवडेल.', 'एकूणच खूप समाधानकारक अनुभव होता.'],
-    positive: ['पुढेही येथे येणे नक्कीच आवडेल.', 'एकूण अनुभव चांगला होता.'],
-    neutral: ['एकूण अनुभव ठीक होता.', 'साधारण कामासाठी जागा ठीक आहे.'],
-    mixed: ['पुढच्या वेळी अनुभव अजून चांगला असेल अशी अपेक्षा आहे.', 'सुधारणा झाल्यास नक्कीच छान वाटेल.'],
-    negative: ['पुढे या गोष्टी सुधारल्या जातील आणि पुढच्या वेळी अनुभव नक्कीच अधिक चांगला राहील अशी अपेक्षा आहे.', 'थोड्या सुधारणांसह भविष्यात येथील सेवा नक्कीच अधिक छान होईल.'],
-    very_negative: ['या अडचणी लवकर दूर होतील आणि पुढच्या वेळी चांगला अनुभव मिळेल अशी आशा आहे.', 'सकारात्मक सुधारणांनंतर पुन्हा चांगला अनुभव मिळण्याची अपेक्षा आहे.'],
+    very_positive: ['परत नक्कीच इथे येईन...', 'एकदम पैसा वसूल आणि छानन अनुभव होता.'],
+    positive: ['पुढेही इथे यायला नक्की आवडेल.', 'एकूण अनुभव खूपप छान होता.'],
+    neutral: ['एकूण अनुभव ठीक होता.', 'काम व्यवस्थित झालं.'],
+    mixed: ['पुढच्या वेळी अनुभव अजून छान असेल अशी अपेक्षा आहे.', 'सुधारणा झाल्यावर नक्कीच छान वाटेल.'],
+    negative: ['पुढे या गोष्टी सुधारल्या जातील आणि पुढच्या वेळी अनुभव नक्की चांगला राहील अशी अपेक्षा आहे.', 'थोड्या सुधारणांनंतर इथला अनुभव चांगला होऊ शकतो.'],
+    very_negative: ['या अडचणी लवकर दूर होतील आणि पुढच्या वेळी चांगला अनुभव मिळेल अशी आशा आहे.', 'सुधारणा झाल्यासच पुढे चांगला अनुभव मिळू शकेल.'],
   };
 
   const parts: string[] = [pickBySeed(openings[sentiment], seed)];
@@ -742,8 +742,8 @@ function buildMarathiReview(
   if (style === 'detailed') {
     parts.push(
       sentiment === 'negative' || sentiment === 'very_negative'
-        ? 'लहानसहान गोष्टींवर थोडे अधिक लक्ष दिल्यास संपूर्ण व्यवस्था अधिक उत्तम होऊ शकते.'
-        : 'येथील शांत वातावरण आणि काम करण्याची सहज पद्धत मनाला भावली.',
+        ? 'लहान गोष्टींकडे थोडं लक्ष दिल्यास सगळी व्यवस्था खूप चांगली होऊ शकते.'
+        : 'इथलं शांत वातावरण आणि काम करण्याची पद्धत खरंच मस्त वाटली.',
     );
   }
   if (style !== 'short' || parts.length < 2) {

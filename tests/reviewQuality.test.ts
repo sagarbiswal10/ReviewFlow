@@ -1169,6 +1169,60 @@ test('TC-QUAL-23: Question Builder translates custom Salon questions & options i
   assert.equal(okTranslate.status, 200);
 });
 
+test('TC-QUAL-24: Every language (EN, HI, MR, Hinglish) includes natural human phone-typing pauses (...) and light stretched letters sparingly', async () => {
+  const { buildBackendPoolReviewsForLanguage } = await import(
+    '../api/_lib/reviewTemplateBank.ts'
+  );
+  const { composeGroundedFallbackReview } = await import(
+    '../api/_lib/fallbackReviewComposer.ts'
+  );
+
+  const stretchRegexByLang = {
+    en: /\b(sooo|reallyy|niiiice|superr|honestlyyy)\b/i,
+    hi: /(मस्तत|बढ़ियाा|बहुतत|भाईी|कमालल)/,
+    mr: /(खूपप|मस्तत|छानन|एकदमम|भारीचच)/,
+    hinglish: /\b(masttt|bhottt|kadakkk|bhaiii|sahi haiii)\b/i,
+  };
+
+  for (const lang of ['en', 'hi', 'mr', 'hinglish'] as const) {
+    const pool = buildBackendPoolReviewsForLanguage({
+      businessName: 'Studio19 Salon',
+      category: 'Beauty Salon',
+      city: 'Navi Mumbai',
+      locality: 'Kamothe',
+      servicesOffered: ['Haircut and Styling', 'Hydra Facial'],
+      language: lang,
+      seed: 1,
+    });
+    const combinedPool = pool.join(' ');
+    assert.ok(combinedPool.includes('...'), `Expected "..." human pauses in ${lang} pool`);
+    assert.ok(
+      stretchRegexByLang[lang].test(combinedPool),
+      `Expected subtle stretched words in ${lang} pool`,
+    );
+
+    const guidedSamples = [1, 2, 3, 4].map((variationSeed) =>
+      composeGroundedFallbackReview({
+        businessName: 'Studio19 Salon',
+        category: 'Beauty Salon',
+        responses: [
+          { question: 'Service', answers: ['Haircut'] },
+          { question: 'Overall Experience', answers: ['Great'] },
+        ],
+        style: 'detailed',
+        language: lang,
+        variationSeed,
+      }).reviewText,
+    );
+    const combinedGuided = guidedSamples.join(' ');
+    assert.ok(
+      combinedGuided.includes('...') || stretchRegexByLang[lang].test(combinedGuided),
+      `Expected natural human typing quirks in ${lang} guided fallback: ${combinedGuided}`,
+    );
+  }
+});
+
+
 
 
 
