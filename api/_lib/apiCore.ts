@@ -40,11 +40,22 @@ export interface GenerateReviewBody {
   visitorId?: string;
   sessionId?: string;
   packageTier?: 'standard' | 'standard_plus';
-  mode?: 'guided' | 'instant_batch' | 'instant_pool_fetch' | 'instant_pool_mark_used';
+  mode?:
+    | 'guided'
+    | 'instant_batch'
+    | 'instant_pool_fetch'
+    | 'instant_pool_mark_used'
+    | 'translate_questions';
   count?: number;
   refreshWithAi?: boolean;
   usedReviewText?: string;
   excludeDrafts?: string[];
+  questionsToTranslate?: Array<{
+    id: string;
+    prompt: string;
+    placeholder?: string;
+    options?: string[];
+  }>;
   businessName: string;
   ownerName?: string;
   category: string;
@@ -2116,13 +2127,15 @@ export async function processGenerateReview(
             .filter((k) => k.length >= 3);
 
     const mode =
-      body.mode === 'instant_pool_mark_used'
-        ? 'instant_pool_mark_used'
-        : body.mode === 'instant_pool_fetch'
-          ? 'instant_pool_fetch'
-          : body.mode === 'instant_batch'
-            ? 'instant_batch'
-            : 'guided';
+      body.mode === 'translate_questions'
+        ? 'translate_questions'
+        : body.mode === 'instant_pool_mark_used'
+          ? 'instant_pool_mark_used'
+          : body.mode === 'instant_pool_fetch'
+            ? 'instant_pool_fetch'
+            : body.mode === 'instant_batch'
+              ? 'instant_batch'
+              : 'guided';
 
     const poolBusinessId = businessId || 'default';
     const rawExcludeDrafts = Array.isArray(body.excludeDrafts)
@@ -2130,6 +2143,140 @@ export async function processGenerateReview(
           .filter((d): d is string => typeof d === 'string' && d.trim().length > 0)
           .slice(0, 20)
       : [];
+
+    if (mode === 'translate_questions') {
+      if (language === 'en') {
+        return { status: 400, data: { error: 'Target translation language must be hi, mr, or hinglish.' } };
+      }
+      const rawQuestions = Array.isArray(body.questionsToTranslate)
+        ? body.questionsToTranslate.slice(0, 25)
+        : [];
+      const sanitizedQuestions = rawQuestions
+        .map((q, idx) => ({
+          id: sanitizePromptInput(q?.id, 80) || `q-${idx}`,
+          prompt: sanitizePromptInput(q?.prompt, 240),
+          placeholder: sanitizePromptInput(q?.placeholder, 200),
+          options: Array.isArray(q?.options)
+            ? q.options.map((opt) => sanitizePromptInput(opt, 120)).filter(Boolean).slice(0, 25)
+            : [],
+        }))
+        .filter((q) => q.prompt.length > 0);
+
+      if (sanitizedQuestions.length === 0) {
+        return { status: 400, data: { error: 'questionsToTranslate is required.' } };
+      }
+
+      const geminiKey = getGeminiApiKey();
+      const canUseAi =
+        AI_PROVIDER === 'openai' || (Boolean(geminiKey) && geminiKey !== 'MY_GEMINI_API_KEY');
+      if (!canUseAi) {
+        return {
+          status: 200,
+          data: { items: [], language, source: 'dictionary-only' },
+        };
+      }
+
+      try {
+        const targetInstruction =
+          language === 'hinglish'
+            ? [
+                'Translate every English survey question prompt, optional placeholder, and every option into NATURAL, everyday Indian Hinglish (Mumbai/Maharashtra conversational Hindi + familiar service nouns written strictly in Roman/English letters, ZERO Devanagari).',
+                'NEVER leave prompts half-English like "What Seva did you Visit us for?" — write smooth Hinglish like "Aaj aap kis service ke liye aaye the?".',
+                'For salon/service options, keep the recognizable treatment term while adding natural Hindi connectors/clarifiers where helpful (e.g. "Haircut and Styling" -> "Haircut aur Baalon ki Styling", "Hair Coloring" -> "Baalon ka Colour (Hair Coloring)", "Dandruff Treatment" -> "Dandruff (Rusi) ka Ilaaj", "Hydra Facial" -> "Hydra Facial (Deep Clean Glow)", "Other" -> "Kuch Aur (Other)").',
+              ].join(' ')
+            : language === 'hi'
+              ? 'Translate every English survey question prompt, optional placeholder, and every option into warm, everyday spoken Hindi in Devanagari script ONLY (e.g. "आज आप किस सर्विस के लिए आए थे?", "हेयरकट और स्टाइलिंग", "अन्य"). Avoid stiff sarkari vocabulary.'
+              : 'Translate every English survey question prompt, optional placeholder, and every option into natural spoken Marathi in Devanagari script ONLY (e.g. "आज तुम्ही कोणत्या सर्व्हिससाठी आला होता?", "हेअरकट आणि स्टायलिंग", "इतर"). Avoid stiff textbook Marathi.';
+
+        const translateSystem = [
+          'You are ReviewFlow\'s multilingual customer feedback form translator.',
+          targetInstruction,
+          'Return ONLY valid JSON matching: {"items": [{"id": string, "prompt": string, "placeholder": string, "options": string[]}]} preserving EVERY exact id and exact options count/order.',
+        ].join('\n');
+
+        const translatePrompt = JSON.stringify({
+          businessName,
+          category,
+          targetLanguage: language,
+          items: sanitizedQuestions,
+        });
+
+        const aiRaw =
+          AI_PROVIDER === 'openai'
+            ? await callOpenAIJson(translateSystem, translatePrompt)
+            : await generateGeminiContentWithFallback(
+                translatePrompt,
+                {
+                  systemInstruction: translateSystem,
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      items: {
+                        type: Type.ARRAY,
+                        items: {
+                          type: Type.OBJECT,
+                          properties: {
+                            id: { type: Type.STRING },
+                            prompt: { type: Type.STRING },
+                            placeholder: { type: Type.STRING },
+                            options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                          },
+                          required: ['id', 'prompt', 'options'],
+                        },
+                      },
+                    },
+                    required: ['items'],
+                  },
+                  temperature: 0.35,
+                  maxOutputTokens: 1400,
+                },
+                1,
+              );
+
+        const parsed = JSON.parse(aiRaw.text || '{}') as {
+          items?: Array<{
+            id?: string;
+            prompt?: string;
+            placeholder?: string;
+            options?: unknown;
+          }>;
+        };
+        const rawItems = Array.isArray(parsed.items) ? parsed.items : [];
+        const byId = new Map(rawItems.map((it) => [String(it?.id || ''), it]));
+
+        const normalizedItems = sanitizedQuestions.map((orig) => {
+          const translated = byId.get(orig.id);
+          const rawPrompt = typeof translated?.prompt === 'string' ? translated.prompt.trim() : '';
+          const rawPlaceholder =
+            typeof translated?.placeholder === 'string' ? translated.placeholder.trim() : '';
+          const rawOpts = Array.isArray(translated?.options) ? translated.options : [];
+          return {
+            id: orig.id,
+            prompt: rawPrompt || orig.prompt,
+            ...(orig.placeholder ? { placeholder: rawPlaceholder || orig.placeholder } : {}),
+            options: orig.options.map((origOpt, i) => {
+              const candidate = typeof rawOpts[i] === 'string' ? rawOpts[i].trim() : '';
+              return candidate || origOpt;
+            }),
+          };
+        });
+
+        return {
+          status: 200,
+          data: {
+            items: normalizedItems,
+            language,
+            source: 'ai-translated',
+          },
+        };
+      } catch {
+        return {
+          status: 200,
+          data: { items: [], language, source: 'dictionary-only' },
+        };
+      }
+    }
 
     if (mode === 'instant_pool_mark_used') {
       const usedText = typeof body.usedReviewText === 'string' ? body.usedReviewText.trim() : '';

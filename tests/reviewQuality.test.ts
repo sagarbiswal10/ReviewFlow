@@ -1069,6 +1069,107 @@ test('TC-QUAL-22: Natural Local Hindi Review Generation Engine works across Mode
   );
 });
 
+test('TC-QUAL-23: Question Builder translates custom Salon questions & options into Hinglish cleanly without "What Seva..." or stale English', async () => {
+  const {
+    buildAutoTranslatedQuestionContent,
+    localizeQuestion,
+  } = await import('../src/data/localizedQuestions.ts');
+  const { processGenerateReview } = await import('../api/_lib/apiCore.ts');
+
+  const salonOptions = [
+    'Haircut and Styling',
+    'Hair Coloring',
+    'Hair Wash and Care',
+    "Men's Grooming",
+    'Facial and Skin Care',
+    'NanoPlastia Treatment',
+    'Hair Botox Treatment',
+    'Kerasmooth Treatment',
+    'Hair Protein Treatment',
+    'Dandruff Treatment',
+    'Hydra Facial',
+    'Korean Facial',
+    'Tightening and Brightening Facial',
+    'Other',
+  ];
+
+  // Simulate the exact broken state visible before this fix ("What Seva did you Visit us for?" + English options)
+  const staleQuestion = {
+    id: 'q-studio19-services',
+    prompt: 'What service did you visit us for?',
+    type: 'multiple' as const,
+    options: salonOptions,
+    required: true,
+    translations: {
+      hinglish: {
+        prompt: 'What Seva did you Visit us for?',
+        options: salonOptions,
+      },
+    },
+  };
+
+  // 1. Live form localization recovers automatically from stale/broken values
+  const liveHinglish = localizeQuestion(staleQuestion, 'hinglish');
+  assert.equal(/what\s+seva\s+did\s+you/i.test(liveHinglish.prompt), false);
+  assert.equal(liveHinglish.prompt, 'Aaj aap kis service ke liye aaye the?');
+  for (let i = 0; i < salonOptions.length; i += 1) {
+    assert.notEqual(
+      liveHinglish.options[i].displayLabel.trim().toLowerCase(),
+      salonOptions[i].trim().toLowerCase(),
+      `Option "${salonOptions[i]}" stayed raw English in Hinglish`,
+    );
+  }
+
+  // 2. Question Builder "Auto-Translate All" overwrites stale values cleanly across Hinglish, Hindi, Marathi
+  for (const lang of ['hinglish', 'hi', 'mr'] as const) {
+    const built = buildAutoTranslatedQuestionContent(staleQuestion, lang, true);
+    assert.equal(/what\s+seva\s+did\s+you/i.test(built.prompt), false);
+    assert.notEqual(built.prompt.trim().toLowerCase(), staleQuestion.prompt.trim().toLowerCase());
+    for (let i = 0; i < salonOptions.length; i += 1) {
+      assert.notEqual(
+        built.options[i].trim().toLowerCase(),
+        salonOptions[i].trim().toLowerCase(),
+        `[${lang}] Option "${salonOptions[i]}" was not translated`,
+      );
+    }
+  }
+
+  // 3. Genuine custom owner translations stay intact unless forceOverwrite is true
+  const customEditedQuestion = {
+    ...staleQuestion,
+    translations: {
+      hinglish: {
+        prompt: 'Aapko aaj kaun si service chahiye thi?',
+        options: salonOptions.map((o, idx) => (idx === 0 ? 'Baal Cutting aur Setting' : o)),
+      },
+    },
+  };
+  const preservedLive = localizeQuestion(customEditedQuestion, 'hinglish');
+  assert.equal(preservedLive.prompt, 'Aapko aaj kaun si service chahiye thi?');
+  assert.equal(preservedLive.options[0].displayLabel, 'Baal Cutting aur Setting');
+  assert.notEqual(preservedLive.options[1].displayLabel, 'Hair Coloring');
+
+  // 4. Backend translate_questions endpoint handles offline mode & rejects English target cleanly
+  const badTarget = await processGenerateReview({
+    mode: 'translate_questions',
+    businessName: 'Studio19',
+    category: 'Hair Salons',
+    language: 'en',
+    questionsToTranslate: [{ id: 'q1', prompt: 'What service did you visit us for?', options: ['Other'] }],
+  });
+  assert.equal(badTarget.status, 400);
+
+  const okTranslate = await processGenerateReview({
+    mode: 'translate_questions',
+    businessName: 'Studio19',
+    category: 'Hair Salons',
+    language: 'hinglish',
+    questionsToTranslate: [{ id: 'q1', prompt: 'What service did you visit us for?', options: ['Other'] }],
+  });
+  assert.equal(okTranslate.status, 200);
+});
+
+
 
 
 
