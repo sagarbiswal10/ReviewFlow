@@ -20,6 +20,7 @@ import {
   transliterateRomanToDevanagari,
 } from '../data/localizedQuestions';
 import { updateBusiness } from '../services/businessService';
+import { apiFetch } from '../utils/apiClient';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 
 interface QuestionBuilderTabProps {
@@ -48,6 +49,7 @@ export function QuestionBuilderTab({
   const [phoneticInput, setPhoneticInput] = useState('');
   const [copiedPhonetic, setCopiedPhonetic] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isAutoTranslating, setIsAutoTranslating] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useAutoDismiss(savedNotice, () => setSavedNotice(null));
@@ -189,20 +191,124 @@ export function QuestionBuilderTab({
     );
   };
 
-  const autoTranslateAllQuestions = (lang: Exclude<ReviewLanguage, 'en'>) => {
+  const autoTranslateSingleQuestion = (id: string, lang: Exclude<ReviewLanguage, 'en'>) => {
     isDirtyRef.current = true;
+    setQuestions((prev) =>
+      prev.map((q) =>
+        q.id === id
+          ? {
+              ...q,
+              translations: {
+                ...(q.translations ?? {}),
+                [lang]: buildAutoTranslatedQuestionContent(q, lang, true),
+              },
+            }
+          : q,
+      ),
+    );
+  };
+
+  const autoTranslateAllQuestions = async (lang: Exclude<ReviewLanguage, 'en'>) => {
+    isDirtyRef.current = true;
+    const snapshot = questions;
     setQuestions((prev) =>
       prev.map((q) => ({
         ...q,
         translations: {
           ...(q.translations ?? {}),
-          [lang]: buildAutoTranslatedQuestionContent(q, lang),
+          [lang]: buildAutoTranslatedQuestionContent(q, lang, true),
         },
       })),
     );
     const label = QUESTION_LANGUAGE_TABS.find((t) => t.id === lang)?.label ?? lang;
     setSavedNotice(`Auto-filled ${label} questions & options. Click Save Form to publish.`);
     if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+
+    if (snapshot.length === 0) return;
+    setIsAutoTranslating(true);
+    try {
+      const res = await apiFetch('/api/generate-review', {
+        method: 'POST',
+        body: JSON.stringify({
+          mode: 'translate_questions',
+          businessId: business.id,
+          businessName: business.name,
+          category: business.category,
+          language: lang,
+          style: 'short',
+          responses: [],
+          questionsToTranslate: snapshot.slice(0, 25).map((q) => ({
+            id: q.id,
+            prompt: q.prompt,
+            placeholder: q.placeholder || '',
+            options: q.options || [],
+          })),
+        }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json().catch(() => ({}))) as {
+        items?: Array<{ id?: string; prompt?: string; placeholder?: string; options?: string[] }>;
+      };
+      const aiItems = Array.isArray(data.items) ? data.items : [];
+      if (aiItems.length === 0) return;
+
+      const aiById = new Map(aiItems.map((it) => [String(it?.id || ''), it]));
+      setQuestions((prev) =>
+        prev.map((q) => {
+          const dictVal = buildAutoTranslatedQuestionContent(
+            { ...q, translations: undefined },
+            lang,
+            true,
+          );
+          const aiVal = aiById.get(q.id);
+          if (!aiVal) return q;
+
+          const dictPromptUnchanged =
+            dictVal.prompt.trim().toLowerCase() === q.prompt.trim().toLowerCase();
+          const finalPrompt =
+            dictPromptUnchanged && typeof aiVal.prompt === 'string' && aiVal.prompt.trim()
+              ? aiVal.prompt.trim()
+              : dictVal.prompt;
+
+          const finalOptions = q.options.map((origOpt, idx) => {
+            const dictOpt = dictVal.options[idx] ?? origOpt;
+            const dictOptUnchanged = dictOpt.trim().toLowerCase() === origOpt.trim().toLowerCase();
+            const aiOpt =
+              Array.isArray(aiVal.options) && typeof aiVal.options[idx] === 'string'
+                ? aiVal.options[idx].trim()
+                : '';
+            return dictOptUnchanged && aiOpt ? aiOpt : dictOpt;
+          });
+
+          return {
+            ...q,
+            translations: {
+              ...(q.translations ?? {}),
+              [lang]: {
+                prompt: finalPrompt,
+                options: finalOptions,
+                ...(q.type === 'text'
+                  ? {
+                      placeholder:
+                        (dictVal.placeholder &&
+                        dictVal.placeholder.trim().toLowerCase() !== (q.placeholder || '').trim().toLowerCase()
+                          ? dictVal.placeholder
+                          : typeof aiVal.placeholder === 'string' && aiVal.placeholder.trim()
+                            ? aiVal.placeholder.trim()
+                            : dictVal.placeholder) || '',
+                    }
+                  : {}),
+              },
+            },
+          };
+        }),
+      );
+      setSavedNotice(`Auto-translated ${label} questions & options. Click Save Form to publish.`);
+    } catch {
+      // Dictionary translation already applied above
+    } finally {
+      setIsAutoTranslating(false);
+    }
   };
 
   const handleTypeChange = (id: string, nextType: QuestionType) => {
@@ -441,13 +547,19 @@ export function QuestionBuilderTab({
           {editingLanguage !== 'en' && canEdit && (
             <button
               type="button"
+              disabled={isAutoTranslating}
               onClick={() => autoTranslateAllQuestions(editingLanguage)}
-              className="px-3.5 py-1.5 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer self-start lg:self-auto"
+              className="px-3.5 py-1.5 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer self-start lg:self-auto disabled:opacity-60"
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              {isAutoTranslating ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
               <span>
-                Auto-Translate All to{' '}
-                {QUESTION_LANGUAGE_TABS.find((t) => t.id === editingLanguage)?.shortLabel}
+                {isAutoTranslating
+                  ? 'Translating...'
+                  : `Auto-Translate All to ${QUESTION_LANGUAGE_TABS.find((t) => t.id === editingLanguage)?.shortLabel}`}
               </span>
             </button>
           )}
@@ -533,13 +645,20 @@ export function QuestionBuilderTab({
         {questions.map((q, index) => {
           const isLocalizedMode = editingLanguage !== 'en';
           const autoSuggestion =
-            isLocalizedMode ? buildAutoTranslatedQuestionContent(q, editingLanguage) : null;
+            isLocalizedMode ? buildAutoTranslatedQuestionContent(q, editingLanguage, true) : null;
           const currentTranslatedPrompt = isLocalizedMode
             ? q.translations?.[editingLanguage]?.prompt ?? ''
             : '';
           const currentTranslatedPlaceholder = isLocalizedMode
             ? q.translations?.[editingLanguage]?.placeholder ?? ''
             : '';
+          const hasAnySuggestionDiff =
+            Boolean(autoSuggestion) &&
+            (autoSuggestion!.prompt !== currentTranslatedPrompt.trim() ||
+              autoSuggestion!.options.some(
+                (optSug, optIdx) =>
+                  optSug !== (q.translations?.[editingLanguage]?.options?.[optIdx] ?? '').trim(),
+              ));
 
           return (
             <div
@@ -558,20 +677,15 @@ export function QuestionBuilderTab({
                           English: <strong className="text-slate-700 font-medium">{q.prompt}</strong>
                         </span>
                       </div>
-                      {autoSuggestion &&
-                        !currentTranslatedPrompt.trim() &&
-                        autoSuggestion.prompt !== q.prompt &&
-                        canEdit && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateTranslatedPrompt(q.id, editingLanguage, autoSuggestion.prompt)
-                            }
-                            className="px-2.5 py-1 rounded-md border border-teal-200 bg-teal-50 hover:bg-teal-100 text-[11px] font-semibold text-teal-800 cursor-pointer review-text-multilingual"
-                          >
-                            Use Suggested
-                          </button>
-                        )}
+                      {hasAnySuggestionDiff && canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => autoTranslateSingleQuestion(q.id, editingLanguage)}
+                          className="px-2.5 py-1 rounded-md border border-teal-200 bg-teal-50 hover:bg-teal-100 text-[11px] font-semibold text-teal-800 cursor-pointer review-text-multilingual"
+                        >
+                          {!currentTranslatedPrompt.trim() ? 'Use Suggested' : 'Auto-Fill Suggested'}
+                        </button>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2">

@@ -71,6 +71,56 @@ const PROMPT_TRANSLATIONS: Record<string, LangMap> = {
     hi: 'कोई खास बात बताना चाहेंगे? (वैकल्पिक)',
     hinglish: 'Koi special baat share karni hai? (Optional)',
   },
+  'What service did you visit us for?': {
+    mr: 'आज तुम्ही कोणत्या सर्व्हिससाठी आला होता?',
+    hi: 'आज आप किस सर्विस के लिए आए थे?',
+    hinglish: 'Aaj aap kis service ke liye aaye the?',
+  },
+  'What services did you visit us for?': {
+    mr: 'आज तुम्ही कोणत्या सर्व्हिसेससाठी आला होता?',
+    hi: 'आज आप किन सर्विसेस के लिए आए थे?',
+    hinglish: 'Aaj aap kin services ke liye aaye the?',
+  },
+  'Which service did you visit us for?': {
+    mr: 'आज तुम्ही कोणत्या सर्व्हिससाठी आला होता?',
+    hi: 'आज आप किस सर्विस के लिए आए थे?',
+    hinglish: 'Aaj aap kis service ke liye aaye the?',
+  },
+  'How was the service?': {
+    mr: 'तुम्हाला सर्व्हिस कशी वाटली?',
+    hi: 'आपको सर्विस कैसी लगी?',
+    hinglish: 'Aapko service kaisi lagi?',
+  },
+  'How was the staff behaviour?': {
+    mr: 'स्टाफची वागणूक कशी वाटली?',
+    hi: 'स्टाफ का व्यवहार कैसा लगा?',
+    hinglish: 'Staff ka behaviour kaisa laga?',
+  },
+  'How were the staff & service?': {
+    mr: 'स्टाफ आणि सर्व्हिस कशी होती?',
+    hi: 'स्टाफ और सर्विस कैसी रही?',
+    hinglish: 'Staff aur service kaisi rahi?',
+  },
+  'How was the cleanliness and hygiene?': {
+    mr: 'स्वच्छता आणि हायजीन कशी वाटली?',
+    hi: 'साफ-सफाई और हाइजीन कैसी लगी?',
+    hinglish: 'Saaf-safai aur hygiene kaisi lagi?',
+  },
+  'What did you like the most?': {
+    mr: 'तुम्हाला सर्वात जास्त काय आवडले?',
+    hi: 'आपको सबसे ज्यादा क्या पसंद आया?',
+    hinglish: 'Sabse zyada kya pasand aaya?',
+  },
+  'What did you like most?': {
+    mr: 'तुम्हाला सर्वात जास्त काय आवडले?',
+    hi: 'आपको सबसे ज्यादा क्या पसंद आया?',
+    hinglish: 'Sabse accha kya laga?',
+  },
+  'How often do you visit us?': {
+    mr: 'तुम्ही येथे किती वेळा येता?',
+    hi: 'आप यहाँ कितनी बार आते हैं?',
+    hinglish: 'Aap idhar kitni baar aate hain?',
+  },
 
   // Restaurants
   'What did you have today?': {
@@ -489,11 +539,33 @@ const OPTION_TRANSLATIONS: Record<string, LangMap> = {
 
   // Hair Salons
   Haircut: { mr: 'हेअरकट', hi: 'हेयरकट', hinglish: 'Baalon ki Cutting' },
+  'Haircut and Styling': { mr: 'हेअरकट आणि स्टायलिंग', hi: 'हेयरकट और स्टाइलिंग', hinglish: 'Haircut aur Baalon ki Styling' },
   'Hair Styling': { mr: 'हेअर स्टायलिंग', hi: 'हेयर स्टाइलिंग', hinglish: 'Baalon ki Styling' },
   'Hair Colour': { mr: 'हेअर कलर', hi: 'हेयर कलर', hinglish: 'Baalon ka Colour' },
+  'Hair Coloring': { mr: 'हेअर कलरिंग', hi: 'हेयर कलरिंग', hinglish: 'Baalon ka Colour (Hair Coloring)' },
+  'Hair Wash and Care': { mr: 'हेअर वॉश आणि केअर', hi: 'हेयर वॉश और केअर', hinglish: 'Hair Wash aur Care' },
+  'Hair Wash': { mr: 'हेअर वॉश', hi: 'हेयर वॉश', hinglish: 'Baal Wash' },
+  "Men's Grooming": { mr: 'मेन्स ग्रूमिंग', hi: 'पुरुषों की ग्रूमिंग', hinglish: "Men's Grooming (Daadhi aur Baal)" },
+  'Facial and Skin Care': { mr: 'फेशियल आणि स्किन केअर', hi: 'फेशियल और स्किन केयर', hinglish: 'Facial aur Skin Dekhbhal' },
+  'NanoPlastia Treatment': { mr: 'नानोप्लास्टिया ट्रीटमेंट', hi: 'नानोप्लास्टिया ट्रीटमेंट', hinglish: 'NanoPlastia Hair Treatment' },
+  'Hair Botox Treatment': { mr: 'हेअर बोटॉक्स ट्रीटमेंट', hi: 'हेयर बोटॉक्स ट्रीटमेंट', hinglish: 'Hair Botox Treatment (Baal Repair)' },
+  'Kerasmooth Treatment': { mr: 'केरास्मूथ ट्रीटमेंट', hi: 'केरास्मूथ ट्रीटमेंट', hinglish: 'Kerasmooth Hair Treatment' },
+  'Hair Protein Treatment': { mr: 'हेअर प्रोटीन ट्रीटमेंट', hi: 'हेयर प्रोटीन ट्रीटमेंट', hinglish: 'Baalon ka Protein Treatment' },
+  'Dandruff Treatment': { mr: 'डँड्रफ ट्रीटमेंट', hi: 'डैंड्रफ ट्रीटमेंट', hinglish: 'Dandruff (Rusi) ka Ilaaj' },
+  'Hydra Facial': { mr: 'हायड्रा फेशियल', hi: 'हाइड्रा फेशियल', hinglish: 'Hydra Facial (Deep Glow)' },
+  'Korean Facial': { mr: 'कोरियन फेशियल', hi: 'कोरियन फेशियल', hinglish: 'Korean Glass-Skin Facial' },
+  'Tightening and Brightening Facial': { mr: 'टायटनिंग आणि ब्राईटनिंग फेशियल', hi: 'टाइटनिंग और ब्राइटनिंग फेशियल', hinglish: 'Skin Tightening aur Glow Facial' },
+  'Hair Treatment': { mr: 'हेअर ट्रीटमेंट', hi: 'हेयर ट्रीटमेंट', hinglish: 'Baalon ka Treatment' },
   'Hair Spa': { mr: 'हेअर स्पा', hi: 'हेयर स्पा', hinglish: 'Hair Spa Seva' },
   'Keratin Treatment': { mr: 'केराटिन ट्रीटमेंट', hi: 'केराटिन ट्रीटमेंट', hinglish: 'Keratin Treatment' },
   'Beard Styling': { mr: 'दाढी स्टायलिंग', hi: 'बियर्ड स्टाइलिंग', hinglish: 'Daadhi Styling' },
+  Other: { mr: 'इतर', hi: 'अन्य', hinglish: 'Kuch Aur (Other)' },
+  'First-time customer': { mr: 'पहिल्यांदा आलो आहे', hi: 'पहली बार आया हूँ', hinglish: 'Pehli Baar Aaya Hoon' },
+  'Occasional customer': { mr: 'कधीतरी येतो', hi: 'कभी-कभार आता हूँ', hinglish: 'Kabhi-Kabhi Aata Hoon' },
+  'Regular customer': { mr: 'नियमित ग्राहक', hi: 'रेगुलर ग्राहक', hinglish: 'Regular Aata Hoon' },
+  'Long-time customer': { mr: 'बऱ्याच काळापासून येत आहे', hi: 'काफी समय से आ रहा हूँ', hinglish: 'Kaafi Time Se Aa Raha Hoon' },
+  'Monthly visitor': { mr: 'दर महिन्याला येतो', hi: 'हर महीने आता हूँ', hinglish: 'Har Mahine Aata Hoon' },
+  'Visits with friends or family': { mr: 'मित्र किंवा कुटुंबासोबत', hi: 'दोस्तों या परिवार के साथ', hinglish: 'Doston ya Family ke Saath' },
   'Skilled Stylist': { mr: 'कुशल स्टायलिस्ट', hi: 'कुशल स्टाइलिस्ट', hinglish: 'Anubhavi Stylist' },
   'Listened to Preferences': { mr: 'पसंती नीट ऐकून घेतली', hi: 'पसंद को ध्यान से सुना', hinglish: 'Pasand Dhyaan Se Suni' },
   'Clean & Hygienic': { mr: 'स्वच्छ आणि नीटनेटके', hi: 'साफ और स्वच्छ', hinglish: 'Saaf aur Suthra' },
@@ -1231,9 +1303,17 @@ function findNormalizedTranslation(
   return undefined;
 }
 
+function isAutoTranslationStaleOrEnglish(savedValue: string | undefined, englishBase: string): boolean {
+  const cleanSaved = (savedValue || '').trim();
+  if (!cleanSaved) return true;
+  if (cleanSaved.toLowerCase() === englishBase.trim().toLowerCase()) return true;
+  if (/^what\s+seva\s+did\s+you\b/i.test(cleanSaved)) return true;
+  return false;
+}
+
 function translateViaVocabulary(text: string, language: Exclude<ReviewLanguage, 'en'>): string | null {
   let updated = text.trim();
-  let matched = false;
+  let matchCount = 0;
   const sortedEntries = Object.entries(PHRASE_WORD_TRANSLATIONS).sort((a, b) => b[0].length - a[0].length);
   for (const [eng, translations] of sortedEntries) {
     const replacement = translations[language];
@@ -1242,11 +1322,20 @@ function translateViaVocabulary(text: string, language: Exclude<ReviewLanguage, 
     const regex = new RegExp(`\\b${escaped}\\b`, 'gi');
     if (regex.test(updated)) {
       updated = updated.replace(regex, replacement);
-      matched = true;
+      matchCount += 1;
     }
   }
-  updated = updated.replace(/\s*&\s*/g, language === 'mr' ? ' आणि ' : ' aur ').replace(/\s+/g, ' ').trim();
-  return matched ? updated : null;
+  updated = updated
+    .replace(/\s*(?:&|\band\b)\s*/gi, language === 'mr' ? ' आणि ' : language === 'hi' ? ' और ' : ' aur ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const totalWords = text.trim().split(/\s+/).filter(Boolean).length;
+  if (matchCount === 0) return null;
+  // Prevent broken single-word hybrids like "What Seva did you Visit us for?" on long custom prompts
+  if (totalWords >= 5 && matchCount / totalWords < 0.35) {
+    return null;
+  }
+  return updated;
 }
 
 function smartFallbackTranslateOption(option: string, language: ReviewLanguage): string {
@@ -1255,6 +1344,11 @@ function smartFallbackTranslateOption(option: string, language: ReviewLanguage):
   if (mapped) return mapped;
   const vocabTranslated = translateViaVocabulary(option, language);
   if (vocabTranslated) return vocabTranslated;
+  if (/\s+(?:&|and)\s+/i.test(option)) {
+    return option
+      .replace(/\s+(?:&|and)\s+/gi, language === 'mr' ? ' आणि ' : language === 'hi' ? ' और ' : ' aur ')
+      .trim();
+  }
   return option;
 }
 
@@ -1266,6 +1360,13 @@ function smartFallbackTranslatePrompt(prompt: string, language: ReviewLanguage):
 
   // Fallback pattern handling for common custom question templates
   const lower = trimmed.toLowerCase();
+  if (/\b(?:what|which)\b.*\bservices?\b/.test(lower) && /\bvisit\b|\btake\b|\bget\b|\bchoose\b/.test(lower)) {
+    return language === 'mr'
+      ? 'आज तुम्ही कोणत्या सर्व्हिससाठी आला होता?'
+      : language === 'hi'
+        ? 'आज आप किस सर्विस के लिए आए थे?'
+        : 'Aaj aap kis service ke liye aaye the?';
+  }
   if (lower.startsWith('would you ') && lower.includes('again')) {
     return language === 'mr'
       ? 'तुम्ही पुन्हा भेट द्याल का?'
@@ -1331,9 +1432,11 @@ export function localizeQuestion(
   }
 
   const customLoc = question.translations?.[language];
+  const fallbackPrompt = smartFallbackTranslatePrompt(question.prompt, language);
   const prompt =
-    customLoc?.prompt?.trim() ||
-    smartFallbackTranslatePrompt(question.prompt, language);
+    !isAutoTranslationStaleOrEnglish(customLoc?.prompt, question.prompt)
+      ? customLoc!.prompt!.trim()
+      : fallbackPrompt;
 
   const defaultPlaceholder = UI_STRINGS_BY_LANGUAGE[language].textAreaPlaceholderDefault;
   const placeholder =
@@ -1341,12 +1444,17 @@ export function localizeQuestion(
     (question.placeholder ? PLACEHOLDER_TRANSLATIONS[question.placeholder.trim()]?.[language] : undefined) ||
     defaultPlaceholder;
 
-  const options = question.options.map((opt, idx) => ({
-    canonicalValue: opt,
-    displayLabel:
-      customLoc?.options?.[idx]?.trim() ||
-      smartFallbackTranslateOption(opt, language),
-  }));
+  const options = question.options.map((opt, idx) => {
+    const savedOpt = customLoc?.options?.[idx];
+    const fallbackOpt = smartFallbackTranslateOption(opt, language);
+    return {
+      canonicalValue: opt,
+      displayLabel:
+        !isAutoTranslationStaleOrEnglish(savedOpt, opt)
+          ? savedOpt!.trim()
+          : fallbackOpt,
+    };
+  });
 
   return { prompt, placeholder, options };
 }
@@ -1354,20 +1462,31 @@ export function localizeQuestion(
 export function buildAutoTranslatedQuestionContent(
   question: FeedbackQuestion,
   language: Exclude<ReviewLanguage, 'en'>,
+  forceOverwrite = false,
 ): LocalizedQuestionContent {
   const existing = question.translations?.[language];
   const localized = localizeQuestion(
     { ...question, translations: undefined },
     language,
   );
+  const useFreshPrompt =
+    forceOverwrite || isAutoTranslationStaleOrEnglish(existing?.prompt, question.prompt);
   return {
-    prompt: existing?.prompt?.trim() || localized.prompt,
-    options: question.options.map((_, idx) => {
-      const customOpt = existing?.options?.[idx]?.trim();
-      return customOpt || localized.options[idx]?.displayLabel || question.options[idx] || '';
+    prompt: useFreshPrompt ? localized.prompt : existing!.prompt!.trim(),
+    options: question.options.map((origOpt, idx) => {
+      const customOpt = existing?.options?.[idx];
+      const useFreshOpt = forceOverwrite || isAutoTranslationStaleOrEnglish(customOpt, origOpt);
+      return useFreshOpt
+        ? localized.options[idx]?.displayLabel || origOpt || ''
+        : customOpt!.trim();
     }),
     ...(question.type === 'text'
-      ? { placeholder: existing?.placeholder?.trim() || localized.placeholder }
+      ? {
+          placeholder:
+            forceOverwrite || !existing?.placeholder?.trim()
+              ? localized.placeholder
+              : existing.placeholder.trim(),
+        }
       : {}),
   };
 }
