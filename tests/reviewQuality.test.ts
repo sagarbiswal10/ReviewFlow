@@ -1222,6 +1222,38 @@ test('TC-QUAL-24: Every language (EN, HI, MR, Hinglish) includes natural human p
   }
 });
 
+test('TC-QUAL-25: Standard (₹3,000) plan enforces English-only across Portal Analytics, Overview, Branding Writing Library, and Question Builder', async () => {
+  const { getAllowedLanguagesForTier, sanitizeReviewFlowModeForTier } = await import(
+    '../src/utils/domainHelpers.ts'
+  );
+  assert.deepEqual(getAllowedLanguagesForTier('standard'), ['en']);
+  assert.deepEqual(getAllowedLanguagesForTier('standard_plus'), ['en', 'hi', 'mr', 'hinglish']);
+  assert.equal(sanitizeReviewFlowModeForTier('guided_questions', 'standard'), 'ai_drafted_instant');
+
+  const portalSrc = fs.readFileSync(
+    path.resolve('src/components/ClientPortalView.tsx'),
+    'utf-8',
+  );
+  assert.ok(portalSrc.includes("Object.entries(langBuckets).filter(([k]) => k === 'en')"));
+  assert.ok(portalSrc.includes('Supports English Ready AI Drafts'));
+  assert.ok(portalSrc.includes('!isStandardPlan'));
+
+  const brandingSrc = fs.readFileSync(
+    path.resolve('src/components/BrandingTab.tsx'),
+    'utf-8',
+  );
+  assert.ok(brandingSrc.includes('LANGUAGE_TABS.filter((t) => allowedLanguages.includes(t.id))'));
+  assert.ok(brandingSrc.includes('allowedLanguages.includes(r.language)'));
+
+  const qbSrc = fs.readFileSync(
+    path.resolve('src/components/QuestionBuilderTab.tsx'),
+    'utf-8',
+  );
+  assert.ok(qbSrc.includes('visibleLanguageTabs.map'));
+  assert.ok(qbSrc.includes('getAllowedLanguagesForTier(business.packageTier)'));
+});
+
+
 
 
 

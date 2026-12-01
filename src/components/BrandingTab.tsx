@@ -148,7 +148,10 @@ export function BrandingTab({
     if (!allowedLanguages.includes(activeSeoLang)) {
       setActiveSeoLang('en');
     }
-  }, [allowedLanguages, activeSeoLang]);
+    if (!allowedLanguages.includes(refLanguage)) {
+      setRefLanguage('en');
+    }
+  }, [allowedLanguages, activeSeoLang, refLanguage]);
 
   useEffect(() => {
     const isBusinessChanged = lastBusinessIdRef.current !== business.id;
@@ -208,8 +211,11 @@ export function BrandingTab({
       : seoKeywordsByLanguage[activeSeoLang] || [];
 
   const starterRefsAvailable = useMemo(
-    () => getStarterReferenceReviewsForCategory(category, name),
-    [category, name],
+    () =>
+      getStarterReferenceReviewsForCategory(category, name).filter((r) =>
+        allowedLanguages.includes(r.language),
+      ),
+    [category, name, allowedLanguages],
   );
 
   const styleSummary = useMemo(
@@ -1178,7 +1184,7 @@ export function BrandingTab({
                 onChange={(e) => setRefLanguage(e.target.value as ReviewLanguage)}
                 className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs"
               >
-                {LANGUAGE_TABS.map((t) => (
+                {LANGUAGE_TABS.filter((t) => allowedLanguages.includes(t.id)).map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.label}
                   </option>
