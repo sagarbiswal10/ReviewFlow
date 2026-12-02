@@ -1,5 +1,7 @@
 export const BUSINESS_CATEGORIES = [
   'Restaurants',
+  'Fast Food & Street Food',
+  'Cafes & Bakeries',
   'Hair Salons',
   'Beauty Salons',
   'Hotels',

@@ -421,6 +421,8 @@ function needsFeaturesRepair(f?: Partial<EnabledFeatures>): boolean {
 
 const VALID_BUSINESS_CATEGORIES = new Set<BusinessCategory>([
   'Restaurants',
+  'Fast Food & Street Food',
+  'Cafes & Bakeries',
   'Hair Salons',
   'Beauty Salons',
   'Hotels',

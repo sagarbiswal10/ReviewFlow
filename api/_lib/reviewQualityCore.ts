@@ -39,6 +39,9 @@ export interface QualityValidationInput {
   businessName?: string;
   category?: string;
   ownerName?: string;
+  servicesOffered?: string[];
+  productsOffered?: string[];
+  seoKeywords?: string[];
   responses: Array<{ question: string; answers: string[] }>;
   additionalComments?: string;
   previousDrafts?: string[];
@@ -521,7 +524,14 @@ export function validateReviewQuality(input: QualityValidationInput): ReviewQual
   }
   if (input.additionalComments) inputChunks.push(input.additionalComments);
   const userFactsCorpus = inputChunks.join(' ').toLowerCase();
-  const fullContextCorpus = `${userFactsCorpus} ${(input.businessName || '').toLowerCase()} ${(input.category || '').toLowerCase()}`;
+  const offeredContextCorpus = [
+    ...(Array.isArray(input.servicesOffered) ? input.servicesOffered : []),
+    ...(Array.isArray(input.productsOffered) ? input.productsOffered : []),
+    ...(Array.isArray(input.seoKeywords) ? input.seoKeywords : []),
+  ]
+    .join(' ')
+    .toLowerCase();
+  const fullContextCorpus = `${userFactsCorpus} ${(input.businessName || '').toLowerCase()} ${(input.category || '').toLowerCase()} ${offeredContextCorpus}`;
 
   // 1. Grounded fact count
   const groundedFacts = new Set<string>();

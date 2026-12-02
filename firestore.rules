@@ -59,6 +59,8 @@ service cloud.firestore {
     function isValidCategory(cat) {
       return cat in [
         'Restaurants',
+        'Fast Food & Street Food',
+        'Cafes & Bakeries',
         'Hair Salons',
         'Beauty Salons',
         'Hotels',

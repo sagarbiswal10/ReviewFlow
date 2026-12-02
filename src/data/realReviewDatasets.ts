@@ -401,7 +401,10 @@ export function getStarterReferenceReviewsForCategory(
   if (category === 'Hotels') {
     return INDIA_HOTEL_REAL_REVIEW_DATASET.map((item) => ({ ...item }));
   }
-  if (category === 'Restaurants') {
+  if (category === 'Cafes & Bakeries') {
+    return INDIA_CAFE_REVIEW_DATASET.map((item) => ({ ...item }));
+  }
+  if (category === 'Restaurants' || category === 'Fast Food & Street Food') {
     return INDIA_RESTAURANT_REAL_REVIEW_DATASET.map((item) => ({ ...item }));
   }
   return INDIA_GENERAL_SERVICE_DATASET.map((item) => ({ ...item }));

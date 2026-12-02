@@ -113,6 +113,114 @@ export function createCategoryQuestions(category: BusinessCategory): FeedbackQue
         },
       ];
 
+    case 'Fast Food & Street Food':
+      return [
+        {
+          id: 'q-visit-type',
+          prompt: 'What did you try today?',
+          type: 'multiple',
+          options: [
+            'Shawarma & Wraps',
+            'Rolls & Burgers',
+            'Combos & Meals',
+            'Fries & Sides',
+            'Quick Bites & Chaats',
+            'Takeaway',
+          ],
+          required: true,
+        },
+        {
+          id: 'q-experience',
+          prompt: 'How was the taste & freshness?',
+          type: 'single',
+          options: ['Excellent', 'Very Good', 'Good', 'Average', 'Okay'],
+          required: true,
+        },
+        {
+          id: 'q-highlights',
+          prompt: 'What stood out about your order?',
+          type: 'multiple',
+          options: [
+            'Fresh & Hot Food',
+            'Generous Portion & Filling',
+            'Quick Service',
+            'Clean Counter & Hygiene',
+            'Value for Money',
+            'Service Was Slightly Slow',
+          ],
+          required: false,
+        },
+        {
+          id: 'q-return',
+          prompt: 'Would you visit or order again?',
+          type: 'single',
+          options: ['Yes', 'Maybe', 'No'],
+          required: false,
+        },
+        {
+          id: 'q-comments',
+          prompt: 'Favourite item or quick note? (Optional)',
+          type: 'text',
+          options: [],
+          required: false,
+          placeholder: 'Optional: mention the exact shawarma, roll, burger, or snack you loved...',
+        },
+      ];
+
+    case 'Cafes & Bakeries':
+      return [
+        {
+          id: 'q-visit-type',
+          prompt: 'What did you enjoy today?',
+          type: 'multiple',
+          options: [
+            'Drinks & Coffee',
+            'Cakes & Pastries',
+            'Snacks & Bakes',
+            'Custom Cake Order',
+            'Dine-In',
+            'Takeaway',
+          ],
+          required: true,
+        },
+        {
+          id: 'q-experience',
+          prompt: 'How was the taste & quality?',
+          type: 'single',
+          options: ['Excellent', 'Very Good', 'Good', 'Average', 'Okay'],
+          required: true,
+        },
+        {
+          id: 'q-highlights',
+          prompt: 'How were the vibe, freshness & service?',
+          type: 'multiple',
+          options: [
+            'Freshly Baked & Soft',
+            'Good Ambience',
+            'Friendly Staff',
+            'Quick Service',
+            'Clean & Neat Packing',
+            'Ambience Was Average',
+          ],
+          required: false,
+        },
+        {
+          id: 'q-return',
+          prompt: 'Would you visit again?',
+          type: 'single',
+          options: ['Yes', 'Maybe', 'No'],
+          required: false,
+        },
+        {
+          id: 'q-comments',
+          prompt: 'Any favourite drink, cake, or note? (Optional)',
+          type: 'text',
+          options: [],
+          required: false,
+          placeholder: 'Optional: mention your favourite coffee, cake flavour, or quick note...',
+        },
+      ];
+
     case 'Beauty Salons':
       return [
         {
@@ -679,6 +787,8 @@ export const DEFAULT_SEO_KEYWORDS_BY_CATEGORY: Record<BusinessCategory, string[]
   'Hair Salons': ['hair salon', 'haircut', 'hair styling', 'hair colour', 'hair spa', 'keratin treatment', 'hairstylist'],
   'Beauty Salons': ['beauty salon', 'facial and skincare', 'manicure and pedicure', 'bridal makeup', 'beauty parlour'],
   Restaurants: ['restaurant', 'dine-in', 'fresh food', 'dining experience', 'takeaway'],
+  'Fast Food & Street Food': ['fast food', 'fresh shawarma and wraps', 'quick bites', 'hot snacks', 'street food', 'takeaway'],
+  'Cafes & Bakeries': ['cafe and bakery', 'fresh cakes', 'pastries and coffee', 'custom cakes', 'cold coffee'],
   Hotels: ['hotel', 'hotel stay', 'clean comfortable rooms', 'hospitality', 'breakfast'],
   Spas: ['spa', 'massage', 'deep tissue massage', 'aromatherapy', 'wellness spa'],
   Gyms: ['gym', 'fitness center', 'strength training', 'personal training', 'workout', 'cardio'],

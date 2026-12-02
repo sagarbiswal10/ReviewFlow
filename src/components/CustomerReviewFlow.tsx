@@ -853,6 +853,16 @@ export function CustomerReviewFlow({
         ? Promise.resolve(submissionIdOrPromise)
         : ensureFeedbackSubmission().catch(() => `local_fb_${Date.now()}`);
 
+      const langSeoKeywordsForFallback =
+        (Array.isArray(profile.seoKeywordsByLanguage?.[languageToUse]) &&
+        profile.seoKeywordsByLanguage?.[languageToUse]!.length > 0
+          ? profile.seoKeywordsByLanguage?.[languageToUse]
+          : profile.seoKeywords) || [];
+      const selectedOptionCountForFallback = responses.reduce(
+        (sum, r) => sum + (Array.isArray(r.answers) ? r.answers.length : 0),
+        0,
+      );
+
       const buildLocalFallback = () =>
         composeGroundedFallbackReview({
           businessName: profile.name,
@@ -862,6 +872,10 @@ export function CustomerReviewFlow({
           style: activeStyle,
           language: languageToUse,
           variationSeed: seed,
+          servicesOffered: profile.servicesOffered,
+          productsOffered: profile.productsOffered,
+          seoKeywords: langSeoKeywordsForFallback,
+          selectedOptionCount: selectedOptionCountForFallback,
         });
 
       const persistDraftSafely = async (
@@ -981,6 +995,9 @@ export function CustomerReviewFlow({
             businessName: profile.name,
             ownerName: profile.ownerName,
             category: profile.category,
+            servicesOffered: profile.servicesOffered,
+            productsOffered: profile.productsOffered,
+            seoKeywords: langSeoKeywords,
             responses,
             additionalComments,
             previousDrafts: previousDrafts.slice(-4),
@@ -1126,6 +1143,15 @@ export function CustomerReviewFlow({
         setGenerateError(msg);
       } else {
         const { responses, additionalComments } = buildStructuredPayload();
+        const networkFallbackSeo =
+          (Array.isArray(profile.seoKeywordsByLanguage?.[languageToUse]) &&
+          profile.seoKeywordsByLanguage?.[languageToUse]!.length > 0
+            ? profile.seoKeywordsByLanguage?.[languageToUse]
+            : profile.seoKeywords) || [];
+        const networkSelectedCount = responses.reduce(
+          (sum, r) => sum + (Array.isArray(r.answers) ? r.answers.length : 0),
+          0,
+        );
         const composed = composeGroundedFallbackReview({
           businessName: profile.name,
           category: profile.category,
@@ -1134,6 +1160,10 @@ export function CustomerReviewFlow({
           style: activeStyle,
           language: languageToUse,
           variationSeed: seed,
+          servicesOffered: profile.servicesOffered,
+          productsOffered: profile.productsOffered,
+          seoKeywords: networkFallbackSeo,
+          selectedOptionCount: networkSelectedCount,
         });
         const isolatedRefTexts = (profile.referenceReviews || [])
           .map((item) => item.text)
@@ -1145,6 +1175,9 @@ export function CustomerReviewFlow({
           businessName: profile.name,
           ownerName: profile.ownerName,
           category: profile.category,
+          servicesOffered: profile.servicesOffered,
+          productsOffered: profile.productsOffered,
+          seoKeywords: networkFallbackSeo,
           responses,
           additionalComments,
           previousDrafts: previousDrafts.slice(-4),

@@ -81,6 +81,8 @@ const LANGUAGE_LOCAL_TEMPLATES: Record<
 function deriveCategoryNoun(category: string, language: ReviewLanguage): string {
   const lower = category.toLowerCase();
   if (language === 'hi') {
+    if (lower.includes('fast food') || lower.includes('street food')) return 'फास्ट फूड और स्नैक्स कॉर्नर';
+    if (lower.includes('cafe') || lower.includes('bakery')) return 'कैफे और बेकरी';
     if (lower.includes('salon') || lower.includes('beauty')) return 'सैलून';
     if (lower.includes('clothing') || lower.includes('apparel')) return 'कपड़ों की दुकान';
     if (lower.includes('jewelry') || lower.includes('gold')) return 'ज्वेलरी और सोने की दुकान';
@@ -94,6 +96,8 @@ function deriveCategoryNoun(category: string, language: ReviewLanguage): string 
     return category;
   }
   if (language === 'mr') {
+    if (lower.includes('fast food') || lower.includes('street food')) return 'फास्ट फूड आणि स्नॅक्स कॉर्नर';
+    if (lower.includes('cafe') || lower.includes('bakery')) return 'कॅफे आणि बेकरी';
     if (lower.includes('salon') || lower.includes('beauty')) return 'सलून';
     if (lower.includes('clothing') || lower.includes('apparel')) return 'कपड्यांचे दुकान';
     if (lower.includes('jewelry') || lower.includes('gold')) return 'सोन्याचे व दागिन्यांचे दुकान';
@@ -107,6 +111,8 @@ function deriveCategoryNoun(category: string, language: ReviewLanguage): string 
     return category;
   }
   if (language === 'hinglish') {
+    if (lower.includes('fast food') || lower.includes('street food')) return 'fast food aur snacks spot';
+    if (lower.includes('cafe') || lower.includes('bakery')) return 'cafe aur bakery jagah';
     if (lower.includes('salon') || lower.includes('beauty')) return 'hair aur grooming dukaan';
     if (lower.includes('clothing') || lower.includes('apparel')) return 'kapde ki dukaan';
     if (lower.includes('jewelry') || lower.includes('gold')) return 'sone chandi ki dukaan';
@@ -119,6 +125,8 @@ function deriveCategoryNoun(category: string, language: ReviewLanguage): string 
     if (lower.includes('auto')) return 'gaadi servicing dukaan';
     return 'bharosemand dukaan';
   }
+  if (lower.includes('fast food') || lower.includes('street food')) return 'fast food spot';
+  if (lower.includes('cafe') || lower.includes('bakery')) return 'cafe and bakery';
   if (lower.includes('hair salon')) return 'hair salon';
   if (lower.includes('beauty salon')) return 'beauty salon';
   if (lower.includes('clothing') || lower.includes('apparel')) return 'clothing store';
@@ -136,6 +144,18 @@ const HINGLISH_CATEGORY_PHRASES: Record<string, string[]> = {
     'saaf-suthra salon aur staff',
     'sahi daam mein haircut',
     'aaramdayak grooming seva',
+  ],
+  fast_food: [
+    'garam aur taaza fast food',
+    'jaldi parcel aur snacks jagah',
+    'doston ke sath khane ki jagah',
+    'saaf-suthra counter aur swaad',
+  ],
+  cafe_bakery: [
+    'taaza cake aur coffee jagah',
+    'shaam ki coffee aur snacks',
+    'custom cake aur pastry dukaan',
+    'shaant mahaul aur swadisht snacks',
   ],
   clothing: [
     'kapde ki bharosemand dukaan',
@@ -171,6 +191,12 @@ const HINGLISH_CATEGORY_PHRASES: Record<string, string[]> = {
 
 function getHinglishPhrasePool(category: string): string[] {
   const lower = category.toLowerCase();
+  if (lower.includes('fast food') || lower.includes('street food')) {
+    return HINGLISH_CATEGORY_PHRASES.fast_food;
+  }
+  if (lower.includes('cafe') || lower.includes('bakery')) {
+    return HINGLISH_CATEGORY_PHRASES.cafe_bakery;
+  }
   if (lower.includes('salon') || lower.includes('beauty') || lower.includes('spa')) {
     return HINGLISH_CATEGORY_PHRASES.salon;
   }
@@ -266,6 +292,11 @@ export function buildContextualSeoSuggestions(
 
     if (lang === 'en') {
       const cleanNoun = formatSeoHeadLower(noun);
+      for (const p of products) {
+        const cleanProd = formatSeoHeadLower(p);
+        candidates.push(primaryArea ? tpl.inArea(cleanProd, primaryArea) : cleanProd);
+        candidates.push(cleanProd);
+      }
       if (primaryArea) {
         candidates.push(tpl.inArea(cleanNoun, primaryArea));
       }
@@ -276,11 +307,11 @@ export function buildContextualSeoSuggestions(
         const cleanSvc = formatSeoHeadLower(s);
         candidates.push(primaryArea ? tpl.inArea(cleanSvc, primaryArea) : cleanSvc);
       }
-      for (const p of products) {
-        candidates.push(formatSeoHeadLower(p));
-      }
       candidates.push(...baseDefaults);
     } else if (lang === 'hinglish') {
+      for (const p of products.slice(0, 3)) {
+        candidates.push(primaryArea ? `${primaryArea} mein ${p}` : `garam aur taaza ${p}`);
+      }
       if (primaryArea) {
         candidates.push(`${primaryArea} mein ${noun}`);
         candidates.push(`${primaryArea} ki bharosemand dukaan`);
@@ -300,6 +331,9 @@ export function buildContextualSeoSuggestions(
         );
       }
     } else {
+      for (const p of products.slice(0, 3)) {
+        candidates.push(primaryArea ? `${p} ${primaryArea}` : p);
+      }
       if (input.businessName.trim()) {
         candidates.push(input.businessName.trim());
       }

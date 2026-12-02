@@ -80,6 +80,18 @@ const CATEGORY_SHOWCASE_DATA: Record<BusinessCategory, CategoryShowcaseMeta> = {
     desc: 'Captures dine-in or takeaway favorites, standout dishes, server shout-outs, and atmosphere in natural first-person drafts.',
     tags: ['SIGNATURE MAINS', 'CRAFT DRINKS', 'ATTENTIVE SERVICE', 'WARM AMBIANCE'],
   },
+  'Fast Food & Street Food': {
+    badge: 'SELECTED: FAST FOOD, SHAWARMA & STREET BITES',
+    title: 'Pre-Loaded with Shawarma, Wraps, Quick Bites & Takeaway Prompts',
+    desc: 'Highlights hot fresh grilling, signature menu items, generous portions, and speedy counter packing automatically.',
+    tags: ['SHAWARMA & WRAPS', 'HOT & FRESH', 'MOST-SELLING ITEMS', 'QUICK COUNTER'],
+  },
+  'Cafes & Bakeries': {
+    badge: 'SELECTED: CAFES, COFFEE & CAKE STUDIOS',
+    title: 'Pre-Loaded with Custom Cakes, Coffee & Cozy Seating Prompts',
+    desc: 'Captures freshly baked pastries, signature brews, neat cake boxing, and relaxing hangout atmosphere naturally.',
+    tags: ['FRESH CAKES', 'CRAFT COFFEE', 'CUSTOM ORDERS', 'COZY HANGOUT'],
+  },
   'Beauty Salons': {
     badge: 'SELECTED: BEAUTY & SKINCARE STUDIOS',
     title: 'Pre-Loaded with Facial, Nail, Brow & Lash Care Prompts',

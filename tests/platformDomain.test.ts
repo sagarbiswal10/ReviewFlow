@@ -1136,3 +1136,61 @@ function RF_SAAS_TOKENS_CHECK(src: string): boolean {
     src.includes('export function SaasButton')
   );
 }
+
+test('TC-DOM-CAT-01: Fast Food & Street Food and Cafes & Bakeries sync across types, presets, Firestore rules, SEO engine, and adaptive category UI', async () => {
+  const { getCategoryFieldConfig } = await import('../src/data/categoryUiConfig.ts');
+
+  assert.ok(BUSINESS_CATEGORIES.includes('Fast Food & Street Food'));
+  assert.ok(BUSINESS_CATEGORIES.includes('Cafes & Bakeries'));
+  assert.ok(Array.isArray(DEFAULT_SEO_KEYWORDS_BY_CATEGORY['Fast Food & Street Food']));
+  assert.ok(Array.isArray(DEFAULT_SEO_KEYWORDS_BY_CATEGORY['Cafes & Bakeries']));
+
+  const rulesSrc = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
+  assert.ok(rulesSrc.includes("'Fast Food & Street Food'"));
+  assert.ok(rulesSrc.includes("'Cafes & Bakeries'"));
+
+  const bizSvcSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/services/businessService.ts'),
+    'utf8',
+  );
+  assert.ok(bizSvcSrc.includes("'Fast Food & Street Food'"));
+  assert.ok(bizSvcSrc.includes("'Cafes & Bakeries'"));
+
+  const fastFoodCfg = getCategoryFieldConfig('Fast Food & Street Food');
+  assert.equal(fastFoodCfg.showProductsFirst, true);
+  assert.ok(fastFoodCfg.productsLabel.includes('Menu Items'));
+
+  const salonCfg = getCategoryFieldConfig('Hair Salons');
+  assert.equal(salonCfg.showProductsFirst, false);
+
+  const seoMap = buildContextualSeoSuggestions({
+    businessName: 'Al-Bake Shawarma Hub',
+    category: 'Fast Food & Street Food',
+    locality: 'Baner',
+    city: 'Pune',
+    productsOffered: ['Classic Chicken Shawarma', 'Cheese Burst Shawarma'],
+    servicesOffered: ['Counter Takeaway'],
+    packageTier: 'standard_plus',
+  });
+  assert.ok(
+    (seoMap.en || []).some((k) => k.toLowerCase().includes('classic chicken shawarma in baner')),
+    `Expected product-first local SEO in English: ${JSON.stringify(seoMap.en)}`,
+  );
+  assert.ok(
+    (seoMap.hinglish || []).some((k) => k.toLowerCase().includes('baner mein classic chicken shawarma')),
+    `Expected product-first local SEO in Hinglish: ${JSON.stringify(seoMap.hinglish)}`,
+  );
+
+  const onboardingSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/OnboardingModal.tsx'),
+    'utf8',
+  );
+  const brandingSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/BrandingTab.tsx'),
+    'utf8',
+  );
+  assert.ok(onboardingSrc.includes('getCategoryFieldConfig'));
+  assert.ok(onboardingSrc.includes('Shawarma Hub'));
+  assert.ok(brandingSrc.includes('getCategoryFieldConfig'));
+  assert.ok(brandingSrc.includes('syncSeoWithOfferings'));
+});

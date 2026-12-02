@@ -1253,6 +1253,143 @@ test('TC-QUAL-25: Standard (₹3,000) plan enforces English-only across Portal A
   assert.ok(qbSrc.includes('getAllowedLanguagesForTier(business.packageTier)'));
 });
 
+test('TC-QUAL-26: Fast Food (Shawarma) Instant AI Drafts & pools recommend productsOffered, weave SEO keywords, and pass quality validation across EN/HI/MR/Hinglish', async () => {
+  const { selectContextualReadyDrafts, buildBackendPoolReviewsForLanguage } = await import(
+    '../api/_lib/reviewTemplateBank.ts'
+  );
+
+  const productsOffered = ['Classic Chicken Shawarma', 'Cheese Burst Shawarma', 'Peri-Peri Fries'];
+  const servicesOffered = ['Counter Takeaway', 'Quick Dine-In'];
+
+  const seoByLang = {
+    en: ['chicken shawarma in Baner', 'fresh shawarma and wraps in Baner'],
+    hi: ['बाणेर में चिकन शॉर्मा', 'गरमा गरम शॉर्मा'],
+    mr: ['बाणेर मध्ये चिकन शॉर्मा', 'ताजा शॉर्मा कॉर्नर'],
+    hinglish: ['Baner mein chicken shawarma', 'garam aur taaza shawarma'],
+  } as const;
+
+  for (const lang of ['en', 'hi', 'mr', 'hinglish'] as const) {
+    const ready = selectContextualReadyDrafts({
+      businessName: 'Al-Bake Shawarma Hub',
+      category: 'Fast Food & Street Food',
+      city: 'Pune',
+      locality: 'Baner',
+      servicesOffered,
+      productsOffered,
+      seoKeywords: [...seoByLang[lang]],
+      language: lang,
+      count: 5,
+      seed: 1,
+    });
+    assert.equal(ready.length, 5, `Expected 5 ready drafts for ${lang}`);
+    const positiveCombined = ready.slice(0, 3).join(' ').toLowerCase();
+    assert.ok(
+      productsOffered.some((p) => positiveCombined.includes(p.toLowerCase())),
+      `Expected configured shawarma product in ${lang} ready drafts: ${positiveCombined}`,
+    );
+    assert.ok(
+      seoByLang[lang].some((k) => positiveCombined.includes(k.toLowerCase())),
+      `Expected SEO keyword in ${lang} ready drafts: ${positiveCombined}`,
+    );
+
+    const pool = buildBackendPoolReviewsForLanguage({
+      businessName: 'Al-Bake Shawarma Hub',
+      category: 'Fast Food & Street Food',
+      city: 'Pune',
+      locality: 'Baner',
+      servicesOffered,
+      productsOffered,
+      seoKeywords: [...seoByLang[lang]],
+      language: lang,
+      seed: 1,
+    });
+    assert.ok(pool.length >= 60, `Expected rich backend pool for ${lang}, got ${pool.length}`);
+    const firstTimeJoined = pool.join(' ').toLowerCase();
+    const firstTimeMarker =
+      lang === 'en'
+        ? /first time|first visit/
+        : lang === 'hi'
+          ? /पहली बार/
+          : lang === 'mr'
+            ? /पहिल्यांदाच|पहिल्या भेटीत/
+            : /pehli baar/;
+    assert.ok(
+      firstTimeMarker.test(firstTimeJoined),
+      `Expected natural first-time recommendation phrasing in ${lang} pool`,
+    );
+
+    // Every contextual positive ready draft should pass validateReviewQuality cleanly when business offerings are supplied
+    for (const draft of ready.slice(0, 3)) {
+      const report = validateReviewQuality({
+        reviewText: draft,
+        language: lang,
+        businessName: 'Al-Bake Shawarma Hub',
+        category: 'Fast Food & Street Food',
+        servicesOffered,
+        productsOffered,
+        seoKeywords: [...seoByLang[lang]],
+        responses: [{ question: 'Order', answers: ['Shawarma & Wraps', 'Fresh & Hot Food'] }],
+      });
+      assert.equal(
+        report.passed,
+        true,
+        `Expected ${lang} draft to pass validation (${JSON.stringify(report.issues)}): ${draft}`,
+      );
+    }
+  }
+});
+
+test('TC-QUAL-27: Multi-option guided feedback generates fuller reviews incorporating bestselling products and SEO keywords across languages', async () => {
+  const { composeGroundedFallbackReview } = await import(
+    '../api/_lib/fallbackReviewComposer.ts'
+  );
+
+  const shortSingle = composeGroundedFallbackReview({
+    businessName: 'Al-Bake Shawarma Hub',
+    category: 'Fast Food & Street Food',
+    responses: [{ question: 'Experience', answers: ['Good'] }],
+    style: 'short',
+    language: 'en',
+    variationSeed: 1,
+    selectedOptionCount: 1,
+  });
+
+  const multiOption = composeGroundedFallbackReview({
+    businessName: 'Al-Bake Shawarma Hub',
+    category: 'Fast Food & Street Food',
+    responses: [
+      { question: 'What did you try?', answers: ['Shawarma & Wraps', 'Fries & Sides'] },
+      { question: 'Taste & Freshness', answers: ['Excellent'] },
+      {
+        question: 'What stood out?',
+        answers: ['Fresh & Hot Food', 'Generous Portion & Filling', 'Quick Service', 'Clean Counter & Hygiene'],
+      },
+      { question: 'Visit again?', answers: ['Yes'] },
+    ],
+    style: 'short',
+    language: 'en',
+    variationSeed: 1,
+    productsOffered: ['Classic Chicken Shawarma', 'Cheese Burst Shawarma'],
+    seoKeywords: ['chicken shawarma in Baner'],
+    selectedOptionCount: 8,
+  });
+
+  const singleWords = shortSingle.reviewText.split(/\s+/).length;
+  const multiWords = multiOption.reviewText.split(/\s+/).length;
+  assert.ok(
+    multiWords >= singleWords * 2,
+    `Expected multi-option review (${multiWords}w) to be substantially fuller than single-option short review (${singleWords}w): "${multiOption.reviewText}"`,
+  );
+  assert.ok(
+    multiOption.reviewText.toLowerCase().includes('shawarma'),
+    `Expected bestselling shawarma item inside multi-option review: "${multiOption.reviewText}"`,
+  );
+  assert.ok(
+    multiOption.reviewText.toLowerCase().includes('baner'),
+    `Expected SEO keyword phrase inside multi-option review: "${multiOption.reviewText}"`,
+  );
+});
+
 
 
 
