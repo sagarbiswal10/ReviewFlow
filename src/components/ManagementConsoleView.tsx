@@ -104,6 +104,13 @@ import { QrStandsTab } from './QrStandsTab';
 import { WeeklyReportsTab } from './WeeklyReportsTab';
 import { TemplatesTab } from './TemplatesTab';
 import { FullActivityPage } from './FullActivityPage';
+import {
+  getSaasSurfaceClasses,
+  SaasButton,
+  SaasCard,
+  SaasKpiCard,
+  SaasStatusDot,
+} from './ui/saas-primitives';
 
 type AdminSection =
   | 'directory'
@@ -628,9 +635,9 @@ export function ManagementConsoleView({
     }
     const safeTotal = Math.max(1, total);
     const items = [
-      { key: 'short', label: 'Short & Punchy', count: counts.short, pct: Math.round((counts.short / safeTotal) * 100), color: '#4F46E5' },
-      { key: 'detailed', label: 'Detailed Story', count: counts.detailed, pct: Math.round((counts.detailed / safeTotal) * 100), color: '#0EA5E9' },
-      { key: 'professional', label: 'Professional', count: counts.professional, pct: Math.round((counts.professional / safeTotal) * 100), color: '#EC4899' },
+      { key: 'short', label: 'Short & Punchy', count: counts.short, pct: Math.round((counts.short / safeTotal) * 100), color: '#5146E5' },
+      { key: 'detailed', label: 'Detailed Story', count: counts.detailed, pct: Math.round((counts.detailed / safeTotal) * 100), color: '#818CF8' },
+      { key: 'professional', label: 'Professional', count: counts.professional, pct: Math.round((counts.professional / safeTotal) * 100), color: '#10B981' },
     ];
     return { items, total };
   }, [events, businesses]);
@@ -997,53 +1004,48 @@ export function ManagementConsoleView({
       }
     : null;
 
-  const sidebarActiveClass = isDark
-    ? 'bg-[#23263E] text-[#A5B4FC] font-semibold'
-    : 'bg-[#EEF2FF] text-[#4F46E5] font-semibold';
-  const sidebarIdleClass = isDark
-    ? 'text-slate-400 hover:text-white hover:bg-[#1C2030]'
-    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50';
+  const ui = getSaasSurfaceClasses(isDark);
+  const sidebarActiveClass = ui.navActive;
+  const sidebarIdleClass = ui.navIdle;
 
   const sidebarContent = (
     <div
       className={`flex flex-col h-full border-r justify-between transition-colors ${
-        isDark ? 'bg-[#111420] border-[#23273A]' : 'bg-white border-slate-200/80'
+        isDark ? 'bg-[#14171F] border-[#232735]' : 'bg-[#FFFFFF] border-[#E9EBF0]'
       }`}
     >
       <div>
-        <div className="h-16 px-5 flex items-center justify-between">
+        <div className={`h-14 px-4 border-b flex items-center justify-between ${ui.border}`}>
           <div className="flex items-center gap-2.5">
             <img
               src="/reviewflow-logo.png"
               alt="ReviewFlow"
-              className="w-8 h-8 rounded-xl object-cover shadow-xs shrink-0 bg-[#0E0A26]"
+              className="w-7 h-7 rounded-lg object-cover shrink-0 bg-[#0E0A26]"
             />
-            <div className="leading-tight">
-              <span
-                className={`font-display text-base font-bold tracking-tight block ${
-                  isDark ? 'text-white' : 'text-slate-900'
-                }`}
-              >
+            <div className="flex items-baseline gap-1.5">
+              <span className={`text-sm font-semibold tracking-tight ${ui.textPrimary}`}>
                 ReviewFlow
               </span>
-              <span className={`text-[10px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                Admin Console
+              <span className={`text-[11px] font-medium ${ui.textSecondary}`}>
+                Admin
               </span>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
-            className={`lg:hidden p-1.5 rounded-lg ${
-              isDark ? 'text-slate-400 hover:bg-[#1C2030]' : 'text-slate-500 hover:bg-slate-100'
-            }`}
+            className={`lg:hidden p-1.5 rounded-lg ${sidebarIdleClass}`}
             aria-label="Close menu"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <nav className="px-3 pt-2 space-y-1">
+        <nav className="px-3 pt-4 space-y-0.5">
+          <p className={`px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wider ${ui.textSecondary}`}>
+            Workspace
+          </p>
+
           <button
             type="button"
             onClick={() => {
@@ -1051,23 +1053,15 @@ export function ManagementConsoleView({
               setSelectedBizId(null);
               setMobileMenuOpen(false);
             }}
-            className={`w-full px-3.5 py-2.5 rounded-xl text-[13px] font-medium flex items-center justify-between gap-2 whitespace-nowrap cursor-pointer transition-colors ${
+            className={`w-full px-3 py-2 rounded-[10px] text-[13px] flex items-center justify-between gap-2 whitespace-nowrap cursor-pointer transition-colors ${
               section === 'directory' && !selectedBiz ? sidebarActiveClass : sidebarIdleClass
             }`}
           >
-            <span className="inline-flex items-center gap-3">
+            <span className="inline-flex items-center gap-2.5">
               <Building2 className="w-4 h-4 shrink-0" />
               <span>Admin Dashboard</span>
             </span>
-            <span
-              className={`text-[11px] font-mono tabular-nums ${
-                section === 'directory' && !selectedBiz
-                  ? isDark
-                    ? 'text-indigo-300'
-                    : 'text-[#4F46E5]'
-                  : 'text-slate-400'
-              }`}
-            >
+            <span className={`text-xs tabular-nums ${ui.textSecondary}`}>
               {businesses.length}
             </span>
           </button>
@@ -1079,16 +1073,16 @@ export function ManagementConsoleView({
               setSelectedBizId(null);
               setMobileMenuOpen(false);
             }}
-            className={`w-full px-3.5 py-2.5 rounded-xl text-[13px] font-medium flex items-center justify-between gap-2 whitespace-nowrap cursor-pointer transition-colors ${
+            className={`w-full px-3 py-2 rounded-[10px] text-[13px] flex items-center justify-between gap-2 whitespace-nowrap cursor-pointer transition-colors ${
               section === 'stand_requests' ? sidebarActiveClass : sidebarIdleClass
             }`}
           >
-            <span className="inline-flex items-center gap-3">
+            <span className="inline-flex items-center gap-2.5">
               <Layers className="w-4 h-4 shrink-0" />
               <span>QR Stand Requests</span>
             </span>
             {pendingStandRequestsCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#4F46E5] text-white tabular-nums">
+              <span className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#5146E5] text-white tabular-nums">
                 {pendingStandRequestsCount}
               </span>
             )}
@@ -1101,15 +1095,15 @@ export function ManagementConsoleView({
               setSelectedBizId(null);
               setMobileMenuOpen(false);
             }}
-            className={`w-full px-3.5 py-2.5 rounded-xl text-[13px] font-medium flex items-center justify-between gap-2 whitespace-nowrap cursor-pointer transition-colors ${
+            className={`w-full px-3 py-2 rounded-[10px] text-[13px] flex items-center justify-between gap-2 whitespace-nowrap cursor-pointer transition-colors ${
               section === 'activity' ? sidebarActiveClass : sidebarIdleClass
             }`}
           >
-            <span className="inline-flex items-center gap-3">
+            <span className="inline-flex items-center gap-2.5">
               <Activity className="w-4 h-4 shrink-0" />
               <span>Full Activity</span>
             </span>
-            <span className="text-[11px] font-mono tabular-nums text-slate-400">
+            <span className={`text-xs tabular-nums ${ui.textSecondary}`}>
               {events.length}
             </span>
           </button>
@@ -1121,7 +1115,7 @@ export function ManagementConsoleView({
               setSelectedBizId(null);
               setMobileMenuOpen(false);
             }}
-            className={`w-full px-3.5 py-2.5 rounded-xl text-[13px] font-medium flex items-center gap-3 whitespace-nowrap cursor-pointer transition-colors ${
+            className={`w-full px-3 py-2 rounded-[10px] text-[13px] flex items-center gap-2.5 whitespace-nowrap cursor-pointer transition-colors ${
               section === 'clients' ? sidebarActiveClass : sidebarIdleClass
             }`}
           >
@@ -1130,12 +1124,8 @@ export function ManagementConsoleView({
           </button>
         </nav>
 
-        <div
-          className={`px-3 pt-5 mt-5 border-t space-y-1 ${
-            isDark ? 'border-[#23273A]' : 'border-slate-100'
-          }`}
-        >
-          <p className="px-3.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+        <div className={`px-3 pt-4 mt-4 border-t space-y-0.5 ${ui.border}`}>
+          <p className={`px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wider ${ui.textSecondary}`}>
             Governance &amp; AI
           </p>
 
@@ -1146,7 +1136,7 @@ export function ManagementConsoleView({
               setSelectedBizId(null);
               setMobileMenuOpen(false);
             }}
-            className={`w-full px-3.5 py-2 rounded-xl text-[13px] font-medium flex items-center gap-3 whitespace-nowrap cursor-pointer transition-colors ${
+            className={`w-full px-3 py-2 rounded-[10px] text-[13px] flex items-center gap-2.5 whitespace-nowrap cursor-pointer transition-colors ${
               section === 'ai_usage' ? sidebarActiveClass : sidebarIdleClass
             }`}
           >
@@ -1161,7 +1151,7 @@ export function ManagementConsoleView({
               setSelectedBizId(null);
               setMobileMenuOpen(false);
             }}
-            className={`w-full px-3.5 py-2 rounded-xl text-[13px] font-medium flex items-center gap-3 whitespace-nowrap cursor-pointer transition-colors ${
+            className={`w-full px-3 py-2 rounded-[10px] text-[13px] flex items-center gap-2.5 whitespace-nowrap cursor-pointer transition-colors ${
               section === 'ai_eval' ? sidebarActiveClass : sidebarIdleClass
             }`}
           >
@@ -1176,7 +1166,7 @@ export function ManagementConsoleView({
               setSelectedBizId(null);
               setMobileMenuOpen(false);
             }}
-            className={`w-full px-3.5 py-2 rounded-xl text-[13px] font-medium flex items-center gap-3 whitespace-nowrap cursor-pointer transition-colors ${
+            className={`w-full px-3 py-2 rounded-[10px] text-[13px] flex items-center gap-2.5 whitespace-nowrap cursor-pointer transition-colors ${
               section === 'weekly_reports' ? sidebarActiveClass : sidebarIdleClass
             }`}
           >
@@ -1191,7 +1181,7 @@ export function ManagementConsoleView({
               setSelectedBizId(null);
               setMobileMenuOpen(false);
             }}
-            className={`w-full px-3.5 py-2 rounded-xl text-[13px] font-medium flex items-center gap-3 whitespace-nowrap cursor-pointer transition-colors ${
+            className={`w-full px-3 py-2 rounded-[10px] text-[13px] flex items-center gap-2.5 whitespace-nowrap cursor-pointer transition-colors ${
               section === 'team' ? sidebarActiveClass : sidebarIdleClass
             }`}
           >
@@ -1202,39 +1192,42 @@ export function ManagementConsoleView({
       </div>
 
       {/* Bottom Workspace & Account Section */}
-      <div className={`p-4 border-t space-y-3 ${isDark ? 'border-[#23273A]' : 'border-slate-100'}`}>
-        <div
-          className={`rounded-xl p-3 border space-y-2 ${
-            isDark
-              ? 'bg-[#181C2C] border-[#262B3D]'
-              : 'bg-[#F8FAFC] border-slate-200/70'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className={`text-[11px] font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-              Client Workspace
-            </span>
-            <Eye className="w-3.5 h-3.5 text-[#4F46E5]" />
-          </div>
+      <div className={`p-3 border-t space-y-2 ${ui.border}`}>
+        <div className="space-y-0.5">
           <button
             type="button"
             onClick={onSwitchToPortal}
-            className="w-full py-1.5 px-2.5 rounded-lg bg-[#4F46E5] hover:bg-indigo-700 text-white text-[11px] font-semibold cursor-pointer transition-colors"
+            className={`w-full px-3 py-2 rounded-[10px] text-xs font-medium flex items-center justify-between gap-2 cursor-pointer transition-colors ${sidebarIdleClass}`}
           >
-            Open Client Portal
+            <span className="inline-flex items-center gap-2">
+              <Eye className="w-3.5 h-3.5 shrink-0" />
+              <span>Open Client Portal</span>
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0 opacity-60" />
           </button>
+
+          {onLinkEmailPassword && (
+            <button
+              type="button"
+              onClick={() => setAccountSecurityOpen(true)}
+              className={`w-full px-3 py-2 rounded-[10px] text-xs font-medium flex items-center gap-2 cursor-pointer transition-colors ${sidebarIdleClass}`}
+            >
+              <KeyRound className="w-3.5 h-3.5 shrink-0" />
+              <span>{hasPasswordAuth ? 'Sign-In Methods' : 'Set Password'}</span>
+            </button>
+          )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 px-1 py-1">
+        <div className={`pt-2 border-t flex items-center justify-between gap-2 px-2 ${ui.border}`}>
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-[#4F46E5] text-white flex items-center justify-center text-xs font-bold shrink-0">
+            <div className="w-7 h-7 rounded-full bg-[#5146E5] text-white flex items-center justify-center text-xs font-semibold shrink-0">
               {(user.email || 'M').slice(0, 1).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className={`text-xs font-semibold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              <p className={`text-xs font-medium truncate ${ui.textPrimary}`}>
                 {user.displayName || 'Manager'}
               </p>
-              <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
+              <p className={`text-[11px] truncate ${ui.textSecondary}`}>{user.email}</p>
             </div>
           </div>
 
@@ -1243,44 +1236,25 @@ export function ManagementConsoleView({
             onClick={onSignOut}
             title="Sign Out"
             aria-label="Sign Out"
-            className={`p-1.5 rounded-lg cursor-pointer shrink-0 ${
-              isDark
-                ? 'text-slate-400 hover:text-white hover:bg-[#1C2030]'
-                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
-            }`}
+            className={`p-1.5 rounded-lg cursor-pointer shrink-0 ${sidebarIdleClass}`}
           >
             <LogOut className="w-4 h-4" />
           </button>
         </div>
-
-        {onLinkEmailPassword && (
-          <button
-            type="button"
-            onClick={() => setAccountSecurityOpen(true)}
-            className={`w-full px-3 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
-              isDark
-                ? 'border-[#262B3D] bg-[#181C2C] hover:bg-[#1F2438] text-slate-200'
-                : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
-            }`}
-          >
-            <KeyRound className="w-3 h-3" />
-            <span>{hasPasswordAuth ? 'Sign-In Methods' : 'Set Password'}</span>
-          </button>
-        )}
       </div>
     </div>
   );
 
   return (
     <div className={`min-h-screen flex transition-colors ${isDark ? 'admin-panel-dark' : 'admin-panel-light'}`}>
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen overflow-y-auto">
+      <aside className="hidden lg:block w-60 shrink-0 sticky top-0 h-screen overflow-y-auto">
         {sidebarContent}
       </aside>
 
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/45 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/40 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
           <div className="relative w-72 max-w-[85vw] h-full z-10">{sidebarContent}</div>
@@ -1289,38 +1263,34 @@ export function ManagementConsoleView({
 
       <div className="flex-1 min-w-0 flex flex-col">
         <header
-          className={`sticky top-0 z-30 h-16 backdrop-blur-md border-b px-4 sm:px-7 flex items-center justify-between gap-4 transition-colors ${
-            isDark ? 'bg-[#111420]/90 border-[#23273A]' : 'bg-white/95 border-slate-200/80'
+          className={`sticky top-0 z-30 h-14 backdrop-blur-md border-b px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 transition-colors ${
+            isDark ? 'bg-[#0D0F14]/90 border-[#232735]' : 'bg-[#FFFFFF]/95 border-[#E9EBF0]'
           }`}
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className={`lg:hidden p-2 -ml-2 rounded-lg ${
-                isDark ? 'text-slate-300 hover:bg-[#1C2030]' : 'text-slate-600 hover:bg-slate-100'
-              }`}
+              className={`lg:hidden p-1.5 -ml-1.5 rounded-lg ${sidebarIdleClass}`}
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
             </button>
 
             {selectedBiz || section !== 'directory' ? (
-              <div className="flex items-center gap-2 text-sm min-w-0">
+              <div className="flex items-center gap-2 text-[13px] min-w-0">
                 <button
                   type="button"
                   onClick={() => {
                     setSection('directory');
                     setSelectedBizId(null);
                   }}
-                  className={`truncate cursor-pointer ${
-                    isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'
-                  }`}
+                  className={`truncate cursor-pointer transition-colors ${ui.textSecondary} hover:${ui.textPrimary}`}
                 >
                   Admin Dashboard
                 </button>
-                <span className="text-slate-400" aria-hidden="true">/</span>
-                <span className={`font-semibold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                <span className={ui.textSecondary} aria-hidden="true">/</span>
+                <span className={`font-semibold truncate ${ui.textPrimary}`}>
                   {selectedBiz
                     ? selectedBiz.name
                     : section === 'stand_requests'
@@ -1340,70 +1310,60 @@ export function ManagementConsoleView({
               </div>
             ) : (
               <div className="flex items-center gap-4 flex-1 min-w-0">
-                <h1
-                  className={`font-display text-lg font-bold tracking-tight hidden sm:block shrink-0 ${
-                    isDark ? 'text-white' : 'text-slate-900'
-                  }`}
-                >
+                <h1 className={`text-[15px] font-semibold tracking-tight hidden sm:block shrink-0 ${ui.textPrimary}`}>
                   Admin Dashboard
                 </h1>
                 <div className="relative flex-1 max-w-sm">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className={`w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${ui.textSecondary}`} />
                   <input
                     type="text"
                     aria-label="Search business, slug, or client email"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search business, slug, or client email..."
-                    className={`w-full h-9 pl-9 pr-3 rounded-xl border text-xs focus:outline-none ${
-                      isDark
-                        ? 'bg-[#181C2C] border-[#262B3D] text-white placeholder:text-slate-500 focus:border-indigo-500'
-                        : 'bg-slate-50 border-slate-200/80 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-indigo-300'
-                    }`}
+                    className={`w-full h-8 pl-8 pr-3 rounded-[10px] border text-xs focus:outline-none transition-colors ${ui.input}`}
                   />
                 </div>
               </div>
             )}
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {!selectedBiz && section === 'directory' && (
               <>
-                <button
+                <SaasButton
                   type="button"
+                  variant="ghost"
+                  size="sm"
+                  isDark={isDark}
                   onClick={() =>
                     setSortBy((prev) =>
                       prev === 'scans' ? 'name' : prev === 'name' ? 'redirects' : 'scans',
                     )
                   }
-                  className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
-                    isDark
-                      ? 'text-slate-300 hover:text-white hover:bg-[#1C2030]'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                  }`}
+                  className="hidden md:inline-flex"
                 >
                   <ArrowUpDown className="w-3.5 h-3.5" />
                   <span>
                     Sort: {sortBy === 'scans' ? 'Scans' : sortBy === 'name' ? 'Name' : 'Redirects'}
                   </span>
-                </button>
+                </SaasButton>
 
-                <button
+                <SaasButton
                   type="button"
+                  variant="ghost"
+                  size="sm"
+                  isDark={isDark}
                   onClick={() =>
                     setStatusFilter((prev) =>
                       prev === 'all' ? 'active' : prev === 'active' ? 'paused' : 'all',
                     )
                   }
-                  className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
-                    isDark
-                      ? 'text-slate-300 hover:text-white hover:bg-[#1C2030]'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                  }`}
+                  className="hidden sm:inline-flex"
                 >
                   <ListFilter className="w-3.5 h-3.5" />
                   <span className="capitalize">Filter: {statusFilter}</span>
-                </button>
+                </SaasButton>
               </>
             )}
 
@@ -1412,13 +1372,13 @@ export function ManagementConsoleView({
               onClick={toggleAdminTheme}
               title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className={`p-2 rounded-xl border cursor-pointer transition-colors ${
+              className={`h-8 w-8 rounded-[10px] border inline-flex items-center justify-center cursor-pointer transition-colors ${
                 isDark
-                  ? 'border-[#262B3D] bg-[#181C2C] text-amber-300 hover:bg-[#1F2438]'
-                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                  ? 'border-[#232735] bg-[#14171F] text-[#8B92A5] hover:text-[#F3F4F6]'
+                  : 'border-[#E9EBF0] bg-[#FFFFFF] text-[#737887] hover:text-[#171923]'
               }`}
             >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
             </button>
 
             <button
@@ -1429,51 +1389,56 @@ export function ManagementConsoleView({
               }}
               title="QR Stand Requests"
               aria-label="View QR stand requests"
-              className={`relative p-2 rounded-xl border cursor-pointer transition-colors ${
+              className={`relative h-8 w-8 rounded-[10px] border inline-flex items-center justify-center cursor-pointer transition-colors ${
                 isDark
-                  ? 'border-[#262B3D] bg-[#181C2C] text-slate-300 hover:bg-[#1F2438]'
-                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                  ? 'border-[#232735] bg-[#14171F] text-[#8B92A5] hover:text-[#F3F4F6]'
+                  : 'border-[#E9EBF0] bg-[#FFFFFF] text-[#737887] hover:text-[#171923]'
               }`}
             >
-              <Bell className="w-4 h-4" />
+              <Bell className="w-3.5 h-3.5" />
               {pendingStandRequestsCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#5146E5] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
                   {pendingStandRequestsCount}
                 </span>
               )}
             </button>
 
-            <button
+            <SaasButton
               type="button"
+              variant="primary"
+              size="sm"
+              isDark={isDark}
               onClick={onOpenNewBusiness}
-              className="px-3.5 py-2 rounded-xl bg-[#4F46E5] hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Business</span>
-            </button>
+            </SaasButton>
           </div>
         </header>
 
-        <main className="admin-embedded-stage flex-1 p-4 sm:p-7 max-w-[1440px] w-full mx-auto space-y-6">
+        <main className="admin-embedded-stage flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1400px] w-full mx-auto space-y-6">
           {/* Selected Business Management Workspace */}
           {selectedBiz ? (
             <div className="space-y-6">
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setSelectedBizId(null)}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap cursor-pointer"
+                    className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${ui.textSecondary} hover:${ui.textPrimary}`}
                   >
-                    <ArrowLeft className="w-4 h-4 shrink-0" />
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                     <span>Back to All Businesses</span>
                   </button>
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="text-xs font-medium text-slate-500 hidden sm:inline truncate">
-                      Managing <strong className="text-slate-800">{selectedBiz.name}</strong>
+                    <span className={`text-xs hidden sm:inline truncate ${ui.textSecondary}`}>
+                      Managing <strong className={ui.textPrimary}>{selectedBiz.name}</strong>
                     </span>
-                    <button
+                    <SaasButton
                       type="button"
+                      variant="secondary"
+                      size="sm"
+                      isDark={isDark}
                       onClick={() => {
                         window.history.pushState(
                           { internalReviewNav: true },
@@ -1482,16 +1447,19 @@ export function ManagementConsoleView({
                         );
                         window.dispatchEvent(new PopStateEvent('popstate'));
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
                     >
                       <span>Open Live Review Page</span>
                       <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                    </button>
+                    </SaasButton>
                   </div>
                 </div>
 
                 <div className="w-full overflow-x-auto pb-1">
-                  <div className="inline-flex items-center gap-1 p-1 bg-slate-200/75 rounded-xl min-w-max">
+                  <div
+                    className={`inline-flex items-center gap-1 p-1 rounded-xl border min-w-max ${
+                      isDark ? 'bg-[#14171F] border-[#232735]' : 'bg-[#FFFFFF] border-[#E9EBF0]'
+                    }`}
+                  >
                     {(
                       [
                         { id: 'access', label: 'Client Access & Features', icon: UserCheck, disabled: false },
@@ -1517,17 +1485,19 @@ export function ManagementConsoleView({
                           onClick={() => {
                             if (!t.disabled) setDetailTab(t.id);
                           }}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-1.5 ${
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-1.5 ${
                             t.disabled
-                              ? 'text-slate-400 cursor-not-allowed opacity-70'
+                              ? 'text-[#737887]/60 cursor-not-allowed'
                               : active
-                                ? 'bg-white text-slate-900 shadow-sm cursor-pointer'
-                                : 'text-slate-600 hover:text-slate-900 cursor-pointer'
+                                ? isDark
+                                  ? 'bg-[#635BFF]/15 text-[#F3F4F6] cursor-pointer'
+                                  : 'bg-[#5146E5]/[0.08] text-[#5146E5] font-semibold cursor-pointer'
+                                : `${ui.textSecondary} hover:${ui.textPrimary} cursor-pointer`
                           }`}
                         >
                           <span>{t.label}</span>
                           {t.disabled && (
-                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-300/70 text-slate-600">
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200/60 text-[#737887]">
                               Disabled
                             </span>
                           )}
@@ -1542,25 +1512,27 @@ export function ManagementConsoleView({
                 <form
                   onSubmit={handleSaveGovernance}
                   noValidate
-                  className="liquid-glass rounded-2xl p-6 sm:p-8 space-y-6"
+                  className="liquid-glass rounded-[14px] p-6 sm:p-8 space-y-6"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#E9EBF0]">
                     <div>
-                      <h2 className="font-display text-xl font-bold text-slate-900">
+                      <h2 className="text-lg font-semibold tracking-tight text-[#171923]">
                         Client Portal Assignment &amp; Feature Governance
                       </h2>
-                      <p className="text-sm text-slate-600 mt-1">
+                      <p className="text-xs sm:text-sm text-[#737887] mt-1">
                         Assign {selectedBiz.name} to a client&apos;s Google email and control what they can see or edit in /portal.
                       </p>
                     </div>
-                    <button
+                    <SaasButton
                       type="submit"
+                      variant="primary"
+                      size="md"
+                      isDark={isDark}
                       disabled={isSavingGovernance}
-                      className="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-60"
                     >
                       {isSavingGovernance && <Loader2 className="w-4 h-4 animate-spin" />}
                       <span>Save Permissions</span>
-                    </button>
+                    </SaasButton>
                   </div>
 
                   {governanceError && (
@@ -1603,7 +1575,7 @@ export function ManagementConsoleView({
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                     <div>
-                      <label htmlFor="admin-client-email" className="block text-xs font-medium text-slate-700 mb-1.5">
+                      <label htmlFor="admin-client-email" className={`block text-xs font-medium mb-1.5 ${ui.textPrimary}`}>
                         Assigned Business Client Email
                       </label>
                       <input
@@ -1612,14 +1584,18 @@ export function ManagementConsoleView({
                         value={clientEmailInput}
                         onChange={(e) => setClientEmailInput(e.target.value)}
                         placeholder="owner@business.com"
-                        className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm"
+                        className={`w-full h-10 px-3 rounded-[10px] border text-sm focus:outline-none ${ui.input}`}
                       />
-                      <p className="mt-1.5 text-xs text-slate-500">
+                      <p className={`mt-1.5 text-xs ${ui.textSecondary}`}>
                         When this client signs in with Google or Email/Password, /portal loads only this business.
                       </p>
                       {clientEmailInput.trim() && (
-                        <button
+                        <SaasButton
                           type="button"
+                          variant="secondary"
+                          size="sm"
+                          isDark={isDark}
+                          className="mt-2"
                           onClick={() =>
                             openClientPasswordModal({
                               businessId: selectedBiz.id,
@@ -1627,16 +1603,15 @@ export function ManagementConsoleView({
                               email: clientEmailInput,
                             })
                           }
-                          className="mt-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <KeyRound className="w-3.5 h-3.5 text-teal-700" />
+                          <KeyRound className="w-3.5 h-3.5 text-[#5146E5]" />
                           <span>Set / Reset Client Password</span>
-                        </button>
+                        </SaasButton>
                       )}
                     </div>
 
                     <div>
-                      <label htmlFor="admin-client-access-level" className="block text-xs font-medium text-slate-700 mb-1.5">
+                      <label htmlFor="admin-client-access-level" className={`block text-xs font-medium mb-1.5 ${ui.textPrimary}`}>
                         Client Portal Access Level
                       </label>
                       <select
@@ -1645,7 +1620,7 @@ export function ManagementConsoleView({
                         onChange={(e) =>
                           setAccessLevelInput(e.target.value as ClientAccessLevel)
                         }
-                        className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm bg-white"
+                        className={`w-full h-10 px-3 rounded-[10px] border text-sm focus:outline-none ${ui.input}`}
                       >
                         <option value="read_only">
                           Read-Only (View QR, Download PNG/PDF, View Features &amp; Stats)
@@ -1660,7 +1635,7 @@ export function ManagementConsoleView({
                     </div>
 
                     <div>
-                      <label htmlFor="admin-qr-stand-limit" className="block text-xs font-medium text-slate-700 mb-1.5">
+                      <label htmlFor="admin-qr-stand-limit" className={`block text-xs font-medium mb-1.5 ${ui.textPrimary}`}>
                         Active QR Stand Limit (Default: 4)
                       </label>
                       <input
@@ -1670,17 +1645,17 @@ export function ManagementConsoleView({
                         max={100}
                         value={qrStandLimitInput}
                         onChange={(e) => setQrStandLimitInput(Number(e.target.value) || 4)}
-                        className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm font-mono font-semibold"
+                        className={`w-full h-10 px-3 rounded-[10px] border text-sm font-mono font-semibold focus:outline-none ${ui.input}`}
                       />
-                      <p className="mt-1.5 text-xs text-slate-500">
+                      <p className={`mt-1.5 text-xs ${ui.textSecondary}`}>
                         Strictly enforced by backend API &amp; Firestore Security Rules.
                       </p>
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-slate-200 space-y-5">
+                  <div className={`pt-5 border-t space-y-5 ${ui.border}`}>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-2">
+                      <label className={`block text-xs font-medium mb-2 ${ui.textPrimary}`}>
                         Plan Permissions (In-Person Payment Activated — Zero Online Checkout)
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1691,21 +1666,21 @@ export function ManagementConsoleView({
                             setReviewFlowModeInput('ai_drafted_instant');
                             setAllowClientFlowModeSwitchInput(false);
                           }}
-                          className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+                          className={`p-4 rounded-xl border text-left transition-colors cursor-pointer ${
                             packageTierInput === 'standard'
-                              ? 'border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600'
-                              : 'border-slate-200 bg-white hover:bg-slate-50'
+                              ? 'border-[#5146E5] bg-[#5146E5]/[0.06] ring-1 ring-[#5146E5]'
+                              : `${ui.border} ${isDark ? 'bg-[#14171F] hover:bg-[#1A1E29]' : 'bg-white hover:bg-[#F8F9FB]'}`
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-bold text-slate-900">
+                            <span className={`text-sm font-semibold ${ui.textPrimary}`}>
                               ₹3,000 Plan · Standard
                             </span>
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                            <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${isDark ? 'bg-[#222736] text-[#CBD5E1]' : 'bg-[#F3F5F8] text-[#737887]'}`}>
                               English Only
                             </span>
                           </div>
-                          <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                          <p className={`mt-1.5 text-xs leading-relaxed ${ui.textSecondary}`}>
                             English AI-drafted reviews only (at least 5+ ready drafts tailored to business name, optional owner, address &amp; English SEO keywords) → Direct post to Google.
                           </p>
                         </button>
@@ -1716,45 +1691,45 @@ export function ManagementConsoleView({
                             setPackageTierInput('standard_plus');
                             setReviewFlowModeInput('ai_drafted_instant');
                           }}
-                          className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+                          className={`p-4 rounded-xl border text-left transition-colors cursor-pointer ${
                             packageTierInput === 'standard_plus'
-                              ? 'border-teal-700 bg-teal-50/70 ring-1 ring-teal-700'
-                              : 'border-slate-200 bg-white hover:bg-slate-50'
+                              ? 'border-[#5146E5] bg-[#5146E5]/[0.06] ring-1 ring-[#5146E5]'
+                              : `${ui.border} ${isDark ? 'bg-[#14171F] hover:bg-[#1A1E29]' : 'bg-white hover:bg-[#F8F9FB]'}`
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-bold text-slate-900">
+                            <span className={`text-sm font-semibold ${ui.textPrimary}`}>
                               ₹4,000 Plan · Standard Plus
                             </span>
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#5146E5]/10 text-[#5146E5]">
                               All 4 Languages
                             </span>
                           </div>
-                          <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                          <p className={`mt-1.5 text-xs leading-relaxed ${ui.textSecondary}`}>
                             English, Hindi, Marathi &amp; Hinglish AI-drafted reviews (at least 5+ ready drafts per language using contextual SEO) → Direct post to Google.
                           </p>
                         </button>
                       </div>
                     </div>
 
-                    <div className="pt-4 border-t border-slate-100 space-y-3">
-                      <label className="block text-xs font-medium text-slate-700">
+                    <div className={`pt-4 border-t space-y-3 ${ui.border}`}>
+                      <label className={`block text-xs font-medium ${ui.textPrimary}`}>
                         Active Customer QR Experience Mode
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <button
                           type="button"
                           onClick={() => setReviewFlowModeInput('ai_drafted_instant')}
-                          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
                             reviewFlowModeInput === 'ai_drafted_instant'
-                              ? 'border-teal-700 bg-teal-50/70 ring-1 ring-teal-700'
-                              : 'border-slate-200 bg-white hover:bg-slate-50'
+                              ? 'border-[#5146E5] bg-[#5146E5]/[0.06] ring-1 ring-[#5146E5]'
+                              : `${ui.border} ${isDark ? 'bg-[#14171F] hover:bg-[#1A1E29]' : 'bg-white hover:bg-[#F8F9FB]'}`
                           }`}
                         >
-                          <p className="text-xs font-bold text-slate-900">
+                          <p className={`text-xs font-semibold ${ui.textPrimary}`}>
                             1. Ready AI-Drafted Reviews (5+ Options → Google)
                           </p>
-                          <p className="mt-1 text-xs text-slate-600">
+                          <p className={`mt-1 text-xs ${ui.textSecondary}`}>
                             {packageTierInput === 'standard'
                               ? 'Customers scan QR → pick/edit from 5+ English AI drafts → directly post to Google.'
                               : 'Customers scan QR → pick English / Hindi / Marathi / Hinglish → 5+ AI drafts → post to Google.'}
@@ -1765,16 +1740,16 @@ export function ManagementConsoleView({
                           type="button"
                           disabled={packageTierInput === 'standard'}
                           onClick={() => setReviewFlowModeInput('guided_questions')}
-                          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                          className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                             reviewFlowModeInput === 'guided_questions'
-                              ? 'border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600'
-                              : 'border-slate-200 bg-white hover:bg-slate-50'
+                              ? 'border-[#5146E5] bg-[#5146E5]/[0.06] ring-1 ring-[#5146E5]'
+                              : `${ui.border} ${isDark ? 'bg-[#14171F] hover:bg-[#1A1E29]' : 'bg-white hover:bg-[#F8F9FB]'}`
                           }`}
                         >
-                          <p className="text-xs font-bold text-slate-900">
+                          <p className={`text-xs font-semibold ${ui.textPrimary}`}>
                             2. Guided Questions Mode (Questions → AI Draft)
                           </p>
-                          <p className="mt-1 text-xs text-slate-600">
+                          <p className={`mt-1 text-xs ${ui.textSecondary}`}>
                             {packageTierInput === 'standard'
                               ? 'Available on ₹4,000 Standard Plus plan only.'
                               : 'Customers answer quick store feedback questions first, then generate a custom review.'}
@@ -1783,15 +1758,15 @@ export function ManagementConsoleView({
                       </div>
 
                       <label
-                        className={`p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 ${
+                        className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${ui.subtleSurface} ${
                           packageTierInput === 'standard' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
                         }`}
                       >
                         <div>
-                          <p className="text-xs font-semibold text-slate-900">
+                          <p className={`text-xs font-semibold ${ui.textPrimary}`}>
                             Allow Business Client to Switch Mode (AI Drafts ↔ Questions)
                           </p>
-                          <p className="text-[11px] text-slate-600">
+                          <p className={`text-[11px] mt-0.5 ${ui.textSecondary}`}>
                             {packageTierInput === 'standard'
                               ? 'Disabled on ₹3,000 Standard Plan (locked to English Ready AI Drafts only).'
                               : 'When enabled, the client can switch their QR scan experience between 5+ Ready AI Drafts and Questions mode in their Client Portal.'}
@@ -1802,17 +1777,17 @@ export function ManagementConsoleView({
                           disabled={packageTierInput === 'standard'}
                           checked={packageTierInput === 'standard' ? false : allowClientFlowModeSwitchInput}
                           onChange={(e) => setAllowClientFlowModeSwitchInput(e.target.checked)}
-                          className="w-4 h-4 rounded border-slate-300 text-teal-700 shrink-0 disabled:cursor-not-allowed"
+                          className="w-4 h-4 rounded border-[#D1D5DB] accent-[#5146E5] shrink-0 disabled:cursor-not-allowed"
                         />
                       </label>
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-slate-200">
-                    <h3 className="text-sm font-semibold text-slate-900 mb-3">
+                  <div className={`pt-5 border-t ${ui.border}`}>
+                    <h3 className={`text-sm font-semibold mb-3 ${ui.textPrimary}`}>
                       Enabled Features for This Business
                     </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {[
                         {
                           key: 'formTemplates' as const,
@@ -1871,13 +1846,15 @@ export function ManagementConsoleView({
                         return (
                           <label
                             key={feat.key}
-                            className={`p-4 rounded-xl border border-slate-200 flex items-start justify-between gap-3 ${
-                              isDisabled ? 'bg-slate-50/80 opacity-65 cursor-not-allowed' : 'cursor-pointer hover:bg-slate-50'
+                            className={`p-4 rounded-xl border flex items-start justify-between gap-3 transition-colors ${ui.border} ${
+                              isDisabled
+                                ? `${isDark ? 'bg-[#1A1E29]/60' : 'bg-[#F8F9FB]'} opacity-65 cursor-not-allowed`
+                                : `cursor-pointer ${isDark ? 'hover:bg-[#1A1E29]' : 'hover:bg-[#F8F9FB]'}`
                             }`}
                           >
                             <div>
-                              <p className="text-sm font-semibold text-slate-900">{feat.title}</p>
-                              <p className="text-xs text-slate-500 mt-0.5">{feat.desc}</p>
+                              <p className={`text-sm font-medium ${ui.textPrimary}`}>{feat.title}</p>
+                              <p className={`text-xs mt-0.5 ${ui.textSecondary}`}>{feat.desc}</p>
                             </div>
                             <input
                               type="checkbox"
@@ -1890,7 +1867,7 @@ export function ManagementConsoleView({
                                   [feat.key]: e.target.checked,
                                 }));
                               }}
-                              className="w-4 h-4 mt-1 rounded border-slate-300 text-teal-700"
+                              className="w-4 h-4 mt-1 rounded border-[#D1D5DB] accent-[#5146E5]"
                             />
                           </label>
                         );
@@ -2015,139 +1992,66 @@ export function ManagementConsoleView({
             </div>
           ) : section === 'directory' ? (
             <div className="space-y-6">
-              {/* Row 1: 4 Crisp KPI Stat Cards (Screenshot 3 Admin Dashboard Style) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
-                {[
-                  {
-                    label: 'Total Businesses',
-                    value: aggregateStats.totalBusinesses,
-                    badge: `${aggregateStats.activeQrCount} Active QR`,
-                    positive: true,
-                    icon: Building2,
-                    onClick: () => setSection('clients'),
-                  },
-                  {
-                    label: 'Platform QR Scans',
-                    value: aggregateStats.totalScans,
-                    badge: `${platformConversionRate}% Conv.`,
-                    positive: platformConversionRate >= 0,
-                    icon: QrCode,
-                    onClick: () => directoryTableRef.current?.scrollIntoView({ behavior: 'smooth' }),
-                  },
-                  {
-                    label: 'AI Drafts Generated',
-                    value: aggregateStats.totalDrafts,
-                    badge: `${globalAiLogs.length} Calls`,
-                    positive: true,
-                    icon: Sparkles,
-                    onClick: () => setSection('ai_usage'),
-                  },
-                  {
-                    label: 'Google Redirects',
-                    value: aggregateStats.totalRedirects,
-                    badge:
-                      pendingStandRequestsCount > 0
-                        ? `${pendingStandRequestsCount} Stand Req`
-                        : 'Live Sync',
-                    positive: pendingStandRequestsCount === 0,
-                    icon: TrendingUp,
-                    onClick: () =>
-                      pendingStandRequestsCount > 0
-                        ? setSection('stand_requests')
-                        : setSection('activity'),
-                  },
-                ].map((kpi) => {
-                  const KpiIcon = kpi.icon;
-                  return (
-                    <button
-                      key={kpi.label}
-                      type="button"
-                      onClick={kpi.onClick}
-                      className={`text-left rounded-2xl p-5 border transition-colors cursor-pointer ${
-                        isDark
-                          ? 'bg-[#151824] border-[#262B3D] hover:border-indigo-500/50'
-                          : 'bg-white border-slate-200/80 shadow-xs hover:border-indigo-300'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        <span
-                          className={`text-xs font-medium ${
-                            isDark ? 'text-slate-400' : 'text-slate-500'
-                          }`}
-                        >
-                          {kpi.label}
-                        </span>
-                        <span
-                          className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                            isDark ? 'bg-indigo-500/15 text-indigo-300' : 'bg-[#EEF2FF] text-[#4F46E5]'
-                          }`}
-                        >
-                          <KpiIcon className="w-4 h-4" />
-                        </span>
-                      </div>
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span
-                          className={`font-display text-2xl sm:text-3xl font-bold tabular-nums tracking-tight ${
-                            isDark ? 'text-white' : 'text-slate-900'
-                          }`}
-                        >
-                          {kpi.value}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
-                            kpi.positive
-                              ? isDark
-                                ? 'bg-emerald-500/15 text-emerald-300'
-                                : 'bg-emerald-50 text-emerald-700'
-                              : isDark
-                                ? 'bg-rose-500/15 text-rose-300'
-                                : 'bg-rose-50 text-rose-700'
-                          }`}
-                        >
-                          {kpi.badge}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
+              {/* Row 1: Minimal SaaS KPI Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <SaasKpiCard
+                  label="Total Businesses"
+                  value={aggregateStats.totalBusinesses}
+                  meta={`${aggregateStats.activeQrCount} active QR stand${aggregateStats.activeQrCount === 1 ? '' : 's'}`}
+                  isDark={isDark}
+                  onClick={() => setSection('clients')}
+                />
+                <SaasKpiCard
+                  label="Platform QR Scans"
+                  value={aggregateStats.totalScans}
+                  meta={`${platformConversionRate}% scan-to-Google conversion`}
+                  isDark={isDark}
+                  onClick={() => directoryTableRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                />
+                <SaasKpiCard
+                  label="AI Drafts Generated"
+                  value={aggregateStats.totalDrafts}
+                  meta={`${globalAiLogs.length} logged API generations`}
+                  isDark={isDark}
+                  onClick={() => setSection('ai_usage')}
+                />
+                <SaasKpiCard
+                  label="Google Redirects"
+                  value={aggregateStats.totalRedirects}
+                  meta={
+                    pendingStandRequestsCount > 0
+                      ? `${pendingStandRequestsCount} stand request${pendingStandRequestsCount === 1 ? '' : 's'} pending`
+                      : 'Completed customer handoffs'
+                  }
+                  statusTone={pendingStandRequestsCount > 0 ? 'warning' : undefined}
+                  isDark={isDark}
+                  onClick={() =>
+                    pendingStandRequestsCount > 0
+                      ? setSection('stand_requests')
+                      : setSection('activity')
+                  }
+                />
               </div>
 
-              {/* Row 2: 8-Col Smooth Dual-Curve Velocity Chart + 4-Col Top Businesses */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Row 2: 8-Col Scan Velocity Chart + 4-Col Top Businesses */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* 8-Col Live Interactive Scan Velocity Dual Curve Chart */}
-                <div
-                  className={`lg:col-span-8 rounded-2xl p-5 sm:p-6 border flex flex-col justify-between ${
-                    isDark ? 'bg-[#151824] border-[#262B3D]' : 'bg-white border-slate-200/80 shadow-xs'
-                  }`}
+                <SaasCard
+                  isDark={isDark}
+                  padding="md"
+                  className="lg:col-span-8 flex flex-col justify-between"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                  <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
                     <div>
-                      <div className="flex items-center gap-2">
-                        <h2
-                          className={`font-display text-base font-bold ${
-                            isDark ? 'text-white' : 'text-slate-900'
-                          }`}
-                        >
-                          Scan Velocity
-                        </h2>
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                            isDark
-                              ? 'bg-emerald-500/15 text-emerald-300'
-                              : 'bg-emerald-50 text-emerald-700'
-                          }`}
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                          <span>Live</span>
-                        </span>
-                      </div>
-                      <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        Hover or tap points to inspect QR scans vs Google review redirects
+                      <h2 className={`text-[15px] font-semibold tracking-tight ${ui.textPrimary}`}>
+                        Scan Velocity
+                      </h2>
+                      <p className={`text-xs mt-0.5 ${ui.textSecondary}`}>
+                        Daily QR scans and Google review redirects across locations
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      {/* Business filter */}
                       <select
                         aria-label="Filter Scan Velocity by business"
                         value={velocityBizId}
@@ -2155,11 +2059,7 @@ export function ManagementConsoleView({
                           setVelocityBizId(e.target.value);
                           setActiveVelocityIdx(null);
                         }}
-                        className={`text-[11px] font-medium rounded-lg px-2 py-1 border cursor-pointer max-w-[140px] truncate ${
-                          isDark
-                            ? 'bg-[#0F121C] border-[#262B3D] text-slate-200'
-                            : 'bg-slate-50 border-slate-200 text-slate-700'
-                        }`}
+                        className={`h-8 text-xs font-medium rounded-[10px] px-2.5 border cursor-pointer max-w-[150px] truncate focus:outline-none ${ui.input}`}
                       >
                         <option value="all">All Locations</option>
                         {businesses.map((b) => (
@@ -2169,10 +2069,9 @@ export function ManagementConsoleView({
                         ))}
                       </select>
 
-                      {/* Window selector */}
                       <div
-                        className={`inline-flex items-center p-0.5 rounded-lg border text-[11px] font-semibold ${
-                          isDark ? 'bg-[#0F121C] border-[#262B3D]' : 'bg-slate-100 border-slate-200/80'
+                        className={`inline-flex items-center p-0.5 rounded-[10px] border text-xs font-medium ${
+                          isDark ? 'bg-[#0F1219] border-[#232735]' : 'bg-[#F8F9FB] border-[#E9EBF0]'
                         }`}
                       >
                         {([5, 7, 14] as const).map((daysOpt) => (
@@ -2183,14 +2082,12 @@ export function ManagementConsoleView({
                               setVelocityRangeDays(daysOpt);
                               setActiveVelocityIdx(null);
                             }}
-                            className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors ${
+                            className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
                               velocityRangeDays === daysOpt
                                 ? isDark
-                                  ? 'bg-[#252B42] text-white'
-                                  : 'bg-white text-slate-900 shadow-xs'
-                                : isDark
-                                  ? 'text-slate-400 hover:text-white'
-                                  : 'text-slate-500 hover:text-slate-900'
+                                  ? 'bg-[#222736] text-[#F3F4F6]'
+                                  : 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                                : `${ui.textSecondary} hover:${ui.textPrimary}`
                             }`}
                           >
                             {daysOpt}D
@@ -2198,27 +2095,25 @@ export function ManagementConsoleView({
                         ))}
                       </div>
 
-                      <button
+                      <SaasButton
                         type="button"
+                        variant="secondary"
+                        size="sm"
+                        isDark={isDark}
                         onClick={() => {
                           setSection('activity');
                           setSelectedBizId(null);
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                          isDark
-                            ? 'bg-[#4F46E5]/20 text-indigo-200 hover:bg-[#4F46E5]/35 border border-[#4F46E5]/40'
-                            : 'bg-indigo-50 text-[#4F46E5] hover:bg-indigo-100 border border-indigo-200/80'
-                        }`}
                       >
                         <span>See Full Activity</span>
                         <ArrowRight className="w-3 h-3" />
-                      </button>
+                      </SaasButton>
                     </div>
                   </div>
 
-                  {/* Interactive Line Toggles + Window Totals */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
+                  {/* Minimal Legend Toggles + Window Conversion */}
+                  <div className={`flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b text-xs ${ui.border}`}>
+                    <div className="flex flex-wrap items-center gap-4">
                       <button
                         type="button"
                         onClick={() => {
@@ -2228,19 +2123,13 @@ export function ManagementConsoleView({
                             setShowScansLine((prev) => !prev);
                           }
                         }}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-all ${
-                          showScansLine
-                            ? isDark
-                              ? 'bg-[#4F46E5]/15 border-[#4F46E5]/40 text-indigo-200'
-                              : 'bg-indigo-50/90 border-indigo-200 text-indigo-900'
-                            : isDark
-                              ? 'bg-transparent border-[#262B3D] text-slate-500 opacity-60'
-                              : 'bg-slate-50 border-slate-200 text-slate-400 opacity-65'
+                        className={`inline-flex items-center gap-2 cursor-pointer transition-opacity ${
+                          showScansLine ? 'opacity-100' : 'opacity-45'
                         }`}
                       >
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#4F46E5]" />
-                        <span>QR Scans</span>
-                        <span className="font-mono tabular-nums font-bold">
+                        <span className="w-2 h-2 rounded-full bg-[#5146E5]" />
+                        <span className={ui.textSecondary}>QR Scans</span>
+                        <span className={`font-semibold tabular-nums ${ui.textPrimary}`}>
                           {velocitySeries.reduce((s, d) => s + d.scans, 0)}
                         </span>
                       </button>
@@ -2254,19 +2143,13 @@ export function ManagementConsoleView({
                             setShowRedirectsLine((prev) => !prev);
                           }
                         }}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-all ${
-                          showRedirectsLine
-                            ? isDark
-                              ? 'bg-[#EC4899]/15 border-[#EC4899]/40 text-pink-200'
-                              : 'bg-pink-50/90 border-pink-200 text-pink-900'
-                            : isDark
-                              ? 'bg-transparent border-[#262B3D] text-slate-500 opacity-60'
-                              : 'bg-slate-50 border-slate-200 text-slate-400 opacity-65'
+                        className={`inline-flex items-center gap-2 cursor-pointer transition-opacity ${
+                          showRedirectsLine ? 'opacity-100' : 'opacity-45'
                         }`}
                       >
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#EC4899]" />
-                        <span>Google Redirects</span>
-                        <span className="font-mono tabular-nums font-bold">
+                        <span className="w-2 h-2 rounded-full bg-[#10B981]" />
+                        <span className={ui.textSecondary}>Google Redirects</span>
+                        <span className={`font-semibold tabular-nums ${ui.textPrimary}`}>
                           {velocitySeries.reduce((s, d) => s + d.redirects, 0)}
                         </span>
                       </button>
@@ -2277,8 +2160,8 @@ export function ManagementConsoleView({
                       const wRedirs = velocitySeries.reduce((s, d) => s + d.redirects, 0);
                       const wConv = wScans > 0 ? Math.min(100, Math.round((wRedirs / wScans) * 100)) : 0;
                       return (
-                        <span className={`text-[11px] font-mono tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                          {velocityRangeDays}D Rate: <strong className={isDark ? 'text-white' : 'text-slate-800'}>{wConv}%</strong>
+                        <span className={`text-xs tabular-nums ${ui.textSecondary}`}>
+                          {velocityRangeDays}D Conversion: <strong className={ui.textPrimary}>{wConv}%</strong>
                         </span>
                       );
                     })()}
@@ -2287,10 +2170,10 @@ export function ManagementConsoleView({
                   {(() => {
                     const pts = velocitySeries;
                     const W = 600;
-                    const H = 196;
-                    const padLeft = 34;
+                    const H = 204;
+                    const padLeft = 36;
                     const padRight = 18;
-                    const padTop = 22;
+                    const padTop = 24;
                     const padBottom = 18;
                     const usableW = W - padLeft - padRight;
                     const usableH = H - padTop - padBottom;
@@ -2337,35 +2220,34 @@ export function ManagementConsoleView({
                     const tooltipLeftPct = Math.min(82, Math.max(18, (inspectedX / W) * 100));
 
                     return (
-                      <div className="space-y-2" onMouseLeave={() => setActiveVelocityIdx(null)}>
+                      <div className="space-y-3" onMouseLeave={() => setActiveVelocityIdx(null)}>
                         <div className="relative w-full">
-                          {/* Live Floating Inspection Tooltip */}
                           {inspectedPoint && (
                             <div
                               style={{ left: `${tooltipLeftPct.toFixed(1)}%` }}
-                              className={`pointer-events-none absolute -top-1 -translate-x-1/2 z-10 rounded-xl px-3 py-1.5 shadow-lg border text-[11px] whitespace-nowrap transition-all duration-150 ${
+                              className={`pointer-events-none absolute -top-1 -translate-x-1/2 z-10 rounded-[10px] px-3 py-1.5 shadow-sm border text-[11px] whitespace-nowrap transition-all duration-150 ${
                                 isDark
-                                  ? 'bg-[#1D2235]/95 border-[#323A56] text-white'
-                                  : 'bg-slate-900/95 border-slate-700 text-white'
+                                  ? 'bg-[#1A1E29] border-[#2F3547] text-[#F3F4F6]'
+                                  : 'bg-[#171923] border-[#171923] text-[#FFFFFF]'
                               }`}
                             >
                               <div className="flex items-center gap-3">
-                                <span className="font-semibold text-slate-300">
+                                <span className="font-medium opacity-80">
                                   {inspectedPoint.fullDate}
                                 </span>
                                 {showScansLine && (
-                                  <span className="inline-flex items-center gap-1 font-mono tabular-nums font-bold text-indigo-300">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-[#4F46E5]" />
+                                  <span className="inline-flex items-center gap-1 tabular-nums font-semibold">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#818CF8]" />
                                     {inspectedPoint.scans} scans
                                   </span>
                                 )}
                                 {showRedirectsLine && (
-                                  <span className="inline-flex items-center gap-1 font-mono tabular-nums font-bold text-pink-300">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-[#EC4899]" />
+                                  <span className="inline-flex items-center gap-1 tabular-nums font-semibold">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" />
                                     {inspectedPoint.redirects} redirects
                                   </span>
                                 )}
-                                <span className="font-mono tabular-nums text-emerald-300">
+                                <span className="tabular-nums opacity-75">
                                   {inspectedPoint.conversionPct}%
                                 </span>
                               </div>
@@ -2375,16 +2257,15 @@ export function ManagementConsoleView({
                           <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-52 overflow-visible select-none">
                             <defs>
                               <linearGradient id="rfAdminScanFill" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="#4F46E5" stopOpacity={isDark ? '0.32' : '0.18'} />
-                                <stop offset="100%" stopColor="#4F46E5" stopOpacity="0" />
+                                <stop offset="0%" stopColor="#5146E5" stopOpacity={isDark ? '0.24' : '0.10'} />
+                                <stop offset="100%" stopColor="#5146E5" stopOpacity="0" />
                               </linearGradient>
                               <linearGradient id="rfAdminRedirFill" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="#EC4899" stopOpacity={isDark ? '0.26' : '0.16'} />
-                                <stop offset="100%" stopColor="#EC4899" stopOpacity="0" />
+                                <stop offset="0%" stopColor="#10B981" stopOpacity={isDark ? '0.18' : '0.08'} />
+                                <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
                               </linearGradient>
                             </defs>
 
-                            {/* Horizontal Grid + Y-axis scale labels */}
                             {[0, 0.5, 1].map((frac) => {
                               const gy = padTop + usableH * (1 - frac);
                               const tickVal = Math.round(safeMax * frac);
@@ -2395,16 +2276,16 @@ export function ManagementConsoleView({
                                     y1={gy}
                                     x2={W - padRight}
                                     y2={gy}
-                                    stroke={isDark ? '#262B3D' : '#F1F5F9'}
+                                    stroke={isDark ? '#232735' : '#E9EBF0'}
                                     strokeDasharray={frac === 0 ? undefined : '4 4'}
                                     strokeWidth="1"
                                   />
                                   <text
-                                    x={padLeft - 6}
+                                    x={padLeft - 8}
                                     y={gy + 3}
                                     textAnchor="end"
-                                    fontSize="9"
-                                    fill={isDark ? '#64748B' : '#94A3B8'}
+                                    fontSize="10"
+                                    fill={isDark ? '#8B92A5' : '#737887'}
                                   >
                                     {tickVal}
                                   </text>
@@ -2412,15 +2293,14 @@ export function ManagementConsoleView({
                               );
                             })}
 
-                            {/* Vertical crosshair line on inspected day */}
                             <line
                               x1={inspectedX}
                               y1={padTop}
                               x2={inspectedX}
                               y2={H - padBottom}
-                              stroke={isDark ? '#475569' : '#CBD5E1'}
+                              stroke={isDark ? '#32384D' : '#D8DCE5'}
                               strokeDasharray="3 3"
-                              strokeWidth="1.2"
+                              strokeWidth="1"
                             />
 
                             {showScansLine && (
@@ -2429,8 +2309,8 @@ export function ManagementConsoleView({
                                 <path
                                   d={scanPath}
                                   fill="none"
-                                  stroke="#4F46E5"
-                                  strokeWidth="3"
+                                  stroke="#5146E5"
+                                  strokeWidth="2.25"
                                   strokeLinecap="round"
                                 />
                               </>
@@ -2442,8 +2322,8 @@ export function ManagementConsoleView({
                                 <path
                                   d={redirPath}
                                   fill="none"
-                                  stroke="#EC4899"
-                                  strokeWidth="2.75"
+                                  stroke="#10B981"
+                                  strokeWidth="2"
                                   strokeLinecap="round"
                                 />
                               </>
@@ -2457,10 +2337,10 @@ export function ManagementConsoleView({
                                     key={`s-${pts[idx].key}`}
                                     cx={c.x}
                                     cy={c.y}
-                                    r={isActive ? 5.5 : 3.2}
-                                    fill={isActive ? '#FFFFFF' : '#4F46E5'}
-                                    stroke="#4F46E5"
-                                    strokeWidth={isActive ? 3 : 0}
+                                    r={isActive ? 4.5 : 2.75}
+                                    fill={isActive ? '#FFFFFF' : '#5146E5'}
+                                    stroke="#5146E5"
+                                    strokeWidth={isActive ? 2.5 : 0}
                                   />
                                 );
                               })}
@@ -2473,15 +2353,14 @@ export function ManagementConsoleView({
                                     key={`r-${pts[idx].key}`}
                                     cx={c.x}
                                     cy={c.y}
-                                    r={isActive ? 5.5 : 3.2}
-                                    fill={isActive ? '#FFFFFF' : '#EC4899'}
-                                    stroke="#EC4899"
-                                    strokeWidth={isActive ? 3 : 0}
+                                    r={isActive ? 4.5 : 2.75}
+                                    fill={isActive ? '#FFFFFF' : '#10B981'}
+                                    stroke="#10B981"
+                                    strokeWidth={isActive ? 2.5 : 0}
                                   />
                                 );
                               })}
 
-                            {/* Interactive column hit zones for smooth hover & touch */}
                             {pts.map((pt, idx) => {
                               const colW = pts.length > 1 ? usableW / (pts.length - 1) : usableW;
                               const cx = scanCoords[idx]?.x ?? padLeft;
@@ -2502,7 +2381,7 @@ export function ManagementConsoleView({
                           </svg>
                         </div>
 
-                        <div className="flex items-center justify-between pl-6 pr-2 gap-1 overflow-x-auto">
+                        <div className="flex items-center justify-between pl-7 pr-2 gap-1 overflow-x-auto">
                           {pts.map((d, idx) => {
                             const isActive = idx === inspectedIdx;
                             return (
@@ -2511,34 +2390,15 @@ export function ManagementConsoleView({
                                 type="button"
                                 onMouseEnter={() => setActiveVelocityIdx(idx)}
                                 onClick={() => setActiveVelocityIdx(idx)}
-                                className={`text-center px-1.5 py-1 rounded-lg transition-colors cursor-pointer shrink-0 ${
+                                className={`text-center px-2 py-1 rounded-md text-[11px] transition-colors cursor-pointer shrink-0 ${
                                   isActive
                                     ? isDark
-                                      ? 'bg-[#252B42]/70'
-                                      : 'bg-indigo-50/80'
-                                    : ''
+                                      ? 'text-[#F3F4F6] font-semibold bg-[#1A1E29]'
+                                      : 'text-[#5146E5] font-semibold bg-[#5146E5]/[0.08]'
+                                    : `${ui.textSecondary} hover:${ui.textPrimary}`
                                 }`}
                               >
-                                <p
-                                  className={`text-[10px] sm:text-[11px] font-medium ${
-                                    isActive
-                                      ? isDark
-                                        ? 'text-white font-semibold'
-                                        : 'text-indigo-700 font-semibold'
-                                      : isDark
-                                        ? 'text-slate-400'
-                                        : 'text-slate-500'
-                                  }`}
-                                >
-                                  {d.label}
-                                </p>
-                                <p
-                                  className={`text-[10px] tabular-nums ${
-                                    isDark ? 'text-slate-400' : 'text-slate-500'
-                                  }`}
-                                >
-                                  {d.scans}/{d.redirects}
-                                </p>
+                                {d.label}
                               </button>
                             );
                           })}
@@ -2546,42 +2406,41 @@ export function ManagementConsoleView({
                       </div>
                     );
                   })()}
-                </div>
+                </SaasCard>
 
                 {/* 4-Col Top Businesses List */}
                 <div
-                  className={`lg:col-span-4 rounded-2xl p-5 sm:p-6 border flex flex-col ${
-                    isDark ? 'bg-[#151824] border-[#262B3D]' : 'bg-white border-slate-200/80 shadow-xs'
-                  }`}
+                  className={`lg:col-span-4 rounded-[14px] p-5 sm:p-6 flex flex-col ${ui.card}`}
                 >
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <h2
-                      className={`font-display text-base font-bold ${
-                        isDark ? 'text-white' : 'text-slate-900'
-                      }`}
-                    >
-                      Top Businesses
-                    </h2>
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h2 className={`text-[15px] font-semibold tracking-tight ${ui.textPrimary}`}>
+                        Top Businesses
+                      </h2>
+                      <p className={`text-xs mt-0.5 ${ui.textSecondary}`}>
+                        Ranked by total QR scans
+                      </p>
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
                         setDirectoryView('table');
                         directoryTableRef.current?.scrollIntoView({ behavior: 'smooth' });
                       }}
-                      className={`text-xs font-semibold cursor-pointer ${
-                        isDark ? 'text-indigo-300 hover:text-indigo-200' : 'text-[#4F46E5] hover:underline'
+                      className={`text-xs font-medium cursor-pointer ${
+                        isDark ? 'text-[#A5B4FC] hover:text-white' : 'text-[#5146E5] hover:underline'
                       }`}
                     >
-                      See all
+                      View all
                     </button>
                   </div>
 
                   {topBusinesses.length === 0 ? (
-                    <div className="py-10 text-center text-xs text-slate-400">
+                    <div className={`py-10 text-center text-xs ${ui.textSecondary}`}>
                       No businesses yet
                     </div>
                   ) : (
-                    <div className="space-y-1.5">
+                    <div className={`divide-y ${ui.divide}`}>
                       {topBusinesses.map((biz, idx) => {
                         const st = statsMap[biz.id];
                         return (
@@ -2592,57 +2451,33 @@ export function ManagementConsoleView({
                               setSelectedBizId(biz.id);
                               setDetailTab('access');
                             }}
-                            className={`w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-xl border transition-colors text-left cursor-pointer ${
-                              isDark
-                                ? 'border-transparent hover:bg-[#1C2030]'
-                                : 'border-transparent hover:bg-slate-50'
-                            }`}
+                            className={`w-full flex items-center justify-between gap-3 py-2.5 px-2 -mx-2 rounded-lg transition-colors text-left cursor-pointer ${ui.tableRowHover}`}
                           >
                             <div className="flex items-center gap-3 min-w-0">
-                              <span
-                                className={`w-5 text-xs font-bold tabular-nums shrink-0 ${
-                                  isDark ? 'text-slate-500' : 'text-slate-400'
-                                }`}
-                              >
+                              <span className={`w-4 text-xs font-medium tabular-nums shrink-0 ${ui.textSecondary}`}>
                                 {idx + 1}
                               </span>
                               <BusinessLogo
                                 src={biz.logoDataUrl}
                                 name={biz.name}
                                 primaryColor={biz.branding.primaryColor}
-                                sizeClass="w-9 h-9 rounded-xl"
+                                sizeClass="w-8 h-8 rounded-lg"
                               />
                               <div className="min-w-0">
-                                <p
-                                  className={`text-xs font-semibold truncate ${
-                                    isDark ? 'text-white' : 'text-slate-900'
-                                  }`}
-                                >
+                                <p className={`text-[13px] font-medium truncate ${ui.textPrimary}`}>
                                   {biz.name}
                                 </p>
-                                <p
-                                  className={`text-[11px] truncate ${
-                                    isDark ? 'text-slate-400' : 'text-slate-500'
-                                  }`}
-                                >
+                                <p className={`text-xs truncate ${ui.textSecondary}`}>
                                   {biz.category}
                                 </p>
                               </div>
                             </div>
                             <div className="text-right shrink-0">
-                              <p
-                                className={`text-xs font-bold tabular-nums ${
-                                  isDark ? 'text-white' : 'text-slate-900'
-                                }`}
-                              >
-                                {st?.scans ?? 0} scans
+                              <p className={`text-[13px] font-semibold tabular-nums ${ui.textPrimary}`}>
+                                {st?.scans ?? 0}
                               </p>
-                              <p
-                                className={`text-[10px] tabular-nums ${
-                                  isDark ? 'text-emerald-300' : 'text-emerald-600'
-                                }`}
-                              >
-                                {st?.redirects ?? 0} posts
+                              <p className={`text-[11px] tabular-nums ${ui.textSecondary}`}>
+                                {st?.redirects ?? 0} Google
                               </p>
                             </div>
                           </button>
@@ -2652,123 +2487,101 @@ export function ManagementConsoleView({
                   )}
 
                   {topBusinesses.length > 0 && (
-                    <div
-                      className={`mt-auto pt-3 border-t flex items-center justify-between text-[11px] ${
-                        isDark ? 'border-[#262B3D] text-slate-400' : 'border-slate-100 text-slate-500'
-                      }`}
-                    >
-                      <span>Ranked by QR scans</span>
-                      <span className="font-semibold tabular-nums">
-                        Showing {topBusinesses.length} of {businesses.length}
+                    <div className={`mt-auto pt-4 border-t flex items-center justify-between text-xs ${ui.border} ${ui.textSecondary}`}>
+                      <span>Active locations</span>
+                      <span className="tabular-nums">
+                        {topBusinesses.length} of {businesses.length}
                       </span>
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* Row 3: 7-Col Businesses List / Board + 5-Col Draft Tone Mix Donut */}
-              <div ref={directoryTableRef} className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-                {/* 7-Col Businesses Directory */}
-                <div
-                  className={`xl:col-span-8 rounded-2xl border overflow-hidden ${
-                    isDark ? 'bg-[#151824] border-[#262B3D]' : 'bg-white border-slate-200/80 shadow-xs'
-                  }`}
-                >
-                  <div
-                    className={`px-5 py-4 border-b flex flex-wrap items-center justify-between gap-3 ${
-                      isDark ? 'border-[#262B3D]' : 'border-slate-100'
-                    }`}
-                  >
+              {/* Row 3: 8-Col Businesses Directory + 4-Col Draft Tone Mix */}
+              <div ref={directoryTableRef} className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                {/* 8-Col Businesses Directory */}
+                <SaasCard isDark={isDark} padding="none" className="xl:col-span-8 overflow-hidden">
+                  <div className={`px-6 py-4 border-b flex flex-wrap items-center justify-between gap-3 ${ui.border}`}>
                     <div>
-                      <h2
-                        className={`font-display text-base font-bold ${
-                          isDark ? 'text-white' : 'text-slate-900'
-                        }`}
-                      >
+                      <h2 className={`text-[15px] font-semibold tracking-tight ${ui.textPrimary}`}>
                         Businesses Directory
                       </h2>
-                      <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        Showing {filteredBusinesses.length} of {businesses.length} locations
+                      <p className={`text-xs mt-0.5 ${ui.textSecondary}`}>
+                        {filteredBusinesses.length} of {businesses.length} locations
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div
-                        className={`inline-flex items-center gap-1 p-1 rounded-xl ${
-                          isDark ? 'bg-[#0F121C]' : 'bg-slate-100'
+                    <div
+                      className={`inline-flex items-center p-0.5 rounded-[10px] border text-xs font-medium ${
+                        isDark ? 'bg-[#0F1219] border-[#232735]' : 'bg-[#F8F9FB] border-[#E9EBF0]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setDirectoryView('table')}
+                        className={`px-3 py-1 rounded-lg cursor-pointer transition-colors ${
+                          directoryView === 'table'
+                            ? isDark
+                              ? 'bg-[#222736] text-[#F3F4F6]'
+                              : 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                            : `${ui.textSecondary} hover:${ui.textPrimary}`
                         }`}
                       >
-                        <button
-                          type="button"
-                          onClick={() => setDirectoryView('table')}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                            directoryView === 'table' || directoryView === 'board'
-                              ? directoryView === 'table'
-                                ? isDark
-                                  ? 'bg-[#252B42] text-white'
-                                  : 'bg-white text-slate-900 shadow-xs'
-                                : isDark
-                                  ? 'text-slate-400 hover:text-white'
-                                  : 'text-slate-600 hover:text-slate-900'
-                              : ''
-                          }`}
-                        >
-                          Table
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDirectoryView('board')}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                            directoryView === 'board'
-                              ? isDark
-                                ? 'bg-[#252B42] text-white'
-                                : 'bg-white text-slate-900 shadow-xs'
-                              : isDark
-                                ? 'text-slate-400 hover:text-white'
-                                : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          Board
-                        </button>
-                      </div>
+                        Table
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDirectoryView('board')}
+                        className={`px-3 py-1 rounded-lg cursor-pointer transition-colors ${
+                          directoryView === 'board'
+                            ? isDark
+                              ? 'bg-[#222736] text-[#F3F4F6]'
+                              : 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                            : `${ui.textSecondary} hover:${ui.textPrimary}`
+                        }`}
+                      >
+                        Board
+                      </button>
                     </div>
                   </div>
 
                   {filteredBusinesses.length === 0 ? (
                     <div className="p-10 text-center space-y-3">
-                      <p className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                      <p className={`text-sm font-medium ${ui.textPrimary}`}>
                         {businesses.length === 0
                           ? 'No businesses registered yet'
                           : 'No businesses match your search filter'}
                       </p>
                       {businesses.length === 0 && (
-                        <button
+                        <SaasButton
                           type="button"
+                          variant="primary"
+                          size="md"
+                          isDark={isDark}
                           onClick={onOpenNewBusiness}
-                          className="px-4 py-2 rounded-xl bg-[#4F46E5] hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
                         >
                           Create First Business
-                        </button>
+                        </SaasButton>
                       )}
                     </div>
                   ) : directoryView === 'board' ? (
-                    <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                       {boardColumns.map((col) => (
                         <div key={col.id} className="space-y-2.5">
                           <div className="flex items-center justify-between px-1">
-                            <h3 className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            <h3 className={`text-xs font-medium ${ui.textSecondary}`}>
                               {col.title}
                             </h3>
-                            <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold ${isDark ? 'bg-[#1C2030] text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
+                            <span className={`text-xs tabular-nums ${ui.textSecondary}`}>
                               {col.items.length}
                             </span>
                           </div>
                           {col.items.length === 0 ? (
-                            <div className={`rounded-xl border border-dashed p-4 text-center text-xs ${isDark ? 'border-[#262B3D] text-slate-500' : 'border-slate-200 text-slate-400'}`}>
+                            <div className={`rounded-xl border border-dashed p-4 text-center text-xs ${ui.border} ${ui.textSecondary}`}>
                               No businesses in this tier
                             </div>
                           ) : (
-                            <div className="space-y-2.5">
+                            <div className="space-y-2">
                               {col.items.map((biz) => {
                                 const st = statsMap[biz.id];
                                 return (
@@ -2779,11 +2592,7 @@ export function ManagementConsoleView({
                                       setSelectedBizId(biz.id);
                                       setDetailTab('access');
                                     }}
-                                    className={`w-full text-left rounded-xl p-3.5 border transition-colors cursor-pointer space-y-2 ${
-                                      isDark
-                                        ? 'bg-[#1C2030] border-[#262B3D] hover:border-indigo-500/50'
-                                        : 'bg-slate-50/70 border-slate-200/80 hover:border-indigo-300'
-                                    }`}
+                                    className={`w-full text-left rounded-xl p-3.5 transition-colors cursor-pointer ${ui.subtleSurface} hover:border-[#5146E5]/40`}
                                   >
                                     <div className="flex items-center justify-between gap-2">
                                       <div className="flex items-center gap-2.5 min-w-0">
@@ -2794,15 +2603,15 @@ export function ManagementConsoleView({
                                           sizeClass="w-8 h-8 rounded-lg"
                                         />
                                         <div className="min-w-0">
-                                          <p className={`text-xs font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                          <p className={`text-[13px] font-medium truncate ${ui.textPrimary}`}>
                                             {biz.name}
                                           </p>
-                                          <p className={`text-[11px] truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                          <p className={`text-xs truncate ${ui.textSecondary}`}>
                                             {biz.clientEmail || 'Unassigned'}
                                           </p>
                                         </div>
                                       </div>
-                                      <span className={`text-[11px] font-mono tabular-nums shrink-0 ${isDark ? 'text-indigo-300' : 'text-indigo-600'}`}>
+                                      <span className={`text-xs font-medium tabular-nums shrink-0 ${ui.textSecondary}`}>
                                         {st?.scans ?? 0} scans
                                       </span>
                                     </div>
@@ -2818,54 +2627,45 @@ export function ManagementConsoleView({
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr
-                            className={`border-b text-[11px] font-semibold uppercase tracking-wider ${
-                              isDark
-                                ? 'border-[#262B3D] bg-[#1A1E2E] text-slate-400'
-                                : 'border-slate-100 bg-slate-50/80 text-slate-500'
-                            }`}
-                          >
-                            <th className="py-3 pl-4 pr-2.5 whitespace-nowrap">Business</th>
-                            <th className="py-3 px-2.5 whitespace-nowrap">Client Access</th>
-                            <th className="py-3 px-2.5 whitespace-nowrap">QR Status</th>
-                            <th className="py-3 px-2.5 text-right whitespace-nowrap">Scans / Posts</th>
-                            <th className="py-3 pl-2.5 pr-4 text-right whitespace-nowrap">Actions</th>
+                          <tr className={`border-b text-[11px] font-medium uppercase tracking-wider ${ui.tableHeader}`}>
+                            <th className="py-3 pl-6 pr-3 whitespace-nowrap">Business</th>
+                            <th className="py-3 px-3 whitespace-nowrap">Client Access</th>
+                            <th className="py-3 px-3 whitespace-nowrap">Status</th>
+                            <th className="py-3 px-3 text-right whitespace-nowrap">Scans / Posts</th>
+                            <th className="py-3 pl-3 pr-6 text-right whitespace-nowrap">Actions</th>
                           </tr>
                         </thead>
-                        <tbody className={`divide-y text-xs ${isDark ? 'divide-[#262B3D]' : 'divide-slate-100'}`}>
+                        <tbody className={`divide-y text-xs ${ui.divide}`}>
                           {filteredBusinesses.map((biz) => {
                             const st = statsMap[biz.id];
                             return (
-                              <tr
-                                key={biz.id}
-                                className={isDark ? 'hover:bg-[#1C2030]/70' : 'hover:bg-slate-50/80'}
-                              >
-                                <td className="py-3.5 pl-4 pr-2.5 max-w-[175px] xl:max-w-[200px]">
-                                  <div className="flex items-center gap-2.5 min-w-0">
+                              <tr key={biz.id} className={`transition-colors ${ui.tableRowHover}`}>
+                                <td className="py-3.5 pl-6 pr-3 max-w-[210px]">
+                                  <div className="flex items-center gap-3 min-w-0">
                                     <BusinessLogo
                                       src={biz.logoDataUrl}
                                       name={biz.name}
                                       primaryColor={biz.branding.primaryColor}
-                                      sizeClass="w-8 h-8 shrink-0"
+                                      sizeClass="w-8 h-8 rounded-lg shrink-0"
                                     />
                                     <div className="min-w-0">
-                                      <p className={`font-semibold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                      <p className={`text-[13px] font-medium truncate ${ui.textPrimary}`}>
                                         {biz.name}
                                       </p>
-                                      <p className={`text-[11px] truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                      <p className={`text-xs truncate ${ui.textSecondary}`}>
                                         {biz.category} · <span className="font-mono">/review/{biz.slug}</span>
                                       </p>
                                     </div>
                                   </div>
                                 </td>
-                                <td className="py-3.5 px-2.5 max-w-[145px] xl:max-w-[170px]">
+                                <td className="py-3.5 px-3 max-w-[180px]">
                                   <p
                                     title={biz.clientEmail || 'Unassigned'}
-                                    className={`font-mono text-[11px] truncate ${isDark ? 'text-slate-300' : 'text-slate-700'}`}
+                                    className={`font-mono text-xs truncate ${ui.textPrimary}`}
                                   >
                                     {biz.clientEmail || 'Unassigned'}
                                   </p>
-                                  <p className={`text-[10px] truncate ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                  <p className={`text-[11px] truncate mt-0.5 ${ui.textSecondary}`}>
                                     {biz.clientAccessLevel === 'read_only'
                                       ? 'Read-Only'
                                       : biz.clientAccessLevel === 'qr_and_questions'
@@ -2873,49 +2673,29 @@ export function ManagementConsoleView({
                                         : 'Full Self-Service'}
                                   </p>
                                 </td>
-                                <td className="py-3.5 px-2.5 whitespace-nowrap">
-                                  <span
-                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                                      biz.qrConfig.isActive
-                                        ? isDark
-                                          ? 'bg-emerald-500/15 text-emerald-300'
-                                          : 'bg-emerald-50 text-emerald-700'
-                                        : isDark
-                                          ? 'bg-amber-500/15 text-amber-300'
-                                          : 'bg-amber-50 text-amber-700'
-                                    }`}
-                                  >
-                                    {biz.qrConfig.isActive ? (
-                                      <>
-                                        <CheckCircle2 className="w-3 h-3" />
-                                        <span>Active</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <PauseCircle className="w-3 h-3" />
-                                        <span>Paused</span>
-                                      </>
-                                    )}
-                                  </span>
+                                <td className="py-3.5 px-3 whitespace-nowrap">
+                                  <SaasStatusDot
+                                    tone={biz.qrConfig.isActive ? 'active' : 'paused'}
+                                    label={biz.qrConfig.isActive ? 'Active' : 'Paused'}
+                                    isDark={isDark}
+                                  />
                                 </td>
-                                <td className={`py-3.5 px-2.5 text-right font-mono tabular-nums whitespace-nowrap ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>
-                                  {st?.scans ?? 0} <span className={isDark ? 'text-slate-500' : 'text-slate-400'}>/</span> {st?.redirects ?? 0}
+                                <td className={`py-3.5 px-3 text-right font-mono tabular-nums whitespace-nowrap ${ui.textPrimary}`}>
+                                  {st?.scans ?? 0} <span className={ui.textSecondary}>/</span> {st?.redirects ?? 0}
                                 </td>
-                                <td className="py-3.5 pl-2.5 pr-4 text-right whitespace-nowrap">
-                                  <button
+                                <td className="py-3.5 pl-3 pr-6 text-right whitespace-nowrap">
+                                  <SaasButton
                                     type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    isDark={isDark}
                                     onClick={() => {
                                       setSelectedBizId(biz.id);
                                       setDetailTab('access');
                                     }}
-                                    className={`px-3 py-1.5 rounded-xl font-semibold text-xs cursor-pointer whitespace-nowrap border transition-colors ${
-                                      isDark
-                                        ? 'border-[#2C334A] bg-[#1C2030] hover:bg-[#252B42] text-white'
-                                        : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-800'
-                                    }`}
                                   >
                                     Manage
-                                  </button>
+                                  </SaasButton>
                                 </td>
                               </tr>
                             );
@@ -2924,50 +2704,32 @@ export function ManagementConsoleView({
                       </table>
                     </div>
                   )}
-                </div>
+                </SaasCard>
 
-                {/* 5-Col Audience / Draft Tone Mix Donut Chart (Screenshot 3 Bottom Right) */}
-                <div
-                  className={`xl:col-span-4 rounded-2xl p-5 sm:p-6 border space-y-5 ${
-                    isDark ? 'bg-[#151824] border-[#262B3D]' : 'bg-white border-slate-200/80 shadow-xs'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h2
-                        className={`font-display text-base font-bold ${
-                          isDark ? 'text-white' : 'text-slate-900'
-                        }`}
-                      >
-                        Draft Tone Mix
-                      </h2>
-                      <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        AI output style share
-                      </p>
-                    </div>
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-                        isDark ? 'bg-[#1C2030] text-indigo-300' : 'bg-[#EEF2FF] text-[#4F46E5]'
-                      }`}
-                    >
-                      Live
-                    </span>
+                {/* 4-Col Draft Tone Mix Donut */}
+                <SaasCard isDark={isDark} padding="md" className="xl:col-span-4 space-y-6">
+                  <div>
+                    <h2 className={`text-[15px] font-semibold tracking-tight ${ui.textPrimary}`}>
+                      Draft Tone Mix
+                    </h2>
+                    <p className={`text-xs mt-0.5 ${ui.textSecondary}`}>
+                      Distribution of AI output styles
+                    </p>
                   </div>
 
-                  {/* SVG Ring Donut Chart */}
                   <div className="flex items-center justify-center py-2">
-                    <div className="relative w-44 h-44 flex items-center justify-center">
+                    <div className="relative w-40 h-40 flex items-center justify-center">
                       <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
                         <circle
                           cx="60"
                           cy="60"
-                          r="44"
+                          r="45"
                           fill="none"
-                          stroke={isDark ? '#22273A' : '#F1F5F9'}
-                          strokeWidth="14"
+                          stroke={isDark ? '#232735' : '#E9EBF0'}
+                          strokeWidth="11"
                         />
                         {(() => {
-                          const C = 2 * Math.PI * 44;
+                          const C = 2 * Math.PI * 45;
                           let offset = 0;
                           const safeTotal = Math.max(1, toneMixStats.total);
                           return toneMixStats.items.map((item) => {
@@ -2981,10 +2743,10 @@ export function ManagementConsoleView({
                                 key={item.key}
                                 cx="60"
                                 cy="60"
-                                r="44"
+                                r="45"
                                 fill="none"
                                 stroke={item.color}
-                                strokeWidth="14"
+                                strokeWidth="11"
                                 strokeDasharray={dashArray}
                                 strokeDashoffset={dashOffset}
                                 strokeLinecap="round"
@@ -2994,60 +2756,52 @@ export function ManagementConsoleView({
                         })()}
                       </svg>
                       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                        <span
-                          className={`font-display text-2xl font-bold tabular-nums ${
-                            isDark ? 'text-white' : 'text-slate-900'
-                          }`}
-                        >
+                        <span className={`text-2xl font-semibold tabular-nums tracking-tight ${ui.textPrimary}`}>
                           {aggregateStats.totalDrafts}
                         </span>
-                        <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                          Total Drafts
+                        <span className={`text-[11px] ${ui.textSecondary}`}>
+                          Drafts
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="space-y-2.5">
+                  <div className={`pt-4 border-t space-y-2.5 ${ui.border}`}>
                     {toneMixStats.items.map((item) => (
                       <div key={item.key} className="flex items-center justify-between text-xs">
                         <span className="inline-flex items-center gap-2 font-medium">
                           <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            className="w-2 h-2 rounded-full shrink-0"
                             style={{ backgroundColor: item.color }}
                           />
-                          <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-                            {item.label}
-                          </span>
+                          <span className={ui.textSecondary}>{item.label}</span>
                         </span>
-                        <span
-                          className={`font-semibold tabular-nums ${
-                            isDark ? 'text-white' : 'text-slate-900'
-                          }`}
-                        >
-                          {item.pct}%
+                        <span className={`font-medium tabular-nums ${ui.textPrimary}`}>
+                          {item.count} <span className={ui.textSecondary}>({item.pct}%)</span>
                         </span>
                       </div>
                     ))}
                   </div>
-                </div>
+                </SaasCard>
               </div>
             </div>
           ) : section === 'stand_requests' ? (
             <div className="space-y-6">
-              <div className="liquid-glass rounded-2xl p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+              <SaasCard isDark={isDark} padding="md" className="space-y-4">
+                <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b ${ui.border}`}>
                   <div>
-                    <h2 className="font-display text-xl font-bold text-slate-900">
+                    <h2 className={`text-base font-semibold tracking-tight ${ui.textPrimary}`}>
                       Additional QR Stand Approval Queue
                     </h2>
-                    <p className="text-sm text-slate-600 mt-1">
+                    <p className={`text-xs mt-1 ${ui.textSecondary}`}>
                       Approving a request atomically raises the business&apos;s maximum active QR stand limit in Firestore &amp; backend checks.
                     </p>
                   </div>
-                  <span className="px-3 py-1 rounded-lg bg-amber-50 text-amber-800 text-xs font-bold tabular-nums">
-                    {pendingStandRequestsCount} Pending
-                  </span>
+                  <SaasStatusDot
+                    tone={pendingStandRequestsCount > 0 ? 'warning' : 'neutral'}
+                    label={`${pendingStandRequestsCount} Pending`}
+                    isDark={isDark}
+                  />
                 </div>
 
                 {requestBanner && (
@@ -3057,38 +2811,44 @@ export function ManagementConsoleView({
                 )}
 
                 {standRequests.length === 0 ? (
-                  <p className="text-sm text-slate-500 py-8 text-center">
+                  <p className={`text-sm py-8 text-center ${ui.textSecondary}`}>
                     No QR stand expansion requests have been submitted yet.
                   </p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className={`divide-y ${ui.divide}`}>
                     {standRequests.map((req) => (
                       <div
                         key={req.id}
-                        className="p-4 rounded-xl border border-slate-200 bg-white/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                        className="py-4 first:pt-1 last:pb-1 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                       >
                         <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-sm text-slate-900">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <span className={`font-semibold text-sm ${ui.textPrimary}`}>
                               {req.businessName}
                             </span>
-                            <span className="px-2 py-0.5 rounded bg-slate-100 text-[11px] font-mono font-bold text-slate-700">
-                              +{req.requestedAdditionalStands} stands (Current max {req.currentLimit})
+                            <span className={`text-xs font-mono ${ui.textSecondary}`}>
+                              +{req.requestedAdditionalStands} stands (max {req.currentLimit})
                             </span>
-                            <span
-                              className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
+                            <SaasStatusDot
+                              tone={
                                 req.status === 'approved'
-                                  ? 'bg-emerald-50 text-emerald-700'
+                                  ? 'active'
                                   : req.status === 'rejected'
-                                    ? 'bg-red-50 text-red-700'
-                                    : 'bg-amber-50 text-amber-800'
-                              }`}
-                            >
-                              {req.status}
-                            </span>
+                                    ? 'warning'
+                                    : 'paused'
+                              }
+                              label={
+                                req.status === 'approved'
+                                  ? 'Approved'
+                                  : req.status === 'rejected'
+                                    ? 'Rejected'
+                                    : 'Pending'
+                              }
+                              isDark={isDark}
+                            />
                           </div>
-                          <p className="text-xs text-slate-600">{req.reason}</p>
-                          <p className="text-[11px] text-slate-400 font-mono">
+                          <p className={`text-xs ${ui.textSecondary}`}>{req.reason}</p>
+                          <p className={`text-[11px] font-mono ${ui.textSecondary}`}>
                             Client: {req.clientEmail || 'Unassigned'} · Submitted{' '}
                             {formatTime(req.createdAt)}
                           </p>
@@ -3103,27 +2863,31 @@ export function ManagementConsoleView({
                                 setRequestNoteMap((prev) => ({ ...prev, [req.id]: e.target.value }))
                               }
                               placeholder="Optional admin note..."
-                              className="h-9 px-3 rounded-lg border border-slate-200 text-xs w-48"
+                              className={`h-8 px-3 rounded-[10px] border text-xs w-48 focus:outline-none ${ui.input}`}
                             />
-                            <button
+                            <SaasButton
                               type="button"
+                              variant="primary"
+                              size="sm"
+                              isDark={isDark}
                               disabled={processingReqId === req.id}
                               onClick={() => handleReviewStandRequest(req, 'approved')}
-                              className="px-3.5 py-2 rounded-lg bg-[#0f766e] hover:bg-[#005c55] text-white text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50"
                             >
                               Approve (+{req.requestedAdditionalStands})
-                            </button>
-                            <button
+                            </SaasButton>
+                            <SaasButton
                               type="button"
+                              variant="danger"
+                              size="sm"
+                              isDark={isDark}
                               disabled={processingReqId === req.id}
                               onClick={() => handleReviewStandRequest(req, 'rejected')}
-                              className="px-3.5 py-2 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-700 text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50"
                             >
                               Reject
-                            </button>
+                            </SaasButton>
                           </div>
                         ) : (
-                          <div className="text-xs text-slate-500 text-right shrink-0">
+                          <div className={`text-xs text-right shrink-0 ${ui.textSecondary}`}>
                             Reviewed by <span className="font-mono">{req.reviewedByEmail || 'Admin'}</span>
                             {req.adminNote && <p className="text-[11px]">Note: {req.adminNote}</p>}
                           </div>
@@ -3132,83 +2896,78 @@ export function ManagementConsoleView({
                     ))}
                   </div>
                 )}
-              </div>
+              </SaasCard>
             </div>
           ) : section === 'ai_usage' ? (
             <div className="space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="liquid-glass spatial-card-3d rounded-2xl p-5">
-                  <p className="text-xs font-medium text-slate-500">Total AI Requests</p>
-                  <p className="mt-2 font-display text-3xl font-bold text-slate-900 tabular-nums">
-                    {aiGlobalSummary.totalRequests}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500 tabular-nums">
-                    {aiGlobalSummary.successCount} succeeded · {aiGlobalSummary.failedCount} failed
-                  </p>
-                </div>
-                <div className="liquid-glass spatial-card-3d rounded-2xl p-5">
-                  <p className="text-xs font-medium text-slate-500">Total Tokens Processed</p>
-                  <p className="mt-2 font-display text-3xl font-bold text-slate-900 tabular-nums">
-                    {aiGlobalSummary.totalTokens.toLocaleString()}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">Drafts + GBP auto replies</p>
-                </div>
-                <div className="liquid-glass spatial-card-3d rounded-2xl p-5">
-                  <p className="text-xs font-medium text-slate-500">Estimated Platform AI Cost</p>
-                  <p className="mt-2 font-display text-3xl font-bold text-[#005c55] tabular-nums">
-                    ${aiGlobalSummary.totalCostUsd.toFixed(4)}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">Recorded per Gemini generation</p>
-                </div>
-                <div className="liquid-glass spatial-card-3d rounded-2xl p-5">
-                  <p className="text-xs font-medium text-slate-500">Active AI Models</p>
-                  <p className="mt-2 font-display text-3xl font-bold text-slate-900 tabular-nums">
-                    {aiGlobalSummary.models.length}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">Tracked providers &amp; model IDs</p>
-                </div>
+                <SaasKpiCard
+                  label="Total AI Requests"
+                  value={aiGlobalSummary.totalRequests}
+                  meta={`${aiGlobalSummary.successCount} succeeded · ${aiGlobalSummary.failedCount} failed`}
+                  isDark={isDark}
+                />
+                <SaasKpiCard
+                  label="Total Tokens Processed"
+                  value={aiGlobalSummary.totalTokens.toLocaleString()}
+                  meta="Drafts + GBP auto replies"
+                  isDark={isDark}
+                />
+                <SaasKpiCard
+                  label="Estimated Platform AI Cost"
+                  value={`$${aiGlobalSummary.totalCostUsd.toFixed(4)}`}
+                  meta="Recorded per Gemini generation"
+                  statusTone="accent"
+                  isDark={isDark}
+                />
+                <SaasKpiCard
+                  label="Active AI Models"
+                  value={aiGlobalSummary.models.length}
+                  meta="Tracked providers & model IDs"
+                  isDark={isDark}
+                />
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="liquid-glass rounded-2xl overflow-hidden">
-                  <div className="px-6 py-4 border-b border-slate-200">
-                    <h3 className="font-display text-base font-bold text-slate-900">
+                <SaasCard isDark={isDark} padding="none" className="overflow-hidden">
+                  <div className={`px-6 py-4 border-b ${ui.border}`}>
+                    <h3 className={`text-[15px] font-semibold tracking-tight ${ui.textPrimary}`}>
                       Model Breakdown (Provider &amp; Model ID)
                     </h3>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
+                        <tr className={`border-b font-medium ${ui.tableHeader}`}>
                           <th className="py-2.5 px-4">Provider / Model</th>
                           <th className="py-2.5 px-4 text-right">Requests</th>
                           <th className="py-2.5 px-4 text-right">Tokens</th>
                           <th className="py-2.5 px-4 text-right">Est. Cost</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className={`divide-y ${ui.divide}`}>
                         {aiGlobalSummary.models.length === 0 ? (
                           <tr>
-                            <td colSpan={4} className="py-6 text-center text-slate-500">
+                            <td colSpan={4} className={`py-6 text-center ${ui.textSecondary}`}>
                               No AI generation telemetry recorded yet.
                             </td>
                           </tr>
                         ) : (
                           aiGlobalSummary.models.map((m) => (
-                            <tr key={`${m.provider}-${m.modelName}`}>
+                            <tr key={`${m.provider}-${m.modelName}`} className={ui.tableRowHover}>
                               <td className="py-2.5 px-4">
-                                <span className="font-bold uppercase text-slate-600 mr-1.5">
+                                <span className={`font-semibold uppercase mr-1.5 ${ui.textSecondary}`}>
                                   {m.provider}
                                 </span>
-                                <span className="font-mono text-slate-900">{m.modelName}</span>
+                                <span className={`font-mono ${ui.textPrimary}`}>{m.modelName}</span>
                               </td>
-                              <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                              <td className={`py-2.5 px-4 text-right font-mono tabular-nums ${ui.textPrimary}`}>
                                 {m.success}/{m.count}
                               </td>
-                              <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                              <td className={`py-2.5 px-4 text-right font-mono tabular-nums ${ui.textPrimary}`}>
                                 {m.tokens.toLocaleString()}
                               </td>
-                              <td className="py-2.5 px-4 text-right font-mono font-bold text-[#005c55] tabular-nums">
+                              <td className="py-2.5 px-4 text-right font-mono font-semibold text-[#5146E5] tabular-nums">
                                 ${m.costUsd.toFixed(5)}
                               </td>
                             </tr>
@@ -3217,44 +2976,44 @@ export function ManagementConsoleView({
                       </tbody>
                     </table>
                   </div>
-                </div>
+                </SaasCard>
 
-                <div className="liquid-glass rounded-2xl overflow-hidden">
-                  <div className="px-6 py-4 border-b border-slate-200">
-                    <h3 className="font-display text-base font-bold text-slate-900">
+                <SaasCard isDark={isDark} padding="none" className="overflow-hidden">
+                  <div className={`px-6 py-4 border-b ${ui.border}`}>
+                    <h3 className={`text-[15px] font-semibold tracking-tight ${ui.textPrimary}`}>
                       Usage by Business Account
                     </h3>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
+                        <tr className={`border-b font-medium ${ui.tableHeader}`}>
                           <th className="py-2.5 px-4">Business</th>
                           <th className="py-2.5 px-4 text-right">AI Calls</th>
                           <th className="py-2.5 px-4 text-right">Tokens</th>
                           <th className="py-2.5 px-4 text-right">Est. Cost</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className={`divide-y ${ui.divide}`}>
                         {aiGlobalSummary.businesses.length === 0 ? (
                           <tr>
-                            <td colSpan={4} className="py-6 text-center text-slate-500">
+                            <td colSpan={4} className={`py-6 text-center ${ui.textSecondary}`}>
                               No per-business AI usage logged yet.
                             </td>
                           </tr>
                         ) : (
                           aiGlobalSummary.businesses.map((b) => (
-                            <tr key={b.businessId}>
-                              <td className="py-2.5 px-4 font-semibold text-slate-900">
+                            <tr key={b.businessId} className={ui.tableRowHover}>
+                              <td className={`py-2.5 px-4 font-medium ${ui.textPrimary}`}>
                                 {b.businessName}
                               </td>
-                              <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                              <td className={`py-2.5 px-4 text-right font-mono tabular-nums ${ui.textPrimary}`}>
                                 {b.count}
                               </td>
-                              <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                              <td className={`py-2.5 px-4 text-right font-mono tabular-nums ${ui.textPrimary}`}>
                                 {b.tokens.toLocaleString()}
                               </td>
-                              <td className="py-2.5 px-4 text-right font-mono font-bold text-[#005c55] tabular-nums">
+                              <td className="py-2.5 px-4 text-right font-mono font-semibold text-[#5146E5] tabular-nums">
                                 ${b.costUsd.toFixed(5)}
                               </td>
                             </tr>
@@ -3263,7 +3022,7 @@ export function ManagementConsoleView({
                       </tbody>
                     </table>
                   </div>
-                </div>
+                </SaasCard>
               </div>
             </div>
           ) : section === 'ai_eval' ? (
@@ -3275,39 +3034,41 @@ export function ManagementConsoleView({
             />
           ) : section === 'weekly_reports' ? (
             <div className="space-y-6">
-              <div className="liquid-glass rounded-2xl p-6 space-y-4">
+              <SaasCard isDark={isDark} padding="md" className="space-y-4">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-xl font-bold text-slate-900">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h2 className={`text-base font-semibold tracking-tight ${ui.textPrimary}`}>
                         Weekly Business Reports (Monday–Sunday)
                       </h2>
                       {isMondayToday() && (
-                        <span className="px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 text-xs font-bold">
-                          Monday Weekly Cycle Ready
-                        </span>
+                        <SaasStatusDot tone="primary" label="Monday Weekly Cycle Ready" isDark={isDark} />
                       )}
                     </div>
-                    <p className="text-sm text-slate-600 mt-1">
+                    <p className={`text-xs mt-1 ${ui.textSecondary}`}>
                       Generate and download automated Monday–Sunday executive PDF reports across all client businesses.
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
+                    <SaasButton
                       type="button"
+                      variant="secondary"
+                      size="sm"
+                      isDark={isDark}
                       disabled={isBatchGeneratingReports || businesses.length === 0}
                       onClick={() => handleBatchGenerateWeeklyReports('current')}
-                      className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-[#0f766e]" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#5146E5]" />
                       <span>Compile Current Week</span>
-                    </button>
-                    <button
+                    </SaasButton>
+                    <SaasButton
                       type="button"
+                      variant="primary"
+                      size="sm"
+                      isDark={isDark}
                       disabled={isBatchGeneratingReports || businesses.length === 0}
                       onClick={() => handleBatchGenerateWeeklyReports('previous')}
-                      className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50"
                     >
                       {isBatchGeneratingReports ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -3315,7 +3076,7 @@ export function ManagementConsoleView({
                         <FileBarChart2 className="w-3.5 h-3.5" />
                       )}
                       <span>Run Monday Mon–Sun Batch</span>
-                    </button>
+                    </SaasButton>
                   </div>
                 </div>
 
@@ -3324,23 +3085,23 @@ export function ManagementConsoleView({
                     {batchReportNotice}
                   </div>
                 )}
-              </div>
+              </SaasCard>
 
-              <div className="liquid-glass rounded-2xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-                  <h3 className="font-display text-base font-bold text-slate-900">
+              <SaasCard isDark={isDark} padding="none" className="overflow-hidden">
+                <div className={`px-6 py-4 border-b flex items-center justify-between ${ui.border}`}>
+                  <h3 className={`text-[15px] font-semibold tracking-tight ${ui.textPrimary}`}>
                     Stored Business Weekly Snapshots ({globalReports.length})
                   </h3>
                 </div>
                 {globalReports.length === 0 ? (
-                  <p className="p-8 text-center text-sm text-slate-500">
+                  <p className={`p-8 text-center text-sm ${ui.textSecondary}`}>
                     No weekly reports generated yet. Use the batch actions above or open a business to generate its weekly snapshot.
                   </p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
+                        <tr className={`border-b font-medium ${ui.tableHeader}`}>
                           <th className="py-3 px-6">Business</th>
                           <th className="py-3 px-4">Week Window</th>
                           <th className="py-3 px-4 text-right">Scans / Google</th>
@@ -3349,34 +3110,36 @@ export function ManagementConsoleView({
                           <th className="py-3 px-6 text-right">Export</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className={`divide-y ${ui.divide}`}>
                         {globalReports.map((rep) => (
-                          <tr key={rep.id} className="hover:bg-slate-50/70">
-                            <td className="py-3 px-6 font-semibold text-slate-900 whitespace-nowrap">
+                          <tr key={rep.id} className={ui.tableRowHover}>
+                            <td className={`py-3 px-6 font-medium whitespace-nowrap ${ui.textPrimary}`}>
                               {rep.businessName}
                             </td>
-                            <td className="py-3 px-4 font-mono text-slate-700 whitespace-nowrap">
+                            <td className={`py-3 px-4 font-mono whitespace-nowrap ${ui.textSecondary}`}>
                               {rep.weekStart} – {rep.weekEnd}
                             </td>
-                            <td className="py-3 px-4 text-right font-mono tabular-nums">
+                            <td className={`py-3 px-4 text-right font-mono tabular-nums ${ui.textPrimary}`}>
                               {rep.reviewGenMetrics.totalScans} / {rep.reviewGenMetrics.googleRedirects}
                             </td>
-                            <td className="py-3 px-4 text-right font-mono tabular-nums">
+                            <td className={`py-3 px-4 text-right font-mono tabular-nums ${ui.textPrimary}`}>
                               {rep.autoReplyMetrics.aiRepliesGenerated} ({rep.autoReplyMetrics.autoPublished} auto)
                             </td>
-                            <td className="py-3 px-4 text-right font-mono tabular-nums">
+                            <td className={`py-3 px-4 text-right font-mono tabular-nums ${ui.textPrimary}`}>
                               {rep.aiUsageMetrics.totalTokens.toLocaleString()} · $
                               {rep.aiUsageMetrics.estimatedCostUsd.toFixed(4)}
                             </td>
                             <td className="py-3 px-6 text-right">
-                              <button
+                              <SaasButton
                                 type="button"
+                                variant="secondary"
+                                size="sm"
+                                isDark={isDark}
                                 onClick={() => downloadWeeklyReportPdf(rep)}
-                                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-800 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                               >
                                 <Download className="w-3.5 h-3.5" />
                                 <span>PDF</span>
-                              </button>
+                              </SaasButton>
                             </td>
                           </tr>
                         ))}
@@ -3384,27 +3147,29 @@ export function ManagementConsoleView({
                     </table>
                   </div>
                 )}
-              </div>
+              </SaasCard>
             </div>
           ) : section === 'clients' ? (
             <div className="space-y-6">
               <form
                 onSubmit={handleSaveClientAccess}
-                className="liquid-glass rounded-2xl p-6 sm:p-8 space-y-5"
+                className={`rounded-[14px] p-6 sm:p-7 space-y-5 ${ui.card}`}
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+                <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b ${ui.border}`}>
                   <div>
-                    <h2 className="font-display text-xl font-bold text-slate-900">
+                    <h2 className={`text-base font-semibold tracking-tight ${ui.textPrimary}`}>
                       Assign Customer Gmail for Client Portal
                     </h2>
-                    <p className="text-sm text-slate-600 mt-1">
+                    <p className={`text-xs mt-1 ${ui.textSecondary}`}>
                       Add a customer&apos;s Gmail address to any business so signing in with that account shows both the Landing Page and their scoped Client Portal.
                     </p>
                   </div>
-                  <button
+                  <SaasButton
                     type="submit"
+                    variant="primary"
+                    size="md"
+                    isDark={isDark}
                     disabled={isSavingAssign || businesses.length === 0}
-                    className="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
                   >
                     {isSavingAssign ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -3412,7 +3177,7 @@ export function ManagementConsoleView({
                       <UserPlus className="w-4 h-4" />
                     )}
                     <span>Save Client Gmail Access</span>
-                  </button>
+                  </SaasButton>
                 </div>
 
                 {assignError && (
@@ -3429,28 +3194,30 @@ export function ManagementConsoleView({
 
                 {businesses.length === 0 ? (
                   <div className="py-6 text-center space-y-3">
-                    <p className="text-sm text-slate-600">
+                    <p className={`text-sm ${ui.textSecondary}`}>
                       Add a business first before assigning a customer Gmail address.
                     </p>
-                    <button
+                    <SaasButton
                       type="button"
+                      variant="primary"
+                      size="sm"
+                      isDark={isDark}
                       onClick={onOpenNewBusiness}
-                      className="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Add First Business
-                    </button>
+                    </SaasButton>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                      <label htmlFor="assign-business-select" className="block text-xs font-medium text-slate-700 mb-1.5">
+                      <label htmlFor="assign-business-select" className={`block text-xs font-medium mb-1.5 ${ui.textPrimary}`}>
                         Select Business
                       </label>
                       <select
                         id="assign-business-select"
                         value={assignBizId}
                         onChange={(e) => handleSelectAssignBusiness(e.target.value)}
-                        className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm bg-white"
+                        className={`w-full h-10 px-3 rounded-[10px] border text-sm focus:outline-none ${ui.input}`}
                       >
                         {businesses.map((b) => (
                           <option key={b.id} value={b.id}>
@@ -3461,7 +3228,7 @@ export function ManagementConsoleView({
                     </div>
 
                     <div>
-                      <label htmlFor="assign-customer-email" className="block text-xs font-medium text-slate-700 mb-1.5">
+                      <label htmlFor="assign-customer-email" className={`block text-xs font-medium mb-1.5 ${ui.textPrimary}`}>
                         Customer Gmail ID
                       </label>
                       <input
@@ -3471,19 +3238,19 @@ export function ManagementConsoleView({
                         value={assignEmail}
                         onChange={(e) => setAssignEmail(e.target.value)}
                         placeholder="customer@gmail.com"
-                        className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm"
+                        className={`w-full h-10 px-3 rounded-[10px] border text-sm focus:outline-none ${ui.input}`}
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="assign-access-tier" className="block text-xs font-medium text-slate-700 mb-1.5">
+                      <label htmlFor="assign-access-tier" className={`block text-xs font-medium mb-1.5 ${ui.textPrimary}`}>
                         Portal Access Tier
                       </label>
                       <select
                         id="assign-access-tier"
                         value={assignTier}
                         onChange={(e) => setAssignTier(e.target.value as ClientAccessLevel)}
-                        className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm bg-white"
+                        className={`w-full h-10 px-3 rounded-[10px] border text-sm focus:outline-none ${ui.input}`}
                       >
                         <option value="full">Full Self-Service</option>
                         <option value="qr_and_questions">QR + Question Editor</option>
@@ -3494,38 +3261,38 @@ export function ManagementConsoleView({
                 )}
               </form>
 
-              <div className="liquid-glass rounded-2xl overflow-hidden">
-                <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <SaasCard isDark={isDark} padding="none" className="overflow-hidden">
+                <div className={`p-5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${ui.border}`}>
                   <div>
-                    <h3 className="font-display text-base font-bold text-slate-900">
+                    <h3 className={`text-[15px] font-semibold tracking-tight ${ui.textPrimary}`}>
                       Customer Gmail Access Directory
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                    <p className={`text-xs mt-0.5 tabular-nums ${ui.textSecondary}`}>
                       {businesses.filter((b) => Boolean(b.clientEmail)).length} of {businesses.length} businesses linked to a customer Gmail
                     </p>
                   </div>
                   <div className="relative w-full sm:w-72">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${ui.textSecondary}`} />
                     <input
                       type="text"
                       aria-label="Filter customer directory by business or Gmail"
                       value={clientSearchQuery}
                       onChange={(e) => setClientSearchQuery(e.target.value)}
                       placeholder="Filter by business or Gmail..."
-                      className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+                      className={`w-full h-9 pl-9 pr-3 rounded-[10px] border text-xs focus:outline-none ${ui.input}`}
                     />
                   </div>
                 </div>
 
                 {filteredClientBusinesses.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-slate-500">
+                  <div className={`p-8 text-center text-sm ${ui.textSecondary}`}>
                     No matching businesses found.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                        <tr className={`border-b text-xs font-medium ${ui.tableHeader}`}>
                           <th className="py-3 px-6">Business</th>
                           <th className="py-3 px-4">Customer Gmail</th>
                           <th className="py-3 px-4">Portal Tier</th>
@@ -3533,9 +3300,9 @@ export function ManagementConsoleView({
                           <th className="py-3 px-6 text-right">Actions</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 text-xs">
+                      <tbody className={`divide-y text-xs ${ui.divide}`}>
                         {filteredClientBusinesses.map((biz) => (
-                          <tr key={biz.id} className="hover:bg-slate-50/70">
+                          <tr key={biz.id} className={ui.tableRowHover}>
                             <td className="py-3.5 px-6">
                               <div className="flex items-center gap-3">
                                 <BusinessLogo
@@ -3545,40 +3312,49 @@ export function ManagementConsoleView({
                                   sizeClass="w-8 h-8"
                                 />
                                 <div>
-                                  <p className="font-semibold text-slate-900">{biz.name}</p>
-                                  <p className="text-slate-500 font-mono">/review/{biz.slug}</p>
+                                  <p className={`font-medium ${ui.textPrimary}`}>{biz.name}</p>
+                                  <p className={`font-mono ${ui.textSecondary}`}>/review/{biz.slug}</p>
                                 </div>
                               </div>
                             </td>
-                            <td className="py-3.5 px-4 font-mono text-slate-800">
+                            <td className={`py-3.5 px-4 font-mono ${ui.textPrimary}`}>
                               {biz.clientEmail ? (
                                 biz.clientEmail
                               ) : (
-                                <span className="text-slate-400 font-sans">Unassigned</span>
+                                <span className={`font-sans ${ui.textSecondary}`}>Unassigned</span>
                               )}
                             </td>
-                            <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap">
+                            <td className={`py-3.5 px-4 whitespace-nowrap ${ui.textSecondary}`}>
                               {biz.clientAccessLevel === 'read_only'
                                 ? 'Read-Only'
                                 : biz.clientAccessLevel === 'qr_and_questions'
                                   ? 'QR & Questions'
                                   : 'Full Self-Service'}
                             </td>
-                            <td className="py-3.5 px-4 whitespace-nowrap text-slate-800">
-                              {biz.qrConfig.isActive ? 'Active' : 'Paused'}
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <SaasStatusDot
+                                tone={biz.qrConfig.isActive ? 'active' : 'paused'}
+                                label={biz.qrConfig.isActive ? 'Active' : 'Paused'}
+                                isDark={isDark}
+                              />
                             </td>
                             <td className="py-3.5 px-6 text-right">
                               <div className="inline-flex items-center justify-end gap-2">
-                                <button
+                                <SaasButton
                                   type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  isDark={isDark}
                                   onClick={() => handleSelectAssignBusiness(biz.id)}
-                                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer whitespace-nowrap shrink-0"
                                 >
                                   Edit Gmail
-                                </button>
+                                </SaasButton>
                                 {biz.clientEmail && (
-                                  <button
+                                  <SaasButton
                                     type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    isDark={isDark}
                                     onClick={() =>
                                       openClientPasswordModal({
                                         businessId: biz.id,
@@ -3586,31 +3362,34 @@ export function ManagementConsoleView({
                                         email: biz.clientEmail,
                                       })
                                     }
-                                    className="px-3 py-1.5 rounded-lg border border-teal-200 bg-teal-50/70 hover:bg-teal-100/70 font-semibold text-teal-800 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                                   >
-                                    <KeyRound className="w-3 h-3" />
+                                    <KeyRound className="w-3 h-3 text-[#5146E5]" />
                                     <span>Set Password</span>
-                                  </button>
+                                  </SaasButton>
                                 )}
                                 {biz.clientEmail && (
-                                  <button
+                                  <SaasButton
                                     type="button"
+                                    variant="danger"
+                                    size="sm"
+                                    isDark={isDark}
                                     onClick={() => handleRemoveClientAccess(biz)}
-                                    className="px-3 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 font-semibold text-red-700 cursor-pointer whitespace-nowrap shrink-0"
                                   >
                                     Remove Access
-                                  </button>
+                                  </SaasButton>
                                 )}
-                                <button
+                                <SaasButton
                                   type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  isDark={isDark}
                                   onClick={() => {
                                     setSelectedBizId(biz.id);
                                     setDetailTab('access');
                                   }}
-                                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 cursor-pointer whitespace-nowrap shrink-0"
                                 >
                                   Features
-                                </button>
+                                </SaasButton>
                               </div>
                             </td>
                           </tr>
@@ -3619,7 +3398,7 @@ export function ManagementConsoleView({
                     </table>
                   </div>
                 )}
-              </div>
+              </SaasCard>
             </div>
           ) : section === 'activity' ? (
             <FullActivityPage
@@ -3635,12 +3414,12 @@ export function ManagementConsoleView({
             />
           ) : (
             <div className="space-y-6 max-w-3xl">
-              <div className="liquid-glass spatial-card-3d rounded-2xl p-6 sm:p-8 space-y-5">
+              <SaasCard isDark={isDark} padding="lg" className="space-y-5">
                 <div>
-                  <h2 className="font-display text-lg font-bold text-slate-900">
+                  <h2 className={`text-base font-semibold tracking-tight ${ui.textPrimary}`}>
                     Business Management Access (By Gmail)
                   </h2>
-                  <p className="text-sm text-slate-600 mt-1">
+                  <p className={`text-xs mt-1 ${ui.textSecondary}`}>
                     {BOOTSTRAPPED_ADMIN_EMAIL ? (
                       <>
                         Primary owner account:{' '}
@@ -3661,14 +3440,11 @@ export function ManagementConsoleView({
                     value={newAdminGmail}
                     onChange={(e) => setNewAdminGmail(e.target.value)}
                     placeholder="manager@gmail.com"
-                    className="flex-1 h-10 px-3 rounded-lg border border-slate-200 text-sm"
+                    className={`flex-1 h-10 px-3 rounded-[10px] border text-sm focus:outline-none ${ui.input}`}
                   />
-                  <button
-                    type="submit"
-                    className="h-10 px-5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                  >
+                  <SaasButton type="submit" variant="primary" size="md" isDark={isDark}>
                     Grant Business Management Access
-                  </button>
+                  </SaasButton>
                 </form>
 
                 {adminError && (
@@ -3682,9 +3458,9 @@ export function ManagementConsoleView({
                   </p>
                 )}
 
-                <div className="divide-y divide-slate-100 border-t border-slate-200">
+                <div className={`divide-y border-t ${ui.divide} ${ui.border}`}>
                   {adminEmails.length === 0 ? (
-                    <p className="py-4 text-xs text-slate-500">
+                    <p className={`py-4 text-xs ${ui.textSecondary}`}>
                       No additional Business Management Gmail accounts configured yet.
                     </p>
                   ) : (
@@ -3697,8 +3473,8 @@ export function ManagementConsoleView({
                           className="py-3 flex items-center justify-between gap-4 text-xs"
                         >
                           <div>
-                            <p className="font-semibold text-slate-900 font-mono">{adm.email}</p>
-                            <p className="text-slate-500">
+                            <p className={`font-medium font-mono ${ui.textPrimary}`}>{adm.email}</p>
+                            <p className={ui.textSecondary}>
                               Opens Business Management on sign-in
                             </p>
                           </div>
@@ -3717,14 +3493,14 @@ export function ManagementConsoleView({
                     })
                   )}
                 </div>
-              </div>
+              </SaasCard>
 
-              <div className="liquid-glass rounded-2xl p-6 sm:p-8 space-y-5">
+              <SaasCard isDark={isDark} padding="lg" className="space-y-5">
                 <div>
-                  <h3 className="font-display text-base font-bold text-slate-900">
+                  <h3 className={`text-[15px] font-semibold tracking-tight ${ui.textPrimary}`}>
                     UID-Based Manager Grants (Legacy)
                   </h3>
-                  <p className="text-xs text-slate-600 mt-1">
+                  <p className={`text-xs mt-1 ${ui.textSecondary}`}>
                     Optionally grant Business Management access directly by Firebase Auth UID.
                   </p>
                 </div>
@@ -3736,7 +3512,7 @@ export function ManagementConsoleView({
                     value={newAdminUid}
                     onChange={(e) => setNewAdminUid(e.target.value)}
                     placeholder="Firebase Auth UID"
-                    className="h-10 px-3 rounded-lg border border-slate-200 font-mono text-xs"
+                    className={`h-10 px-3 rounded-[10px] border font-mono text-xs focus:outline-none ${ui.input}`}
                   />
                   <input
                     type="email"
@@ -3744,19 +3520,16 @@ export function ManagementConsoleView({
                     value={newAdminEmail}
                     onChange={(e) => setNewAdminEmail(e.target.value)}
                     placeholder="manager@company.com"
-                    className="h-10 px-3 rounded-lg border border-slate-200 text-xs"
+                    className={`h-10 px-3 rounded-[10px] border text-xs focus:outline-none ${ui.input}`}
                   />
-                  <button
-                    type="submit"
-                    className="h-10 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                  >
+                  <SaasButton type="submit" variant="secondary" size="md" isDark={isDark}>
                     Grant by UID
-                  </button>
+                  </SaasButton>
                 </form>
 
-                <div className="divide-y divide-slate-100 border-t border-slate-200">
+                <div className={`divide-y border-t ${ui.divide} ${ui.border}`}>
                   {admins.length === 0 ? (
-                    <p className="py-4 text-xs text-slate-500">
+                    <p className={`py-4 text-xs ${ui.textSecondary}`}>
                       No UID-based team admins configured beyond the primary owner account.
                     </p>
                   ) : (
@@ -3766,8 +3539,8 @@ export function ManagementConsoleView({
                         className="py-3 flex items-center justify-between gap-4 text-xs"
                       >
                         <div>
-                          <p className="font-semibold text-slate-900">{adm.email}</p>
-                          <p className="font-mono text-slate-500">{adm.uid}</p>
+                          <p className={`font-medium ${ui.textPrimary}`}>{adm.email}</p>
+                          <p className={`font-mono ${ui.textSecondary}`}>{adm.uid}</p>
                         </div>
                         {adm.uid !== user.uid && (
                           <button
@@ -3783,7 +3556,7 @@ export function ManagementConsoleView({
                     ))
                   )}
                 </div>
-              </div>
+              </SaasCard>
             </div>
           )}
         </main>
@@ -3796,20 +3569,20 @@ export function ManagementConsoleView({
         />
       )}
       {passwordModalTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-white/95 backdrop-blur-2xl rounded-2xl border border-white/80 w-full max-w-md p-6 sm:p-7 space-y-5 shadow-[0_28px_60px_-15px_rgba(15,23,42,0.3)]">
+        <div className="fixed inset-0 z-50 bg-[#171923]/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className={`rounded-2xl w-full max-w-md p-6 sm:p-7 space-y-5 shadow-xl ${ui.card}`}>
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#5146E5]/10 border border-[#5146E5]/20 text-[#5146E5] flex items-center justify-center shrink-0">
                   <KeyRound className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="font-display text-lg font-bold text-slate-900">
+                  <h2 className={`text-base font-semibold tracking-tight ${ui.textPrimary}`}>
                     Set / Reset Client Password
                   </h2>
-                  <p className="text-xs text-slate-500 truncate max-w-[260px]">
+                  <p className={`text-xs truncate max-w-[260px] ${ui.textSecondary}`}>
                     {passwordModalTarget.businessName} ·{' '}
-                    <span className="font-mono text-slate-700">{passwordModalTarget.email}</span>
+                    <span className={`font-mono ${ui.textPrimary}`}>{passwordModalTarget.email}</span>
                   </p>
                 </div>
               </div>
@@ -3819,14 +3592,14 @@ export function ManagementConsoleView({
                   setPasswordModalTarget(null);
                   setClientPasswordDraft('');
                 }}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className={`p-1.5 rounded-lg cursor-pointer ${ui.navIdle}`}
                 aria-label="Close set client password dialog"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+            <p className={`text-xs leading-relaxed rounded-xl px-3.5 py-2.5 ${ui.subtleSurface} ${ui.textSecondary}`}>
               Updates the client&apos;s password directly in Firebase Authentication without storing any plain-text password in Firestore. Copy the password below and share it with your client directly (clients can also use &quot;Forgot password?&quot; on the sign-in form).
             </p>
 
@@ -3835,14 +3608,14 @@ export function ManagementConsoleView({
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <label
                     htmlFor="admin-set-client-password-input"
-                    className="block text-xs font-medium text-slate-700"
+                    className={`block text-xs font-medium ${ui.textPrimary}`}
                   >
                     Client Password (min 6 characters)
                   </label>
                   <button
                     type="button"
                     onClick={generateClientPasswordDraft}
-                    className="text-xs font-semibold text-teal-700 hover:text-teal-800 inline-flex items-center gap-1 cursor-pointer"
+                    className="text-xs font-medium text-[#5146E5] hover:text-[#4338CA] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <RefreshCw className="w-3 h-3" />
                     <span>Generate</span>
@@ -3862,12 +3635,12 @@ export function ManagementConsoleView({
                         setCopiedClientPassword(false);
                       }}
                       placeholder="Enter or generate a password"
-                      className="w-full h-10 pl-3 pr-9 rounded-lg border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+                      className={`w-full h-10 pl-3 pr-9 rounded-[10px] border text-sm font-mono focus:outline-none ${ui.input}`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowClientPassword((prev) => !prev)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      className={`absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer ${ui.textSecondary}`}
                       aria-label={showClientPassword ? 'Hide password' : 'Show password'}
                     >
                       {showClientPassword ? (
@@ -3877,15 +3650,17 @@ export function ManagementConsoleView({
                       )}
                     </button>
                   </div>
-                  <button
+                  <SaasButton
                     type="button"
+                    variant="secondary"
+                    size="md"
+                    isDark={isDark}
                     disabled={!clientPasswordDraft}
                     onClick={async () => {
                       if (!clientPasswordDraft) return;
                       await copyToClipboard(clientPasswordDraft);
                       setCopiedClientPassword(true);
                     }}
-                    className="h-10 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
                   >
                     {copiedClientPassword ? (
                       <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -3893,7 +3668,7 @@ export function ManagementConsoleView({
                       <Copy className="w-3.5 h-3.5" />
                     )}
                     <span>{copiedClientPassword ? 'Copied' : 'Copy'}</span>
-                  </button>
+                  </SaasButton>
                 </div>
               </div>
 
@@ -3910,20 +3685,24 @@ export function ManagementConsoleView({
               )}
 
               <div className="flex items-center justify-end gap-2.5 pt-1">
-                <button
+                <SaasButton
                   type="button"
+                  variant="secondary"
+                  size="sm"
+                  isDark={isDark}
                   onClick={() => {
                     setPasswordModalTarget(null);
                     setClientPasswordDraft('');
                   }}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   Close
-                </button>
-                <button
+                </SaasButton>
+                <SaasButton
                   type="submit"
+                  variant="primary"
+                  size="sm"
+                  isDark={isDark}
                   disabled={isSavingClientPassword || clientPasswordDraft.length < 6}
-                  className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
                   {isSavingClientPassword ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -3931,7 +3710,7 @@ export function ManagementConsoleView({
                     <KeyRound className="w-3.5 h-3.5" />
                   )}
                   <span>{isSavingClientPassword ? 'Updating...' : 'Save Client Password'}</span>
-                </button>
+                </SaasButton>
               </div>
             </form>
           </div>

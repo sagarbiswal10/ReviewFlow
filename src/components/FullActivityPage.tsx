@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { ReviewDraft, ReviewEvent, ReviewEventType } from '../types';
 import { getTimestampMs } from '../utils/domainHelpers';
+import { getSaasSurfaceClasses, SaasButton, SaasCard } from './ui/saas-primitives';
 
 export type ActivityPeriod = 'daily' | '7d' | '1m' | 'date' | 'all';
 export type ActivityFilterTab = 'all' | 'ai_drafted' | 'copy_redirect' | 'scan' | 'form_start';
@@ -78,22 +79,26 @@ function getEventBadgeMeta(type: ReviewEventType, isDark: boolean) {
     case 'scan':
       return {
         label: 'QR Scanned',
-        cls: isDark ? 'bg-[#818CF8]/20 text-[#A5B4FC]' : 'bg-indigo-50 text-indigo-700',
+        dot: 'bg-[#5146E5]',
+        cls: isDark ? 'text-[#C7D2FE]' : 'text-[#171923]',
       };
     case 'form_start':
       return {
         label: 'Form Started',
-        cls: isDark ? 'bg-[#FBBF24]/20 text-[#FDE68A]' : 'bg-amber-50 text-amber-700',
+        dot: 'bg-amber-500',
+        cls: isDark ? 'text-[#CBD5E1]' : 'text-[#737887]',
       };
     case 'generate':
       return {
         label: 'AI Drafted',
-        cls: isDark ? 'bg-[#F472B6]/20 text-[#F9A8D4]' : 'bg-pink-50 text-pink-700',
+        dot: 'bg-[#818CF8]',
+        cls: isDark ? 'text-[#E0E7FF]' : 'text-[#5146E5]',
       };
     case 'copy_redirect':
       return {
         label: 'Google Redirect',
-        cls: isDark ? 'bg-[#34D399]/20 text-[#6EE7B7]' : 'bg-emerald-50 text-emerald-700',
+        dot: 'bg-emerald-500',
+        cls: isDark ? 'text-emerald-300' : 'text-emerald-700',
       };
   }
 }
@@ -260,43 +265,35 @@ export function FullActivityPage({
     URL.revokeObjectURL(url);
   };
 
-  const cardCls = isDark
-    ? 'bg-[#181820] border border-white/[0.08]'
-    : 'bg-white border border-slate-200/85 shadow-xs';
-  const subCardCls = isDark ? 'bg-[#121218] border border-white/[0.07]' : 'bg-slate-50 border border-slate-200/80';
-  const borderHairline = isDark ? 'border-white/[0.07]' : 'border-slate-200';
-  const textPrimary = isDark ? 'text-[#F4F4F7]' : 'text-slate-900';
-  const textMuted = isDark ? 'text-[#8E8EA0]' : 'text-slate-500';
-  const pillActive = isDark ? 'bg-[#252532] text-white font-semibold' : 'bg-slate-900 text-white font-semibold';
-  const pillIdle = isDark
-    ? 'text-[#8E8EA0] hover:text-white hover:bg-white/[0.05]'
-    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100';
+  const ui = getSaasSurfaceClasses(isDark);
+  const borderHairline = ui.border;
+  const textPrimary = ui.textPrimary;
+  const textMuted = ui.textSecondary;
 
   const showGeneratedDraftsList =
     (filterTab === 'ai_drafted' || filterTab === 'all') && filteredDrafts.length > 0;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Header & Controls */}
-      <div className={`${cardCls} rounded-2xl p-4 sm:p-5 space-y-4`}>
+      <SaasCard isDark={isDark} padding="md" className="space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
             {onBack && (
-              <button
+              <SaasButton
                 type="button"
+                variant="secondary"
+                size="sm"
+                isDark={isDark}
                 onClick={onBack}
-                className={`mt-0.5 px-3 py-1.5 rounded-xl border ${borderHairline} text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
-                  isDark
-                    ? 'bg-[#121218] hover:bg-[#252532] text-white'
-                    : 'bg-slate-50 hover:bg-slate-100 text-slate-800'
-                }`}
+                className="mt-0.5 shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>{backLabel}</span>
-              </button>
+              </SaasButton>
             )}
             <div className="min-w-0">
-              <h1 className={`font-display text-base sm:text-lg font-bold truncate ${textPrimary}`}>
+              <h1 className={`text-base sm:text-lg font-semibold tracking-tight truncate ${textPrimary}`}>
                 {title}
               </h1>
               <p className={`text-xs mt-0.5 ${textMuted}`}>
@@ -306,8 +303,12 @@ export function FullActivityPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className={`inline-flex flex-wrap items-center gap-1 p-1 rounded-xl ${isDark ? 'bg-[#121218]' : 'bg-slate-100'}`}>
-              <Calendar className={`w-3.5 h-3.5 ml-1.5 mr-0.5 ${textMuted}`} />
+            <div
+              className={`inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-[10px] border ${borderHairline} ${
+                isDark ? 'bg-[#0F1219]' : 'bg-[#F8F9FB]'
+              }`}
+            >
+              <Calendar className={`w-3.5 h-3.5 ml-2 mr-1 ${textMuted}`} />
               {(
                 [
                   { id: 'daily', label: 'Daily' },
@@ -322,7 +323,11 @@ export function FullActivityPage({
                   type="button"
                   onClick={() => setPeriod(opt.id)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                    period === opt.id ? pillActive : pillIdle
+                    period === opt.id
+                      ? isDark
+                        ? 'bg-[#222736] text-[#F3F4F6]'
+                        : 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                      : `${textMuted} hover:${textPrimary}`
                   }`}
                 >
                   {opt.label}
@@ -339,27 +344,25 @@ export function FullActivityPage({
                   if (e.target.value) setSelectedDate(e.target.value);
                 }}
                 aria-label="Filter full activity date"
-                className={`px-2.5 py-1.5 rounded-xl border text-xs ${
-                  isDark ? 'bg-[#121218] border-white/15 text-white' : 'bg-white border-slate-200 text-slate-900'
-                }`}
+                className={`h-8 px-2.5 rounded-[10px] border text-xs focus:outline-none ${ui.input}`}
               />
             )}
 
-            <button
+            <SaasButton
               type="button"
+              variant="secondary"
+              size="sm"
+              isDark={isDark}
               onClick={handleExportCsv}
-              className={`px-3 py-1.5 rounded-xl border ${borderHairline} text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                isDark ? 'bg-[#252532] hover:bg-[#2E2E3E] text-white' : 'bg-white hover:bg-slate-50 text-slate-800'
-              }`}
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
-            </button>
+            </SaasButton>
           </div>
         </div>
 
         {/* Category Filter Tabs + Search + Business Filter */}
-        <div className={`pt-3 border-t ${borderHairline} flex flex-col lg:flex-row lg:items-center justify-between gap-3`}>
+        <div className={`pt-4 border-t ${borderHairline} flex flex-col lg:flex-row lg:items-center justify-between gap-3`}>
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
@@ -377,13 +380,13 @@ export function FullActivityPage({
                   key={tab.id}
                   type="button"
                   onClick={() => setFilterTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                    active ? pillActive : `${subCardCls} ${textPrimary}`
+                  className={`px-3 py-1.5 rounded-[10px] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    active ? ui.navActive : ui.navIdle
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{tab.label}</span>
-                  <span className="font-mono text-[11px] opacity-80 tabular-nums">({tab.count})</span>
+                  <span className="font-mono text-[11px] opacity-75 tabular-nums">({tab.count})</span>
                 </button>
               );
             })}
@@ -395,11 +398,7 @@ export function FullActivityPage({
                 value={selectedBusinessId}
                 onChange={(e) => setSelectedBusinessId(e.target.value)}
                 aria-label="Filter by business"
-                className={`h-9 px-3 rounded-xl border text-xs font-medium ${
-                  isDark
-                    ? 'bg-[#121218] border-white/10 text-white'
-                    : 'bg-white border-slate-200 text-slate-900'
-                }`}
+                className={`h-9 px-3 rounded-[10px] border text-xs font-medium focus:outline-none ${ui.input}`}
               >
                 <option value="all">All Businesses ({businessOptions.length})</option>
                 {businessOptions.map((b) => (
@@ -417,38 +416,31 @@ export function FullActivityPage({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search stand, text, language..."
-                className={`w-full h-9 pl-8 pr-3 rounded-xl border text-xs ${
-                  isDark
-                    ? 'bg-[#121218] border-white/10 text-white placeholder:text-slate-500'
-                    : 'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400'
-                }`}
+                className={`w-full h-9 pl-8 pr-3 rounded-[10px] border text-xs focus:outline-none ${ui.input}`}
               />
             </div>
           </div>
         </div>
-      </div>
+      </SaasCard>
 
       {/* Generated Review Drafts Text History (from Guided Questions) */}
       {showGeneratedDraftsList && (
-        <div className={`${cardCls} rounded-2xl overflow-hidden`}>
-          <div className={`px-5 py-3.5 border-b ${borderHairline} flex items-center justify-between gap-2`}>
+        <SaasCard isDark={isDark} padding="none" className="overflow-hidden">
+          <div className={`px-6 py-4 border-b ${borderHairline} flex items-center justify-between gap-2`}>
             <div>
-              <h2 className={`font-display text-sm font-bold ${textPrimary}`}>
+              <h2 className={`text-[15px] font-semibold tracking-tight ${textPrimary}`}>
                 Generated AI Review Drafts ({filteredDrafts.length})
               </h2>
-              <p className={`text-xs ${textMuted}`}>
+              <p className={`text-xs mt-0.5 ${textMuted}`}>
                 Full review text generated from customer answers, with status &amp; language.
               </p>
             </div>
           </div>
-          <div className="divide-y divide-slate-200/10 max-h-[380px] overflow-y-auto rf-scrollbar-hidden">
+          <div className={`divide-y ${ui.divide} max-h-[380px] overflow-y-auto rf-scrollbar-hidden`}>
             {filteredDrafts.slice(0, 60).map((draft) => (
-              <div
-                key={draft.id}
-                className={`p-4 sm:px-5 space-y-2 border-b last:border-b-0 ${borderHairline}`}
-              >
+              <div key={draft.id} className="p-4 sm:px-6 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     {businessMap?.[draft.businessId] && (
                       <span className={`font-semibold ${textPrimary}`}>
                         {businessMap[draft.businessId]}
@@ -456,8 +448,8 @@ export function FullActivityPage({
                     )}
                     <span
                       lang={draft.language}
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                        isDark ? 'bg-[#F472B6]/20 text-[#F9A8D4]' : 'bg-pink-50 text-pink-700'
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-medium ${
+                        isDark ? 'bg-[#635BFF]/15 text-[#C7D2FE]' : 'bg-[#5146E5]/[0.08] text-[#5146E5]'
                       }`}
                     >
                       {formatLangBadge(draft.language)}
@@ -466,16 +458,19 @@ export function FullActivityPage({
                       Tone: {draft.reviewStyle}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      className={`inline-flex items-center gap-1 text-[11px] font-medium ${
                         draft.status === 'Copied'
                           ? isDark
-                            ? 'bg-emerald-500/20 text-emerald-300'
-                            : 'bg-emerald-50 text-emerald-700'
-                          : isDark
-                            ? 'bg-white/10 text-slate-300'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'text-emerald-300'
+                            : 'text-emerald-700'
+                          : textMuted
                       }`}
                     >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          draft.status === 'Copied' ? 'bg-emerald-500' : 'bg-[#9CA3AF]'
+                        }`}
+                      />
                       {draft.status}
                     </span>
                   </div>
@@ -485,22 +480,20 @@ export function FullActivityPage({
                 </div>
                 <p
                   lang={draft.language}
-                  className={`text-xs sm:text-sm leading-relaxed review-text-multilingual ${
-                    isDark ? 'text-slate-200' : 'text-slate-700'
-                  }`}
+                  className={`text-xs sm:text-sm leading-relaxed review-text-multilingual ${textPrimary}`}
                 >
                   {draft.reviewText}
                 </p>
               </div>
             ))}
           </div>
-        </div>
+        </SaasCard>
       )}
 
-      {/* Full Activity Event Table (Ready AI Drafts, Guided AI Drafted, Google Redirect, QR Scans) */}
-      <div className={`${cardCls} rounded-2xl overflow-hidden`}>
-        <div className={`px-5 py-3.5 border-b ${borderHairline} flex items-center justify-between gap-2`}>
-          <h2 className={`font-display text-sm font-bold ${textPrimary}`}>
+      {/* Full Activity Event Table */}
+      <SaasCard isDark={isDark} padding="none" className="overflow-hidden">
+        <div className={`px-6 py-4 border-b ${borderHairline} flex items-center justify-between gap-2`}>
+          <h2 className={`text-[15px] font-semibold tracking-tight ${textPrimary}`}>
             Live Activity Feed ({filteredEvents.length})
           </h2>
           <span className={`text-xs font-mono ${textMuted}`}>
@@ -515,39 +508,31 @@ export function FullActivityPage({
         ) : (
           <div className="overflow-x-auto max-h-[540px] overflow-y-auto rf-scrollbar-hidden">
             <table className="w-full text-left border-collapse">
-              <thead
-                className={`sticky top-0 z-10 ${
-                  isDark ? 'bg-[#121218] text-[#8E8EA0]' : 'bg-slate-50 text-slate-500'
-                }`}
-              >
-                <tr className={`border-b ${borderHairline} text-[11px] font-semibold uppercase tracking-wider`}>
-                  <th className="py-3 px-5">Event</th>
+              <thead className={`sticky top-0 z-10 ${ui.tableHeader}`}>
+                <tr className={`border-b ${borderHairline} text-xs font-medium`}>
+                  <th className="py-3 px-6">Event</th>
                   {businessMap && <th className="py-3 px-4">Business</th>}
                   <th className="py-3 px-4">Source / Stand</th>
                   <th className="py-3 px-4">Mode &amp; Tone</th>
                   <th className="py-3 px-4">Language</th>
                   <th className="py-3 px-4">Details / Highlights</th>
-                  <th className="py-3 px-5 text-right">Time</th>
+                  <th className="py-3 px-6 text-right">Time</th>
                 </tr>
               </thead>
-              <tbody className="text-xs">
+              <tbody className={`divide-y text-xs ${ui.divide}`}>
                 {filteredEvents.slice(0, 200).map((ev) => {
                   const badge = getEventBadgeMeta(ev.eventType, isDark);
                   const instant = isInstantHighlight(ev.selectedHighlights);
                   return (
-                    <tr
-                      key={ev.id}
-                      className={`border-b last:border-b-0 ${borderHairline} ${
-                        isDark ? 'hover:bg-white/[0.02]' : 'hover:bg-slate-50/70'
-                      }`}
-                    >
-                      <td className="py-3 px-5 whitespace-nowrap">
-                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${badge.cls}`}>
-                          {badge.label}
+                    <tr key={ev.id} className={ui.tableRowHover}>
+                      <td className="py-3 px-6 whitespace-nowrap">
+                        <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${badge.cls}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${badge.dot}`} />
+                          <span>{badge.label}</span>
                         </span>
                       </td>
                       {businessMap && (
-                        <td className={`py-3 px-4 font-semibold whitespace-nowrap ${textPrimary}`}>
+                        <td className={`py-3 px-4 font-medium whitespace-nowrap ${textPrimary}`}>
                           {businessMap[ev.businessId] || ev.slug}
                         </td>
                       )}
@@ -574,7 +559,7 @@ export function FullActivityPage({
                           ? ev.selectedHighlights.slice(0, 3).join(' · ')
                           : ev.sentiment || '—'}
                       </td>
-                      <td className={`py-3 px-5 text-right font-mono tabular-nums whitespace-nowrap ${textMuted}`}>
+                      <td className={`py-3 px-6 text-right font-mono tabular-nums whitespace-nowrap ${textMuted}`}>
                         <span>{formatDateTime(ev.createdAt)}</span>
                         <span className="ml-1.5 opacity-70">({formatRelative(ev.createdAt)})</span>
                       </td>
@@ -585,7 +570,7 @@ export function FullActivityPage({
             </table>
           </div>
         )}
-      </div>
+      </SaasCard>
     </div>
   );
 }

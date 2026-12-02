@@ -177,187 +177,218 @@
 }
 
 /* ==========================================
-   CLIENT PORTAL: DARK & LIGHT MODES
+   PREMIUM SAAS DESIGN SYSTEM TOKENS
+   (Admin Console & Client Portal — Landing Page Untouched)
    ========================================== */
 
-.portal-dark {
-  background-color: #101015;
-  color: #f4f4f7;
+:root {
+  --rf-bg: #F8F9FB;
+  --rf-surface: #FFFFFF;
+  --rf-surface-subtle: #F3F5F8;
+  --rf-primary: #5146E5;
+  --rf-primary-hover: #4338CA;
+  --rf-primary-soft: rgba(81, 70, 229, 0.08);
+  --rf-text: #171923;
+  --rf-text-secondary: #737887;
+  --rf-border: #E9EBF0;
+  --rf-border-strong: #D8DCE5;
+  --rf-radius-card: 14px;
+  --rf-radius-control: 10px;
+  --rf-shadow-card: 0 1px 2px rgba(23, 25, 35, 0.03);
+  --rf-font-saas: "Inter", "Noto Sans Devanagari", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-.portal-light {
-  background-color: #f4f5f9;
-  color: #0f172a;
+.portal-light,
+.admin-panel-light {
+  --rf-bg: #F8F9FB;
+  --rf-surface: #FFFFFF;
+  --rf-surface-subtle: #F3F5F8;
+  --rf-primary: #5146E5;
+  --rf-primary-hover: #4338CA;
+  --rf-primary-soft: rgba(81, 70, 229, 0.08);
+  --rf-text: #171923;
+  --rf-text-secondary: #737887;
+  --rf-border: #E9EBF0;
+  --rf-border-strong: #D8DCE5;
+  background-color: #F8F9FB;
+  color: #171923;
+  font-family: var(--rf-font-saas);
+  letter-spacing: -0.011em;
+}
+
+.portal-dark,
+.admin-panel-dark {
+  --rf-bg: #0D0F14;
+  --rf-surface: #14171F;
+  --rf-surface-subtle: #1A1E29;
+  --rf-primary: #635BFF;
+  --rf-primary-hover: #5146E5;
+  --rf-primary-soft: rgba(99, 91, 255, 0.14);
+  --rf-text: #F3F4F6;
+  --rf-text-secondary: #8B92A5;
+  --rf-border: #232735;
+  --rf-border-strong: #2F3547;
+  background-color: #0D0F14;
+  color: #F3F4F6;
+  font-family: var(--rf-font-saas);
+  letter-spacing: -0.011em;
+}
+
+.portal-light h1,
+.portal-light h2,
+.portal-light h3,
+.portal-light .font-display,
+.portal-dark h1,
+.portal-dark h2,
+.portal-dark h3,
+.portal-dark .font-display,
+.admin-panel-light h1,
+.admin-panel-light h2,
+.admin-panel-light h3,
+.admin-panel-light .font-display,
+.admin-panel-dark h1,
+.admin-panel-dark h2,
+.admin-panel-dark h3,
+.admin-panel-dark .font-display {
+  font-family: var(--rf-font-saas);
+  letter-spacing: -0.022em;
 }
 
 .portal-dark .spatial-card-3d,
 .portal-dark .spatial-card-3d:hover,
 .portal-light .spatial-card-3d,
-.portal-light .spatial-card-3d:hover {
-  transform: none !important;
-  will-change: auto;
-  transition: border-color 150ms ease, background-color 150ms ease;
-}
-
-.portal-light .liquid-glass {
-  background: #ffffff;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-}
-
-.portal-dark .liquid-glass,
-.portal-dark .liquid-glass-well,
-.portal-dark .liquid-glass-tint {
-  background: #181820 !important;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: none !important;
-  color: #f4f4f7;
-}
-
-.portal-dark .portal-embedded-stage .bg-white,
-.portal-dark .portal-embedded-stage .bg-white\/90,
-.portal-dark .portal-embedded-stage .bg-white\/85,
-.portal-dark .portal-embedded-stage .bg-white\/80 {
-  background-color: #181820 !important;
-  color: #f4f4f7;
-}
-
-.portal-dark .portal-embedded-stage .bg-slate-50,
-.portal-dark .portal-embedded-stage .bg-slate-50\/80,
-.portal-dark .portal-embedded-stage .bg-slate-100 {
-  background-color: #20202b !important;
-}
-
-.portal-dark .portal-embedded-stage .text-slate-900,
-.portal-dark .portal-embedded-stage .text-slate-800 {
-  color: #f4f4f7 !important;
-}
-
-.portal-dark .portal-embedded-stage .text-slate-700,
-.portal-dark .portal-embedded-stage .text-slate-600 {
-  color: #b4b4c4 !important;
-}
-
-.portal-dark .portal-embedded-stage .text-slate-500,
-.portal-dark .portal-embedded-stage .text-slate-400 {
-  color: #88889b !important;
-}
-
-.portal-dark .portal-embedded-stage .border-slate-200,
-.portal-dark .portal-embedded-stage .border-slate-200\/80,
-.portal-dark .portal-embedded-stage .border-slate-100 {
-  border-color: rgba(255, 255, 255, 0.09) !important;
-}
-
-.portal-dark .portal-embedded-stage input,
-.portal-dark .portal-embedded-stage textarea,
-.portal-dark .portal-embedded-stage select {
-  background-color: #121218 !important;
-  color: #f4f4f7 !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-}
-
-.portal-dark .portal-embedded-stage .bg-\[\#f0fdfa\] {
-  background-color: rgba(16, 185, 129, 0.14) !important;
-}
-
-.portal-dark .portal-embedded-stage .text-\[\#005c55\] {
-  color: #34d399 !important;
-}
-
-/* ==========================================
-   BUSINESS MANAGEMENT CONSOLE (ADMIN LIGHT & DARK)
-   ========================================== */
-
-.admin-panel-light {
-  background-color: #f4f6fa;
-  color: #111827;
-}
-
-.admin-panel-dark {
-  background-color: #0b0d14;
-  color: #f1f5f9;
-}
-
+.portal-light .spatial-card-3d:hover,
 .admin-panel-light .spatial-card-3d,
 .admin-panel-light .spatial-card-3d:hover,
 .admin-panel-dark .spatial-card-3d,
 .admin-panel-dark .spatial-card-3d:hover {
   transform: none !important;
+  box-shadow: 0 1px 2px rgba(23, 25, 35, 0.03) !important;
   will-change: auto;
   transition: border-color 150ms ease, background-color 150ms ease;
 }
 
+.portal-light .liquid-glass,
 .admin-panel-light .liquid-glass {
-  background: #ffffff;
+  background: #FFFFFF;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border: 1px solid #e5e7eb;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  border: 1px solid #E9EBF0;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(23, 25, 35, 0.03);
 }
 
+.portal-light .liquid-glass-well,
+.portal-light .liquid-glass-tint,
+.admin-panel-light .liquid-glass-well,
+.admin-panel-light .liquid-glass-tint {
+  background: #F8F9FB;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid #E9EBF0;
+  box-shadow: none;
+}
+
+.portal-dark .liquid-glass,
+.portal-dark .liquid-glass-well,
+.portal-dark .liquid-glass-tint,
 .admin-panel-dark .liquid-glass,
 .admin-panel-dark .liquid-glass-well,
 .admin-panel-dark .liquid-glass-tint {
-  background: #151824 !important;
+  background: #14171F !important;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border: 1px solid #262b3d !important;
+  border: 1px solid #232735 !important;
+  border-radius: 14px;
   box-shadow: none !important;
-  color: #f1f5f9;
+  color: #F3F4F6;
 }
 
+.portal-dark .portal-embedded-stage .bg-white,
+.portal-dark .portal-embedded-stage .bg-\[\#FFFFFF\],
+.portal-dark .portal-embedded-stage .bg-white\/90,
+.portal-dark .portal-embedded-stage .bg-white\/85,
+.portal-dark .portal-embedded-stage .bg-white\/80,
 .admin-panel-dark .admin-embedded-stage .bg-white,
+.admin-panel-dark .admin-embedded-stage .bg-\[\#FFFFFF\],
 .admin-panel-dark .admin-embedded-stage .bg-white\/95,
 .admin-panel-dark .admin-embedded-stage .bg-white\/90 {
-  background-color: #151824 !important;
-  color: #f1f5f9;
+  background-color: #14171F !important;
+  box-shadow: none !important;
+  color: #F3F4F6;
 }
 
+.portal-dark .portal-embedded-stage .bg-slate-50,
+.portal-dark .portal-embedded-stage .bg-\[\#F8F9FB\],
+.portal-dark .portal-embedded-stage .bg-slate-50\/80,
+.portal-dark .portal-embedded-stage .bg-slate-100,
 .admin-panel-dark .admin-embedded-stage .bg-slate-50,
+.admin-panel-dark .admin-embedded-stage .bg-\[\#F8F9FB\],
 .admin-panel-dark .admin-embedded-stage .bg-slate-50\/80,
 .admin-panel-dark .admin-embedded-stage .bg-slate-100,
 .admin-panel-dark .admin-embedded-stage .bg-gray-50 {
-  background-color: #1c2030 !important;
+  background-color: #1A1E29 !important;
 }
 
+.portal-dark .portal-embedded-stage .text-slate-900,
+.portal-dark .portal-embedded-stage .text-slate-800,
+.portal-dark .portal-embedded-stage .text-\[\#171923\],
 .admin-panel-dark .admin-embedded-stage .text-slate-900,
 .admin-panel-dark .admin-embedded-stage .text-slate-800,
 .admin-panel-dark .admin-embedded-stage .text-gray-900,
-.admin-panel-dark .admin-embedded-stage .text-gray-800 {
-  color: #f1f5f9 !important;
+.admin-panel-dark .admin-embedded-stage .text-gray-800,
+.admin-panel-dark .admin-embedded-stage .text-\[\#171923\] {
+  color: #F3F4F6 !important;
 }
 
+.portal-dark .portal-embedded-stage .text-slate-700,
+.portal-dark .portal-embedded-stage .text-slate-600,
 .admin-panel-dark .admin-embedded-stage .text-slate-700,
 .admin-panel-dark .admin-embedded-stage .text-slate-600,
 .admin-panel-dark .admin-embedded-stage .text-gray-700,
 .admin-panel-dark .admin-embedded-stage .text-gray-600 {
-  color: #cbd5e1 !important;
+  color: #CBD5E1 !important;
 }
 
+.portal-dark .portal-embedded-stage .text-slate-500,
+.portal-dark .portal-embedded-stage .text-slate-400,
+.portal-dark .portal-embedded-stage .text-\[\#737887\],
 .admin-panel-dark .admin-embedded-stage .text-slate-500,
 .admin-panel-dark .admin-embedded-stage .text-slate-400,
-.admin-panel-dark .admin-embedded-stage .text-gray-500 {
-  color: #94a3b8 !important;
+.admin-panel-dark .admin-embedded-stage .text-gray-500,
+.admin-panel-dark .admin-embedded-stage .text-\[\#737887\] {
+  color: #8B92A5 !important;
 }
 
+.portal-dark .portal-embedded-stage .border-slate-200,
+.portal-dark .portal-embedded-stage .border-slate-200\/80,
+.portal-dark .portal-embedded-stage .border-slate-100,
+.portal-dark .portal-embedded-stage .border-\[\#E9EBF0\],
 .admin-panel-dark .admin-embedded-stage .border-slate-200,
 .admin-panel-dark .admin-embedded-stage .border-slate-200\/80,
 .admin-panel-dark .admin-embedded-stage .border-slate-100,
-.admin-panel-dark .admin-embedded-stage .border-gray-200 {
-  border-color: #262b3d !important;
+.admin-panel-dark .admin-embedded-stage .border-gray-200,
+.admin-panel-dark .admin-embedded-stage .border-\[\#E9EBF0\] {
+  border-color: #232735 !important;
 }
 
+.portal-dark .portal-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.portal-dark .portal-embedded-stage textarea,
+.portal-dark .portal-embedded-stage select,
 .admin-panel-dark .admin-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
 .admin-panel-dark .admin-embedded-stage textarea,
 .admin-panel-dark .admin-embedded-stage select {
-  background-color: #0f121c !important;
-  color: #f1f5f9 !important;
-  border-color: #2c334a !important;
+  background-color: #0F1219 !important;
+  color: #F3F4F6 !important;
+  border-color: #2B3042 !important;
+}
+
+.portal-dark .portal-embedded-stage .bg-\[\#f0fdfa\] {
+  background-color: rgba(81, 70, 229, 0.15) !important;
+}
+
+.portal-dark .portal-embedded-stage .text-\[\#005c55\] {
+  color: #A5B4FC !important;
 }
 
 /* 3D Form Template Surface Textures */

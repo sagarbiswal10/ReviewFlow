@@ -1068,9 +1068,71 @@ test('TC-ANALYTICS-PORTAL-01: Opening review page from Client/Admin portal skips
   );
 });
 
+test('TC-UI-SAAS-01: Shared SaaS design tokens and primitives power Admin Dashboard & Client Portal while preserving Landing Page', () => {
+  const primitivesSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/ui/saas-primitives.tsx'),
+    'utf8',
+  );
+  const cssSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const htmlSrc = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
+  const adminSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/ManagementConsoleView.tsx'),
+    'utf8',
+  );
+  const portalSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/ClientPortalView.tsx'),
+    'utf8',
+  );
+  const overviewSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/OverviewTab.tsx'),
+    'utf8',
+  );
+  const qrStandsSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/QrStandsTab.tsx'),
+    'utf8',
+  );
+  const fullActivitySrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/FullActivityPage.tsx'),
+    'utf8',
+  );
+  const landingSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/LandingPage.tsx'),
+    'utf8',
+  );
 
+  assert.equal(RF_SAAS_TOKENS_CHECK(primitivesSrc), true);
+  assert.ok(htmlSrc.includes('family=Inter:wght@400;500;600;700'));
+  assert.ok(cssSrc.includes('--rf-bg: #F8F9FB;'));
+  assert.ok(cssSrc.includes('--rf-primary: #5146E5;'));
+  assert.ok(cssSrc.includes('--rf-border: #E9EBF0;'));
 
+  // Shared primitives consumed across Admin & Portal views
+  for (const src of [adminSrc, portalSrc, overviewSrc, qrStandsSrc, fullActivitySrc]) {
+    assert.ok(src.includes('./ui/saas-primitives'));
+  }
 
+  // Client Portal defaults to light #F8F9FB canvas, surfaces prominent QR Stand actions, and removes decorative peach/purple gradient card
+  assert.ok(portalSrc.includes("return saved === 'dark' ? 'dark' : 'light';"));
+  assert.ok(portalSrc.includes('Manage QR Stands'));
+  assert.ok(portalSrc.includes('Open QR Stands'));
+  assert.ok(!portalSrc.includes('linear-gradient(145deg, #F6B985'));
 
+  // Landing Page remains untouched with its editorial rf-page styling
+  assert.ok(landingSrc.includes('rf-page'));
+  assert.ok(!landingSrc.includes('./ui/saas-primitives'));
+});
 
-
+function RF_SAAS_TOKENS_CHECK(src: string): boolean {
+  return (
+    src.includes("background: '#F8F9FB'") &&
+    src.includes("card: '#FFFFFF'") &&
+    src.includes("primary: '#5146E5'") &&
+    src.includes("text: '#171923'") &&
+    src.includes("secondaryText: '#737887'") &&
+    src.includes("border: '#E9EBF0'") &&
+    src.includes('export function SaasCard') &&
+    src.includes('export function SaasKpiCard') &&
+    src.includes('export function SaasStatusDot') &&
+    src.includes('export function SaasButton')
+  );
+}
