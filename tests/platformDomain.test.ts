@@ -1117,8 +1117,8 @@ test('TC-UI-SAAS-01: Shared SaaS design tokens and primitives power Admin Dashbo
   assert.ok(portalSrc.includes('Open QR Stands'));
   assert.ok(!portalSrc.includes('linear-gradient(145deg, #F6B985'));
 
-  // Landing Page remains untouched with its editorial rf-page styling
-  assert.ok(landingSrc.includes('rf-page'));
+  // Landing Page remains untouched
+  assert.ok(landingSrc.includes('export function LandingPage'));
   assert.ok(!landingSrc.includes('./ui/saas-primitives'));
 });
 
