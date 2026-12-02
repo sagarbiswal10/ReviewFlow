@@ -1,4 +1,9 @@
-import type { BusinessCategory } from '../types';
+import type {
+  BusinessCategory,
+  BusinessCustomFieldSchema,
+  BusinessSubcategoryTemplate,
+} from '../types';
+import { getResolvedSubcategoryTemplate } from './businessTaxonomy';
 
 export interface CategoryFieldConfig {
   categoryLabel: string;
@@ -6,13 +11,24 @@ export interface CategoryFieldConfig {
   servicesLabel: string;
   servicesHint: string;
   servicesPlaceholder: string;
+  servicesEmptyState?: string;
   servicesQuickAdd: string[];
   productsLabel: string;
   productsHint: string;
   productsPlaceholder: string;
+  productsEmptyState?: string;
   productsQuickAdd: string[];
   highlightsLabel: string;
   highlightsPlaceholder: string;
+  icon?: string;
+  nameLabel?: string;
+  typeLabel?: string;
+  customFields?: BusinessCustomFieldSchema[];
+  aiInstructions?: string;
+  subcategoryId?: string;
+  subcategoryName?: string;
+  typeName?: string;
+  categoryName?: string;
 }
 
 const DEFAULT_CONFIG: CategoryFieldConfig = {
@@ -262,9 +278,60 @@ const CONFIG_BY_CATEGORY: Record<BusinessCategory, CategoryFieldConfig> = {
   'Other Businesses': DEFAULT_CONFIG,
 };
 
-export function getCategoryFieldConfig(category?: string): CategoryFieldConfig {
-  if (category && category in CONFIG_BY_CATEGORY) {
-    return CONFIG_BY_CATEGORY[category as BusinessCategory];
+export function getCategoryFieldConfig(
+  category?: string,
+  subcategoryId?: string,
+  liveTemplates?: BusinessSubcategoryTemplate[],
+): CategoryFieldConfig {
+  const hasExplicitSubcategory = Boolean(subcategoryId && subcategoryId.trim());
+  const tpl = getResolvedSubcategoryTemplate(subcategoryId, category, liveTemplates);
+
+  if (hasExplicitSubcategory) {
+    return {
+      categoryLabel: tpl.uiConfiguration.badgeText || tpl.subcategoryName,
+      showProductsFirst: tpl.uiConfiguration.showProductsFirst,
+      servicesLabel: tpl.servicesSchema.label,
+      servicesHint: tpl.servicesSchema.hint,
+      servicesPlaceholder: tpl.servicesSchema.placeholder,
+      servicesEmptyState: tpl.servicesSchema.emptyState,
+      servicesQuickAdd: tpl.servicesSchema.suggestions,
+      productsLabel: tpl.productsSchema.label,
+      productsHint: tpl.productsSchema.hint,
+      productsPlaceholder: tpl.productsSchema.placeholder,
+      productsEmptyState: tpl.productsSchema.emptyState,
+      productsQuickAdd: tpl.productsSchema.suggestions,
+      highlightsLabel: tpl.uiConfiguration.highlightsLabel,
+      highlightsPlaceholder: tpl.uiConfiguration.highlightsPlaceholder,
+      icon: tpl.uiConfiguration.icon,
+      nameLabel: tpl.uiConfiguration.nameLabel,
+      typeLabel: tpl.uiConfiguration.typeLabel,
+      customFields: tpl.customFields,
+      aiInstructions: tpl.aiInstructions,
+      subcategoryId: tpl.subcategoryId,
+      subcategoryName: tpl.subcategoryName,
+      typeName: tpl.typeName,
+      categoryName: tpl.categoryName,
+    };
   }
-  return DEFAULT_CONFIG;
+
+  const base =
+    category && category in CONFIG_BY_CATEGORY
+      ? CONFIG_BY_CATEGORY[category as BusinessCategory]
+      : DEFAULT_CONFIG;
+
+  return {
+    ...base,
+    icon: tpl.uiConfiguration.icon,
+    nameLabel: tpl.uiConfiguration.nameLabel,
+    typeLabel: tpl.uiConfiguration.typeLabel,
+    productsEmptyState: tpl.productsSchema.emptyState,
+    servicesEmptyState: tpl.servicesSchema.emptyState,
+    customFields: tpl.customFields,
+    aiInstructions: tpl.aiInstructions,
+    subcategoryId: tpl.subcategoryId,
+    subcategoryName: tpl.subcategoryName,
+    typeName: tpl.typeName,
+    categoryName: tpl.categoryName,
+  };
 }
+

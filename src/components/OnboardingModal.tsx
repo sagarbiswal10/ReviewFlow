@@ -36,6 +36,7 @@ import {
   DEMO_BISTRO_LOGO,
   DEMO_SALON_LOGO,
 } from '../data/categoryPresets';
+import { getResolvedSubcategoryTemplate } from '../data/businessTaxonomy';
 import { FORM_TEMPLATES, getFormTemplateById } from '../data/formTemplates';
 import { getCategoryFieldConfig } from '../data/categoryUiConfig';
 import {
@@ -51,13 +52,19 @@ import {
   generateRandomToken,
   sanitizeSlug,
 } from '../services/businessService';
+import { useCategoryCatalog } from '../services/categoryCatalogService';
 import { getAllowedLanguagesForTier, sanitizePackageTier } from '../utils/domainHelpers';
 import { getPublicAppUrl } from '../utils/apiClient';
 import { copyToClipboard } from '../utils/clipboard';
 import { compressLogoFile } from '../utils/qrAndPdf';
+import { buildCategorizedSeoSuggestions } from '../utils/seoKeywordEngine';
 import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { BusinessLogo } from './BusinessLogo';
+import {
+  DynamicAttributesGrid,
+  DynamicCategorySelector,
+} from './DynamicCategorySelector';
 
 interface OnboardingModalProps {
   ownerId: string;
@@ -93,11 +100,21 @@ export function OnboardingModal({
   onClose,
   onCreated,
 }: OnboardingModalProps) {
+  const { catalog } = useCategoryCatalog();
+  const initialTemplate = useMemo(() => getResolvedSubcategoryTemplate('small_hair_salon', 'Hair Salons'), []);
   const [name, setName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [category, setCategory] = useState<BusinessCategory>('Hair Salons');
+  const [categoryId, setCategoryId] = useState(initialTemplate.categoryId);
+  const [typeId, setTypeId] = useState(initialTemplate.typeId);
+  const [subcategoryId, setSubcategoryId] = useState(initialTemplate.subcategoryId);
+  const [subcategoryName, setSubcategoryName] = useState(initialTemplate.subcategoryName);
+  const [templateVersion, setTemplateVersion] = useState(initialTemplate.version || 1);
+  const [businessDescription, setBusinessDescription] = useState('');
+  const [operatingHours, setOperatingHours] = useState('');
+  const [customAttributes, setCustomAttributes] = useState<Record<string, string>>({});
 
   // Access & plan state
   const [clientEmail, setClientEmail] = useState(isAdmin ? '' : userEmail);
@@ -187,7 +204,17 @@ export function OnboardingModal({
     }
   }, [allowedLanguages, activeSeoLang, previewLang]);
 
-  const previewQuestions = useMemo(() => createCategoryQuestions(category), [category]);
+  const resolvedTemplate = useMemo(
+    () => getResolvedSubcategoryTemplate(subcategoryId, category, catalog.templates),
+    [subcategoryId, category, catalog.templates],
+  );
+  const previewQuestions = useMemo(
+    () =>
+      resolvedTemplate.questionBank.length > 0
+        ? resolvedTemplate.questionBank
+        : createCategoryQuestions(category),
+    [resolvedTemplate.questionBank, category],
+  );
   const starterReferences = useMemo(
     () => getStarterReferenceReviewsForCategory(category, name),
     [category, name],
@@ -278,18 +305,62 @@ export function OnboardingModal({
     }
   };
 
-  const fieldConfig = useMemo(() => getCategoryFieldConfig(category), [category]);
+  const fieldConfig = useMemo(
+    () => getCategoryFieldConfig(category, subcategoryId, catalog.templates),
+    [category, subcategoryId, catalog.templates],
+  );
+
+  const categorizedSeo = useMemo(
+    () =>
+      buildCategorizedSeoSuggestions({
+        businessName: name.trim() || resolvedTemplate.sampleBusinessName || 'Local Business',
+        category,
+        subcategoryId,
+        businessDescription,
+        locality,
+        city,
+        address,
+        servicesOffered,
+        productsOffered,
+        businessHighlights,
+        packageTier: effectiveTier,
+        liveTemplates: catalog.templates,
+      }),
+    [
+      name,
+      category,
+      subcategoryId,
+      businessDescription,
+      locality,
+      city,
+      address,
+      servicesOffered,
+      productsOffered,
+      businessHighlights,
+      effectiveTier,
+      catalog.templates,
+      resolvedTemplate.sampleBusinessName,
+    ],
+  );
 
   const applySamplePreset = (preset: 'salon' | 'restaurant' | 'fast_food') => {
     setKeywordsTouched(false);
     setError(null);
     setPermissionHelpText(null);
     if (preset === 'salon') {
+      const tpl = getResolvedSubcategoryTemplate('small_hair_salon', 'Hair Salons', catalog.templates);
       setName('Stylish Hair Studio');
       setOwnerName('Aarav Sharma');
       setSlug('stylish-hair-studio');
       setSlugTouched(true);
       setCategory('Hair Salons');
+      setCategoryId(tpl.categoryId);
+      setTypeId(tpl.typeId);
+      setSubcategoryId(tpl.subcategoryId);
+      setSubcategoryName(tpl.subcategoryName);
+      setTemplateVersion(tpl.version || 1);
+      setOperatingHours('10:00 AM – 9:30 PM');
+      setBusinessDescription('Neighborhood hair & grooming studio offering precision haircuts, keratin therapy, and scalp spa.');
       setAddress('240 Mercer Street, Suite 2B');
       setLocality('Andheri West');
       setCity('Mumbai');
@@ -307,11 +378,19 @@ export function OnboardingModal({
       setDefaultReviewStyle('detailed');
       setPreviewStyle('detailed');
     } else if (preset === 'fast_food') {
+      const tpl = getResolvedSubcategoryTemplate('shawarma_shop', 'Fast Food & Street Food', catalog.templates);
       setName('Al-Bake Shawarma Hub');
       setOwnerName('Zaid Khan');
       setSlug('al-bake-shawarma-hub');
       setSlugTouched(true);
       setCategory('Fast Food & Street Food');
+      setCategoryId(tpl.categoryId);
+      setTypeId(tpl.typeId);
+      setSubcategoryId(tpl.subcategoryId);
+      setSubcategoryName(tpl.subcategoryName);
+      setTemplateVersion(tpl.version || 1);
+      setOperatingHours('12:00 PM – 1:00 AM');
+      setBusinessDescription('Authentic charcoal-grilled chicken shawarmas, creamy garlic toum, and crispy peri-peri fries.');
       setAddress('Shop 4, FC Road Corner');
       setLocality('Shivajinagar');
       setCity('Pune');
@@ -334,11 +413,19 @@ export function OnboardingModal({
       setDefaultReviewStyle('detailed');
       setPreviewStyle('detailed');
     } else {
+      const tpl = getResolvedSubcategoryTemplate('small_restaurant', 'Restaurants', catalog.templates);
       setName('Mashoor Bistro');
       setOwnerName('Priya Nair');
       setSlug('mashoor-restaurant');
       setSlugTouched(true);
       setCategory('Restaurants');
+      setCategoryId(tpl.categoryId);
+      setTypeId(tpl.typeId);
+      setSubcategoryId(tpl.subcategoryId);
+      setSubcategoryName(tpl.subcategoryName);
+      setTemplateVersion(tpl.version || 1);
+      setOperatingHours('11:30 AM – 11:30 PM');
+      setBusinessDescription('Cosy neighborhood kitchen serving freshly plated wood-fired mains, artisan coffee, and family dinners.');
       setAddress('88 Oakwood Avenue');
       setLocality('Indiranagar');
       setCity('Bengaluru');
@@ -514,6 +601,14 @@ export function OnboardingModal({
         name: name.trim(),
         slug: normalizedSlug,
         category,
+        categoryId,
+        typeId,
+        subcategoryId,
+        subcategoryName,
+        templateVersion,
+        businessDescription: businessDescription.trim(),
+        operatingHours: operatingHours.trim(),
+        customAttributes,
         address: address.trim(),
         locality: locality.trim(),
         city: city.trim(),
@@ -824,22 +919,25 @@ export function OnboardingModal({
                   />
                 </div>
 
-                <div className="min-w-0">
-                  <label htmlFor="onboarding-category" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Industry Category *
+                <div className="sm:col-span-2 min-w-0">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Business Category &amp; Subcategory *
                   </label>
-                  <select
-                    id="onboarding-category"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as BusinessCategory)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                  >
-                    {BUSINESS_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
+                  <DynamicCategorySelector
+                    categoryId={categoryId}
+                    typeId={typeId}
+                    subcategoryId={subcategoryId}
+                    legacyCategory={category}
+                    catalogOverride={catalog}
+                    onSelect={(sel) => {
+                      setCategoryId(sel.categoryId);
+                      setTypeId(sel.typeId);
+                      setSubcategoryId(sel.subcategoryId);
+                      setSubcategoryName(sel.subcategoryName);
+                      setTemplateVersion(sel.template.version || 1);
+                      setCategory(sel.legacyCategory);
+                    }}
+                  />
                 </div>
 
                 <div className="min-w-0">
@@ -879,11 +977,27 @@ export function OnboardingModal({
                 </div>
               </div>
 
+              {/* Dynamic Subcategory Fields (Timings, Attributes & Description) */}
+              <div className="pt-3 border-t border-slate-100">
+                <DynamicAttributesGrid
+                  customFields={resolvedTemplate.customFields}
+                  customAttributes={customAttributes}
+                  businessDescription={businessDescription}
+                  operatingHours={operatingHours}
+                  subcategoryName={subcategoryName || resolvedTemplate.subcategoryName}
+                  onChangeCustomAttr={(key, val) =>
+                    setCustomAttributes((prev) => ({ ...prev, [key]: val }))
+                  }
+                  onChangeDescription={setBusinessDescription}
+                  onChangeOperatingHours={setOperatingHours}
+                />
+              </div>
+
               {/* Services, Products & Highlights for AI Context */}
               <div className="pt-3 border-t border-slate-100 space-y-4">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold text-slate-800">
-                    AI Draft Grounding Context (Services, Products &amp; Highlights)
+                    {fieldConfig.categoryLabel} (Services, Products &amp; Highlights)
                   </p>
                   <span className="text-[11px] text-slate-500">Helps AI write specific, authentic drafts</span>
                 </div>
@@ -1434,6 +1548,68 @@ export function OnboardingModal({
                     </button>
                   ))}
                 </div>
+
+                {/* Categorized Primary / Secondary / Location-Based SEO Suggestions */}
+                {(() => {
+                  const buckets = categorizedSeo.bucketsByLanguage[activeSeoLang];
+                  if (!buckets) return null;
+                  const approveKeyword = (kw: string) => {
+                    setKeywordsTouched(true);
+                    if (activeSeoLang === 'en') {
+                      if (!seoKeywords.some((item) => item.toLowerCase() === kw.toLowerCase())) {
+                        setSeoKeywords((prev) => [...prev, kw].slice(0, 15));
+                      }
+                    } else {
+                      const curr = seoKeywordsByLanguage[activeSeoLang] || [];
+                      if (!curr.some((item) => item.toLowerCase() === kw.toLowerCase())) {
+                        setSeoKeywordsByLanguage((prev) => ({
+                          ...prev,
+                          [activeSeoLang]: [...curr, kw].slice(0, 10),
+                        }));
+                      }
+                    }
+                  };
+                  const groups = [
+                    { label: 'Primary', items: buckets.primary },
+                    { label: 'Secondary', items: buckets.secondary },
+                    { label: 'Location', items: buckets.locationBased },
+                  ].filter((g) => g.items.length > 0);
+                  if (groups.length === 0) return null;
+                  return (
+                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-1.5">
+                      <p className="text-[11px] font-semibold text-slate-600">
+                        {resolvedTemplate.subcategoryName} SEO Suggestions (tap to add)
+                      </p>
+                      {groups.map((g) => (
+                        <div key={g.label} className="flex flex-wrap items-center gap-1">
+                          <span className="text-[10px] font-bold uppercase text-slate-500 min-w-[66px]">
+                            {g.label}:
+                          </span>
+                          {g.items.slice(0, 4).map((phrase) => {
+                            const exists = currentLangKeywords.some(
+                              (k) => k.toLowerCase() === phrase.toLowerCase(),
+                            );
+                            return (
+                              <button
+                                key={phrase}
+                                type="button"
+                                disabled={exists}
+                                onClick={() => approveKeyword(phrase)}
+                                className={`px-2 py-0.5 rounded border text-[10px] font-medium ${
+                                  exists
+                                    ? 'border-slate-200 bg-white text-slate-400'
+                                    : 'border-teal-200 bg-white hover:bg-teal-50 text-teal-800 cursor-pointer'
+                                }`}
+                              >
+                                {exists ? `✓ ${phrase}` : `+ ${phrase}`}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
 
                 {currentLangKeywords.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">

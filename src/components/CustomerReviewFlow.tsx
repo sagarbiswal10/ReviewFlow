@@ -9,6 +9,7 @@ import {
   Pencil,
   RefreshCw,
   Sparkles,
+  Star,
   Trash2,
 } from 'lucide-react';
 import type {
@@ -36,6 +37,7 @@ import {
 import { apiFetch, formatApiError } from '../utils/apiClient';
 import { composeGroundedFallbackReview, validateReviewQuality } from '../utils/reviewQuality';
 import { selectContextualReadyDrafts } from '../../api/_lib/reviewTemplateBank';
+import { getResolvedSubcategoryTemplate } from '../data/businessTaxonomy';
 import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import {
   detectScanNavigationKind,
@@ -446,9 +448,14 @@ export function CustomerReviewFlow({
       : primaryColor || '#2563EB'
     : primaryColor;
 
-  const classifiedQuestions = useMemo(
-    () => classifyQuestionsForTemplate(profile.questions),
+  const activeQuestions = useMemo(
+    () => profile.questions.filter((q) => q.enabled !== false),
     [profile.questions],
+  );
+
+  const classifiedQuestions = useMemo(
+    () => classifyQuestionsForTemplate(activeQuestions),
+    [activeQuestions],
   );
 
   // Live 1-second timer to auto-refresh the 5-generation quota after 5 minutes
@@ -552,6 +559,7 @@ export function CustomerReviewFlow({
     setEditingInstantIdx(null);
     setCopiedInstantIdx(null);
 
+    const resolvedPoolTpl = getResolvedSubcategoryTemplate(profile.subcategoryId, profile.category);
     let active = true;
     void apiFetch('/api/generate-review', {
       method: 'POST',
@@ -563,6 +571,11 @@ export function CustomerReviewFlow({
         businessName: profile.name,
         ownerName: profile.ownerName,
         category: profile.category,
+        subcategoryId: profile.subcategoryId || resolvedPoolTpl.subcategoryId,
+        subcategoryName: profile.subcategoryName || resolvedPoolTpl.subcategoryName,
+        businessDescription: profile.businessDescription,
+        customAttributes: profile.customAttributes,
+        aiInstructions: resolvedPoolTpl.aiInstructions,
         address: profile.address,
         locality: profile.locality,
         city: profile.city,
@@ -698,7 +711,7 @@ export function CustomerReviewFlow({
   };
 
   const sentimentValue = useMemo(() => {
-    const expQuestion = profile.questions.find(
+    const expQuestion = activeQuestions.find(
       (q) =>
         q.id === 'q-experience' ||
         q.prompt.toLowerCase().includes('experience') ||
@@ -708,23 +721,23 @@ export function CustomerReviewFlow({
     );
     if (!expQuestion) return '';
     return answers[expQuestion.id]?.[0] ?? '';
-  }, [answers, profile.questions]);
+  }, [answers, activeQuestions]);
 
   const selectedHighlights = useMemo(() => {
     const list: string[] = [];
-    for (const q of profile.questions) {
+    for (const q of activeQuestions) {
       if (q.type !== 'text' && answers[q.id]?.length) {
         list.push(...answers[q.id]);
       }
     }
     return list.slice(0, 15);
-  }, [answers, profile.questions]);
+  }, [answers, activeQuestions]);
 
   const buildStructuredPayload = (): {
     responses: FeedbackSubmissionResponse[];
     additionalComments: string;
   } => {
-    const structuredResponses = profile.questions
+    const structuredResponses = activeQuestions
       .filter((q) => q.type !== 'text')
       .map((q) => ({
         question: q.prompt,
@@ -732,7 +745,7 @@ export function CustomerReviewFlow({
       }))
       .filter((item) => item.answers.length > 0);
 
-    const additionalComments = profile.questions
+    const additionalComments = activeQuestions
       .filter((q) => q.type === 'text')
       .map((q) => (textInputs[q.id] ?? '').trim())
       .filter(Boolean)
@@ -867,6 +880,8 @@ export function CustomerReviewFlow({
         composeGroundedFallbackReview({
           businessName: profile.name,
           category: profile.category,
+          subcategoryName: profile.subcategoryName,
+          businessDescription: profile.businessDescription,
           responses,
           additionalComments,
           style: activeStyle,
@@ -1039,6 +1054,7 @@ export function CustomerReviewFlow({
           .catch(() => undefined);
       }
 
+      const resolvedTpl = getResolvedSubcategoryTemplate(profile.subcategoryId, profile.category);
       const res = await apiFetch('/api/generate-review', {
         method: 'POST',
         body: JSON.stringify({
@@ -1048,6 +1064,11 @@ export function CustomerReviewFlow({
           businessName: profile.name,
           ownerName: profile.ownerName,
           category: profile.category,
+          subcategoryId: profile.subcategoryId || resolvedTpl.subcategoryId,
+          subcategoryName: profile.subcategoryName || resolvedTpl.subcategoryName,
+          businessDescription: profile.businessDescription,
+          customAttributes: profile.customAttributes,
+          aiInstructions: resolvedTpl.aiInstructions,
           locality: profile.locality,
           city: profile.city,
           address: profile.address,
@@ -1155,6 +1176,8 @@ export function CustomerReviewFlow({
         const composed = composeGroundedFallbackReview({
           businessName: profile.name,
           category: profile.category,
+          subcategoryName: profile.subcategoryName,
+          businessDescription: profile.businessDescription,
           responses,
           additionalComments,
           style: activeStyle,
@@ -1212,7 +1235,7 @@ export function CustomerReviewFlow({
     setValidationError(null);
     setGenerateError(null);
 
-    for (const q of profile.questions) {
+    for (const q of activeQuestions) {
       if (!q.required) continue;
       const localizedPrompt = getLocQ(q).prompt;
       if (q.type === 'text') {
@@ -2538,10 +2561,121 @@ export function CustomerReviewFlow({
     );
   };
 
+  const renderRatingOrBooleanControl = (
+    question: FeedbackQuestion,
+    loc: { options: Array<{ canonicalValue: string; displayLabel: string }> },
+    dark = false,
+  ) => {
+    const selectedValues = answers[question.id] ?? [];
+
+    if (question.type === 'rating') {
+      const baseOptions =
+        loc.options.length > 0
+          ? loc.options
+          : ['Excellent', 'Very Good', 'Good', 'Average', 'Okay'].map((v) => ({
+              canonicalValue: v,
+              displayLabel: v,
+            }));
+      const isDescending = /excellent|amazing|outstanding|wonderful/i.test(
+        baseOptions[0]?.canonicalValue || '',
+      );
+      const starOptions = isDescending ? [...baseOptions].reverse() : baseOptions;
+      const activeIdx = starOptions.findIndex((o) => selectedValues.includes(o.canonicalValue));
+
+      return (
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-5 gap-2">
+            {starOptions.map((optItem, idx) => {
+              const starNumber = idx + 1;
+              const isSelected = selectedValues.includes(optItem.canonicalValue);
+              const isLit = activeIdx >= 0 && idx <= activeIdx;
+              return (
+                <button
+                  key={optItem.canonicalValue}
+                  type="button"
+                  onClick={() => toggleOption(question.id, optItem.canonicalValue, 'single')}
+                  aria-pressed={isSelected}
+                  className={`min-h-[54px] px-1.5 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer review-text-multilingual ${
+                    isSelected
+                      ? dark
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                        : 'bg-amber-50 border-amber-400 text-amber-900 shadow-xs'
+                      : dark
+                        ? 'bg-slate-900/60 border-slate-700 text-slate-400 hover:border-amber-400/50'
+                        : 'bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-amber-50/40 hover:border-amber-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-0.5">
+                    <Star
+                      className={`w-5 h-5 ${
+                        isLit ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
+                      }`}
+                    />
+                    <span className="text-[11px] font-bold">{starNumber}</span>
+                  </div>
+                  <span
+                    lang={selectedLanguage}
+                    className="text-[10px] sm:text-[11px] font-medium leading-tight text-center line-clamp-1"
+                  >
+                    {optItem.displayLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    const booleanOptions =
+      loc.options.length > 0
+        ? loc.options.slice(0, 2)
+        : [
+            { canonicalValue: 'Yes', displayLabel: 'Yes' },
+            { canonicalValue: 'No', displayLabel: 'No' },
+          ];
+
+    return (
+      <div className="grid grid-cols-2 gap-2.5">
+        {booleanOptions.map((optItem, idx) => {
+          const isSelected = selectedValues.includes(optItem.canonicalValue);
+          const isPositive = idx === 0;
+          return (
+            <button
+              key={optItem.canonicalValue}
+              type="button"
+              onClick={() => toggleOption(question.id, optItem.canonicalValue, 'single')}
+              aria-pressed={isSelected}
+              style={
+                isSelected
+                  ? {
+                      backgroundColor: isPositive ? primaryColor : '#334155',
+                      borderColor: isPositive ? primaryColor : '#334155',
+                      color: '#FFFFFF',
+                    }
+                  : undefined
+              }
+              className={`min-h-[48px] px-4 py-2.5 rounded-xl border text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer review-text-multilingual ${
+                isSelected
+                  ? 'shadow-xs'
+                  : dark
+                    ? 'bg-slate-900/60 border-slate-700 text-slate-300 hover:border-slate-500'
+                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {isSelected && <Check className="w-4 h-4 shrink-0" />}
+              <span lang={selectedLanguage}>{optItem.displayLabel}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
   const renderChecklistQuestionSection = (question: FeedbackQuestion) => {
     const loc = getLocQ(question);
     const selectedValues = answers[question.id] ?? [];
-    const mode = question.type === 'single' ? 'single' : 'multiple';
+    const mode = (question.type === 'single' || question.type === 'rating' || question.type === 'boolean') ? 'single' : 'multiple';
 
     return (
       <div key={question.id} className="space-y-2.5">
@@ -2565,6 +2699,9 @@ export function CustomerReviewFlow({
           </span>
         </div>
 
+        {question.type === 'rating' || question.type === 'boolean' ? (
+          renderRatingOrBooleanControl(question, loc, isDarkTemplate)
+        ) : (
         <div
           className={`divide-y ${
             isDarkTemplate ? 'divide-slate-800/90 border-t border-b border-slate-800/90' : 'divide-slate-200/80 border-t border-b border-slate-200/80'
@@ -2614,6 +2751,7 @@ export function CustomerReviewFlow({
             );
           })}
         </div>
+        )}
       </div>
     );
   };
@@ -2812,7 +2950,7 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(false)}
 
-          {profile.questions.map((question, qIndex) => {
+          {activeQuestions.map((question, qIndex) => {
             const loc = getLocQ(question);
             return (
               <section
@@ -2856,7 +2994,7 @@ export function CustomerReviewFlow({
                             toggleOption(
                               question.id,
                               optItem.canonicalValue,
-                              question.type === 'single' ? 'single' : 'multiple',
+                              (question.type === 'single' || question.type === 'rating' || question.type === 'boolean') ? 'single' : 'multiple',
                             )
                           }
                           style={
@@ -2950,7 +3088,7 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(false)}
 
-          {profile.questions.map((question, qIndex) => {
+          {activeQuestions.map((question, qIndex) => {
             const loc = getLocQ(question);
             return (
               <section
@@ -2991,7 +3129,7 @@ export function CustomerReviewFlow({
                             toggleOption(
                               question.id,
                               optItem.canonicalValue,
-                              question.type === 'single' ? 'single' : 'multiple',
+                              (question.type === 'single' || question.type === 'rating' || question.type === 'boolean') ? 'single' : 'multiple',
                             )
                           }
                           style={
@@ -3080,7 +3218,7 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(true)}
 
-          {profile.questions.map((question) => {
+          {activeQuestions.map((question) => {
             const loc = getLocQ(question);
             return (
               <div key={question.id} className="space-y-2">
@@ -3118,7 +3256,7 @@ export function CustomerReviewFlow({
                             toggleOption(
                               question.id,
                               optItem.canonicalValue,
-                              question.type === 'single' ? 'single' : 'multiple',
+                              (question.type === 'single' || question.type === 'rating' || question.type === 'boolean') ? 'single' : 'multiple',
                             )
                           }
                           style={
@@ -3224,7 +3362,7 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(false)}
 
-          {profile.questions.map((question, qIndex) => {
+          {activeQuestions.map((question, qIndex) => {
             const loc = getLocQ(question);
             return (
               <SpatialTilt key={question.id} maxTilt={3.5} scale={1.006} glare>
@@ -3264,7 +3402,7 @@ export function CustomerReviewFlow({
                               toggleOption(
                                 question.id,
                                 optItem.canonicalValue,
-                                question.type === 'single' ? 'single' : 'multiple',
+                                (question.type === 'single' || question.type === 'rating' || question.type === 'boolean') ? 'single' : 'multiple',
                               )
                             }
                             style={
@@ -3362,7 +3500,7 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(false)}
 
-          {profile.questions.map((question, qIndex) => {
+          {activeQuestions.map((question, qIndex) => {
             const loc = getLocQ(question);
             return (
               <section
@@ -3408,7 +3546,7 @@ export function CustomerReviewFlow({
                             toggleOption(
                               question.id,
                               optItem.canonicalValue,
-                              question.type === 'single' ? 'single' : 'multiple',
+                              (question.type === 'single' || question.type === 'rating' || question.type === 'boolean') ? 'single' : 'multiple',
                             )
                           }
                           className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold border-2 border-slate-900 transition-all flex items-center gap-2 cursor-pointer review-text-multilingual ${
@@ -3498,7 +3636,7 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(false)}
 
-          {profile.questions.map((question, qIndex) => {
+          {activeQuestions.map((question, qIndex) => {
             const loc = getLocQ(question);
             return (
               <SpatialTilt key={question.id} maxTilt={3} scale={1.005} glare>
@@ -3540,7 +3678,7 @@ export function CustomerReviewFlow({
                               toggleOption(
                                 question.id,
                                 optItem.canonicalValue,
-                                question.type === 'single' ? 'single' : 'multiple',
+                                (question.type === 'single' || question.type === 'rating' || question.type === 'boolean') ? 'single' : 'multiple',
                               )
                             }
                             className={`min-h-[46px] px-4 py-2.5 rounded-xl text-left text-sm font-medium border transition-all flex items-center justify-between gap-2 cursor-pointer review-text-multilingual ${
@@ -3631,7 +3769,7 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(false)}
 
-          {profile.questions.map((question, qIndex) => {
+          {activeQuestions.map((question, qIndex) => {
             const loc = getLocQ(question);
             return (
               <section
@@ -3680,7 +3818,7 @@ export function CustomerReviewFlow({
                             toggleOption(
                               question.id,
                               optItem.canonicalValue,
-                              question.type === 'single' ? 'single' : 'multiple',
+                              (question.type === 'single' || question.type === 'rating' || question.type === 'boolean') ? 'single' : 'multiple',
                             )
                           }
                           style={
@@ -3780,7 +3918,7 @@ export function CustomerReviewFlow({
 
         {renderLanguageSelectorBlock(false)}
 
-        {profile.questions.map((question, qIndex) => {
+        {activeQuestions.map((question, qIndex) => {
           const loc = getLocQ(question);
           return (
             <section
@@ -3825,7 +3963,7 @@ export function CustomerReviewFlow({
                           toggleOption(
                             question.id,
                             optItem.canonicalValue,
-                            question.type === 'single' ? 'single' : 'multiple',
+                            (question.type === 'single' || question.type === 'rating' || question.type === 'boolean') ? 'single' : 'multiple',
                           )
                         }
                         style={

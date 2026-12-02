@@ -59,6 +59,11 @@ export interface GenerateReviewBody {
   businessName: string;
   ownerName?: string;
   category: string;
+  subcategoryId?: string;
+  subcategoryName?: string;
+  businessDescription?: string;
+  customAttributes?: Record<string, string>;
+  aiInstructions?: string;
   address?: string;
   locality?: string;
   city?: string;
@@ -81,6 +86,10 @@ export interface GenerateSeoKeywordsBody {
   businessId?: string;
   businessName: string;
   category: string;
+  subcategoryId?: string;
+  subcategoryName?: string;
+  businessDescription?: string;
+  customAttributes?: Record<string, string>;
   address?: string;
   locality?: string;
   city?: string;
@@ -1306,6 +1315,8 @@ export async function processGenerateSeoKeywords(
     const businessId = typeof body.businessId === 'string' ? body.businessId.trim().slice(0, 128) : '';
     const businessName = sanitizePromptInput(body.businessName, 120);
     const category = sanitizePromptInput(body.category, 80);
+    const subcategoryName = sanitizePromptInput(body.subcategoryName, 100);
+    const businessDescription = sanitizePromptInput(body.businessDescription, 500);
     const address = sanitizePromptInput(body.address, 240);
     const locality = sanitizePromptInput(body.locality, 120);
     const city = sanitizePromptInput(body.city, 120);
@@ -1342,10 +1353,11 @@ export async function processGenerateSeoKeywords(
     const isStandardPlus = packageTier === 'standard_plus';
     const prompt = [
       `Business Name: ${businessName}`,
-      category ? `Category: ${category}` : '',
+      category ? `Category: ${category}${subcategoryName ? ` -> ${subcategoryName}` : ''}` : '',
       locLine ? `Neighborhood / City (NEVER output sector/phase/block numbers): ${locLine}` : '',
       servicesOffered.length > 0 ? `Services: ${servicesOffered.join(', ')}` : '',
       productsOffered.length > 0 ? `Products: ${productsOffered.join(', ')}` : '',
+      businessDescription ? `About Business: ${businessDescription}` : '',
       businessHighlights ? `Business Details: ${businessHighlights}` : '',
       `Baseline Category Terms: ${baseTerms.join(', ')}`,
       isStandardPlus
@@ -1549,7 +1561,7 @@ export async function processGenerateSeoKeywords(
   }
 }
 
-const REVIEW_POOL_ENGINE_VERSION = 5;
+const REVIEW_POOL_ENGINE_VERSION = 6;
 
 interface ReviewPoolState {
   businessId: string;
@@ -1826,6 +1838,9 @@ async function generateFreshReviewPoolBatchForLanguage(input: {
   businessName: string;
   ownerName: string;
   category: string;
+  subcategoryName?: string;
+  businessDescription?: string;
+  aiInstructions?: string;
   locationSummary: string;
   locality: string;
   city: string;
@@ -1883,6 +1898,7 @@ async function generateFreshReviewPoolBatchForLanguage(input: {
           productsOffered: input.productsOffered,
           mode: 'pool',
         }),
+        input.aiInstructions ? `SUBCATEGORY AI VOICE GUIDANCE: ${input.aiInstructions}` : '',
         input.language === 'hi' || input.language === 'hinglish'
           ? 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 Short 20-35w reviews, ~5 Medium 35-60w conversational reviews, ~4 Detailed 60-90w emotionally relatable reviews with specific product/menu items, ~1 balanced average review, ~1 calm constructive poor review). Vary customer perspectives cleanly — zero emojis and never repeatedly start with "पहली बार आया था".'
           : 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 crisp 1-2 sentence positive, ~5 warm 2-3 sentence positive, ~4 rich detailed 45-90 word positive reviews, ~1 balanced average, ~1 honest mild critical).',
@@ -1892,16 +1908,19 @@ async function generateFreshReviewPoolBatchForLanguage(input: {
         '3. MANDATORY OFFERING & BESTSELLER WEAVING: In at least 11 of 15 reviews, name a specific configured Product/Menu Item or Service from the prompt naturally — and in at least 7 positive reviews include a warm first-timer recommendation like "you must try [item] if you are coming for the first time" (adapted naturally in target language).',
         '4. SEO PLACEMENT: Weave at least 1 relevant SEO keyword naturally into at least 11 of the 15 positive reviews (never stuffed awkwardly into Sentence 1).',
         '5. NEVER write "best", "top-rated", "number one", "#1", or generic sector/phase/block numbers like "Sector 19" or "Phase 2". No hashtags, quotes, bullet lists, or emojis.',
-      ].join('\n');
+      ]
+        .filter(Boolean)
+        .join('\n');
 
       const poolPrompt = [
-        `Business: ${input.businessName}${input.category ? ` (${input.category})` : ''}`,
+        `Business: ${input.businessName}${input.category ? ` (${input.category}${input.subcategoryName ? ` · ${input.subcategoryName}` : ''})` : ''}`,
         `Generation Round: #${input.generationRound} (must produce completely fresh phrasing not repeating earlier batches)`,
         input.locationSummary ? `Neighborhood/City: ${input.locationSummary}` : '',
         input.ownerName ? `Owner/Staff (optional, max 2 reviews): ${input.ownerName}` : '',
         input.servicesOffered.length > 0 ? `Services / Ordering Modes: ${input.servicesOffered.join(', ')}` : '',
         input.productsOffered.length > 0 ? `Most-Selling Products / Signature Menu Items (use automatically inside reviews!): ${input.productsOffered.join(', ')}` : '',
         input.seoKeywords.length > 0 ? `Target Local SEO Keywords (weave naturally into positive reviews): ${input.seoKeywords.slice(0, 10).join(', ')}` : '',
+        input.businessDescription ? `About Business: ${input.businessDescription}` : '',
         input.businessHighlights ? `Business Notes: ${input.businessHighlights}` : '',
       ]
         .filter(Boolean)
@@ -2036,6 +2055,18 @@ export async function processGenerateReview(
     const businessName = sanitizePromptInput(body.businessName, 120);
     const ownerName = sanitizePromptInput(body.ownerName, 120);
     const category = sanitizePromptInput(body.category, 80);
+    const subcategoryId = sanitizePromptInput(body.subcategoryId, 80);
+    const subcategoryName = sanitizePromptInput(body.subcategoryName, 120);
+    const businessDescription = sanitizePromptInput(body.businessDescription, 600);
+    const aiInstructions = sanitizePromptInput(body.aiInstructions, 600);
+    const customAttributesSummary =
+      body.customAttributes && typeof body.customAttributes === 'object' && !Array.isArray(body.customAttributes)
+        ? Object.entries(body.customAttributes as Record<string, unknown>)
+            .filter(([, v]) => typeof v === 'string' && v.trim().length > 0)
+            .slice(0, 8)
+            .map(([k, v]) => `${sanitizePromptInput(k, 32)}: ${sanitizePromptInput(v, 100)}`)
+            .join(' | ')
+        : '';
     const locality = sanitizePromptInput(body.locality, 120);
     const city = sanitizePromptInput(body.city, 120);
     const locationSummary = extractLocationCandidates(
@@ -2493,6 +2524,9 @@ export async function processGenerateReview(
           businessName,
           ownerName,
           category,
+          subcategoryName,
+          businessDescription,
+          aiInstructions,
           locationSummary,
           locality,
           city,
@@ -2971,7 +3005,7 @@ export async function processGenerateReview(
       '';
 
     const identityLines = [
-      `Business Name: ${businessName}${category ? ` (${category})` : ''}`,
+      `Business Name: ${businessName}${category ? ` (${category}${subcategoryName ? ` · ${subcategoryName}` : ''})` : ''}`,
       locationSummary ? `Area / City (NEVER add sector/phase/block numbers): ${locationSummary}` : '',
       ownerName
         ? `Shop Owner Name (OPTIONAL context): ${ownerName} — ONLY mention ${ownerName} if the customer's answers or written note explicitly say ${ownerName} personally helped or assisted them.`
@@ -2980,6 +3014,8 @@ export async function processGenerateReview(
       productsOffered.length > 0
         ? `Most-Selling Menu Items / Products (pick 1 matching item automatically when feedback is positive): ${productsOffered.join(', ')}`
         : '',
+      businessDescription ? `About Business: ${businessDescription}` : '',
+      customAttributesSummary ? `Profile Details: ${customAttributesSummary}` : '',
       businessHighlights ? `Business Notes: ${businessHighlights}` : '',
     ].filter(Boolean);
 
@@ -3014,6 +3050,7 @@ export async function processGenerateReview(
         productsOffered,
         mode: 'guided',
       }),
+      aiInstructions ? `SUBCATEGORY AI VOICE GUIDANCE (${subcategoryName || category}): ${aiInstructions}` : '',
       languageRules[language],
       'Strict Authenticity, Natural Voice & Grounding Rules:',
       `1. Cover EVERY selected customer feedback point naturally without checklist repetition. ${hasRichMultiOptions ? 'Since multiple feedback points were selected, write a fuller, rich paragraph weaving all of them warmly.' : 'Match the requested length naturally.'} When customer feedback is positive and Most-Selling Products/Menu Items are configured, weave a natural first-timer recommendation (e.g. "if you are coming for the first time, you must try [product]") and 1 natural local SEO keyword without sector/phase/block numbers.`,
@@ -3073,6 +3110,8 @@ export async function processGenerateReview(
       const composed = composeGroundedFallbackReview({
         businessName,
         category,
+        subcategoryName,
+        businessDescription,
         responses,
         additionalComments,
         style,
@@ -3093,6 +3132,8 @@ export async function processGenerateReview(
             composeGroundedFallbackReview({
               businessName,
               category,
+              subcategoryName,
+              businessDescription,
               responses,
               additionalComments,
               style: altStyle,

@@ -18,6 +18,7 @@ import {
   EyeOff,
   FileBarChart2,
   FlaskConical,
+  FolderTree,
   KeyRound,
   Layers,
   LayoutGrid,
@@ -95,6 +96,7 @@ import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { AccountSecurityModal } from './AccountSecurityModal';
 import { AiEvaluationDashboard } from './AiEvaluationDashboard';
 import { BusinessLogo } from './BusinessLogo';
+import { CategoryManagementTab } from './CategoryManagementTab';
 import { OverviewTab } from './OverviewTab';
 import { QrStudioTab } from './QrStudioTab';
 import { QuestionBuilderTab } from './QuestionBuilderTab';
@@ -115,6 +117,7 @@ import {
 type AdminSection =
   | 'directory'
   | 'stand_requests'
+  | 'categories'
   | 'ai_usage'
   | 'ai_eval'
   | 'weekly_reports'
@@ -1122,6 +1125,21 @@ export function ManagementConsoleView({
             <Mail className="w-4 h-4 shrink-0" />
             <span>Client Portal Access</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSection('categories');
+              setSelectedBizId(null);
+              setMobileMenuOpen(false);
+            }}
+            className={`w-full px-3 py-2 rounded-[10px] text-[13px] flex items-center gap-2.5 whitespace-nowrap cursor-pointer transition-colors ${
+              section === 'categories' ? sidebarActiveClass : sidebarIdleClass
+            }`}
+          >
+            <FolderTree className="w-4 h-4 shrink-0" />
+            <span>Business Categories</span>
+          </button>
         </nav>
 
         <div className={`px-3 pt-4 mt-4 border-t space-y-0.5 ${ui.border}`}>
@@ -1295,17 +1313,19 @@ export function ManagementConsoleView({
                     ? selectedBiz.name
                     : section === 'stand_requests'
                       ? 'QR Stand Requests'
-                      : section === 'ai_usage'
-                        ? 'AI Usage & Costs'
-                        : section === 'ai_eval'
-                          ? 'AI Quality & Eval'
-                          : section === 'weekly_reports'
-                            ? 'Weekly Reports'
-                            : section === 'clients'
-                              ? 'Client Portal Access'
-                              : section === 'activity'
-                                ? 'Full Activity'
-                                : 'Team Admins'}
+                      : section === 'categories'
+                        ? 'Business Category & UI Manager'
+                        : section === 'ai_usage'
+                          ? 'AI Usage & Costs'
+                          : section === 'ai_eval'
+                            ? 'AI Quality & Eval'
+                            : section === 'weekly_reports'
+                              ? 'Weekly Reports'
+                              : section === 'clients'
+                                ? 'Client Portal Access'
+                                : section === 'activity'
+                                  ? 'Full Activity'
+                                  : 'Team Admins'}
                 </span>
               </div>
             ) : (
@@ -3400,6 +3420,8 @@ export function ManagementConsoleView({
                 )}
               </SaasCard>
             </div>
+          ) : section === 'categories' ? (
+            <CategoryManagementTab businesses={businesses} isDark={isDark} />
           ) : section === 'activity' ? (
             <FullActivityPage
               title="Cross-Business Full Activity & AI Drafts"

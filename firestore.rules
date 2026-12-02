@@ -126,7 +126,9 @@ service cloud.firestore {
         (!changedKeys.hasAny(['questions']) || bizData.enabledFeatures.customQuestions == true) &&
         (!changedKeys.hasAny(['qrConfig']) || !('qrStudio' in bizData.enabledFeatures) || bizData.enabledFeatures.qrStudio == true) &&
         (!changedKeys.hasAny([
-          'ownerName', 'name', 'category', 'address', 'locality', 'city',
+          'ownerName', 'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
+          'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+          'customAttributes', 'address', 'locality', 'city',
           'servicesOffered', 'productsOffered', 'businessHighlights',
           'phone', 'contactEmail', 'website', 'googleReviewUrl', 'logoDataUrl',
           'branding', 'seoKeywords', 'seoKeywordsByLanguage', 'referenceReviews', 'slug'
@@ -230,7 +232,9 @@ service cloud.firestore {
         data.keys().hasOnly([
           'ownerId', 'ownerName', 'packageTier', 'reviewFlowMode', 'allowClientFlowModeSwitch',
           'clientEmail', 'clientUid', 'clientAccessLevel', 'enabledFeatures',
-          'slug', 'name', 'category', 'address', 'locality', 'city',
+          'slug', 'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
+          'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+          'customAttributes', 'address', 'locality', 'city',
           'servicesOffered', 'productsOffered', 'businessHighlights',
           'phone', 'contactEmail', 'website', 'googleReviewUrl', 'logoDataUrl', 'branding',
           'qrConfig', 'questions', 'formTemplate', 'seoKeywords', 'seoKeywordsByLanguage', 'referenceReviews',
@@ -244,6 +248,9 @@ service cloud.firestore {
         isValidSlug(data.slug) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         isValidCategory(data.category) &&
+        (!('businessDescription' in data) || data.businessDescription == null || (data.businessDescription is string && data.businessDescription.size() <= 800)) &&
+        (!('operatingHours' in data) || data.operatingHours == null || (data.operatingHours is string && data.operatingHours.size() <= 160)) &&
+        (!('customAttributes' in data) || data.customAttributes == null || data.customAttributes is map) &&
         data.googleReviewUrl is string && data.googleReviewUrl.size() <= 500 &&
         data.logoDataUrl is string && data.logoDataUrl.size() <= 350000 &&
         isValidBranding(data.branding) &&
@@ -267,7 +274,9 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'businessId', 'ownerId', 'ownerName', 'packageTier', 'reviewFlowMode', 'allowClientFlowModeSwitch',
-          'clientUid', 'slug', 'name', 'category',
+          'clientUid', 'slug', 'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
+          'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+          'customAttributes',
           'address', 'locality', 'city', 'servicesOffered', 'productsOffered', 'businessHighlights',
           'googleReviewUrl', 'logoDataUrl', 'enabledFeatures', 'branding',
           'qrConfig', 'pausedStandIds', 'questions', 'formTemplate', 'seoKeywords', 'seoKeywordsByLanguage', 'referenceReviews',
@@ -772,7 +781,9 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly([
               'ownerName', 'packageTier', 'reviewFlowMode', 'allowClientFlowModeSwitch',
               'clientEmail', 'clientUid', 'clientAccessLevel', 'enabledFeatures',
-              'name', 'category', 'address', 'locality', 'city',
+              'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
+              'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+              'customAttributes', 'address', 'locality', 'city',
               'servicesOffered', 'productsOffered', 'businessHighlights',
               'phone', 'contactEmail', 'website',
               'googleReviewUrl', 'logoDataUrl', 'branding', 'qrConfig',
@@ -799,7 +810,9 @@ service cloud.firestore {
                 incoming().enabledFeatures == existing().enabledFeatures &&
                 canClientEditFeatureFields(existing(), incoming().diff(existing()).affectedKeys()) &&
                 incoming().diff(existing()).affectedKeys().hasOnly([
-                  'ownerName', 'reviewFlowMode', 'name', 'category', 'address', 'locality', 'city',
+                  'ownerName', 'reviewFlowMode', 'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
+                  'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+                  'customAttributes', 'address', 'locality', 'city',
                   'servicesOffered', 'productsOffered', 'businessHighlights',
                   'phone', 'contactEmail', 'website',
                   'logoDataUrl', 'branding', 'qrConfig',
@@ -883,7 +896,9 @@ service cloud.firestore {
             isAdmin() &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'clientUid', 'ownerName', 'packageTier', 'reviewFlowMode', 'allowClientFlowModeSwitch',
-              'name', 'category',
+              'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
+              'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+              'customAttributes',
               'address', 'locality', 'city', 'servicesOffered', 'productsOffered', 'businessHighlights',
               'googleReviewUrl', 'logoDataUrl',
               'enabledFeatures', 'branding', 'qrConfig', 'pausedStandIds', 'questions', 'formTemplate',
@@ -906,7 +921,9 @@ service cloud.firestore {
                   incoming().diff(existing()).affectedKeys()
                 ) &&
                 incoming().diff(existing()).affectedKeys().hasOnly([
-                  'ownerName', 'reviewFlowMode', 'name', 'category',
+                  'ownerName', 'reviewFlowMode', 'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
+                  'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+                  'customAttributes',
                   'address', 'locality', 'city', 'servicesOffered', 'productsOffered', 'businessHighlights',
                   'logoDataUrl',
                   'branding', 'qrConfig', 'pausedStandIds', 'questions', 'formTemplate',
@@ -1722,6 +1739,27 @@ service cloud.firestore {
           'finalReview', 'curationStatus', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(exampleId);
+    }
+
+    // 17. Dynamic Business Category Hierarchy & Templates (Admin managed, public/client readable)
+    match /businessCategories/{categoryId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    match /businessTypes/{typeId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin() && isValidId(typeId);
+    }
+
+    match /businessTemplates/{templateId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin() && isValidId(templateId);
+    }
+
+    match /feedbackTemplates/{templateId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin() && isValidId(templateId);
     }
   }
 }

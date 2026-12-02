@@ -78,7 +78,7 @@ export interface ReviewDraft {
   updatedAt?: unknown;
 }
 
-export type QuestionType = 'single' | 'multiple' | 'text';
+export type QuestionType = 'single' | 'multiple' | 'text' | 'rating' | 'boolean';
 
 export type ClientAccessLevel = 'read_only' | 'qr_and_questions' | 'full';
 
@@ -107,8 +107,120 @@ export interface FeedbackQuestion {
   type: QuestionType;
   options: string[];
   required: boolean;
+  enabled?: boolean;
   placeholder?: string;
   translations?: Partial<Record<ReviewLanguage, LocalizedQuestionContent>>;
+}
+
+export interface BusinessCustomFieldSchema {
+  key: string;
+  label: string;
+  placeholder: string;
+  type?: 'text' | 'select';
+  options?: string[];
+  required?: boolean;
+}
+
+export interface BusinessCatalogItemSchema {
+  label: string;
+  hint: string;
+  placeholder: string;
+  emptyState: string;
+  suggestions: string[];
+  enabled?: boolean;
+}
+
+export interface BusinessSubcategoryUiConfig {
+  icon: string;
+  badgeText: string;
+  nameLabel: string;
+  typeLabel: string;
+  showProductsFirst: boolean;
+  highlightsLabel: string;
+  highlightsPlaceholder: string;
+}
+
+export interface BusinessSubcategorySeoConfig {
+  primaryPatterns: string[];
+  secondaryKeywords: string[];
+  locationPatterns: string[];
+  hinglishPhrases: string[];
+  hindiNouns?: string[];
+  marathiNouns?: string[];
+}
+
+export interface BusinessMainCategoryRecord {
+  categoryId: string;
+  name: string;
+  icon: string;
+  description: string;
+  legacyCategory: BusinessCategory;
+  active: boolean;
+  order: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface BusinessSubcategorySummary {
+  subcategoryId: string;
+  name: string;
+  slug: string;
+  icon?: string;
+  legacyCategory?: BusinessCategory;
+  active: boolean;
+  order: number;
+}
+
+export interface BusinessTypeRecord {
+  typeId: string;
+  categoryId: string;
+  name: string;
+  description?: string;
+  active: boolean;
+  order: number;
+  subcategories: BusinessSubcategorySummary[];
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface BusinessSubcategoryTemplate {
+  templateId: string;
+  categoryId: string;
+  categoryName: string;
+  typeId: string;
+  typeName: string;
+  subcategoryId: string;
+  subcategoryName: string;
+  legacyCategory: BusinessCategory;
+  active: boolean;
+  version: number;
+  productsSchema: BusinessCatalogItemSchema;
+  servicesSchema: BusinessCatalogItemSchema;
+  customFields: BusinessCustomFieldSchema[];
+  uiConfiguration: BusinessSubcategoryUiConfig;
+  questionBank: FeedbackQuestion[];
+  seoConfiguration: BusinessSubcategorySeoConfig;
+  aiInstructions: string;
+  supportedLanguages: ReviewLanguage[];
+  sampleBusinessName?: string;
+  sampleDescription?: string;
+  updatedAt?: unknown;
+}
+
+export interface FeedbackTemplateRecord {
+  templateId: string;
+  subcategoryId: string;
+  questions: FeedbackQuestion[];
+  translations?: Record<string, Partial<Record<ReviewLanguage, LocalizedQuestionContent>>>;
+  version?: number;
+  updatedAt?: unknown;
+}
+
+export interface CategorizedSeoSuggestions {
+  primary: string[];
+  secondary: string[];
+  locationBased: string[];
+  all: string[];
 }
 
 export interface BusinessBranding {
@@ -178,6 +290,14 @@ export interface Business {
   slug: string;
   name: string;
   category: BusinessCategory;
+  categoryId?: string;
+  typeId?: string;
+  subcategoryId?: string;
+  subcategoryName?: string;
+  templateVersion?: number;
+  businessDescription?: string;
+  operatingHours?: string;
+  customAttributes?: Record<string, string>;
   address: string;
   locality?: string;
   city?: string;
@@ -214,6 +334,14 @@ export interface PublicProfile {
   slug: string;
   name: string;
   category: BusinessCategory;
+  categoryId?: string;
+  typeId?: string;
+  subcategoryId?: string;
+  subcategoryName?: string;
+  templateVersion?: number;
+  businessDescription?: string;
+  operatingHours?: string;
+  customAttributes?: Record<string, string>;
   address?: string;
   locality?: string;
   city?: string;

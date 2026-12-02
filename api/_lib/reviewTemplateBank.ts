@@ -3,6 +3,8 @@ import type { QualityReviewLanguage } from './reviewQualityCore.js';
 export interface ContextualReadyDraftInput {
   businessName: string;
   category?: string;
+  subcategoryId?: string;
+  subcategoryName?: string;
   ownerName?: string;
   locality?: string;
   city?: string;

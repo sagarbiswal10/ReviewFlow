@@ -357,3 +357,154 @@ export function buildContextualSeoSuggestions(
 
   return result;
 }
+
+import type { BusinessSubcategoryTemplate, CategorizedSeoSuggestions } from '../types';
+import { getResolvedSubcategoryTemplate } from '../data/businessTaxonomy';
+
+export interface CategorizedSeoEngineInput extends SeoEngineContextInput {
+  subcategoryId?: string;
+  businessDescription?: string;
+  liveTemplates?: BusinessSubcategoryTemplate[];
+}
+
+export interface CategorizedSeoResult {
+  byLanguage: Partial<Record<ReviewLanguage, string[]>>;
+  bucketsByLanguage: Partial<Record<ReviewLanguage, CategorizedSeoSuggestions>>;
+}
+
+function interpolateSeoPattern(
+  pattern: string,
+  vars: {
+    locality: string;
+    city: string;
+    businessName: string;
+    subcategory: string;
+    product: string;
+    service: string;
+  },
+): string {
+  return pattern
+    .replace(/\{locality\}/gi, vars.locality)
+    .replace(/\{city\}/gi, vars.city)
+    .replace(/\{businessName\}/gi, vars.businessName)
+    .replace(/\{subcategory\}/gi, vars.subcategory)
+    .replace(/\{product\}/gi, vars.product)
+    .replace(/\{service\}/gi, vars.service)
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function buildCategorizedSeoSuggestions(
+  input: CategorizedSeoEngineInput,
+): CategorizedSeoResult {
+  const template = getResolvedSubcategoryTemplate(
+    input.subcategoryId,
+    input.category,
+    input.liveTemplates,
+  );
+  const legacyByLang = buildContextualSeoSuggestions(input);
+  const languages: ReviewLanguage[] =
+    input.packageTier === 'standard' ? ['en'] : ['en', 'hinglish', 'hi', 'mr'];
+
+  const locality = (input.locality || '').trim() || (input.city || '').trim() || 'your area';
+  const city = (input.city || '').trim() || locality;
+  const businessName = (input.businessName || '').trim();
+  const topProduct = (input.productsOffered || [])[0] || template.productsSchema.suggestions[0] || '';
+  const topService = (input.servicesOffered || [])[0] || template.servicesSchema.suggestions[0] || '';
+  const descWords = (input.businessDescription || '')
+    .split(/[,.;\n]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 4 && s.length <= 42)
+    .slice(0, 2);
+
+  const bucketsByLanguage: Partial<Record<ReviewLanguage, CategorizedSeoSuggestions>> = {};
+  const byLanguage: Partial<Record<ReviewLanguage, string[]>> = {};
+
+  for (const lang of languages) {
+    const legacy = legacyByLang[lang] || [];
+    const primaryRaw: string[] = [];
+    const secondaryRaw: string[] = [];
+    const locationRaw: string[] = [];
+
+    if (lang === 'en') {
+      for (const p of template.seoConfiguration.primaryPatterns) {
+        primaryRaw.push(
+          interpolateSeoPattern(p, {
+            locality,
+            city,
+            businessName,
+            subcategory: template.subcategoryName.toLowerCase(),
+            product: topProduct,
+            service: topService,
+          }),
+        );
+      }
+      if (topProduct) {
+        primaryRaw.push(`${topProduct.toLowerCase()} in ${locality}`);
+      }
+      if (topService) {
+        primaryRaw.push(`${topService.toLowerCase()} ${locality}`);
+      }
+
+      secondaryRaw.push(...template.seoConfiguration.secondaryKeywords);
+      for (const item of [...(input.productsOffered || []).slice(0, 3), ...(input.servicesOffered || []).slice(0, 3), ...descWords]) {
+        secondaryRaw.push(item);
+      }
+
+      for (const p of template.seoConfiguration.locationPatterns) {
+        locationRaw.push(
+          interpolateSeoPattern(p, {
+            locality,
+            city,
+            businessName,
+            subcategory: template.subcategoryName.toLowerCase(),
+            product: topProduct,
+            service: topService,
+          }),
+        );
+      }
+      if (businessName && locality !== 'your area') {
+        locationRaw.push(`${businessName} ${locality}`);
+      }
+      if (city && city.toLowerCase() !== locality.toLowerCase()) {
+        locationRaw.push(`${template.subcategoryName.toLowerCase()} in ${city}`);
+      }
+    } else if (lang === 'hinglish') {
+      primaryRaw.push(...template.seoConfiguration.hinglishPhrases);
+      if (topProduct) primaryRaw.push(`${topProduct} try karein ${locality} mein`);
+      secondaryRaw.push(...legacy.slice(0, 4));
+      if (locality !== 'your area') {
+        locationRaw.push(`${locality} ka trusted ${template.subcategoryName.toLowerCase()}`);
+      }
+    } else {
+      const nativeNouns =
+        lang === 'hi'
+          ? template.seoConfiguration.hindiNouns || []
+          : template.seoConfiguration.marathiNouns || [];
+      primaryRaw.push(...nativeNouns, ...legacy.slice(0, 3));
+      secondaryRaw.push(...legacy.slice(2, 6));
+      if (locality !== 'your area') {
+        locationRaw.push(`${locality} ${nativeNouns[0] || template.subcategoryName}`.trim());
+      }
+    }
+
+    const primary = sanitizeSeoSuggestionList([...primaryRaw, ...legacy.slice(0, 3)], 6);
+    const secondary = sanitizeSeoSuggestionList(
+      secondaryRaw.filter((k) => !primary.includes(k)),
+      6,
+    );
+    const locationBased = sanitizeSeoSuggestionList(
+      [...locationRaw, ...legacy.filter((k) => locality !== 'your area' && k.toLowerCase().includes(locality.toLowerCase()))].filter(
+        (k) => !primary.includes(k) && !secondary.includes(k),
+      ),
+      6,
+    );
+    const all = sanitizeSeoSuggestionList([...primary, ...locationBased, ...secondary, ...legacy], 12);
+
+    bucketsByLanguage[lang] = { primary, secondary, locationBased, all };
+    byLanguage[lang] = all;
+  }
+
+  return { byLanguage, bucketsByLanguage };
+}
+

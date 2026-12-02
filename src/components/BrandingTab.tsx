@@ -14,6 +14,7 @@ import {
   DEMO_BISTRO_LOGO,
   DEMO_SALON_LOGO,
 } from '../data/categoryPresets';
+import { getResolvedSubcategoryTemplate, inferSubcategoryForLegacyBusiness } from '../data/businessTaxonomy';
 import {
   buildWritingStyleProfile,
   getStarterReferenceReviewsForCategory,
@@ -25,6 +26,7 @@ import {
   sanitizeSlug,
   updateBusiness,
 } from '../services/businessService';
+import { useCategoryCatalog } from '../services/categoryCatalogService';
 import {
   getAllowedLanguagesForTier,
   sanitizePackageTier,
@@ -32,12 +34,17 @@ import {
 } from '../utils/domainHelpers';
 import { compressLogoFile } from '../utils/qrAndPdf';
 import {
+  buildCategorizedSeoSuggestions,
   buildContextualSeoSuggestions,
   sanitizeSeoKeywordPhrase,
 } from '../utils/seoKeywordEngine';
 import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { BusinessLogo } from './BusinessLogo';
+import {
+  DynamicAttributesGrid,
+  DynamicCategorySelector,
+} from './DynamicCategorySelector';
 import { TypedConfirmModal } from './TypedConfirmModal';
 
 interface BrandingTabProps {
@@ -62,6 +69,18 @@ export function BrandingTab({
   sectionMode = 'all',
   onDeleted,
 }: BrandingTabProps) {
+  const { catalog } = useCategoryCatalog();
+  const initialTemplate = useMemo(
+    () =>
+      inferSubcategoryForLegacyBusiness({
+        category: business.category,
+        subcategoryId: business.subcategoryId,
+        name: business.name,
+        servicesOffered: business.servicesOffered,
+        productsOffered: business.productsOffered,
+      }),
+    [business.category, business.subcategoryId, business.name, business.servicesOffered, business.productsOffered],
+  );
   const packageTier = sanitizePackageTier(business.packageTier);
   const canEditGoogleReviewUrl = Boolean(isAdmin && allowGoogleLinkEdit);
   const canSwitchFlowMode =
@@ -77,6 +96,24 @@ export function BrandingTab({
   const [name, setName] = useState(business.name);
   const [ownerName, setOwnerName] = useState(business.ownerName || '');
   const [category, setCategory] = useState<BusinessCategory>(business.category);
+  const [categoryId, setCategoryId] = useState(business.categoryId || initialTemplate.categoryId);
+  const [typeId, setTypeId] = useState(business.typeId || initialTemplate.typeId);
+  const [subcategoryId, setSubcategoryId] = useState(
+    business.subcategoryId || initialTemplate.subcategoryId,
+  );
+  const [subcategoryName, setSubcategoryName] = useState(
+    business.subcategoryName || initialTemplate.subcategoryName,
+  );
+  const [templateVersion, setTemplateVersion] = useState(
+    business.templateVersion || initialTemplate.version || 1,
+  );
+  const [businessDescription, setBusinessDescription] = useState(
+    business.businessDescription || '',
+  );
+  const [operatingHours, setOperatingHours] = useState(business.operatingHours || '');
+  const [customAttributes, setCustomAttributes] = useState<Record<string, string>>(
+    business.customAttributes || {},
+  );
   const [slug, setSlug] = useState(business.slug);
   const [address, setAddress] = useState(business.address);
   const [locality, setLocality] = useState(business.locality || '');
@@ -164,12 +201,27 @@ export function BrandingTab({
     }
     lastBusinessIdRef.current = business.id;
     isDirtyRef.current = false;
+    const syncedTpl = inferSubcategoryForLegacyBusiness({
+      category: business.category,
+      subcategoryId: business.subcategoryId,
+      name: business.name,
+      servicesOffered: business.servicesOffered,
+      productsOffered: business.productsOffered,
+    });
     setReviewFlowMode(
       sanitizeReviewFlowModeForTier(business.reviewFlowMode, business.packageTier),
     );
     setName(business.name);
     setOwnerName(business.ownerName || '');
     setCategory(business.category);
+    setCategoryId(business.categoryId || syncedTpl.categoryId);
+    setTypeId(business.typeId || syncedTpl.typeId);
+    setSubcategoryId(business.subcategoryId || syncedTpl.subcategoryId);
+    setSubcategoryName(business.subcategoryName || syncedTpl.subcategoryName);
+    setTemplateVersion(business.templateVersion || syncedTpl.version || 1);
+    setBusinessDescription(business.businessDescription || '');
+    setOperatingHours(business.operatingHours || '');
+    setCustomAttributes(business.customAttributes || {});
     setSlug(business.slug);
     setAddress(business.address);
     setLocality(business.locality || '');
@@ -222,6 +274,44 @@ export function BrandingTab({
     [category, name, allowedLanguages],
   );
 
+  const resolvedTemplate = useMemo(
+    () => getResolvedSubcategoryTemplate(subcategoryId, category, catalog.templates),
+    [subcategoryId, category, catalog.templates],
+  );
+
+  const categorizedSeo = useMemo(
+    () =>
+      buildCategorizedSeoSuggestions({
+        businessName: name.trim() || business.name,
+        category,
+        subcategoryId,
+        businessDescription,
+        locality,
+        city,
+        address,
+        servicesOffered,
+        productsOffered,
+        businessHighlights,
+        packageTier,
+        liveTemplates: catalog.templates,
+      }),
+    [
+      name,
+      business.name,
+      category,
+      subcategoryId,
+      businessDescription,
+      locality,
+      city,
+      address,
+      servicesOffered,
+      productsOffered,
+      businessHighlights,
+      packageTier,
+      catalog.templates,
+    ],
+  );
+
   const styleSummary = useMemo(
     () =>
       buildWritingStyleProfile({
@@ -267,6 +357,14 @@ export function BrandingTab({
           ownerName: ownerName.trim(),
           ...(canSwitchFlowMode ? { reviewFlowMode } : {}),
           category,
+          categoryId,
+          typeId,
+          subcategoryId,
+          subcategoryName,
+          templateVersion,
+          businessDescription: businessDescription.trim(),
+          operatingHours: operatingHours.trim(),
+          customAttributes,
           ...(isAdmin ? { slug: sanitizeSlug(slug || name) } : {}),
           address: address.trim(),
           locality: locality.trim(),
@@ -660,24 +758,26 @@ export function BrandingTab({
             />
           </div>
 
-          <div>
+          <div className="sm:col-span-2">
             <label className="block text-xs font-medium text-slate-700 mb-1.5">
-              Category
+              Business Classification (Category → Type → Subcategory)
             </label>
-            <select
-              value={category}
-              onChange={(e) => {
+            <DynamicCategorySelector
+              categoryId={categoryId}
+              typeId={typeId}
+              subcategoryId={subcategoryId}
+              legacyCategory={category}
+              catalogOverride={catalog}
+              onSelect={(sel) => {
                 isDirtyRef.current = true;
-                setCategory(e.target.value as BusinessCategory);
+                setCategoryId(sel.categoryId);
+                setTypeId(sel.typeId);
+                setSubcategoryId(sel.subcategoryId);
+                setSubcategoryName(sel.subcategoryName);
+                setTemplateVersion(sel.template.version || 1);
+                setCategory(sel.legacyCategory);
               }}
-              className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm bg-white"
-            >
-              {BUSINESS_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           {isAdmin && (
@@ -838,9 +938,30 @@ export function BrandingTab({
           />
         </div>
 
+        {/* Dynamic Subcategory Profile & Attributes */}
+        <DynamicAttributesGrid
+          customFields={resolvedTemplate.customFields}
+          customAttributes={customAttributes}
+          businessDescription={businessDescription}
+          operatingHours={operatingHours}
+          subcategoryName={subcategoryName || resolvedTemplate.subcategoryName}
+          onChangeCustomAttr={(key, val) => {
+            isDirtyRef.current = true;
+            setCustomAttributes((prev) => ({ ...prev, [key]: val }));
+          }}
+          onChangeDescription={(val) => {
+            isDirtyRef.current = true;
+            setBusinessDescription(val);
+          }}
+          onChangeOperatingHours={(val) => {
+            isDirtyRef.current = true;
+            setOperatingHours(val);
+          }}
+        />
+
         {/* Category-Adaptive Services & Signature Menu/Product Offerings */}
         {(() => {
-          const fieldConfig = getCategoryFieldConfig(category);
+          const fieldConfig = getCategoryFieldConfig(category, subcategoryId, catalog.templates);
           const servicesBlock = (
             <div key="services" className="space-y-2">
               <div>
@@ -850,6 +971,9 @@ export function BrandingTab({
                 <p className="text-[11px] text-slate-500 mt-0.5">{fieldConfig.servicesHint}</p>
               </div>
               <div className="flex flex-wrap gap-1.5 min-h-[28px]">
+                {servicesOffered.length === 0 && fieldConfig.servicesEmptyState && (
+                  <p className="text-[11px] italic text-slate-400">{fieldConfig.servicesEmptyState}</p>
+                )}
                 {servicesOffered.map((svc) => (
                   <span
                     key={svc}
@@ -1197,10 +1321,79 @@ export function BrandingTab({
           </div>
         )}
 
+        {(() => {
+          const buckets = categorizedSeo.bucketsByLanguage[activeSeoLang];
+          if (!buckets) return null;
+          const approveSeoSuggestion = (kw: string) => {
+            const clean = sanitizeSeoKeywordPhrase(kw);
+            if (!clean) return;
+            isDirtyRef.current = true;
+            if (activeSeoLang === 'en') {
+              if (!seoKeywords.some((item) => item.toLowerCase() === clean.toLowerCase())) {
+                const next = [...seoKeywords, clean].slice(0, 15);
+                setSeoKeywords(next);
+                setSeoKeywordsByLanguage((prev) => ({ ...prev, en: next }));
+              }
+            } else {
+              const curr = seoKeywordsByLanguage[activeSeoLang] || [];
+              if (!curr.some((item) => item.toLowerCase() === clean.toLowerCase())) {
+                setSeoKeywordsByLanguage((prev) => ({
+                  ...prev,
+                  [activeSeoLang]: [...curr, clean].slice(0, 10),
+                }));
+              }
+            }
+          };
+
+          const groups: Array<{ label: string; items: string[]; chipClass: string }> = [
+            { label: 'Primary', items: buckets.primary, chipClass: 'border-indigo-200 bg-indigo-50/70 text-indigo-900 hover:bg-indigo-100' },
+            { label: 'Secondary', items: buckets.secondary, chipClass: 'border-teal-200 bg-teal-50/70 text-teal-900 hover:bg-teal-100' },
+            { label: 'Location-Based', items: buckets.locationBased, chipClass: 'border-amber-200 bg-amber-50/70 text-amber-900 hover:bg-amber-100' },
+          ].filter((g) => g.items.length > 0);
+
+          if (groups.length === 0) return null;
+          return (
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2.5">
+              <p className="text-[11px] font-semibold text-slate-600">
+                Suggested {resolvedTemplate.subcategoryName} Keywords (click + to approve)
+              </p>
+              <div className="space-y-2">
+                {groups.map((grp) => (
+                  <div key={grp.label} className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 min-w-[92px]">
+                      {grp.label}:
+                    </span>
+                    {grp.items.map((phrase) => {
+                      const alreadyAdded = activeSeoList.some(
+                        (a) => a.toLowerCase() === phrase.toLowerCase(),
+                      );
+                      return (
+                        <button
+                          key={phrase}
+                          type="button"
+                          disabled={alreadyAdded}
+                          onClick={() => approveSeoSuggestion(phrase)}
+                          className={`px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors ${
+                            alreadyAdded
+                              ? 'border-slate-200 bg-white text-slate-400 cursor-default'
+                              : `${grp.chipClass} cursor-pointer`
+                          }`}
+                        >
+                          {alreadyAdded ? `✓ ${phrase}` : `+ ${phrase}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
         <div className="flex flex-wrap gap-2">
           {activeSeoList.length === 0 ? (
             <p className="text-xs text-slate-500">
-              No keywords set for {activeSeoLang.toUpperCase()} yet. Click &quot;Generate Contextual SEO&quot; or add phrases below.
+              No keywords set for {activeSeoLang.toUpperCase()} yet. Click &quot;Generate Contextual SEO&quot; or approve suggestions above.
             </p>
           ) : (
             activeSeoList.map((kw) => (

@@ -167,12 +167,21 @@ function sanitizeQuestions(questions: FeedbackQuestion[]): FeedbackQuestion[] {
           .slice(0, 20)
       : [];
     const translations = sanitizeQuestionTranslations(q.translations, options.length);
+    const validType: FeedbackQuestion['type'] =
+      q.type === 'single' ||
+      q.type === 'multiple' ||
+      q.type === 'text' ||
+      q.type === 'rating' ||
+      q.type === 'boolean'
+        ? q.type
+        : 'single';
     return {
       id: clampString(q.id, 64) || `q-${idx + 1}`,
       prompt: clampString(q.prompt, 180) || 'Untitled Question',
-      type: q.type === 'single' || q.type === 'multiple' || q.type === 'text' ? q.type : 'single',
+      type: validType,
       options,
       required: Boolean(q.required),
+      enabled: q.enabled !== false,
       ...(q.placeholder ? { placeholder: clampString(q.placeholder, 160) } : {}),
       ...(translations ? { translations } : {}),
     };
@@ -237,6 +246,10 @@ function sanitizeReferenceReviewsList(raw?: unknown): ReferenceReviewItem[] {
 export async function fetchContextualSeoKeywords(input: {
   businessName: string;
   category: BusinessCategory;
+  subcategoryId?: string;
+  subcategoryName?: string;
+  businessDescription?: string;
+  customAttributes?: Record<string, string>;
   address?: string;
   locality?: string;
   city?: string;
@@ -269,6 +282,10 @@ export async function fetchContextualSeoKeywords(input: {
       body: JSON.stringify({
         businessName: input.businessName,
         category: input.category,
+        subcategoryId: input.subcategoryId ?? '',
+        subcategoryName: input.subcategoryName ?? '',
+        businessDescription: input.businessDescription ?? '',
+        customAttributes: input.customAttributes ?? undefined,
         address: input.address ?? '',
         locality: input.locality ?? '',
         city: input.city ?? '',
@@ -581,6 +598,20 @@ function needsOptionalBusinessFieldRepair(raw: Record<string, unknown>): {
   };
 }
 
+function sanitizeCustomAttributes(raw?: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, 20)) {
+    const cleanKey = clampString(k, 48);
+    if (!cleanKey) continue;
+    const cleanVal = typeof v === 'string' ? clampString(v, 240) : '';
+    if (cleanVal) {
+      result[cleanKey] = cleanVal;
+    }
+  }
+  return result;
+}
+
 function hydrateBusiness(id: string, raw: Record<string, unknown>): Business {
   const data = raw as Partial<Business>;
   const category = (data.category as BusinessCategory) || 'Other Businesses';
@@ -588,6 +619,7 @@ function hydrateBusiness(id: string, raw: Record<string, unknown>): Business {
   const normalizedClientEmail = normalizeEmail(data.clientEmail || '');
   const rawLimit = Number(data.qrStandLimit);
   const hydratedPackageTier = sanitizePackageTier(data.packageTier);
+  const cleanCustomAttributes = sanitizeCustomAttributes(data.customAttributes);
   const hydrated: Business = {
     id,
     ownerId: data.ownerId || '',
@@ -603,6 +635,14 @@ function hydrateBusiness(id: string, raw: Record<string, unknown>): Business {
     slug: data.slug || '',
     name: data.name || 'Business',
     category,
+    ...(data.categoryId ? { categoryId: clampString(data.categoryId, 80) } : {}),
+    ...(data.typeId ? { typeId: clampString(data.typeId, 80) } : {}),
+    ...(data.subcategoryId ? { subcategoryId: clampString(data.subcategoryId, 80) } : {}),
+    ...(data.subcategoryName ? { subcategoryName: clampString(data.subcategoryName, 120) } : {}),
+    ...(typeof data.templateVersion === 'number' ? { templateVersion: data.templateVersion } : {}),
+    ...(data.businessDescription ? { businessDescription: clampString(data.businessDescription, 800) } : {}),
+    ...(data.operatingHours ? { operatingHours: clampString(data.operatingHours, 160) } : {}),
+    ...(Object.keys(cleanCustomAttributes).length > 0 ? { customAttributes: cleanCustomAttributes } : {}),
     address: data.address || '',
     locality: clampString(data.locality, 120),
     city: clampString(data.city, 120),
@@ -1145,6 +1185,14 @@ export async function createBusiness(
     name: string;
     slug: string;
     category: BusinessCategory;
+    categoryId?: string;
+    typeId?: string;
+    subcategoryId?: string;
+    subcategoryName?: string;
+    templateVersion?: number;
+    businessDescription?: string;
+    operatingHours?: string;
+    customAttributes?: Record<string, string>;
     address: string;
     locality?: string;
     city?: string;
@@ -1181,6 +1229,17 @@ export async function createBusiness(
   const cleanFlowMode = sanitizeReviewFlowModeForTier(input.reviewFlowMode, cleanPackageTier);
   const cleanAllowFlowSwitch =
     cleanPackageTier === 'standard' ? false : input.allowClientFlowModeSwitch !== false;
+  const cleanCategoryId = clampString(input.categoryId, 80);
+  const cleanTypeId = clampString(input.typeId, 80);
+  const cleanSubcategoryId = clampString(input.subcategoryId, 80);
+  const cleanSubcategoryName = clampString(input.subcategoryName, 120);
+  const cleanTemplateVersion =
+    typeof input.templateVersion === 'number' && Number.isFinite(input.templateVersion)
+      ? Math.max(1, Math.round(input.templateVersion))
+      : undefined;
+  const cleanDescription = clampString(input.businessDescription, 800);
+  const cleanOperatingHours = clampString(input.operatingHours, 160);
+  const cleanCustomAttributes = sanitizeCustomAttributes(input.customAttributes);
   const cleanAddress = clampString(input.address, 240);
   const cleanLocality = clampString(input.locality, 120);
   const cleanCity = clampString(input.city, 120);
@@ -1240,6 +1299,14 @@ export async function createBusiness(
     slug: finalSlug,
     name: cleanName,
     category: input.category,
+    ...(cleanCategoryId ? { categoryId: cleanCategoryId } : {}),
+    ...(cleanTypeId ? { typeId: cleanTypeId } : {}),
+    ...(cleanSubcategoryId ? { subcategoryId: cleanSubcategoryId } : {}),
+    ...(cleanSubcategoryName ? { subcategoryName: cleanSubcategoryName } : {}),
+    ...(cleanTemplateVersion ? { templateVersion: cleanTemplateVersion } : {}),
+    ...(cleanDescription ? { businessDescription: cleanDescription } : {}),
+    ...(cleanOperatingHours ? { operatingHours: cleanOperatingHours } : {}),
+    ...(Object.keys(cleanCustomAttributes).length > 0 ? { customAttributes: cleanCustomAttributes } : {}),
     address: cleanAddress,
     ...(cleanLocality ? { locality: cleanLocality } : {}),
     ...(cleanCity ? { city: cleanCity } : {}),
@@ -1275,6 +1342,14 @@ export async function createBusiness(
     slug: finalSlug,
     name: cleanName,
     category: input.category,
+    ...(cleanCategoryId ? { categoryId: cleanCategoryId } : {}),
+    ...(cleanTypeId ? { typeId: cleanTypeId } : {}),
+    ...(cleanSubcategoryId ? { subcategoryId: cleanSubcategoryId } : {}),
+    ...(cleanSubcategoryName ? { subcategoryName: cleanSubcategoryName } : {}),
+    ...(cleanTemplateVersion ? { templateVersion: cleanTemplateVersion } : {}),
+    ...(cleanDescription ? { businessDescription: cleanDescription } : {}),
+    ...(cleanOperatingHours ? { operatingHours: cleanOperatingHours } : {}),
+    ...(Object.keys(cleanCustomAttributes).length > 0 ? { customAttributes: cleanCustomAttributes } : {}),
     ...(cleanAddress ? { address: cleanAddress } : {}),
     ...(cleanLocality ? { locality: cleanLocality } : {}),
     ...(cleanCity ? { city: cleanCity } : {}),
@@ -1340,6 +1415,14 @@ export async function updateBusiness(
     slug: string;
     name: string;
     category: BusinessCategory;
+    categoryId: string;
+    typeId: string;
+    subcategoryId: string;
+    subcategoryName: string;
+    templateVersion: number;
+    businessDescription: string;
+    operatingHours: string;
+    customAttributes: Record<string, string>;
     address: string;
     locality: string;
     city: string;
@@ -1625,6 +1708,46 @@ export async function updateBusiness(
     businessUpdates.city = cleanCity;
     publicUpdates.city = cleanCity;
   }
+  if (updates.categoryId !== undefined) {
+    const cleanCatId = clampString(updates.categoryId, 80);
+    businessUpdates.categoryId = cleanCatId;
+    publicUpdates.categoryId = cleanCatId;
+  }
+  if (updates.typeId !== undefined) {
+    const cleanTypeId = clampString(updates.typeId, 80);
+    businessUpdates.typeId = cleanTypeId;
+    publicUpdates.typeId = cleanTypeId;
+  }
+  if (updates.subcategoryId !== undefined) {
+    const cleanSubId = clampString(updates.subcategoryId, 80);
+    businessUpdates.subcategoryId = cleanSubId;
+    publicUpdates.subcategoryId = cleanSubId;
+  }
+  if (updates.subcategoryName !== undefined) {
+    const cleanSubName = clampString(updates.subcategoryName, 120);
+    businessUpdates.subcategoryName = cleanSubName;
+    publicUpdates.subcategoryName = cleanSubName;
+  }
+  if (updates.templateVersion !== undefined) {
+    const cleanVer = Math.max(1, Math.round(Number(updates.templateVersion) || 1));
+    businessUpdates.templateVersion = cleanVer;
+    publicUpdates.templateVersion = cleanVer;
+  }
+  if (updates.businessDescription !== undefined) {
+    const cleanDesc = clampString(updates.businessDescription, 800);
+    businessUpdates.businessDescription = cleanDesc;
+    publicUpdates.businessDescription = cleanDesc;
+  }
+  if (updates.operatingHours !== undefined) {
+    const cleanHours = clampString(updates.operatingHours, 160);
+    businessUpdates.operatingHours = cleanHours;
+    publicUpdates.operatingHours = cleanHours;
+  }
+  if (updates.customAttributes !== undefined) {
+    const cleanCustomAttrs = sanitizeCustomAttributes(updates.customAttributes);
+    businessUpdates.customAttributes = cleanCustomAttrs;
+    publicUpdates.customAttributes = cleanCustomAttrs;
+  }
   if (updates.servicesOffered !== undefined) {
     const cleanServices = sanitizeShortTagList(updates.servicesOffered, 15, 60);
     businessUpdates.servicesOffered = cleanServices;
@@ -1712,6 +1835,17 @@ export async function updateBusiness(
   const nextAddress = clampString(updates.address ?? current.address, 240);
   const nextLocality = clampString(updates.locality ?? current.locality, 120);
   const nextCity = clampString(updates.city ?? current.city, 120);
+  const nextCategoryId = clampString(updates.categoryId ?? current.categoryId, 80);
+  const nextTypeId = clampString(updates.typeId ?? current.typeId, 80);
+  const nextSubcategoryId = clampString(updates.subcategoryId ?? current.subcategoryId, 80);
+  const nextSubcategoryName = clampString(updates.subcategoryName ?? current.subcategoryName, 120);
+  const nextTemplateVersion =
+    typeof (updates.templateVersion ?? current.templateVersion) === 'number'
+      ? Math.max(1, Math.round(Number(updates.templateVersion ?? current.templateVersion)))
+      : undefined;
+  const nextDescription = clampString(updates.businessDescription ?? current.businessDescription, 800);
+  const nextOperatingHours = clampString(updates.operatingHours ?? current.operatingHours, 160);
+  const nextCustomAttrs = sanitizeCustomAttributes(updates.customAttributes ?? current.customAttributes);
   const nextServices = sanitizeShortTagList(updates.servicesOffered ?? current.servicesOffered, 15, 60);
   const nextProducts = sanitizeShortTagList(updates.productsOffered ?? current.productsOffered, 15, 60);
   const nextHighlights = clampString(updates.businessHighlights ?? current.businessHighlights, 500);
@@ -1744,6 +1878,14 @@ export async function updateBusiness(
     slug: targetSlug,
     name: nextName,
     category: nextCategory,
+    ...(nextCategoryId ? { categoryId: nextCategoryId } : {}),
+    ...(nextTypeId ? { typeId: nextTypeId } : {}),
+    ...(nextSubcategoryId ? { subcategoryId: nextSubcategoryId } : {}),
+    ...(nextSubcategoryName ? { subcategoryName: nextSubcategoryName } : {}),
+    ...(nextTemplateVersion ? { templateVersion: nextTemplateVersion } : {}),
+    ...(nextDescription ? { businessDescription: nextDescription } : {}),
+    ...(nextOperatingHours ? { operatingHours: nextOperatingHours } : {}),
+    ...(Object.keys(nextCustomAttrs).length > 0 ? { customAttributes: nextCustomAttrs } : {}),
     ...(nextAddress ? { address: nextAddress } : {}),
     ...(nextLocality ? { locality: nextLocality } : {}),
     ...(nextCity ? { city: nextCity } : {}),
@@ -1951,6 +2093,7 @@ export async function getPublicProfileBySlug(slug: string): Promise<{
     const raw = snap.data() as Partial<PublicProfile>;
     const cat = (raw.category as BusinessCategory) || 'Other Businesses';
     const kw = sanitizeSeoKeywords(raw.seoKeywords);
+    const cleanCustomAttrs = sanitizeCustomAttributes(raw.customAttributes);
     const profile: PublicProfile = {
       businessId: raw.businessId || '',
       ownerId: raw.ownerId || '',
@@ -1962,6 +2105,14 @@ export async function getPublicProfileBySlug(slug: string): Promise<{
       slug: raw.slug || normalized,
       name: raw.name || 'Business',
       category: cat,
+      ...(raw.categoryId ? { categoryId: clampString(raw.categoryId, 80) } : {}),
+      ...(raw.typeId ? { typeId: clampString(raw.typeId, 80) } : {}),
+      ...(raw.subcategoryId ? { subcategoryId: clampString(raw.subcategoryId, 80) } : {}),
+      ...(raw.subcategoryName ? { subcategoryName: clampString(raw.subcategoryName, 120) } : {}),
+      ...(typeof raw.templateVersion === 'number' ? { templateVersion: raw.templateVersion } : {}),
+      ...(raw.businessDescription ? { businessDescription: clampString(raw.businessDescription, 800) } : {}),
+      ...(raw.operatingHours ? { operatingHours: clampString(raw.operatingHours, 160) } : {}),
+      ...(Object.keys(cleanCustomAttrs).length > 0 ? { customAttributes: cleanCustomAttrs } : {}),
       address: clampString(raw.address, 240),
       locality: clampString(raw.locality, 120),
       city: clampString(raw.city, 120),

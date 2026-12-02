@@ -13,6 +13,8 @@ export type FallbackSentimentLevel =
 export interface FallbackReviewInput {
   businessName: string;
   category?: string;
+  subcategoryName?: string;
+  businessDescription?: string;
   responses: Array<{ question: string; answers: string[] }>;
   additionalComments?: string;
   style: FallbackReviewStyle;
