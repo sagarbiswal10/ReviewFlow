@@ -21,16 +21,11 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
+    ports:
+      - "127.0.0.1:3000:3000"
     labels:
       - traefik.enable=true
       - traefik.http.routers.reviewflow.rule=Host(`myreviewflow.in`) || Host(`www.myreviewflow.in`)
       - traefik.http.routers.reviewflow.entrypoints=websecure
       - traefik.http.routers.reviewflow.tls.certresolver=letsencrypt
       - traefik.http.services.reviewflow.loadbalancer.server.port=3000
-    networks:
-      - traefik-proxy
-
-networks:
-  traefik-proxy:
-    name: ${TRAEFIK_NETWORK:-traefik-proxy}
-    external: true
