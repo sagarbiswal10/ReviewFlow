@@ -37,6 +37,9 @@ import {
 import { apiFetch, formatApiError } from '../utils/apiClient';
 import { composeGroundedFallbackReview, validateReviewQuality } from '../utils/reviewQuality';
 import { selectContextualReadyDrafts } from '../../api/_lib/reviewTemplateBank';
+import { applyHumanTouches, hashString } from '../../api/_lib/reviewHumanizer';
+import { GeneratingOverlay } from './GeneratingOverlay';
+import { getDraftSkin } from '../utils/draftSkin';
 import { getResolvedSubcategoryTemplate } from '../data/businessTaxonomy';
 import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import {
@@ -186,6 +189,13 @@ function readPersistedFlowState(businessId: string): PersistedCustomerFlowState 
 
 const INITIALIZED_SCAN_PAGE_SCOPES = new Set<string>();
 
+function describeReviewLength(text: string): string {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  if (words <= 34) return 'Short & sweet';
+  if (words <= 64) return 'Balanced';
+  return 'Detailed';
+}
+
 export function CustomerReviewFlow({
   profile,
   isPreview = false,
@@ -242,6 +252,7 @@ export function CustomerReviewFlow({
     activeTemplate === 'emoji_checklist_dark' || activeTemplate === 'obsidian_cyber_3d';
   const isEmojiChecklist =
     activeTemplate === 'emoji_checklist_light' || activeTemplate === 'emoji_checklist_dark';
+  const skin = getDraftSkin(activeTemplate);
 
   const isDemoPreviewProfile = profile.businessId === 'demo-stylish-hair-studio';
   const packageTier = sanitizePackageTier(profile.packageTier);
@@ -380,6 +391,11 @@ export function CustomerReviewFlow({
   const [isDeleting, setIsDeleting] = useState(false);
 
   const [isGenerating, setIsGenerating] = useState(false);
+  // Keeps the friendly loading page visible for a minimum time so it never just flashes.
+  const [loaderHold, setLoaderHold] = useState(false);
+  // Up to two review versions for the customer to choose between.
+  const [draftOptions, setDraftOptions] = useState<string[]>([]);
+  const [activeOptionIdx, setActiveOptionIdx] = useState(0);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   useAutoDismiss(generateError, () => setGenerateError(null));
@@ -893,6 +909,41 @@ export function CustomerReviewFlow({
           selectedOptionCount: selectedOptionCountForFallback,
         });
 
+      // Local (offline) pair: main + an alternate in a different style, both with human touches.
+      const buildLocalFallbackPair = () => {
+        const main = buildLocalFallback();
+        const altStyle = getNextReviewStyle(activeStyle, 1);
+        const alt = composeGroundedFallbackReview({
+          businessName: profile.name,
+          category: profile.category,
+          subcategoryName: profile.subcategoryName,
+          businessDescription: profile.businessDescription,
+          responses,
+          additionalComments,
+          style: altStyle,
+          language: languageToUse,
+          variationSeed: seed + 1,
+          servicesOffered: profile.servicesOffered,
+          productsOffered: profile.productsOffered,
+          seoKeywords: langSeoKeywordsForFallback,
+          selectedOptionCount: selectedOptionCountForFallback,
+        });
+        const touchSeed = hashString(`${profile.businessId}:${seed}:${languageToUse}`);
+        return {
+          composed: main,
+          mainText: applyHumanTouches(main.reviewText, {
+            seed: touchSeed,
+            sentiment: main.sentiment,
+            category: profile.category,
+          }),
+          altText: applyHumanTouches(alt.reviewText, {
+            seed: hashString(`${touchSeed}:alt`),
+            sentiment: alt.sentiment,
+            category: profile.category,
+          }),
+        };
+      };
+
       const persistDraftSafely = async (
         textToSave: string,
         computedQuality: ReviewQualityReport,
@@ -1001,6 +1052,7 @@ export function CustomerReviewFlow({
           totalTokens?: number;
           estimatedCostUsd?: number;
         },
+        altText?: string,
       ) => {
         const computedQuality =
           qualityReportOverride ||
@@ -1019,6 +1071,13 @@ export function CustomerReviewFlow({
             referenceReviews: isolatedRefTexts,
           });
 
+        const cleanAlt = (altText || '').trim();
+        setDraftOptions(
+          cleanAlt && cleanAlt.toLowerCase() !== generatedText.trim().toLowerCase()
+            ? [generatedText, cleanAlt]
+            : [generatedText],
+        );
+        setActiveOptionIdx(0);
         setDraftText(generatedText);
         setInitialGeneratedText(generatedText);
         setLastQualityReport(computedQuality);
@@ -1032,15 +1091,22 @@ export function CustomerReviewFlow({
       };
 
       if ((profile.enabledFeatures && !profile.enabledFeatures.aiReviewDrafts) || isDemoPreviewProfile) {
-        const composed = buildLocalFallback();
-        await applyFinalDraft(composed.reviewText, undefined, undefined, undefined, {
-          provider: 'grounded-fallback',
-          modelId: 'grounded-composer-v1',
-          inputTokens: 0,
-          outputTokens: 0,
-          totalTokens: 0,
-          estimatedCostUsd: 0,
-        });
+        const pair = buildLocalFallbackPair();
+        await applyFinalDraft(
+          pair.mainText,
+          undefined,
+          undefined,
+          undefined,
+          {
+            provider: 'grounded-fallback',
+            modelId: 'grounded-composer-v1',
+            inputTokens: 0,
+            outputTokens: 0,
+            totalTokens: 0,
+            estimatedCostUsd: 0,
+          },
+          pair.altText,
+        );
         return;
       }
 
@@ -1091,6 +1157,7 @@ export function CustomerReviewFlow({
           variationSeed: seed,
           previousDrafts: previousDrafts.slice(-4),
           fewShotExamples,
+          rotateStyle: true,
         }),
       });
 
@@ -1132,9 +1199,9 @@ export function CustomerReviewFlow({
       }
 
       if (!res.ok || !data.review) {
-        const composed = buildLocalFallback();
+        const pair = buildLocalFallbackPair();
         await applyFinalDraft(
-          composed.reviewText,
+          pair.mainText,
           undefined,
           data.quotaResetAt,
           data.quotaRemaining,
@@ -1146,15 +1213,19 @@ export function CustomerReviewFlow({
             totalTokens: 0,
             estimatedCostUsd: 0,
           },
+          pair.altText,
         );
         return;
       }
 
-      if (Array.isArray(data.alternates) && data.alternates.length > 0) {
-        queuedAlternatesRef.current[languageToUse] = data.alternates
-          .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-          .map((item) => item.trim());
-      }
+      const serverAlternates = Array.isArray(data.alternates)
+        ? data.alternates
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .map((item) => item.trim())
+        : [];
+      // First alternate is shown right away as "Option 2"; any extras stay queued for Regenerate.
+      queuedAlternatesRef.current[languageToUse] = serverAlternates.slice(1);
+      const localAltForApi = serverAlternates[0] ? '' : buildLocalFallbackPair().altText;
 
       await applyFinalDraft(
         data.review.trim(),
@@ -1162,6 +1233,7 @@ export function CustomerReviewFlow({
         data.quotaResetAt,
         data.quotaRemaining,
         data.aiTelemetry,
+        serverAlternates[0] || localAltForApi,
       );
     } catch (err) {
       const msg = formatApiError(err, 'Unable to generate review draft.');
@@ -1211,11 +1283,41 @@ export function CustomerReviewFlow({
           previousDrafts: previousDrafts.slice(-4),
           referenceReviews: isolatedRefTexts,
         });
-        setDraftText(composed.reviewText);
-        setInitialGeneratedText(composed.reviewText);
+        const networkTouchSeed = hashString(`${profile.businessId}:${seed}:${languageToUse}:net`);
+        const networkMain = applyHumanTouches(composed.reviewText, {
+          seed: networkTouchSeed,
+          sentiment: composed.sentiment,
+          category: profile.category,
+        });
+        const networkAltComposed = composeGroundedFallbackReview({
+          businessName: profile.name,
+          category: profile.category,
+          subcategoryName: profile.subcategoryName,
+          businessDescription: profile.businessDescription,
+          responses,
+          additionalComments,
+          style: getNextReviewStyle(activeStyle, 1),
+          language: languageToUse,
+          variationSeed: seed + 1,
+          servicesOffered: profile.servicesOffered,
+          productsOffered: profile.productsOffered,
+          seoKeywords: networkFallbackSeo,
+          selectedOptionCount: networkSelectedCount,
+        });
+        const networkAlt = applyHumanTouches(networkAltComposed.reviewText, {
+          seed: hashString(`${networkTouchSeed}:alt`),
+          sentiment: networkAltComposed.sentiment,
+          category: profile.category,
+        });
+        setDraftOptions(
+          networkAlt.trim() && networkAlt.trim() !== networkMain.trim() ? [networkMain, networkAlt] : [networkMain],
+        );
+        setActiveOptionIdx(0);
+        setDraftText(networkMain);
+        setInitialGeneratedText(networkMain);
         setLastQualityReport(fallbackQuality);
         setConsentSaved(false);
-        setPreviousDrafts((prev) => [...prev, composed.reviewText].slice(-5));
+        setPreviousDrafts((prev) => [...prev, networkMain].slice(-5));
         applyGenerationQuotaUpdate();
         setDraftStatus('Generated');
         setDraftDeleted(false);
@@ -1303,7 +1405,7 @@ export function CustomerReviewFlow({
         setVariationSeed(nextSeed);
         setSelectedStyle(nextStyle);
       }
-      await requestAiDraft(selectedLanguage, nextSeed, submissionPromise, nextStyle);
+      await withMinLoader(() => requestAiDraft(selectedLanguage, nextSeed, submissionPromise, nextStyle));
     } catch (err) {
       setGenerateError(formatApiError(err, 'Unable to save feedback or generate review draft.'));
       setIsGenerating(false);
@@ -1317,7 +1419,7 @@ export function CustomerReviewFlow({
     setSelectedLanguage(nextLang);
     const nextSeed = variationSeed + 1;
     setVariationSeed(nextSeed);
-    await requestAiDraft(nextLang, nextSeed, feedbackSubmissionId);
+    await withMinLoader(() => requestAiDraft(nextLang, nextSeed, feedbackSubmissionId));
   };
 
   const handleRegenerate = async () => {
@@ -1352,6 +1454,8 @@ export function CustomerReviewFlow({
       setCopied(false);
       setOpenedGoogle(false);
       setIsEditing(false);
+      setDraftOptions([nextDraftText]);
+      setActiveOptionIdx(0);
       setDraftText(nextDraftText);
       setInitialGeneratedText(nextDraftText);
       setLastQualityReport(computedQuality);
@@ -1413,7 +1517,64 @@ export function CustomerReviewFlow({
       return;
     }
 
-    await requestAiDraft(selectedLanguage, nextSeed, feedbackSubmissionId, nextStyle);
+    await withMinLoader(() => requestAiDraft(selectedLanguage, nextSeed, feedbackSubmissionId, nextStyle));
+  };
+
+  const MIN_LOADER_MS = 2600;
+  const withMinLoader = async (work: () => Promise<void>) => {
+    const startedAt = Date.now();
+    setLoaderHold(true);
+    try {
+      await work();
+    } finally {
+      const remaining = MIN_LOADER_MS - (Date.now() - startedAt);
+      if (remaining > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, remaining));
+      }
+      setLoaderHold(false);
+    }
+  };
+
+  const hasMultipleOptions = draftOptions.length > 1;
+  const optionTexts = hasMultipleOptions
+    ? draftOptions.map((text, idx) => (idx === activeOptionIdx ? draftText : text))
+    : [draftText];
+
+  const selectDraftOption = (nextIdx: number) => {
+    if (isGenerating || nextIdx === activeOptionIdx || !draftOptions[nextIdx]) return;
+    setDraftOptions((prev) => prev.map((text, idx) => (idx === activeOptionIdx ? draftText : text)));
+    const nextText = draftOptions[nextIdx];
+    setActiveOptionIdx(nextIdx);
+    setDraftText(nextText);
+    setInitialGeneratedText(nextText);
+    setIsEditing(false);
+    setCopied(false);
+    setOpenedGoogle(false);
+  };
+
+  const handleToggleIncludeBusinessName = () => {
+    const nextInclude = !includeBusinessName;
+    setIncludeBusinessName(nextInclude);
+    const bizName = profile.name.trim();
+    if (!bizName || !draftText.trim()) return;
+    const escaped = bizName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (!nextInclude) {
+      const stripped = draftText
+        .replace(new RegExp(`\\s*(?:at|with|by|from|about)?\\s*${escaped}\\b`, 'gi'), '')
+        .replace(/\s{2,}/g, ' ')
+        .replace(/\s+([.,!?])/g, '$1')
+        .replace(/^[.,!?\s]+/, '')
+        .trim();
+      if (stripped) {
+        setDraftText(stripped);
+      }
+    } else if (!draftText.toLowerCase().includes(bizName.toLowerCase())) {
+      if (initialGeneratedText && initialGeneratedText.toLowerCase().includes(bizName.toLowerCase())) {
+        setDraftText(initialGeneratedText);
+      } else {
+        setDraftText((prev) => prev.replace(/([.!?])(\s|$)/, ` at ${bizName}$1$2`));
+      }
+    }
   };
 
   const handleToggleEdit = () => {
@@ -1586,6 +1747,8 @@ export function CustomerReviewFlow({
         });
       }
       setDraftText('');
+      setDraftOptions([]);
+      setActiveOptionIdx(0);
       setCurrentDraftId('');
       setDraftStatus('Deleted');
       setCopied(false);
@@ -1605,7 +1768,7 @@ export function CustomerReviewFlow({
     const nextStyle = getNextReviewStyle(selectedStyle, 1);
     setVariationSeed(nextSeed);
     setSelectedStyle(nextStyle);
-    await requestAiDraft(selectedLanguage, nextSeed, feedbackSubmissionId, nextStyle);
+    await withMinLoader(() => requestAiDraft(selectedLanguage, nextSeed, feedbackSubmissionId, nextStyle));
   };
 
   const googleUrl = sanitizeExternalUrl(profile.googleReviewUrl, 'https://www.google.com/maps');
@@ -4192,11 +4355,7 @@ export function CustomerReviewFlow({
               <button
                 type="button"
                 onClick={() => setStep('feedback')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                  isDarkTemplate
-                    ? 'border-slate-700 bg-[#131C31] text-slate-200 hover:bg-slate-800'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shadow-xs'
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3.5 min-h-[40px] text-xs ${skin.secondary}`}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back to Questions</span>
@@ -4207,16 +4366,12 @@ export function CustomerReviewFlow({
             <div className="flex items-center justify-between gap-3 px-1">
               <div>
                 <h1
-                  className={`text-xl sm:text-2xl font-display font-bold ${
-                    isDarkTemplate ? 'text-white' : 'text-slate-900'
-                  }`}
+                  className={`text-xl sm:text-2xl font-display font-bold ${skin.heading}`}
                 >
                   {draftDeleted ? 'Review Draft Deleted' : 'Your Review Draft'}
                 </h1>
                 <p
-                  className={`text-xs sm:text-sm mt-0.5 ${
-                    isDarkTemplate ? 'text-slate-400' : 'text-slate-500'
-                  }`}
+                  className={`text-xs sm:text-sm mt-0.5 ${skin.sub}`}
                 >
                   {draftDeleted
                     ? 'Your feedback answers are saved for regenerating within your refresh window.'
@@ -4246,11 +4401,7 @@ export function CustomerReviewFlow({
 
             {draftDeleted ? (
               <div
-                className={`rounded-2xl shadow-sm p-6 sm:p-8 space-y-6 ${
-                  isDarkTemplate
-                    ? 'bg-[#131C31] border border-slate-800'
-                    : 'bg-white border border-slate-200'
-                }`}
+                className={`${skin.card} p-5 sm:p-8 space-y-6`}
               >
                 <div className="space-y-1.5">
                   <p
@@ -4343,33 +4494,14 @@ export function CustomerReviewFlow({
                 </div>
               </div>
             ) : (
-              <div
-                className={`rounded-2xl shadow-sm p-5 sm:p-7 space-y-5 ${
-                  isDarkTemplate
-                    ? 'bg-[#131C31] border border-slate-800'
-                    : 'bg-white border border-slate-200'
-                }`}
-              >
+              <div className={`${skin.card} p-4 sm:p-7 space-y-5`}>
                 {/* Language Switcher */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`text-xs font-medium ${
-                        isDarkTemplate ? 'text-slate-400' : 'text-slate-500'
-                      }`}
-                    >
-                      Change Language
-                    </span>
-                    <span
-                      className={`text-xs font-medium ${
-                        isDarkTemplate ? 'text-slate-300' : 'text-slate-700'
-                      }`}
-                    >
+                    <span className={`text-xs font-medium ${skin.label}`}>Change Language</span>
+                    <span className={`text-xs font-medium ${skin.sub}`}>
                       Selected:{' '}
-                      <span
-                        lang={selectedLanguage}
-                        className={`font-semibold ${isDarkTemplate ? 'text-white' : 'text-slate-900'}`}
-                      >
+                      <span lang={selectedLanguage} className={`font-semibold ${skin.heading}`}>
                         {getLanguageDisplayName(selectedLanguage)}
                       </span>
                     </span>
@@ -4377,9 +4509,7 @@ export function CustomerReviewFlow({
                   <div
                     role="radiogroup"
                     aria-label="Change Review Language"
-                    className={`grid grid-cols-2 sm:grid-cols-4 gap-2 p-1 rounded-xl ${
-                      isDarkTemplate ? 'bg-[#0F172A]' : 'bg-slate-100/80'
-                    }`}
+                    className={`grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 ${skin.segmentWrap}`}
                   >
                     {visibleLanguageOptions.map((lang) => {
                       const active = selectedLanguage === lang.id;
@@ -4393,14 +4523,8 @@ export function CustomerReviewFlow({
                           aria-checked={active}
                           disabled={disabledBtn}
                           onClick={() => handleLanguageChangeOnPreview(lang.id)}
-                          className={`min-h-[40px] px-3 py-2 rounded-lg text-sm transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                            active
-                              ? isDarkTemplate
-                                ? 'bg-[#1E293B] text-white font-semibold shadow-xs'
-                                : 'bg-white text-slate-900 font-semibold shadow-xs'
-                              : isDarkTemplate
-                                ? 'text-slate-400 hover:text-white'
-                                : 'text-slate-600 hover:text-slate-900'
+                          className={`min-h-[44px] px-3 py-2 rounded-lg text-sm transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                            active ? skin.segmentActive : skin.segmentIdle
                           }`}
                         >
                           <span lang={lang.id}>{lang.nativeLabel}</span>
@@ -4410,106 +4534,90 @@ export function CustomerReviewFlow({
                   </div>
                 </div>
 
-                {/* Review Textarea */}
-                <div className="relative">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <label
-                      htmlFor="review-draft-textarea"
-                      className={`text-xs font-medium ${
-                        isDarkTemplate ? 'text-slate-400' : 'text-slate-500'
-                      }`}
-                    >
-                      {isEditing ? 'Editing Review' : 'Review Preview'}
-                    </label>
-                    <div
-                      className={`flex items-center gap-3 text-xs tabular-nums ${
-                        isDarkTemplate ? 'text-slate-400' : 'text-slate-500'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        disabled={isGenerating}
-                        onClick={() => {
-                          const nextInclude = !includeBusinessName;
-                          setIncludeBusinessName(nextInclude);
-                          const bizName = profile.name.trim();
-                          if (!bizName || !draftText.trim()) return;
-                          const escaped = bizName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                          if (!nextInclude) {
-                            const stripped = draftText
-                              .replace(new RegExp(`\\s*(?:at|with|by|from|about)?\\s*${escaped}\\b`, 'gi'), '')
-                              .replace(/\s{2,}/g, ' ')
-                              .replace(/\s+([.,!?])/g, '$1')
-                              .replace(/^[.,!?\s]+/, '')
-                              .trim();
-                            if (stripped) {
-                              setDraftText(stripped);
-                            }
-                          } else if (!draftText.toLowerCase().includes(bizName.toLowerCase())) {
-                            if (
-                              initialGeneratedText &&
-                              initialGeneratedText.toLowerCase().includes(bizName.toLowerCase())
-                            ) {
-                              setDraftText(initialGeneratedText);
-                            } else {
-                              setDraftText((prev) =>
-                                prev.replace(/([.!?])(\s|$)/, ` at ${bizName}$1$2`),
-                              );
-                            }
-                          }
-                        }}
-                        aria-pressed={includeBusinessName}
-                        className={`px-2.5 py-1 rounded-full border text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-                          includeBusinessName
-                            ? isDarkTemplate
-                              ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-300'
-                              : 'border-teal-200 bg-teal-50 text-teal-800'
-                            : isDarkTemplate
-                              ? 'border-slate-700 bg-slate-800 text-slate-400'
-                              : 'border-slate-200 bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {includeBusinessName ? 'Business name included' : 'Include business name'}
-                      </button>
-                      <span>{draftText.length} characters</span>
-                    </div>
-                  </div>
-
-                  <div className="relative">
-                    <textarea
-                      ref={textareaRef}
-                      id="review-draft-textarea"
-                      lang={selectedLanguage}
-                      rows={5}
-                      readOnly={!isEditing}
-                      disabled={isGenerating}
-                      value={draftText}
-                      onChange={(e) => handleDraftTextChange(e.target.value)}
-                      className={`w-full rounded-xl p-4 sm:p-5 text-base sm:text-[17px] review-text-multilingual transition-all resize-y min-h-[152px] ${
-                        isDarkTemplate
-                          ? isEditing
-                            ? 'bg-[#0F172A] text-white border-2 border-blue-400 focus:outline-none'
-                            : 'bg-[#0F172A]/80 text-slate-100 border border-slate-700/80 focus:outline-none'
-                          : isEditing
-                            ? 'bg-white text-slate-900 border-2 border-slate-900 focus:outline-none shadow-xs'
-                            : 'bg-slate-50/70 text-slate-900 border border-slate-200 focus:outline-none'
-                      }`}
-                    />
-                    {isGenerating && (
+                {/* Review options (two versions to choose from) */}
+                <div className="space-y-3">
+                  {hasMultipleOptions && (
+                    <p className={`text-xs font-medium ${skin.label}`}>
+                      We wrote {optionTexts.length} versions. Pick the one that sounds most like you.
+                    </p>
+                  )}
+                  {optionTexts.map((optionText, optionIdx) => {
+                    const isActiveOption = !hasMultipleOptions || optionIdx === activeOptionIdx;
+                    const optionKey = `review-option-${optionIdx}`;
+                    return (
                       <div
-                        className={`absolute inset-0 rounded-xl backdrop-blur-[1px] flex flex-col items-center justify-center gap-2 text-sm ${
-                          isDarkTemplate
-                            ? 'bg-[#0B1221]/85 text-slate-200'
-                            : 'bg-white/85 text-slate-700'
-                        }`}
+                        key={optionKey}
+                        className={`p-3.5 sm:p-4 space-y-3 ${isActiveOption ? skin.optionActive : skin.option}`}
                       >
-                        <Loader2 className="w-5 h-5 animate-spin" />
-                        <span lang={selectedLanguage}>
-                          Writing natural review in {getLanguageDisplayName(selectedLanguage)}...
-                        </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          {hasMultipleOptions ? (
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${skin.badge}`}
+                            >
+                              Option {optionIdx + 1} · {describeReviewLength(optionText)}
+                            </span>
+                          ) : (
+                            <label
+                              htmlFor="review-draft-textarea"
+                              className={`text-xs font-medium ${skin.label}`}
+                            >
+                              {isEditing ? 'Editing Review' : 'Review Preview'}
+                            </label>
+                          )}
+                          {isActiveOption && (
+                            <div className={`flex flex-wrap items-center gap-2 text-xs tabular-nums ${skin.sub}`}>
+                              <button
+                                type="button"
+                                disabled={isGenerating}
+                                onClick={handleToggleIncludeBusinessName}
+                                aria-pressed={includeBusinessName}
+                                className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                                  includeBusinessName ? skin.chipActive : skin.chip
+                                }`}
+                              >
+                                {includeBusinessName ? 'Business name included' : 'Include business name'}
+                              </button>
+                              <span>{draftText.length} characters</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {isActiveOption ? (
+                          <textarea
+                            ref={textareaRef}
+                            id="review-draft-textarea"
+                            lang={selectedLanguage}
+                            rows={hasMultipleOptions ? 6 : 5}
+                            readOnly={!isEditing}
+                            disabled={isGenerating}
+                            value={draftText}
+                            onChange={(e) => handleDraftTextChange(e.target.value)}
+                            aria-label={hasMultipleOptions ? `Review option ${optionIdx + 1}` : 'Review text'}
+                            className={`w-full p-3.5 sm:p-5 text-[15px] sm:text-[17px] leading-relaxed review-text-multilingual transition-all resize-y min-h-[140px] focus:outline-none ${
+                              isEditing ? skin.textareaEditing : skin.textarea
+                            }`}
+                          />
+                        ) : (
+                          <>
+                            <p
+                              lang={selectedLanguage}
+                              className={`text-[15px] leading-relaxed whitespace-pre-wrap break-words review-text-multilingual ${skin.heading} font-normal`}
+                            >
+                              {optionText}
+                            </p>
+                            <button
+                              type="button"
+                              disabled={isGenerating}
+                              onClick={() => selectDraftOption(optionIdx)}
+                              className={`w-full min-h-[44px] px-4 py-2 text-sm ${skin.secondary}`}
+                            >
+                              Use this version
+                            </button>
+                          </>
+                        )}
                       </div>
-                    )}
-                  </div>
+                    );
+                  })}
                 </div>
 
                 {generateError && (
@@ -4541,7 +4649,7 @@ export function CustomerReviewFlow({
                         disabled
                         title="Google redirect is disabled in Preview Mode"
                         style={{ backgroundColor: primaryColor }}
-                        className="w-full min-h-[46px] px-5 py-2.5 rounded-xl text-white font-semibold text-sm sm:text-base opacity-55 cursor-not-allowed flex items-center justify-center gap-2"
+                        className="w-full min-h-[48px] px-5 py-2.5 rounded-xl text-white font-semibold text-sm sm:text-base opacity-55 cursor-not-allowed flex items-center justify-center gap-2"
                       >
                         <span className="review-text-multilingual">{formUi.postOnGoogleButton}</span>
                         <ExternalLink className="w-4 h-4 shrink-0" />
@@ -4553,7 +4661,7 @@ export function CustomerReviewFlow({
                         rel="noopener noreferrer"
                         onClick={handleOpenGoogleReview}
                         style={{ backgroundColor: primaryColor }}
-                        className="w-full min-h-[46px] px-5 py-2.5 rounded-xl text-white font-semibold text-sm sm:text-base hover:opacity-95 transition-opacity flex items-center justify-center gap-2"
+                        className="w-full min-h-[48px] px-5 py-2.5 rounded-xl text-white font-semibold text-sm sm:text-base hover:opacity-95 transition-opacity flex items-center justify-center gap-2"
                       >
                         <span className="review-text-multilingual">{formUi.postOnGoogleButton}</span>
                         <ExternalLink className="w-4 h-4 shrink-0" />
@@ -4567,8 +4675,14 @@ export function CustomerReviewFlow({
                   disabled={isPreview || isGenerating || !draftText.trim()}
                   title={isPreview ? 'Copy Review is disabled in Preview Mode' : undefined}
                   onClick={handleCopyReview}
-                  style={{ backgroundColor: copied ? '#0F172A' : templateAccentColor }}
-                  className="w-full min-h-[50px] px-6 py-3 rounded-xl text-white font-semibold text-base shadow-sm hover:opacity-95 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  style={
+                    skin.primaryUsesAccent
+                      ? { backgroundColor: copied ? '#0F172A' : templateAccentColor }
+                      : copied
+                        ? { backgroundColor: '#4ADE80' }
+                        : undefined
+                  }
+                  className={`w-full min-h-[52px] px-6 py-3 text-base flex items-center justify-center gap-2 ${skin.primary}`}
                 >
                   {copied ? (
                     <>
@@ -4583,29 +4697,23 @@ export function CustomerReviewFlow({
                   )}
                 </button>
 
-                <div className="grid grid-cols-3 gap-2.5 pt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   <button
                     type="button"
                     disabled={isGenerating}
                     onClick={handleToggleEdit}
-                    className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-                      isEditing
-                        ? isDarkTemplate
-                          ? 'border-blue-400 bg-blue-600 text-white'
-                          : 'border-slate-900 bg-slate-900 text-white'
-                        : isDarkTemplate
-                          ? 'border-slate-700 bg-[#0F172A] text-slate-200 hover:bg-slate-800'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    className={`min-h-[46px] px-3 py-2 text-sm flex items-center justify-center gap-1.5 ${
+                      isEditing ? skin.secondaryActive : skin.secondary
                     }`}
                   >
                     {isEditing ? (
                       <>
-                        <Check className="w-3.5 h-3.5 shrink-0" />
+                        <Check className="w-4 h-4 shrink-0" />
                         <span className="review-text-multilingual">{formUi.doneEditingButton}</span>
                       </>
                     ) : (
                       <>
-                        <Pencil className="w-3.5 h-3.5 shrink-0" />
+                        <Pencil className="w-4 h-4 shrink-0" />
                         <span className="review-text-multilingual">{formUi.editReviewButton}</span>
                       </>
                     )}
@@ -4622,17 +4730,11 @@ export function CustomerReviewFlow({
                           : `${remainingGenerations} generation(s) remaining`
                     }
                     onClick={handleRegenerate}
-                    className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                      isDarkTemplate
-                        ? 'border-slate-700 bg-[#0F172A] text-slate-200 hover:bg-slate-800'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
+                    className={`min-h-[46px] px-3 py-2 text-sm flex items-center justify-center gap-1.5 ${skin.secondary}`}
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isGenerating ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`w-4 h-4 shrink-0 ${isGenerating ? 'animate-spin' : ''}`} />
                     <span className="tabular-nums review-text-multilingual">
-                      {hasReachedGenerationLimit && quotaResetAt > nowMs
-                        ? countdownText
-                        : formUi.regenerateButton}
+                      {hasReachedGenerationLimit && quotaResetAt > nowMs ? countdownText : formUi.regenerateButton}
                     </span>
                   </button>
 
@@ -4640,28 +4742,22 @@ export function CustomerReviewFlow({
                     type="button"
                     disabled={isGenerating}
                     onClick={() => setShowDeleteModal(true)}
-                    className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-                      isDarkTemplate
-                        ? 'border-slate-700 bg-[#0F172A] text-red-400 hover:bg-red-950/40'
-                        : 'border-slate-200 bg-white text-red-600 hover:bg-red-50 hover:border-red-200'
-                    }`}
+                    className={`col-span-2 sm:col-span-1 min-h-[46px] px-3 py-2 text-sm flex items-center justify-center gap-1.5 ${skin.danger}`}
                   >
-                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                    <Trash2 className="w-4 h-4 shrink-0" />
                     <span>Delete</span>
                   </button>
                 </div>
 
                 {hasReachedGenerationLimit && quotaResetAt > nowMs && (
                   <div
-                    className={`rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2 ${
+                    className={`rounded-xl px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 ${
                       isDarkTemplate
                         ? 'border border-amber-500/30 bg-amber-950/40 text-amber-200'
                         : 'border border-amber-200 bg-amber-50 text-amber-900'
                     }`}
                   >
-                    <span>
-                      5/5 review drafts reached. You can still edit, copy, and post on Google.
-                    </span>
+                    <span>5/5 review drafts reached. You can still edit, copy, and post on Google.</span>
                     <span className="font-semibold tabular-nums whitespace-nowrap">
                       Refreshes in {countdownText}
                     </span>
@@ -4669,7 +4765,7 @@ export function CustomerReviewFlow({
                 )}
 
                 <label
-                  className={`pt-2 border-t flex items-start gap-2.5 text-xs cursor-pointer select-none ${
+                  className={`pt-3 border-t flex items-start gap-2.5 text-xs cursor-pointer select-none ${
                     isDarkTemplate ? 'border-slate-800 text-slate-400' : 'border-slate-100 text-slate-600'
                   }`}
                 >
@@ -4697,6 +4793,14 @@ export function CustomerReviewFlow({
           </>
         )}
       </main>
+
+      {(isGenerating || loaderHold) && reviewFlowMode !== 'ai_drafted_instant' && (
+        <GeneratingOverlay
+          language={selectedLanguage}
+          dark={isDarkTemplate}
+          accentColor={activeTemplate === 'neo_brutal_3d' ? '#F97316' : templateAccentColor}
+        />
+      )}
 
       {/* Delete Confirmation Dialog */}
       {showDeleteModal && (
