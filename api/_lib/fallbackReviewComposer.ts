@@ -198,6 +198,11 @@ function classifySentiment(
     .join(' ')
     .toLowerCase();
 
+  // Explicit 1-5 Star Rating anchors the tone cleanly (§2, §4)
+  if (/\b1\s*star\b|\bvery\s+dissatisfied\b/.test(combined)) return 'very_negative';
+  if (/\b2\s*stars?\b|\bdissatisfied\b/.test(combined)) return 'negative';
+  if (/\b3\s*stars?\b|\baverage\s*\/\s*mixed\b/.test(combined)) return 'mixed';
+
   let veryPos = 0;
   let pos = 0;
   let neu = 0;

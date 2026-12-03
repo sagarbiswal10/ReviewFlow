@@ -946,4 +946,22 @@ export interface BusinessKnowledgeProfileVersion {
   createdAt?: unknown;
 }
 
+export type StarRatingValue = 1 | 2 | 3 | 4 | 5;
+
+export interface ReviewDraftOptionMeta {
+  text: string;
+  style: string;
+  length: string;
+}
+
+export interface HumanReviewQualityChecks {
+  customerFactsPreserved: boolean;
+  ratingConsistency: boolean;
+  unsupportedClaims: boolean;
+  backendSentenceReused: boolean;
+  repeatedTemplateDetected: boolean;
+  naturalLanguagePreserved: boolean;
+  completeReviewGenerated: boolean;
+  seoKeywordStuffing: boolean;
+}
 
