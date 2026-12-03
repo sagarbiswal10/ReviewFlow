@@ -22,7 +22,9 @@ import {
   transliterateRomanToDevanagari,
 } from '../data/localizedQuestions';
 import { updateBusiness } from '../services/businessService';
+import { useBusinessKnowledgeProfile } from '../services/knowledgeProfileService';
 import { getAllowedLanguagesForTier } from '../utils/domainHelpers';
+import { generateDynamicQuestionsFromProfile } from '../utils/dynamicQuestionEngine';
 import { apiFetch } from '../utils/apiClient';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 
@@ -47,6 +49,7 @@ export function QuestionBuilderTab({
   onOpenPreview,
 }: QuestionBuilderTabProps) {
   const { catalog } = useCategoryCatalog();
+  const { profile: knowledgeProfile } = useBusinessKnowledgeProfile(business);
   const resolvedTemplate = useMemo(
     () => getResolvedSubcategoryTemplate(business.subcategoryId, business.category, catalog.templates),
     [business.subcategoryId, business.category, catalog.templates],
@@ -467,6 +470,17 @@ export function QuestionBuilderTab({
     );
   };
 
+  const syncFromKnowledgeProfile = () => {
+    if (!knowledgeProfile) return;
+    isDirtyRef.current = true;
+    const dynamicBank = generateDynamicQuestionsFromProfile(knowledgeProfile);
+    setQuestions(dynamicBank);
+    setError(null);
+    setSavedNotice(
+      `Generated ${dynamicBank.length} tailored questions from verified Products, Services & Staff. Click Save Form to publish.`,
+    );
+  };
+
   const handleSave = async () => {
     if (!canEdit) {
       setError('Editing custom questions is disabled for this workspace.');
@@ -542,6 +556,14 @@ export function QuestionBuilderTab({
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {canEdit && (
               <>
+                <button
+                  type="button"
+                  onClick={syncFromKnowledgeProfile}
+                  className="px-3.5 py-2 rounded-xl bg-[#5146E5] hover:bg-[#4338CA] text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Sync from Verified Profile</span>
+                </button>
                 <button
                   type="button"
                   onClick={loadSubcategoryQuestionBank}

@@ -39,6 +39,10 @@ import {
   syncGbpReviewsAction,
   type GbpLocationInfo,
 } from './api/_lib/gbpOAuthService.ts';
+import {
+  processBusinessIntelligenceRequest,
+  type BusinessIntelligenceRequest,
+} from './api/_lib/businessUnderstandingEngine.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -105,7 +109,16 @@ async function startServer() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', true);
-  app.use(express.json({ limit: '1mb' }));
+
+  const defaultJsonParser = express.json({ limit: '1mb' });
+  const documentJsonParser = express.json({ limit: '10mb' });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/api/business-intelligence') {
+      documentJsonParser(req, res, next);
+      return;
+    }
+    defaultJsonParser(req, res, next);
+  });
 
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -149,6 +162,25 @@ async function startServer() {
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json(getHealthPayload());
   });
+
+  app.post(
+    '/api/business-intelligence',
+    requireAuthenticatedUser,
+    authenticatedLimiter,
+    async (req: Request, res: Response) => {
+      try {
+        const result = await processBusinessIntelligenceRequest(
+          req.body as Partial<BusinessIntelligenceRequest>,
+        );
+        res.status(result.status).json(result.data);
+      } catch (err) {
+        console.error('business-intelligence route error:', sanitizeLogError(err));
+        res
+          .status(500)
+          .json({ error: 'Internal server error while analyzing business intelligence.' });
+      }
+    },
+  );
 
   app.post(
     '/api/generate-seo-keywords',

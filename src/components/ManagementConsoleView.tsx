@@ -94,6 +94,7 @@ import { downloadWeeklyReportPdf } from '../utils/qrAndPdf';
 import { hasPasswordProvider } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { AccountSecurityModal } from './AccountSecurityModal';
+import { AdminBusinessIntelligenceTab } from './AdminBusinessIntelligenceTab';
 import { AiEvaluationDashboard } from './AiEvaluationDashboard';
 import { BusinessLogo } from './BusinessLogo';
 import { CategoryManagementTab } from './CategoryManagementTab';
@@ -118,6 +119,7 @@ type AdminSection =
   | 'directory'
   | 'stand_requests'
   | 'categories'
+  | 'business_intelligence'
   | 'ai_usage'
   | 'ai_eval'
   | 'weekly_reports'
@@ -1140,6 +1142,21 @@ export function ManagementConsoleView({
             <FolderTree className="w-4 h-4 shrink-0" />
             <span>Business Categories</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSection('business_intelligence');
+              setSelectedBizId(null);
+              setMobileMenuOpen(false);
+            }}
+            className={`w-full px-3 py-2 rounded-[10px] text-[13px] flex items-center gap-2.5 whitespace-nowrap cursor-pointer transition-colors ${
+              section === 'business_intelligence' ? sidebarActiveClass : sidebarIdleClass
+            }`}
+          >
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span>Business Intelligence</span>
+          </button>
         </nav>
 
         <div className={`px-3 pt-4 mt-4 border-t space-y-0.5 ${ui.border}`}>
@@ -1315,7 +1332,9 @@ export function ManagementConsoleView({
                       ? 'QR Stand Requests'
                       : section === 'categories'
                         ? 'Business Category & UI Manager'
-                        : section === 'ai_usage'
+                        : section === 'business_intelligence'
+                          ? 'Business Intelligence & Knowledge Profiles'
+                          : section === 'ai_usage'
                           ? 'AI Usage & Costs'
                           : section === 'ai_eval'
                             ? 'AI Quality & Eval'
@@ -3422,6 +3441,11 @@ export function ManagementConsoleView({
             </div>
           ) : section === 'categories' ? (
             <CategoryManagementTab businesses={businesses} isDark={isDark} />
+          ) : section === 'business_intelligence' ? (
+            <AdminBusinessIntelligenceTab
+              businesses={businesses}
+              aiUsageLogs={globalAiLogs}
+            />
           ) : section === 'activity' ? (
             <FullActivityPage
               title="Cross-Business Full Activity & AI Drafts"

@@ -508,3 +508,516 @@ export function buildCategorizedSeoSuggestions(
   return { byLanguage, bucketsByLanguage };
 }
 
+// ============================================================================
+// REVIEWFLOW 2.0 — 7-BUCKET INTELLIGENT SEO ENGINE
+// ============================================================================
+
+import type {
+  BusinessKnowledgeProfile,
+  SeoBucketKey,
+  SeoIntelligenceItem,
+  SevenBucketSeoSet,
+} from '../types';
+
+export interface SevenBucketSeoGenerationResult {
+  items: SeoIntelligenceItem[];
+  bucketsByLanguage: Partial<Record<ReviewLanguage, SevenBucketSeoSet>>;
+  byLanguage: Partial<Record<ReviewLanguage, string[]>>;
+}
+
+function stripSectorTokensForSeo(raw: string): string {
+  return raw
+    .replace(
+      /\b(?:sector|sec|phase|block|plot|ward|zone)\s*[-#.]?\s*(?:\d+[a-z-]*|[a-z])\b(?:\s*[-,])?/gi,
+      ' ',
+    )
+    .replace(/\s+/g, ' ')
+    .replace(/^[,.\-\s]+|[,.\-\s]+$/g, '')
+    .trim();
+}
+
+function buildStaffNameGuard(profile: BusinessKnowledgeProfile): (phrase: string) => boolean {
+  const fullNames: string[] = [];
+  const personalTokens: string[] = [];
+
+  for (const staff of profile.staffMembers || []) {
+    const cleanFull = (staff.fullName || '').trim().toLowerCase();
+    if (cleanFull.length >= 2) {
+      fullNames.push(cleanFull);
+      for (const token of cleanFull.split(/\s+/)) {
+        const cleanTok = token.replace(/[^a-z0-9\u0900-\u097F]/gi, '');
+        if (
+          cleanTok.length >= 3 &&
+          !['dr', 'mr', 'mrs', 'ms', 'chef', 'coach', 'trainer', 'stylist', 'tech', 'senior', 'lead'].includes(
+            cleanTok,
+          )
+        ) {
+          personalTokens.push(cleanTok);
+        }
+      }
+    }
+  }
+
+  return (phrase: string): boolean => {
+    const lower = phrase.toLowerCase();
+    for (const full of fullNames) {
+      if (lower.includes(full)) return true;
+    }
+    const words = lower.split(/[^a-z0-9\u0900-\u097F]+/).filter(Boolean);
+    for (const tok of personalTokens) {
+      if (words.includes(tok)) return true;
+    }
+    return false;
+  };
+}
+
+/**
+ * Generates 7-bucket SEO keyword intelligence strictly from owner-confirmed
+ * products, services, specialties, verified staff specializations, and location.
+ *
+ * Enforces:
+ * 1. Staff personal names NEVER automatically become SEO keywords.
+ * 2. Verified staff specializations MAY enrich secondary & service-based buckets.
+ * 3. Unconfirmed `ai_suggested` / `rejected` items are excluded unless `includeSuggestedPreview` is true.
+ * 4. Hype superlatives ("best", "#1", "top-rated") and sector/phase numbers are stripped.
+ */
+export function buildSevenBucketSeoIntelligence(
+  profile: BusinessKnowledgeProfile,
+  packageTier?: PackageTier,
+  options?: { includeSuggestedPreview?: boolean },
+): SevenBucketSeoGenerationResult {
+  const tier = sanitizePackageTier(packageTier);
+  const allowedLangs: ReviewLanguage[] =
+    tier === 'standard' ? ['en'] : ['en', 'hi', 'mr', 'hinglish'];
+  const allowSuggested = Boolean(options?.includeSuggestedPreview);
+
+  const isEligible = (status: string, active: boolean) =>
+    active && (status === 'owner_confirmed' || (allowSuggested && status === 'ai_suggested'));
+
+  const containsStaffName = buildStaffNameGuard(profile);
+
+  const confirmedProducts = (profile.products || [])
+    .filter((p) => isEligible(p.verificationStatus, p.active))
+    .map((p) => p.name.trim())
+    .filter((n) => n.length >= 2 && !containsStaffName(n));
+
+  const confirmedServices = (profile.services || [])
+    .filter((s) => isEligible(s.verificationStatus, s.active))
+    .map((s) => s.name.trim())
+    .filter((n) => n.length >= 2 && !containsStaffName(n));
+
+  const confirmedSpecialties = (profile.specialties || [])
+    .filter((sp) => isEligible(sp.verificationStatus, sp.active))
+    .map((sp) => sp.name.trim())
+    .filter((n) => n.length >= 2 && !containsStaffName(n));
+
+  const verifiedStaffSpecializations = Array.from(
+    new Set(
+      (profile.staffMembers || [])
+        .filter((st) => isEligible(st.verificationStatus, st.active))
+        .flatMap((st) => st.specializations || [])
+        .map((sp) => sp.trim())
+        .filter((sp) => sp.length >= 3 && !containsStaffName(sp)),
+    ),
+  );
+
+  const locality = stripSectorTokensForSeo(profile.businessIdentity.locality || '');
+  const city = stripSectorTokensForSeo(profile.businessIdentity.city || '');
+  const primaryLoc = locality || city;
+  const secondaryLoc =
+    city && locality && city.toLowerCase() !== locality.toLowerCase() ? city : '';
+
+  const customTypeRaw = (
+    profile.businessIdentity.customBusinessType ||
+    profile.businessIdentity.mainCategory ||
+    'local business'
+  ).trim();
+  const customTypeLower = customTypeRaw.toLowerCase();
+  const secondaryActivities = (profile.businessIdentity.secondaryActivities || [])
+    .map((a) => a.trim())
+    .filter((a) => a.length >= 3 && !containsStaffName(a));
+
+  const cleanList = (rawItems: string[], max: number): string[] => {
+    const cleaned = sanitizeSeoSuggestionList(rawItems, max * 2);
+    return cleaned.filter((phrase) => !containsStaffName(phrase)).slice(0, max);
+  };
+
+  const bucketsByLanguage: Partial<Record<ReviewLanguage, SevenBucketSeoSet>> = {};
+  const byLanguage: Partial<Record<ReviewLanguage, string[]>> = {};
+  const allItems: SeoIntelligenceItem[] = [];
+  let seq = 1;
+
+  for (const lang of allowedLangs) {
+    let primary: string[] = [];
+    let secondary: string[] = [];
+    let productBased: string[] = [];
+    let serviceBased: string[] = [];
+    let locationBased: string[] = [];
+    let longTail: string[] = [];
+    let localSearchPhrases: string[] = [];
+
+    const catNoun = deriveCategoryNoun(customTypeRaw, lang);
+
+    if (lang === 'en') {
+      primary = cleanList(
+        [
+          primaryLoc ? `${customTypeLower} in ${primaryLoc}` : customTypeLower,
+          secondaryLoc ? `${customTypeLower} in ${secondaryLoc}` : '',
+          confirmedProducts[0] && primaryLoc
+            ? `${confirmedProducts[0].toLowerCase()} in ${primaryLoc}`
+            : confirmedProducts[0]?.toLowerCase() || '',
+          confirmedServices[0] && primaryLoc
+            ? `${confirmedServices[0].toLowerCase()} in ${primaryLoc}`
+            : confirmedServices[0]?.toLowerCase() || '',
+        ],
+        6,
+      );
+
+      secondary = cleanList(
+        [
+          ...secondaryActivities.map((a) => a.toLowerCase()),
+          ...confirmedSpecialties.slice(0, 4).map((s) => s.toLowerCase()),
+          ...verifiedStaffSpecializations.slice(0, 3).map((s) => s.toLowerCase()),
+          ...(profile.uniqueSellingPoints || [])
+            .filter((u) => !containsStaffName(u))
+            .slice(0, 2)
+            .map((u) => u.toLowerCase()),
+        ],
+        6,
+      );
+
+      productBased = cleanList(
+        confirmedProducts.slice(0, 8).flatMap((prod) => {
+          const pLow = prod.toLowerCase();
+          return primaryLoc ? [pLow, `${pLow} ${primaryLoc}`] : [pLow];
+        }),
+        8,
+      );
+
+      serviceBased = cleanList(
+        [
+          ...confirmedServices.slice(0, 6).flatMap((svc) => {
+            const sLow = svc.toLowerCase();
+            return primaryLoc ? [sLow, `${sLow} in ${primaryLoc}`] : [sLow];
+          }),
+          ...verifiedStaffSpecializations.slice(0, 4).map((sp) =>
+            primaryLoc ? `${sp.toLowerCase()} in ${primaryLoc}` : sp.toLowerCase(),
+          ),
+        ],
+        8,
+      );
+
+      locationBased = cleanList(
+        [
+          primaryLoc ? `${customTypeLower} near ${primaryLoc}` : '',
+          primaryLoc && secondaryLoc ? `${customTypeLower} ${primaryLoc} ${secondaryLoc}` : '',
+          secondaryLoc ? `trusted ${customTypeLower} in ${secondaryLoc}` : '',
+          primaryLoc && profile.businessIdentity.businessName
+            ? `${profile.businessIdentity.businessName} ${primaryLoc}`
+            : '',
+        ],
+        6,
+      );
+
+      longTail = cleanList(
+        [
+          confirmedProducts[0] && confirmedSpecialties[0] && primaryLoc
+            ? `${confirmedSpecialties[0].toLowerCase()} ${confirmedProducts[0].toLowerCase()} in ${primaryLoc}`
+            : '',
+          confirmedServices[0] && primaryLoc
+            ? `reliable ${confirmedServices[0].toLowerCase()} service in ${primaryLoc}`
+            : '',
+          confirmedProducts[0] && secondaryLoc
+            ? `fresh ${confirmedProducts[0].toLowerCase()} in ${secondaryLoc}`
+            : '',
+          secondaryActivities[0] && primaryLoc
+            ? `${secondaryActivities[0].toLowerCase()} and ${customTypeLower} in ${primaryLoc}`
+            : '',
+          verifiedStaffSpecializations[0] && primaryLoc
+            ? `experienced ${verifiedStaffSpecializations[0].toLowerCase()} specialist in ${primaryLoc}`
+            : '',
+        ],
+        6,
+      );
+
+      localSearchPhrases = cleanList(
+        [
+          primaryLoc ? `recommended ${customTypeLower} in ${primaryLoc}` : `trusted ${customTypeLower}`,
+          confirmedProducts[0] && primaryLoc
+            ? `where to get ${confirmedProducts[0].toLowerCase()} in ${primaryLoc}`
+            : '',
+          confirmedServices[0] && primaryLoc
+            ? `trusted ${confirmedServices[0].toLowerCase()} near ${primaryLoc}`
+            : '',
+          primaryLoc ? `affordable ${customTypeLower} in ${primaryLoc}` : '',
+        ],
+        6,
+      );
+    } else if (lang === 'hinglish') {
+      primary = cleanList(
+        [
+          primaryLoc ? `${primaryLoc} mein ${catNoun}` : `trusted ${catNoun}`,
+          primaryLoc ? `${primaryLoc} ka ${customTypeLower}` : customTypeLower,
+        ],
+        5,
+      );
+      secondary = cleanList(
+        [
+          ...confirmedSpecialties.slice(0, 3).map((s) => `accha ${s.toLowerCase()}`),
+          ...verifiedStaffSpecializations.slice(0, 2).map((s) => `${s.toLowerCase()} expert`),
+          ...getHinglishPhrasePool(customTypeRaw).slice(0, 3),
+        ],
+        5,
+      );
+      productBased = cleanList(
+        confirmedProducts.slice(0, 5).map((p) =>
+          primaryLoc ? `${primaryLoc} mein ${p.toLowerCase()}` : `taaza ${p.toLowerCase()}`,
+        ),
+        6,
+      );
+      serviceBased = cleanList(
+        confirmedServices.slice(0, 5).map((s) =>
+          primaryLoc ? `${primaryLoc} mein ${s.toLowerCase()} service` : `bharosemand ${s.toLowerCase()}`,
+        ),
+        6,
+      );
+      locationBased = cleanList(
+        [
+          primaryLoc ? `${primaryLoc} ke paas ${customTypeLower}` : '',
+          secondaryLoc ? `${secondaryLoc} mein bharosemand ${customTypeLower}` : '',
+        ],
+        5,
+      );
+      longTail = cleanList(
+        [
+          confirmedProducts[0] && primaryLoc
+            ? `family aur friends ke liye ${confirmedProducts[0].toLowerCase()} in ${primaryLoc}`
+            : '',
+          confirmedServices[0] && primaryLoc
+            ? `sahi daam mein ${confirmedServices[0].toLowerCase()} ${primaryLoc} mein`
+            : '',
+        ],
+        5,
+      );
+      localSearchPhrases = cleanList(
+        [
+          primaryLoc ? `${primaryLoc} ki bharosemand jagah` : 'bharosemand sewa aur sahi daam',
+          confirmedProducts[0] ? `${confirmedProducts[0].toLowerCase()} zaroor try karein` : '',
+        ],
+        5,
+      );
+    } else if (lang === 'hi') {
+      primary = cleanList(
+        [
+          primaryLoc ? `${primaryLoc} में ${catNoun}` : catNoun,
+          secondaryLoc ? `${secondaryLoc} में ${catNoun}` : '',
+        ],
+        5,
+      );
+      secondary = cleanList(
+        [
+          ...confirmedSpecialties.slice(0, 3),
+          ...verifiedStaffSpecializations.slice(0, 2),
+          `${catNoun} सेवा`,
+        ],
+        5,
+      );
+      productBased = cleanList(
+        confirmedProducts.slice(0, 5).map((p) => (primaryLoc ? `${primaryLoc} में ${p}` : p)),
+        5,
+      );
+      serviceBased = cleanList(
+        confirmedServices.slice(0, 5).map((s) => (primaryLoc ? `${primaryLoc} में ${s}` : s)),
+        5,
+      );
+      locationBased = cleanList(
+        [
+          primaryLoc ? `${primaryLoc} के पास ${catNoun}` : '',
+          primaryLoc && profile.businessIdentity.businessName
+            ? `${profile.businessIdentity.businessName} ${primaryLoc}`
+            : '',
+        ],
+        5,
+      );
+      longTail = cleanList(
+        [
+          confirmedServices[0] && primaryLoc ? `${primaryLoc} में भरोसेमंद ${confirmedServices[0]}` : '',
+          confirmedProducts[0] && primaryLoc ? `${primaryLoc} में ताज़ा ${confirmedProducts[0]}` : '',
+        ],
+        4,
+      );
+      localSearchPhrases = cleanList(
+        [
+          primaryLoc ? `${primaryLoc} में विश्वसनीय ${catNoun}` : `विश्वसनीय ${catNoun}`,
+        ],
+        4,
+      );
+    } else {
+      // Marathi ('mr')
+      primary = cleanList(
+        [
+          primaryLoc ? `${primaryLoc} मधील ${catNoun}` : catNoun,
+          secondaryLoc ? `${secondaryLoc} मधील ${catNoun}` : '',
+        ],
+        5,
+      );
+      secondary = cleanList(
+        [
+          ...confirmedSpecialties.slice(0, 3),
+          ...verifiedStaffSpecializations.slice(0, 2),
+          `${catNoun} सेवा`,
+        ],
+        5,
+      );
+      productBased = cleanList(
+        confirmedProducts.slice(0, 5).map((p) => (primaryLoc ? `${primaryLoc} मधील ${p}` : p)),
+        5,
+      );
+      serviceBased = cleanList(
+        confirmedServices.slice(0, 5).map((s) => (primaryLoc ? `${primaryLoc} मधील ${s}` : s)),
+        5,
+      );
+      locationBased = cleanList(
+        [
+          primaryLoc ? `${primaryLoc} जवळील ${catNoun}` : '',
+          primaryLoc && profile.businessIdentity.businessName
+            ? `${profile.businessIdentity.businessName} ${primaryLoc}`
+            : '',
+        ],
+        5,
+      );
+      longTail = cleanList(
+        [
+          confirmedServices[0] && primaryLoc ? `${primaryLoc} मधील विश्वासार्ह ${confirmedServices[0]}` : '',
+          confirmedProducts[0] && primaryLoc ? `${primaryLoc} मधील ताजे ${confirmedProducts[0]}` : '',
+        ],
+        4,
+      );
+      localSearchPhrases = cleanList(
+        [
+          primaryLoc ? `${primaryLoc} मधील खात्रीशीर ${catNoun}` : `खात्रीशीर ${catNoun}`,
+        ],
+        4,
+      );
+    }
+
+    const all = cleanList(
+      [
+        ...primary,
+        ...productBased,
+        ...serviceBased,
+        ...locationBased,
+        ...secondary,
+        ...longTail,
+        ...localSearchPhrases,
+      ],
+      16,
+    );
+
+    const bucketSet: SevenBucketSeoSet = {
+      primary,
+      secondary,
+      productBased,
+      serviceBased,
+      locationBased,
+      longTail,
+      localSearchPhrases,
+      all,
+    };
+
+    bucketsByLanguage[lang] = bucketSet;
+    byLanguage[lang] = all;
+
+    const bucketEntries: Array<[SeoBucketKey, string[]]> = [
+      ['primary', primary],
+      ['secondary', secondary],
+      ['productBased', productBased],
+      ['serviceBased', serviceBased],
+      ['locationBased', locationBased],
+      ['longTail', longTail],
+      ['localSearchPhrases', localSearchPhrases],
+    ];
+
+    const seenInLang = new Set<string>();
+    for (const [bucketKey, phrases] of bucketEntries) {
+      for (const phrase of phrases) {
+        const norm = phrase.toLowerCase();
+        if (seenInLang.has(norm)) continue;
+        seenInLang.add(norm);
+        allItems.push({
+          id: `seo_${lang}_${bucketKey}_${seq++}`,
+          phrase,
+          bucket: bucketKey,
+          language: lang,
+          approved: true,
+          source: 'manual',
+        });
+      }
+    }
+  }
+
+  return {
+    items: allItems,
+    bucketsByLanguage,
+    byLanguage,
+  };
+}
+
+/**
+ * Converts approved `SeoIntelligenceItem[]` into legacy `seoKeywords` & `seoKeywordsByLanguage`
+ * + `bucketsByLanguage` so existing customer review routes and public profiles remain 100% compatible.
+ */
+export function syncApprovedSeoItemsToLegacyFields(
+  items: SeoIntelligenceItem[],
+  packageTier?: PackageTier,
+): {
+  seoKeywords: string[];
+  seoKeywordsByLanguage: Partial<Record<ReviewLanguage, string[]>>;
+  bucketsByLanguage: Partial<Record<ReviewLanguage, SevenBucketSeoSet>>;
+} {
+  const tier = sanitizePackageTier(packageTier);
+  const allowedLangs: ReviewLanguage[] =
+    tier === 'standard' ? ['en'] : ['en', 'hi', 'mr', 'hinglish'];
+
+  const seoKeywordsByLanguage: Partial<Record<ReviewLanguage, string[]>> = {};
+  const bucketsByLanguage: Partial<Record<ReviewLanguage, SevenBucketSeoSet>> = {};
+
+  for (const lang of allowedLangs) {
+    const approvedForLang = items.filter((item) => item.language === lang && item.approved);
+    if (approvedForLang.length === 0) continue;
+
+    const bucketMap: SevenBucketSeoSet = {
+      primary: [],
+      secondary: [],
+      productBased: [],
+      serviceBased: [],
+      locationBased: [],
+      longTail: [],
+      localSearchPhrases: [],
+      all: [],
+    };
+
+    for (const entry of approvedForLang) {
+      const clean = sanitizeSeoKeywordPhrase(entry.phrase);
+      if (!clean) continue;
+      if (!bucketMap[entry.bucket].includes(clean)) {
+        bucketMap[entry.bucket].push(clean);
+      }
+      if (!bucketMap.all.includes(clean)) {
+        bucketMap.all.push(clean);
+      }
+    }
+
+    bucketsByLanguage[lang] = bucketMap;
+    seoKeywordsByLanguage[lang] = bucketMap.all.slice(0, 16);
+  }
+
+  const seoKeywords = (seoKeywordsByLanguage.en || []).slice(0, 12);
+  return {
+    seoKeywords,
+    seoKeywordsByLanguage,
+    bucketsByLanguage,
+  };
+}
+
+

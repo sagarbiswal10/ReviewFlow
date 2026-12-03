@@ -127,7 +127,9 @@ service cloud.firestore {
         (!changedKeys.hasAny(['qrConfig']) || !('qrStudio' in bizData.enabledFeatures) || bizData.enabledFeatures.qrStudio == true) &&
         (!changedKeys.hasAny([
           'ownerName', 'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
-          'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+          'subcategoryName', 'customBusinessType', 'secondaryActivities', 'knowledgeProfileVersion',
+          'publicStaffOptions', 'specialtiesSummary', 'amenitiesSummary',
+          'templateVersion', 'businessDescription', 'operatingHours',
           'customAttributes', 'address', 'locality', 'city',
           'servicesOffered', 'productsOffered', 'businessHighlights',
           'phone', 'contactEmail', 'website', 'googleReviewUrl', 'logoDataUrl',
@@ -233,7 +235,9 @@ service cloud.firestore {
           'ownerId', 'ownerName', 'packageTier', 'reviewFlowMode', 'allowClientFlowModeSwitch',
           'clientEmail', 'clientUid', 'clientAccessLevel', 'enabledFeatures',
           'slug', 'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
-          'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+          'subcategoryName', 'customBusinessType', 'secondaryActivities', 'knowledgeProfileVersion',
+          'publicStaffOptions', 'specialtiesSummary', 'amenitiesSummary',
+          'templateVersion', 'businessDescription', 'operatingHours',
           'customAttributes', 'address', 'locality', 'city',
           'servicesOffered', 'productsOffered', 'businessHighlights',
           'phone', 'contactEmail', 'website', 'googleReviewUrl', 'logoDataUrl', 'branding',
@@ -248,6 +252,11 @@ service cloud.firestore {
         isValidSlug(data.slug) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         isValidCategory(data.category) &&
+        (!('customBusinessType' in data) || data.customBusinessType == null || (data.customBusinessType is string && data.customBusinessType.size() <= 140)) &&
+        (!('secondaryActivities' in data) || data.secondaryActivities == null || (data.secondaryActivities is list && data.secondaryActivities.size() <= 15)) &&
+        (!('publicStaffOptions' in data) || data.publicStaffOptions == null || (data.publicStaffOptions is list && data.publicStaffOptions.size() <= 40)) &&
+        (!('specialtiesSummary' in data) || data.specialtiesSummary == null || (data.specialtiesSummary is list && data.specialtiesSummary.size() <= 25)) &&
+        (!('amenitiesSummary' in data) || data.amenitiesSummary == null || (data.amenitiesSummary is list && data.amenitiesSummary.size() <= 25)) &&
         (!('businessDescription' in data) || data.businessDescription == null || (data.businessDescription is string && data.businessDescription.size() <= 800)) &&
         (!('operatingHours' in data) || data.operatingHours == null || (data.operatingHours is string && data.operatingHours.size() <= 160)) &&
         (!('customAttributes' in data) || data.customAttributes == null || data.customAttributes is map) &&
@@ -275,7 +284,9 @@ service cloud.firestore {
         data.keys().hasOnly([
           'businessId', 'ownerId', 'ownerName', 'packageTier', 'reviewFlowMode', 'allowClientFlowModeSwitch',
           'clientUid', 'slug', 'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
-          'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+          'subcategoryName', 'customBusinessType', 'secondaryActivities', 'knowledgeProfileVersion',
+          'publicStaffOptions', 'specialtiesSummary', 'amenitiesSummary',
+          'templateVersion', 'businessDescription', 'operatingHours',
           'customAttributes',
           'address', 'locality', 'city', 'servicesOffered', 'productsOffered', 'businessHighlights',
           'googleReviewUrl', 'logoDataUrl', 'enabledFeatures', 'branding',
@@ -782,7 +793,9 @@ service cloud.firestore {
               'ownerName', 'packageTier', 'reviewFlowMode', 'allowClientFlowModeSwitch',
               'clientEmail', 'clientUid', 'clientAccessLevel', 'enabledFeatures',
               'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
-              'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+              'subcategoryName', 'customBusinessType', 'secondaryActivities', 'knowledgeProfileVersion',
+              'publicStaffOptions', 'specialtiesSummary', 'amenitiesSummary',
+              'templateVersion', 'businessDescription', 'operatingHours',
               'customAttributes', 'address', 'locality', 'city',
               'servicesOffered', 'productsOffered', 'businessHighlights',
               'phone', 'contactEmail', 'website',
@@ -811,7 +824,9 @@ service cloud.firestore {
                 canClientEditFeatureFields(existing(), incoming().diff(existing()).affectedKeys()) &&
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'ownerName', 'reviewFlowMode', 'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
-                  'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+                  'subcategoryName', 'customBusinessType', 'secondaryActivities', 'knowledgeProfileVersion',
+                  'publicStaffOptions', 'specialtiesSummary', 'amenitiesSummary',
+                  'templateVersion', 'businessDescription', 'operatingHours',
                   'customAttributes', 'address', 'locality', 'city',
                   'servicesOffered', 'productsOffered', 'businessHighlights',
                   'phone', 'contactEmail', 'website',
@@ -897,7 +912,9 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly([
               'clientUid', 'ownerName', 'packageTier', 'reviewFlowMode', 'allowClientFlowModeSwitch',
               'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
-              'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+              'subcategoryName', 'customBusinessType', 'secondaryActivities', 'knowledgeProfileVersion',
+              'publicStaffOptions', 'specialtiesSummary', 'amenitiesSummary',
+              'templateVersion', 'businessDescription', 'operatingHours',
               'customAttributes',
               'address', 'locality', 'city', 'servicesOffered', 'productsOffered', 'businessHighlights',
               'googleReviewUrl', 'logoDataUrl',
@@ -922,7 +939,9 @@ service cloud.firestore {
                 ) &&
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'ownerName', 'reviewFlowMode', 'name', 'category', 'categoryId', 'typeId', 'subcategoryId',
-                  'subcategoryName', 'templateVersion', 'businessDescription', 'operatingHours',
+                  'subcategoryName', 'customBusinessType', 'secondaryActivities', 'knowledgeProfileVersion',
+                  'publicStaffOptions', 'specialtiesSummary', 'amenitiesSummary',
+                  'templateVersion', 'businessDescription', 'operatingHours',
                   'customAttributes',
                   'address', 'locality', 'city', 'servicesOffered', 'productsOffered', 'businessHighlights',
                   'logoDataUrl',
@@ -1760,6 +1779,56 @@ service cloud.firestore {
     match /feedbackTemplates/{templateId} {
       allow get, list: if true;
       allow create, update, delete: if isAdmin() && isValidId(templateId);
+    }
+
+    // 18. Business Knowledge Profiles & Version History (Private to Admin & Business Owner / Assigned Client)
+    match /businessKnowledgeProfiles/{businessId} {
+      allow get, list: if isVerifiedUser() && (
+        isAdmin() ||
+        (resource != null && isSelfOwnedOrAssignedClient(resource.data)) ||
+        (
+          exists(/databases/$(database)/documents/businesses/$(businessId)) &&
+          isAssignedClient(get(/databases/$(database)/documents/businesses/$(businessId)).data)
+        )
+      );
+      allow create, update: if isVerifiedUser() &&
+        isValidId(businessId) &&
+        incoming().businessId == businessId &&
+        (
+          isAdmin() ||
+          incoming().ownerId == request.auth.uid ||
+          (
+            exists(/databases/$(database)/documents/businesses/$(businessId)) &&
+            isAssignedClient(get(/databases/$(database)/documents/businesses/$(businessId)).data) &&
+            get(/databases/$(database)/documents/businesses/$(businessId)).data.clientAccessLevel == 'full'
+          )
+        );
+      allow delete: if isAdmin() && isValidId(businessId);
+    }
+
+    match /businessKnowledgeProfileVersions/{versionId} {
+      allow get, list: if isVerifiedUser() && (
+        isAdmin() ||
+        (resource != null && resource.data.ownerId == request.auth.uid) ||
+        (
+          resource != null &&
+          exists(/databases/$(database)/documents/businesses/$(resource.data.businessId)) &&
+          isAssignedClient(get(/databases/$(database)/documents/businesses/$(resource.data.businessId)).data)
+        )
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(versionId) &&
+        (
+          isAdmin() ||
+          incoming().ownerId == request.auth.uid ||
+          (
+            exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
+            isAssignedClient(get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data) &&
+            get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientAccessLevel == 'full'
+          )
+        );
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(versionId);
     }
   }
 }

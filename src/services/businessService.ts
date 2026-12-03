@@ -612,6 +612,26 @@ function sanitizeCustomAttributes(raw?: unknown): Record<string, string> {
   return result;
 }
 
+function sanitizePublicStaffList(raw?: unknown): Business['publicStaffOptions'] {
+  if (!Array.isArray(raw)) return undefined;
+  const clean = raw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .slice(0, 30)
+    .map((item, idx) => ({
+      id: clampString(item.id, 64) || `staff-${idx + 1}`,
+      fullName: clampString(item.fullName, 80),
+      designation: clampString(item.designation, 80) || 'Team Member',
+      ...(typeof item.department === 'string' && item.department.trim()
+        ? { department: clampString(item.department, 60) }
+        : {}),
+      ...(Array.isArray(item.assignedServiceIds) && item.assignedServiceIds.length > 0
+        ? { assignedServiceIds: sanitizeShortTagList(item.assignedServiceIds, 20, 64) }
+        : {}),
+    }))
+    .filter((s) => s.fullName.length > 0);
+  return clean.length > 0 ? clean : undefined;
+}
+
 function hydrateBusiness(id: string, raw: Record<string, unknown>): Business {
   const data = raw as Partial<Business>;
   const category = (data.category as BusinessCategory) || 'Other Businesses';
@@ -620,6 +640,10 @@ function hydrateBusiness(id: string, raw: Record<string, unknown>): Business {
   const rawLimit = Number(data.qrStandLimit);
   const hydratedPackageTier = sanitizePackageTier(data.packageTier);
   const cleanCustomAttributes = sanitizeCustomAttributes(data.customAttributes);
+  const cleanPublicStaff = sanitizePublicStaffList(data.publicStaffOptions);
+  const cleanSecondaryActivities = sanitizeShortTagList(data.secondaryActivities, 10, 60);
+  const cleanSpecialties = sanitizeShortTagList(data.specialtiesSummary, 15, 60);
+  const cleanAmenities = sanitizeShortTagList(data.amenitiesSummary, 15, 60);
   const hydrated: Business = {
     id,
     ownerId: data.ownerId || '',
@@ -639,6 +663,14 @@ function hydrateBusiness(id: string, raw: Record<string, unknown>): Business {
     ...(data.typeId ? { typeId: clampString(data.typeId, 80) } : {}),
     ...(data.subcategoryId ? { subcategoryId: clampString(data.subcategoryId, 80) } : {}),
     ...(data.subcategoryName ? { subcategoryName: clampString(data.subcategoryName, 120) } : {}),
+    ...(data.customBusinessType ? { customBusinessType: clampString(data.customBusinessType, 120) } : {}),
+    ...(cleanSecondaryActivities.length > 0 ? { secondaryActivities: cleanSecondaryActivities } : {}),
+    ...(typeof data.knowledgeProfileVersion === 'number'
+      ? { knowledgeProfileVersion: data.knowledgeProfileVersion }
+      : {}),
+    ...(cleanPublicStaff ? { publicStaffOptions: cleanPublicStaff } : {}),
+    ...(cleanSpecialties.length > 0 ? { specialtiesSummary: cleanSpecialties } : {}),
+    ...(cleanAmenities.length > 0 ? { amenitiesSummary: cleanAmenities } : {}),
     ...(typeof data.templateVersion === 'number' ? { templateVersion: data.templateVersion } : {}),
     ...(data.businessDescription ? { businessDescription: clampString(data.businessDescription, 800) } : {}),
     ...(data.operatingHours ? { operatingHours: clampString(data.operatingHours, 160) } : {}),
@@ -1189,6 +1221,12 @@ export async function createBusiness(
     typeId?: string;
     subcategoryId?: string;
     subcategoryName?: string;
+    customBusinessType?: string;
+    secondaryActivities?: string[];
+    knowledgeProfileVersion?: number;
+    publicStaffOptions?: Business['publicStaffOptions'];
+    specialtiesSummary?: string[];
+    amenitiesSummary?: string[];
     templateVersion?: number;
     businessDescription?: string;
     operatingHours?: string;
@@ -1233,6 +1271,15 @@ export async function createBusiness(
   const cleanTypeId = clampString(input.typeId, 80);
   const cleanSubcategoryId = clampString(input.subcategoryId, 80);
   const cleanSubcategoryName = clampString(input.subcategoryName, 120);
+  const cleanCustomBizType = clampString(input.customBusinessType, 120);
+  const cleanSecondaryActivities = sanitizeShortTagList(input.secondaryActivities, 10, 60);
+  const cleanKnowledgeVer =
+    typeof input.knowledgeProfileVersion === 'number' && Number.isFinite(input.knowledgeProfileVersion)
+      ? Math.max(1, Math.round(input.knowledgeProfileVersion))
+      : undefined;
+  const cleanPublicStaff = sanitizePublicStaffList(input.publicStaffOptions);
+  const cleanSpecialties = sanitizeShortTagList(input.specialtiesSummary, 15, 60);
+  const cleanAmenities = sanitizeShortTagList(input.amenitiesSummary, 15, 60);
   const cleanTemplateVersion =
     typeof input.templateVersion === 'number' && Number.isFinite(input.templateVersion)
       ? Math.max(1, Math.round(input.templateVersion))
@@ -1303,6 +1350,12 @@ export async function createBusiness(
     ...(cleanTypeId ? { typeId: cleanTypeId } : {}),
     ...(cleanSubcategoryId ? { subcategoryId: cleanSubcategoryId } : {}),
     ...(cleanSubcategoryName ? { subcategoryName: cleanSubcategoryName } : {}),
+    ...(cleanCustomBizType ? { customBusinessType: cleanCustomBizType } : {}),
+    ...(cleanSecondaryActivities.length > 0 ? { secondaryActivities: cleanSecondaryActivities } : {}),
+    ...(cleanKnowledgeVer ? { knowledgeProfileVersion: cleanKnowledgeVer } : {}),
+    ...(cleanPublicStaff ? { publicStaffOptions: cleanPublicStaff } : {}),
+    ...(cleanSpecialties.length > 0 ? { specialtiesSummary: cleanSpecialties } : {}),
+    ...(cleanAmenities.length > 0 ? { amenitiesSummary: cleanAmenities } : {}),
     ...(cleanTemplateVersion ? { templateVersion: cleanTemplateVersion } : {}),
     ...(cleanDescription ? { businessDescription: cleanDescription } : {}),
     ...(cleanOperatingHours ? { operatingHours: cleanOperatingHours } : {}),
@@ -1346,6 +1399,12 @@ export async function createBusiness(
     ...(cleanTypeId ? { typeId: cleanTypeId } : {}),
     ...(cleanSubcategoryId ? { subcategoryId: cleanSubcategoryId } : {}),
     ...(cleanSubcategoryName ? { subcategoryName: cleanSubcategoryName } : {}),
+    ...(cleanCustomBizType ? { customBusinessType: cleanCustomBizType } : {}),
+    ...(cleanSecondaryActivities.length > 0 ? { secondaryActivities: cleanSecondaryActivities } : {}),
+    ...(cleanKnowledgeVer ? { knowledgeProfileVersion: cleanKnowledgeVer } : {}),
+    ...(cleanPublicStaff ? { publicStaffOptions: cleanPublicStaff } : {}),
+    ...(cleanSpecialties.length > 0 ? { specialtiesSummary: cleanSpecialties } : {}),
+    ...(cleanAmenities.length > 0 ? { amenitiesSummary: cleanAmenities } : {}),
     ...(cleanTemplateVersion ? { templateVersion: cleanTemplateVersion } : {}),
     ...(cleanDescription ? { businessDescription: cleanDescription } : {}),
     ...(cleanOperatingHours ? { operatingHours: cleanOperatingHours } : {}),
@@ -2094,6 +2153,10 @@ export async function getPublicProfileBySlug(slug: string): Promise<{
     const cat = (raw.category as BusinessCategory) || 'Other Businesses';
     const kw = sanitizeSeoKeywords(raw.seoKeywords);
     const cleanCustomAttrs = sanitizeCustomAttributes(raw.customAttributes);
+    const cleanPublicStaff = sanitizePublicStaffList(raw.publicStaffOptions);
+    const cleanSecondaryActivities = sanitizeShortTagList(raw.secondaryActivities, 10, 60);
+    const cleanSpecialties = sanitizeShortTagList(raw.specialtiesSummary, 15, 60);
+    const cleanAmenities = sanitizeShortTagList(raw.amenitiesSummary, 15, 60);
     const profile: PublicProfile = {
       businessId: raw.businessId || '',
       ownerId: raw.ownerId || '',
@@ -2109,6 +2172,14 @@ export async function getPublicProfileBySlug(slug: string): Promise<{
       ...(raw.typeId ? { typeId: clampString(raw.typeId, 80) } : {}),
       ...(raw.subcategoryId ? { subcategoryId: clampString(raw.subcategoryId, 80) } : {}),
       ...(raw.subcategoryName ? { subcategoryName: clampString(raw.subcategoryName, 120) } : {}),
+      ...(raw.customBusinessType ? { customBusinessType: clampString(raw.customBusinessType, 120) } : {}),
+      ...(cleanSecondaryActivities.length > 0 ? { secondaryActivities: cleanSecondaryActivities } : {}),
+      ...(typeof raw.knowledgeProfileVersion === 'number'
+        ? { knowledgeProfileVersion: raw.knowledgeProfileVersion }
+        : {}),
+      ...(cleanPublicStaff ? { publicStaffOptions: cleanPublicStaff } : {}),
+      ...(cleanSpecialties.length > 0 ? { specialtiesSummary: cleanSpecialties } : {}),
+      ...(cleanAmenities.length > 0 ? { amenitiesSummary: cleanAmenities } : {}),
       ...(typeof raw.templateVersion === 'number' ? { templateVersion: raw.templateVersion } : {}),
       ...(raw.businessDescription ? { businessDescription: clampString(raw.businessDescription, 800) } : {}),
       ...(raw.operatingHours ? { operatingHours: clampString(raw.operatingHours, 160) } : {}),

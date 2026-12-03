@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowRight,
   ArrowUpRight,
+  Award,
   BarChart3,
   Bot,
   Calendar,
@@ -25,6 +26,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Package,
   Palette,
   PauseCircle,
   Plus,
@@ -35,6 +37,9 @@ import {
   Sparkles,
   Store,
   Sun,
+  Tag,
+  Users,
+  Wrench,
   X,
 } from 'lucide-react';
 import type {
@@ -50,6 +55,7 @@ import {
   subscribeToBusinessReviewDrafts,
   subscribeToBusinessStats,
 } from '../services/businessService';
+import { useBusinessKnowledgeProfile } from '../services/knowledgeProfileService';
 import { copyToClipboard } from '../utils/clipboard';
 import { getPublicAppUrl } from '../utils/apiClient';
 import { downloadQrPdf, downloadQrPng, renderQrToCanvas } from '../utils/qrAndPdf';
@@ -63,6 +69,10 @@ import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { getFormTemplateById } from '../data/formTemplates';
 import { AccountSecurityModal } from './AccountSecurityModal';
 import { BusinessLogo } from './BusinessLogo';
+import {
+  BusinessIntelligenceWorkspace,
+  type IntelligenceSubTab,
+} from './BusinessIntelligenceWorkspace';
 import { QrStudioTab } from './QrStudioTab';
 import { QuestionBuilderTab } from './QuestionBuilderTab';
 import { BrandingTab } from './BrandingTab';
@@ -84,6 +94,12 @@ type PortalTab =
   | 'analytics'
   | 'full_activity'
   | 'qr_stands'
+  | 'bi_overview'
+  | 'bi_products'
+  | 'bi_services'
+  | 'bi_staff'
+  | 'bi_attributes'
+  | 'bi_seo'
   | 'gbp_reply'
   | 'weekly_reports'
   | 'templates'
@@ -527,6 +543,8 @@ export function ClientPortalView({
     }
   };
 
+  const { profile: knowledgeProfile } = useBusinessKnowledgeProfile(activeBusiness);
+
   const previewProfile: PublicProfile | null = activeBusiness
     ? {
         businessId: activeBusiness.id,
@@ -538,6 +556,11 @@ export function ClientPortalView({
         slug: activeBusiness.slug,
         name: activeBusiness.name,
         category: activeBusiness.category,
+        customBusinessType: activeBusiness.customBusinessType,
+        secondaryActivities: activeBusiness.secondaryActivities,
+        publicStaffOptions: activeBusiness.publicStaffOptions,
+        specialtiesSummary: activeBusiness.specialtiesSummary,
+        amenitiesSummary: activeBusiness.amenitiesSummary,
         address: activeBusiness.address,
         locality: activeBusiness.locality,
         city: activeBusiness.city,
@@ -1091,6 +1114,63 @@ export function ClientPortalView({
                     </button>
                   );
                 })}
+            </nav>
+          </div>
+        )}
+
+        {/* Adaptive Business Intelligence Modules (ReviewFlow 2.0) */}
+        {activeBusiness && (
+          <div className={`pt-4 border-t ${borderHairline} space-y-1`}>
+            <p className={`px-2.5 text-[11px] font-medium mb-1 ${surfaceMuted}`}>
+              Business Intelligence
+            </p>
+            <nav className="space-y-0.5">
+              {(
+                [
+                  { id: 'bi_overview' as PortalTab, label: 'Knowledge Profile', icon: Sparkles },
+                  {
+                    id: 'bi_products' as PortalTab,
+                    label: knowledgeProfile?.uiConfiguration.productsSectionTitle || 'Products Offered',
+                    icon: Package,
+                  },
+                  {
+                    id: 'bi_services' as PortalTab,
+                    label: knowledgeProfile?.uiConfiguration.servicesSectionTitle || 'Services Offered',
+                    icon: Wrench,
+                  },
+                  {
+                    id: 'bi_staff' as PortalTab,
+                    label: knowledgeProfile?.uiConfiguration.staffSectionTitle || 'Staff & Team',
+                    icon: Users,
+                  },
+                  {
+                    id: 'bi_attributes' as PortalTab,
+                    label: 'Specialties & Amenities',
+                    icon: Award,
+                  },
+                  {
+                    id: 'bi_seo' as PortalTab,
+                    label: '7-Bucket SEO',
+                    icon: Tag,
+                  },
+                ] as const
+              ).map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => selectTab(item.id)}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[13px] transition-colors cursor-pointer ${
+                      active ? navActiveClass : navIdleClass
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
             </nav>
           </div>
         )}
@@ -2198,6 +2278,21 @@ export function ClientPortalView({
                   DEDICATED FEATURE PAGES (ONE PER SIDEBAR TAB)
                  ========================================== */}
               <div className="portal-embedded-stage">
+                {(activeTab === 'bi_overview' ||
+                  activeTab === 'bi_products' ||
+                  activeTab === 'bi_services' ||
+                  activeTab === 'bi_staff' ||
+                  activeTab === 'bi_attributes' ||
+                  activeTab === 'bi_seo') && (
+                  <BusinessIntelligenceWorkspace
+                    business={activeBusiness}
+                    initialSubTab={
+                      (activeTab.replace('bi_', '') as IntelligenceSubTab) || 'overview'
+                    }
+                    readOnly={!canEditBranding && !isAdmin}
+                  />
+                )}
+
                 {activeTab === 'qr_stands' &&
                   activeBusiness.enabledFeatures.inStoreQrStands !== false && (
                     <QrStandsTab

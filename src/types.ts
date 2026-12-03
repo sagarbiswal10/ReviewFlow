@@ -294,6 +294,12 @@ export interface Business {
   typeId?: string;
   subcategoryId?: string;
   subcategoryName?: string;
+  customBusinessType?: string;
+  secondaryActivities?: string[];
+  knowledgeProfileVersion?: number;
+  publicStaffOptions?: PublicStaffOption[];
+  specialtiesSummary?: string[];
+  amenitiesSummary?: string[];
   templateVersion?: number;
   businessDescription?: string;
   operatingHours?: string;
@@ -338,6 +344,12 @@ export interface PublicProfile {
   typeId?: string;
   subcategoryId?: string;
   subcategoryName?: string;
+  customBusinessType?: string;
+  secondaryActivities?: string[];
+  knowledgeProfileVersion?: number;
+  publicStaffOptions?: PublicStaffOption[];
+  specialtiesSummary?: string[];
+  amenitiesSummary?: string[];
   templateVersion?: number;
   businessDescription?: string;
   operatingHours?: string;
@@ -674,4 +686,264 @@ export interface ConsentedExample {
   createdAt?: unknown;
   updatedAt?: unknown;
 }
+
+// ============================================================================
+// REVIEWFLOW 2.0 — AI BUSINESS UNDERSTANDING & KNOWLEDGE PROFILE TYPES
+// ============================================================================
+
+export type VerificationStatus =
+  | 'ai_suggested'
+  | 'owner_confirmed'
+  | 'needs_review'
+  | 'rejected';
+
+export type InformationSourceType =
+  | 'manual'
+  | 'ai_description'
+  | 'website_import'
+  | 'document_upload'
+  | 'legacy_migration'
+  | 'gbp_future';
+
+export interface InformationSourceRecord {
+  id: string;
+  sourceType: InformationSourceType;
+  label: string;
+  urlOrFilename?: string;
+  extractedAt: string;
+  itemCount: number;
+}
+
+export interface TrackableItemMeta {
+  id: string;
+  source: InformationSourceType;
+  confidenceScore: number;
+  verificationStatus: VerificationStatus;
+  updatedAt: string;
+}
+
+export interface KnowledgeProductItem extends TrackableItemMeta {
+  name: string;
+  category: string;
+  description?: string;
+  variations?: string[];
+  packages?: string[];
+  addOns?: string[];
+  priceLabel?: string;
+  imageUrl?: string;
+  active: boolean;
+}
+
+export type ServiceActivityKind =
+  | 'treatment'
+  | 'repair'
+  | 'consultation'
+  | 'dining'
+  | 'delivery'
+  | 'training'
+  | 'installation'
+  | 'general';
+
+export interface KnowledgeServiceItem extends TrackableItemMeta {
+  name: string;
+  category: string;
+  serviceKind?: ServiceActivityKind;
+  description?: string;
+  durationLabel?: string;
+  priceLabel?: string;
+  assignedStaffIds: string[];
+  active: boolean;
+}
+
+export interface StaffMemberProfile extends TrackableItemMeta {
+  fullName: string;
+  designation: string;
+  department?: string;
+  specializations: string[];
+  assignedServiceIds: string[];
+  bio?: string;
+  active: boolean;
+  customerFacing: boolean;
+  avatarUrl?: string;
+  experienceLabel?: string;
+  verifiedQualifications?: string[];
+  /** Internal only — NEVER exposed on publicProfiles or sent to AI prompts */
+  employeeId?: string;
+}
+
+export interface PublicStaffOption {
+  id: string;
+  fullName: string;
+  designation: string;
+  department?: string;
+  assignedServiceIds?: string[];
+}
+
+export type KnowledgeAttributeKind =
+  | 'specialty'
+  | 'amenity'
+  | 'experience'
+  | 'usp'
+  | 'target_customer';
+
+export interface KnowledgeAttributeItem extends TrackableItemMeta {
+  name: string;
+  kind: KnowledgeAttributeKind;
+  description?: string;
+  active: boolean;
+}
+
+export type DynamicModuleId =
+  | 'products'
+  | 'services'
+  | 'staff'
+  | 'specialties'
+  | 'amenities'
+  | 'seo'
+  | 'questions';
+
+export interface DynamicDashboardConfig {
+  archetypeLabel: string;
+  iconKey: string;
+  visibleModules: DynamicModuleId[];
+  productsSectionTitle: string;
+  productsCategoryPresets: string[];
+  productsEmptyState: string;
+  servicesSectionTitle: string;
+  servicesCategoryPresets: string[];
+  servicesEmptyState: string;
+  staffSectionTitle: string;
+  staffRoleLabel: string;
+  staffQuestionPrompt: string;
+  specialtiesSectionTitle: string;
+  amenitiesSectionTitle: string;
+  dashboardWidgets: string[];
+}
+
+export type SeoBucketKey =
+  | 'primary'
+  | 'secondary'
+  | 'productBased'
+  | 'serviceBased'
+  | 'locationBased'
+  | 'longTail'
+  | 'localSearchPhrases';
+
+export interface SevenBucketSeoSet {
+  primary: string[];
+  secondary: string[];
+  productBased: string[];
+  serviceBased: string[];
+  locationBased: string[];
+  longTail: string[];
+  localSearchPhrases: string[];
+  all: string[];
+}
+
+export interface SeoIntelligenceItem {
+  id: string;
+  phrase: string;
+  bucket: SeoBucketKey;
+  language: ReviewLanguage;
+  approved: boolean;
+  source: InformationSourceType;
+}
+
+export type ReviewLengthTier = 'very_short' | 'short' | 'medium' | 'detailed';
+
+export type ReviewWritingStyle =
+  | 'casual'
+  | 'conversational'
+  | 'professional'
+  | 'warm'
+  | 'enthusiastic'
+  | 'personal_experience'
+  | 'product_focused'
+  | 'service_focused';
+
+export type ReviewStructureType =
+  | 'product_first'
+  | 'experience_first'
+  | 'conversational_opening'
+  | 'overall_impression'
+  | 'one_sentence'
+  | 'two_sentence'
+  | 'detailed_multi'
+  | 'storytelling';
+
+export interface SimilarityDiagnostic {
+  maxSimilarity: number;
+  exactPhraseOverlap: number;
+  repeatedOpening: boolean;
+  overusedExpressions: string[];
+  structuralCollision: boolean;
+  passed: boolean;
+  threshold: number;
+  regenerationAttempt: number;
+}
+
+export interface BusinessIdentityProfile {
+  businessName: string;
+  mainCategory: string;
+  customBusinessType: string;
+  secondaryActivities: string[];
+  locality: string;
+  city: string;
+  address: string;
+  websiteUrl?: string;
+  targetCustomers: string[];
+  gbpStatus: 'not_connected_coming_soon' | 'connected';
+}
+
+export interface BusinessKnowledgeProfile {
+  businessId: string;
+  ownerId: string;
+  clientEmail: string;
+  profileVersion: number;
+  businessIdentity: BusinessIdentityProfile;
+  businessDescription: string;
+  categories: string[];
+  businessTypes: string[];
+  products: KnowledgeProductItem[];
+  services: KnowledgeServiceItem[];
+  staffMembers: StaffMemberProfile[];
+  specialties: KnowledgeAttributeItem[];
+  amenities: KnowledgeAttributeItem[];
+  experienceAttributes: KnowledgeAttributeItem[];
+  targetCustomers: string[];
+  uniqueSellingPoints: string[];
+  uiConfiguration: DynamicDashboardConfig;
+  seoConfiguration: {
+    items: SeoIntelligenceItem[];
+    bucketsByLanguage?: Partial<Record<ReviewLanguage, SevenBucketSeoSet>>;
+  };
+  feedbackConfiguration: {
+    autoIncludeStaffQuestion: boolean;
+    staffQuestionRequired: boolean;
+    preferredQuestionIds: string[];
+  };
+  aiConfiguration: {
+    defaultLength: ReviewLengthTier;
+    allowedWritingStyles: ReviewWritingStyle[];
+    similarityThreshold: number;
+    maxRegenerationAttempts: number;
+    customVoiceNotes?: string;
+  };
+  informationSources: InformationSourceRecord[];
+  verificationStatus: 'draft' | 'partially_verified' | 'verified';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface BusinessKnowledgeProfileVersion {
+  versionId: string;
+  businessId: string;
+  ownerId: string;
+  profileVersion: number;
+  changeSummary: string;
+  changedByEmail?: string;
+  snapshot: Omit<BusinessKnowledgeProfile, 'createdAt' | 'updatedAt'>;
+  createdAt?: unknown;
+}
+
 
