@@ -21,6 +21,7 @@ import type {
   ReviewLanguage,
   ReviewQualityReport,
   ReviewStyle,
+  StarRatingValue,
 } from '../types';
 import {
   createReviewDraftRecord,
@@ -37,9 +38,15 @@ import {
 import { apiFetch, formatApiError } from '../utils/apiClient';
 import { composeGroundedFallbackReview, validateReviewQuality } from '../utils/reviewQuality';
 import { selectContextualReadyDrafts } from '../../api/_lib/reviewTemplateBank';
-import { applyHumanTouches, hashString } from '../../api/_lib/reviewHumanizer';
 import { GeneratingOverlay } from './GeneratingOverlay';
+import { StarRatingSelector } from './StarRatingSelector';
 import { getDraftSkin } from '../utils/draftSkin';
+import {
+  getStarRatingOption,
+  mapStarRatingToQuestionAnswer,
+  personalizeQuestionsForStarRating,
+  starRatingToSentimentKey,
+} from '../utils/starRatingPersonalizer';
 import { getResolvedSubcategoryTemplate } from '../data/businessTaxonomy';
 import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import {
@@ -107,6 +114,7 @@ interface PersistedCustomerFlowState {
   currentDraftId: string;
   feedbackSubmissionId: string;
   selectedLanguage: ReviewLanguage;
+  selectedStarRating?: StarRatingValue | null;
   draftDeleted: boolean;
   copied: boolean;
   openedGoogle: boolean;
@@ -289,6 +297,9 @@ export function CustomerReviewFlow({
   );
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
+  const [selectedStarRating, setSelectedStarRating] = useState<StarRatingValue | null>(
+    persistedInitial?.selectedStarRating ?? null,
+  );
   const [selectedLanguage, setSelectedLanguage] = useState<ReviewLanguage>(initialLang);
   const [includeBusinessName, setIncludeBusinessName] = useState<boolean>(true);
   const [selectedStyle, setSelectedStyle] = useState<ReviewStyle>(() => {
@@ -469,9 +480,16 @@ export function CustomerReviewFlow({
     [profile.questions],
   );
 
+  const personalizedQuestions = useMemo(
+    () => personalizeQuestionsForStarRating(activeQuestions, selectedStarRating, selectedLanguage),
+    [activeQuestions, selectedStarRating, selectedLanguage],
+  );
+
+  const canShowFeedbackQuestions = isPreview || selectedStarRating !== null;
+
   const classifiedQuestions = useMemo(
-    () => classifyQuestionsForTemplate(activeQuestions),
-    [activeQuestions],
+    () => classifyQuestionsForTemplate(personalizedQuestions),
+    [personalizedQuestions],
   );
 
   // Live 1-second timer to auto-refresh the 5-generation quota after 5 minutes
@@ -661,6 +679,7 @@ export function CustomerReviewFlow({
         currentDraftId,
         feedbackSubmissionId,
         selectedLanguage,
+        selectedStarRating,
         draftDeleted,
         copied,
         openedGoogle,
@@ -690,6 +709,7 @@ export function CustomerReviewFlow({
     savedAdditionalComments,
     savedResponses,
     selectedLanguage,
+    selectedStarRating,
     step,
     variationSeed,
   ]);
@@ -706,6 +726,14 @@ export function CustomerReviewFlow({
     window.addEventListener('storage', handleStorageSync);
     return () => window.removeEventListener('storage', handleStorageSync);
   }, [isPreview, profile.businessId]);
+
+  useEffect(() => {
+    if (!isEditing) return;
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [isEditing, draftText, activeOptionIdx, selectedLanguage]);
 
   useEffect(() => {
     return () => {
@@ -726,7 +754,26 @@ export function CustomerReviewFlow({
     });
   };
 
+  const handleSelectStarRating = (stars: StarRatingValue) => {
+    markFormStarted();
+    setValidationError(null);
+    setSelectedStarRating(stars);
+    // Keep any legacy rating/overall question synced cleanly for analytics
+    const ratingQ = activeQuestions.find(
+      (q) =>
+        q.type === 'rating' ||
+        q.id === 'q-experience',
+    );
+    if (ratingQ && Array.isArray(ratingQ.options) && ratingQ.options.length > 0) {
+      const mapped = mapStarRatingToQuestionAnswer(stars, ratingQ.options);
+      setAnswers((prev) => ({ ...prev, [ratingQ.id]: [mapped] }));
+    }
+  };
+
   const sentimentValue = useMemo(() => {
+    if (selectedStarRating !== null) {
+      return starRatingToSentimentKey(selectedStarRating);
+    }
     const expQuestion = activeQuestions.find(
       (q) =>
         q.id === 'q-experience' ||
@@ -737,7 +784,7 @@ export function CustomerReviewFlow({
     );
     if (!expQuestion) return '';
     return answers[expQuestion.id]?.[0] ?? '';
-  }, [answers, activeQuestions]);
+  }, [answers, activeQuestions, selectedStarRating]);
 
   const selectedHighlights = useMemo(() => {
     const list: string[] = [];
@@ -753,7 +800,7 @@ export function CustomerReviewFlow({
     responses: FeedbackSubmissionResponse[];
     additionalComments: string;
   } => {
-    const structuredResponses = activeQuestions
+    const structuredResponses = personalizedQuestions
       .filter((q) => q.type !== 'text')
       .map((q) => ({
         question: q.prompt,
@@ -761,7 +808,14 @@ export function CustomerReviewFlow({
       }))
       .filter((item) => item.answers.length > 0);
 
-    const additionalComments = activeQuestions
+    if (selectedStarRating !== null) {
+      structuredResponses.unshift({
+        question: 'Selected Star Rating',
+        answers: [getStarRatingOption(selectedStarRating).canonicalValue],
+      });
+    }
+
+    const additionalComments = personalizedQuestions
       .filter((q) => q.type === 'text')
       .map((q) => (textInputs[q.id] ?? '').trim())
       .filter(Boolean)
@@ -928,19 +982,10 @@ export function CustomerReviewFlow({
           seoKeywords: langSeoKeywordsForFallback,
           selectedOptionCount: selectedOptionCountForFallback,
         });
-        const touchSeed = hashString(`${profile.businessId}:${seed}:${languageToUse}`);
         return {
           composed: main,
-          mainText: applyHumanTouches(main.reviewText, {
-            seed: touchSeed,
-            sentiment: main.sentiment,
-            category: profile.category,
-          }),
-          altText: applyHumanTouches(alt.reviewText, {
-            seed: hashString(`${touchSeed}:alt`),
-            sentiment: alt.sentiment,
-            category: profile.category,
-          }),
+          mainText: main.reviewText,
+          altText: alt.reviewText,
         };
       };
 
@@ -1155,6 +1200,7 @@ export function CustomerReviewFlow({
           style: activeStyle,
           language: languageToUse,
           variationSeed: seed,
+          selectedStarRating: selectedStarRating ?? undefined,
           previousDrafts: previousDrafts.slice(-4),
           fewShotExamples,
           rotateStyle: true,
@@ -1283,12 +1329,7 @@ export function CustomerReviewFlow({
           previousDrafts: previousDrafts.slice(-4),
           referenceReviews: isolatedRefTexts,
         });
-        const networkTouchSeed = hashString(`${profile.businessId}:${seed}:${languageToUse}:net`);
-        const networkMain = applyHumanTouches(composed.reviewText, {
-          seed: networkTouchSeed,
-          sentiment: composed.sentiment,
-          category: profile.category,
-        });
+        const networkMain = composed.reviewText;
         const networkAltComposed = composeGroundedFallbackReview({
           businessName: profile.name,
           category: profile.category,
@@ -1304,11 +1345,7 @@ export function CustomerReviewFlow({
           seoKeywords: networkFallbackSeo,
           selectedOptionCount: networkSelectedCount,
         });
-        const networkAlt = applyHumanTouches(networkAltComposed.reviewText, {
-          seed: hashString(`${networkTouchSeed}:alt`),
-          sentiment: networkAltComposed.sentiment,
-          category: profile.category,
-        });
+        const networkAlt = networkAltComposed.reviewText;
         setDraftOptions(
           networkAlt.trim() && networkAlt.trim() !== networkMain.trim() ? [networkMain, networkAlt] : [networkMain],
         );
@@ -1342,7 +1379,12 @@ export function CustomerReviewFlow({
     setValidationError(null);
     setGenerateError(null);
 
-    for (const q of activeQuestions) {
+    if (selectedStarRating === null) {
+      setValidationError('Please select your star rating (1 to 5 stars) first.');
+      return;
+    }
+
+    for (const q of personalizedQuestions) {
       if (!q.required) continue;
       const localizedPrompt = getLocQ(q).prompt;
       if (q.type === 'text') {
@@ -1356,12 +1398,14 @@ export function CustomerReviewFlow({
       }
     }
 
-    const hasAnyResponse =
-      Object.values(answers).some((arr) => arr.length > 0) ||
-      Object.values(textInputs).some((txt) => txt.trim().length > 0);
+    const hasNonRatingAnswer =
+      personalizedQuestions.some((q) => q.type !== 'text' && (answers[q.id]?.length ?? 0) > 0) ||
+      personalizedQuestions.some((q) => q.type === 'text' && (textInputs[q.id] ?? '').trim().length > 0);
 
-    if (!hasAnyResponse) {
-      setValidationError('Please select at least one option or add a comment before generating.');
+    if (!hasNonRatingAnswer) {
+      setValidationError(
+        'Please share at least one feedback answer or comment in addition to your star rating.',
+      );
       return;
     }
 
@@ -2975,8 +3019,18 @@ export function CustomerReviewFlow({
             {/* Compact Language Selector */}
             {renderLanguageSelectorBlock(true)}
 
-            {/* Rating question rendered as 5 circular face emojis */}
-            {ratingQuestion && renderEmojiRatingSection(ratingQuestion)}
+            <StarRatingSelector
+            value={selectedStarRating}
+            onChange={handleSelectStarRating}
+            language={selectedLanguage}
+            activeTemplate={activeTemplate}
+            accentColor={templateAccentColor}
+          />
+
+            {canShowFeedbackQuestions && (
+              <>
+            {/* Secondary emoji rating hidden once 5-Star Rating is selected */}
+            {ratingQuestion && selectedStarRating === null && renderEmojiRatingSection(ratingQuestion)}
 
             {/* All remaining selection / highlight questions rendered as clean checklist rows */}
             {checklistQuestions.map((question) => renderChecklistQuestionSection(question))}
@@ -3081,6 +3135,8 @@ export function CustomerReviewFlow({
                 )}
               </button>
             </div>
+              </>
+            )}
           </div>
         </form>
       );
@@ -3118,7 +3174,17 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(false)}
 
-          {activeQuestions.map((question, qIndex) => {
+          <StarRatingSelector
+            value={selectedStarRating}
+            onChange={handleSelectStarRating}
+            language={selectedLanguage}
+            activeTemplate={activeTemplate}
+            accentColor={templateAccentColor}
+          />
+
+          {canShowFeedbackQuestions && (
+            <>
+          {personalizedQuestions.map((question, qIndex) => {
             const loc = getLocQ(question);
             return (
               <section
@@ -3220,6 +3286,8 @@ export function CustomerReviewFlow({
               )}
             </button>
           </div>
+            </>
+          )}
         </form>
       );
     }
@@ -3256,7 +3324,17 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(false)}
 
-          {activeQuestions.map((question, qIndex) => {
+          <StarRatingSelector
+            value={selectedStarRating}
+            onChange={handleSelectStarRating}
+            language={selectedLanguage}
+            activeTemplate={activeTemplate}
+            accentColor={templateAccentColor}
+          />
+
+          {canShowFeedbackQuestions && (
+            <>
+          {personalizedQuestions.map((question, qIndex) => {
             const loc = getLocQ(question);
             return (
               <section
@@ -3359,6 +3437,8 @@ export function CustomerReviewFlow({
               </>
             )}
           </button>
+            </>
+          )}
         </form>
       );
     }
@@ -3386,7 +3466,17 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(true)}
 
-          {activeQuestions.map((question) => {
+          <StarRatingSelector
+            value={selectedStarRating}
+            onChange={handleSelectStarRating}
+            language={selectedLanguage}
+            activeTemplate={activeTemplate}
+            accentColor={templateAccentColor}
+          />
+
+          {canShowFeedbackQuestions && (
+            <>
+          {personalizedQuestions.map((question) => {
             const loc = getLocQ(question);
             return (
               <div key={question.id} className="space-y-2">
@@ -3480,6 +3570,8 @@ export function CustomerReviewFlow({
               </>
             )}
           </button>
+            </>
+          )}
         </form>
       );
     }
@@ -3530,7 +3622,17 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(false)}
 
-          {activeQuestions.map((question, qIndex) => {
+          <StarRatingSelector
+            value={selectedStarRating}
+            onChange={handleSelectStarRating}
+            language={selectedLanguage}
+            activeTemplate={activeTemplate}
+            accentColor={templateAccentColor}
+          />
+
+          {canShowFeedbackQuestions && (
+            <>
+          {personalizedQuestions.map((question, qIndex) => {
             const loc = getLocQ(question);
             return (
               <SpatialTilt key={question.id} maxTilt={3.5} scale={1.006} glare>
@@ -3630,6 +3732,8 @@ export function CustomerReviewFlow({
               </>
             )}
           </button>
+            </>
+          )}
         </form>
       );
     }
@@ -3668,7 +3772,17 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(false)}
 
-          {activeQuestions.map((question, qIndex) => {
+          <StarRatingSelector
+            value={selectedStarRating}
+            onChange={handleSelectStarRating}
+            language={selectedLanguage}
+            activeTemplate={activeTemplate}
+            accentColor={templateAccentColor}
+          />
+
+          {canShowFeedbackQuestions && (
+            <>
+          {personalizedQuestions.map((question, qIndex) => {
             const loc = getLocQ(question);
             return (
               <section
@@ -3760,6 +3874,8 @@ export function CustomerReviewFlow({
               </>
             )}
           </button>
+            </>
+          )}
         </form>
       );
     }
@@ -3804,7 +3920,17 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(false)}
 
-          {activeQuestions.map((question, qIndex) => {
+          <StarRatingSelector
+            value={selectedStarRating}
+            onChange={handleSelectStarRating}
+            language={selectedLanguage}
+            activeTemplate={activeTemplate}
+            accentColor={templateAccentColor}
+          />
+
+          {canShowFeedbackQuestions && (
+            <>
+          {personalizedQuestions.map((question, qIndex) => {
             const loc = getLocQ(question);
             return (
               <SpatialTilt key={question.id} maxTilt={3} scale={1.005} glare>
@@ -3893,6 +4019,8 @@ export function CustomerReviewFlow({
               </>
             )}
           </button>
+            </>
+          )}
         </form>
       );
     }
@@ -3937,7 +4065,17 @@ export function CustomerReviewFlow({
 
           {renderLanguageSelectorBlock(false)}
 
-          {activeQuestions.map((question, qIndex) => {
+          <StarRatingSelector
+            value={selectedStarRating}
+            onChange={handleSelectStarRating}
+            language={selectedLanguage}
+            activeTemplate={activeTemplate}
+            accentColor={templateAccentColor}
+          />
+
+          {canShowFeedbackQuestions && (
+            <>
+          {personalizedQuestions.map((question, qIndex) => {
             const loc = getLocQ(question);
             return (
               <section
@@ -4049,6 +4187,8 @@ export function CustomerReviewFlow({
               </>
             )}
           </button>
+            </>
+          )}
         </form>
       );
     }
@@ -4086,7 +4226,17 @@ export function CustomerReviewFlow({
 
         {renderLanguageSelectorBlock(false)}
 
-        {activeQuestions.map((question, qIndex) => {
+        <StarRatingSelector
+            value={selectedStarRating}
+            onChange={handleSelectStarRating}
+            language={selectedLanguage}
+            activeTemplate={activeTemplate}
+            accentColor={templateAccentColor}
+          />
+
+        {canShowFeedbackQuestions && (
+          <>
+        {personalizedQuestions.map((question, qIndex) => {
           const loc = getLocQ(question);
           return (
             <section
@@ -4205,6 +4355,8 @@ export function CustomerReviewFlow({
             You can edit, switch languages, or discard your draft before posting manually on Google.
           </p>
         </div>
+          </>
+        )}
       </form>
     );
   };
@@ -4583,20 +4735,33 @@ export function CustomerReviewFlow({
                         </div>
 
                         {isActiveOption ? (
-                          <textarea
-                            ref={textareaRef}
-                            id="review-draft-textarea"
-                            lang={selectedLanguage}
-                            rows={hasMultipleOptions ? 6 : 5}
-                            readOnly={!isEditing}
-                            disabled={isGenerating}
-                            value={draftText}
-                            onChange={(e) => handleDraftTextChange(e.target.value)}
-                            aria-label={hasMultipleOptions ? `Review option ${optionIdx + 1}` : 'Review text'}
-                            className={`w-full p-3.5 sm:p-5 text-[15px] sm:text-[17px] leading-relaxed review-text-multilingual transition-all resize-y min-h-[140px] focus:outline-none ${
-                              isEditing ? skin.textareaEditing : skin.textarea
-                            }`}
-                          />
+                          isEditing ? (
+                            <textarea
+                              ref={textareaRef}
+                              id="review-draft-textarea"
+                              lang={selectedLanguage}
+                              rows={4}
+                              disabled={isGenerating}
+                              value={draftText}
+                              onChange={(e) => {
+                                e.currentTarget.style.height = 'auto';
+                                e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
+                                handleDraftTextChange(e.target.value);
+                              }}
+                              aria-label={hasMultipleOptions ? `Review option ${optionIdx + 1}` : 'Review text'}
+                              className={`w-full p-3.5 sm:p-5 text-[15px] sm:text-[17px] leading-relaxed review-text-multilingual transition-all overflow-hidden resize-none focus:outline-none ${skin.textareaEditing}`}
+                            />
+                          ) : (
+                            <div
+                              id="review-draft-textarea"
+                              role="region"
+                              aria-label={hasMultipleOptions ? `Review option ${optionIdx + 1}` : 'Review text'}
+                              lang={selectedLanguage}
+                              className={`w-full p-3.5 sm:p-5 text-[15px] sm:text-[17px] leading-relaxed whitespace-pre-wrap break-words review-text-multilingual ${skin.textarea}`}
+                            >
+                              {draftText}
+                            </div>
+                          )
                         ) : (
                           <>
                             <p

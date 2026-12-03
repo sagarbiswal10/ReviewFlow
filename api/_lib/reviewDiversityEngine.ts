@@ -46,6 +46,15 @@ const OVERUSED_EXPRESSION_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: 'nothing felt rushed', regex: /\bnothing\s+felt\s+rushed\b/i },
   { label: 'walked out feeling pleased', regex: /\bwalked\s+out\s+feeling\s+pleased\b/i },
   { label: 'everything was perfect', regex: /\beverything\s+was\s+(?:just\s+)?perfect\b/i },
+  { label: 'i recently visited', regex: /^\s*i\s+recently\s+visited\b/i },
+  { label: 'had a great experience', regex: /^\s*(?:i\s+)?had\s+a\s+great\s+experience\b/i },
+  { label: 'i visited this place', regex: /^\s*i\s+visited\s+this\s+place\b/i },
+  { label: 'one of the best places', regex: /^\s*one\s+of\s+the\s+best\s+places\b/i },
+  { label: 'i really enjoyed', regex: /^\s*i\s+really\s+enjoyed\b/i },
+  { label: 'amazing experience', regex: /^\s*amazing\s+experience\b/i },
+  { label: 'will definitely visit again', regex: /\bwill\s+definitely\s+visit\s+again\b/i },
+  { label: 'best experience ever', regex: /\bbest\s+experience\s+ever\b/i },
+  { label: 'keep up the good work', regex: /\bkeep\s+up\s+the\s+good\s+work\b/i },
 ];
 
 interface RecentBusinessDraftEntry {
