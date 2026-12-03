@@ -199,8 +199,8 @@ const INITIALIZED_SCAN_PAGE_SCOPES = new Set<string>();
 
 function describeReviewLength(text: string): string {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
-  if (words <= 34) return 'Short & sweet';
-  if (words <= 64) return 'Balanced';
+  if (words <= 32) return 'Short';
+  if (words <= 56) return 'Professional';
   return 'Detailed';
 }
 
@@ -406,6 +406,7 @@ export function CustomerReviewFlow({
   const [loaderHold, setLoaderHold] = useState(false);
   // Up to two review versions for the customer to choose between.
   const [draftOptions, setDraftOptions] = useState<string[]>([]);
+  const [draftOptionLabels, setDraftOptionLabels] = useState<string[]>([]);
   const [activeOptionIdx, setActiveOptionIdx] = useState(0);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -1098,6 +1099,7 @@ export function CustomerReviewFlow({
           estimatedCostUsd?: number;
         },
         altText?: string,
+        optionLabels?: string[],
       ) => {
         const computedQuality =
           qualityReportOverride ||
@@ -1117,12 +1119,17 @@ export function CustomerReviewFlow({
           });
 
         const cleanAlt = (altText || '').trim();
-        setDraftOptions(
+        const nextOpts =
           cleanAlt && cleanAlt.toLowerCase() !== generatedText.trim().toLowerCase()
             ? [generatedText, cleanAlt]
-            : [generatedText],
+            : [generatedText];
+        setDraftOptions(nextOpts);
+        setDraftOptionLabels(
+          Array.isArray(optionLabels) && optionLabels.length === nextOpts.length ? optionLabels : [],
         );
         setActiveOptionIdx(0);
+        const bizTrim = profile.name.trim().toLowerCase();
+        setIncludeBusinessName(Boolean(bizTrim) && generatedText.toLowerCase().includes(bizTrim));
         setDraftText(generatedText);
         setInitialGeneratedText(generatedText);
         setLastQualityReport(computedQuality);
@@ -1211,6 +1218,7 @@ export function CustomerReviewFlow({
       let data: {
         review?: string;
         alternates?: string[];
+        draftOptions?: Array<{ text: string; style?: string; length?: string }>;
         language?: ReviewLanguage;
         qualityReport?: ReviewQualityReport;
         quotaRemaining?: number;
@@ -1273,6 +1281,11 @@ export function CustomerReviewFlow({
       queuedAlternatesRef.current[languageToUse] = serverAlternates.slice(1);
       const localAltForApi = serverAlternates[0] ? '' : buildLocalFallbackPair().altText;
 
+      const serverLabels = Array.isArray(data.draftOptions)
+        ? data.draftOptions
+            .map((d) => (d && typeof d.style === 'string' ? d.style : ''))
+            .filter(Boolean)
+        : [];
       await applyFinalDraft(
         data.review.trim(),
         data.qualityReport,
@@ -1280,6 +1293,7 @@ export function CustomerReviewFlow({
         data.quotaRemaining,
         data.aiTelemetry,
         serverAlternates[0] || localAltForApi,
+        serverLabels,
       );
     } catch (err) {
       const msg = formatApiError(err, 'Unable to generate review draft.');
@@ -1589,6 +1603,8 @@ export function CustomerReviewFlow({
     setDraftOptions((prev) => prev.map((text, idx) => (idx === activeOptionIdx ? draftText : text)));
     const nextText = draftOptions[nextIdx];
     setActiveOptionIdx(nextIdx);
+    const bizTrim = profile.name.trim().toLowerCase();
+    setIncludeBusinessName(Boolean(bizTrim) && nextText.toLowerCase().includes(bizTrim));
     setDraftText(nextText);
     setInitialGeneratedText(nextText);
     setIsEditing(false);
@@ -4706,7 +4722,7 @@ export function CustomerReviewFlow({
                             <span
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${skin.badge}`}
                             >
-                              Option {optionIdx + 1} · {describeReviewLength(optionText)}
+                              Option {optionIdx + 1} · {draftOptionLabels[optionIdx] || describeReviewLength(optionText)}
                             </span>
                           ) : (
                             <label

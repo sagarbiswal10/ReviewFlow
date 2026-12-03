@@ -363,21 +363,21 @@ function buildEnglishReview(
 
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      `Reallyyy happy with how everything went at ${businessName}... honestly lifted my mood today.`,
-      `Sooo satisfied with my visit to ${businessName}... turned out nicer than I expected.`,
-      `${businessName} did a superr job today, genuinely walked out with a big smile.`,
-      `Glad I picked ${businessName}... left genuinely comforted and happy with how it went.`,
+      'Really happy with how everything went today... honestly lifted my mood.',
+      `Satisfied with my visit to ${businessName}... turned out nicer than I expected.`,
+      'Everything went super smoothly today, genuinely walked out with a big smile.',
+      'Had a really good time here... left genuinely happy with how it went.',
     ],
     positive: [
-      `Pretty happy with my visit to ${businessName}...`,
-      `Things went reallyy smoothly at ${businessName} and left a nice impression.`,
-      `${businessName} worked out niiiice for me today.`,
-      `Warm, easygoing experience at ${businessName}.`,
+      'Pretty happy with how things turned out today...',
+      `Things went smoothly at ${businessName} and left a nice impression.`,
+      'Worked out nicely for me today.',
+      `Warm, easygoing visit at ${businessName}.`,
     ],
     neutral: [
-      `Pretty decent overall at ${businessName}...`,
+      'Pretty decent overall...',
       `${businessName} was okay, nothing too special.`,
-      `Things were alright overall at ${businessName}.`,
+      'Things were alright overall.',
     ],
     mixed: [
       `Experience at ${businessName} felt a bit mixed...`,

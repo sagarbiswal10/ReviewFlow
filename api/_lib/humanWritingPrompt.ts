@@ -24,6 +24,8 @@ export const BANNED_REPETITIVE_OPENERS: RegExp[] = [
   /^\s*one\s+of\s+the\s+best\s+places\b/i,
   /^\s*i\s+really\s+enjoyed\b/i,
   /^\s*amazing\s+experience\b/i,
+  /\bdropped\s+(?:by|in)\b/i,
+  /\bglad\s+i\s+(?:picked|found|stopped|came|tried|visited|checked)\b/i,
 ];
 
 export const BANNED_REPETITIVE_CLOSERS: RegExp[] = [
@@ -35,6 +37,35 @@ export const BANNED_REPETITIVE_CLOSERS: RegExp[] = [
   /glad\s+i\s+found\s+such\s+a\s+dependable\s+spot/i,
   /overall,\s+a\s+warm\s+and\s+comfortable\s+visit\s+and\s+i\s+left\s+happy/i,
 ];
+
+const HINGLISH_LEAK_WORDS: RegExp[] = [
+  /\bmast+\b/i,
+  /\bbhot+\b/i,
+  /\bbohot\b/i,
+  /\bac+ha\b/i,
+  /\bekd[ae]m\b/i,
+  /\byaar\b/i,
+  /\bbhai+\b/i,
+  /\bpaisa\s+vasool\b/i,
+  /\bhogya\b/i,
+  /\bagaya\b/i,
+  /\bjhakaas\b/i,
+  /\bkadak+\b/i,
+  /\bbhari\b/i,
+  /\bsach\s+mai\b/i,
+  /\bidhr(?:ich)?\b/i,
+  /\btaaza\b/i,
+  /\bswaad\b/i,
+];
+
+export function hasHinglishLeakInEnglish(text: string, customerComment = ''): boolean {
+  const cleanText = text || '';
+  const cleanCustomer = customerComment || '';
+  if (/[\u0900-\u097F]/.test(cleanText)) return true;
+  return HINGLISH_LEAK_WORDS.some(
+    (re) => re.test(cleanText) && !re.test(cleanCustomer),
+  );
+}
 
 export function inferStarRatingFromResponses(
   explicitStarRating: unknown,
@@ -71,7 +102,6 @@ export function inferStarRatingFromResponses(
 function looksLikeBrokenEnglish(comment: string): boolean {
   const clean = comment.trim();
   if (!clean || clean.split(/\s+/).length < 3) return false;
-  // Signals: missing "is/was/are/very", shortened telegraph style, "very very good", "time pass", "price little high", etc.
   const brokenMarkers = [
     /\b(is|was|are)\s+very\s+(good|nice|bad|late)\b/i,
     /\b(?:food|service|taste|staff|room|work|place)\s+(?:good|very good|nice|ok|okay|late|slow|bad|high)\b/i,
@@ -103,6 +133,7 @@ export function analyzeCustomerVoice(params: {
   additionalComments: string;
   language: QualityReviewLanguage;
   lengthTier: ReviewLengthTier;
+  honorExplicitLength?: boolean;
 }): CustomerVoiceAnalysis {
   const starRating = inferStarRatingFromResponses(
     params.selectedStarRating,
@@ -125,10 +156,9 @@ export function analyzeCustomerVoice(params: {
       combined,
     );
 
-  // Emotion list consistent with star rating + actual wording
   const detectedEmotion: string[] = [];
   if (starRating === 5) {
-    if (/!|super|love|amazing|mast|awesome|wow/.test(combined)) {
+    if (/!|super|love|amazing|wow/.test(combined)) {
       detectedEmotion.push('Excitement', 'Happiness');
     } else if (/calm|relax|comfortable|peaceful|clean/.test(combined)) {
       detectedEmotion.push('Satisfaction', 'Relaxation', 'Appreciation');
@@ -166,18 +196,27 @@ export function analyzeCustomerVoice(params: {
   const commentWords = commentText ? commentText.split(/\s+/).filter(Boolean).length : 0;
 
   let reviewLength: CustomerVoiceAnalysis['reviewLength'] = 'Short';
-  if (params.lengthTier === 'very_short') reviewLength = 'Very Short';
-  else if (params.lengthTier === 'detailed' || selectedCount >= 5 || commentWords >= 22) {
-    reviewLength = 'Detailed';
-  } else if (params.lengthTier === 'medium' || selectedCount >= 3 || commentWords >= 10) {
-    reviewLength = 'Medium';
+  if (params.honorExplicitLength) {
+    if (params.lengthTier === 'very_short') reviewLength = 'Very Short';
+    else if (params.lengthTier === 'short') reviewLength = 'Short';
+    else if (params.lengthTier === 'medium') reviewLength = 'Medium';
+    else reviewLength = 'Detailed';
   } else {
-    reviewLength = 'Short';
+    if (params.lengthTier === 'very_short') reviewLength = 'Very Short';
+    else if (params.lengthTier === 'detailed' || selectedCount >= 5 || commentWords >= 22) {
+      reviewLength = 'Detailed';
+    } else if (params.lengthTier === 'medium' || selectedCount >= 3 || commentWords >= 10) {
+      reviewLength = 'Medium';
+    } else {
+      reviewLength = 'Short';
+    }
   }
 
   let writingStyle = 'Conversational';
   if (brokenEnglishDetected) {
     writingStyle = 'Broken English / Tuta-futa English';
+  } else if (params.lengthTier === 'medium') {
+    writingStyle = 'Professional';
   } else if (reviewLength === 'Detailed') {
     writingStyle = 'Detailed personal experience';
   } else if (params.language === 'hinglish' || romanizedHint) {
@@ -196,7 +235,7 @@ export function analyzeCustomerVoice(params: {
           ? romanizedHint === 'romanized_marathi'
             ? 'Romanized Marathi / Mumbai Hinglish'
             : 'Conversational Hinglish'
-          : 'Simple everyday Indian English';
+          : 'Simple everyday English';
 
   return {
     starRating,
@@ -214,48 +253,77 @@ export function analyzeCustomerVoice(params: {
 export function buildStarToneRule(starRating?: StarRatingValue): string {
   switch (starRating) {
     case 5:
-      return 'STAR RATING = 5/5 (Very satisfied): Allow warm, appreciative, or upbeat personal language backed strictly by the customer answers. Still avoid fake hype or exclamation spam.';
+      return 'STAR RATING = 5/5 (Very satisfied): Genuine, warm, satisfied or upbeat tone backed strictly by customer answers. Avoid fake hype.';
     case 4:
-      return 'STAR RATING = 4/5 (Satisfied): Use genuine, positive, natural phrasing. Keep any minor suggestion, wait time, or small complaint honestly mentioned.';
+      return 'STAR RATING = 4/5 (Satisfied): Natural positive tone. Preserve any minor suggestion or slowness honestly.';
     case 3:
-      return 'STAR RATING = 3/5 (Average / Mixed experience): Balanced, honest tone — mention BOTH what went okay/well and what felt average, slow, or could improve. NEVER turn a 3-star mixed visit into glowing praise.';
+      return 'STAR RATING = 3/5 (Average / Mixed experience): Balanced honest tone mentioning BOTH positives and average/slow aspects. NEVER turn 3 stars into glowing praise.';
     case 2:
-      return 'STAR RATING = 2/5 (Dissatisfied): Reflect honest dissatisfaction clearly and calmly. If the customer also noted a positive detail (e.g., polite staff), keep that naturally without hiding the problem.';
+      return 'STAR RATING = 2/5 (Dissatisfied): Calmly reflect honest dissatisfaction while keeping any genuinely good detail.';
     case 1:
-      return 'STAR RATING = 1/5 (Very dissatisfied): Reflect genuine disappointment respectfully and constructively without abusive or exaggerated slurs. NEVER soften a 1-star complaint into a happy review.';
+      return 'STAR RATING = 1/5 (Very dissatisfied): Honest, respectful disappointment — NEVER soften into a positive review.';
     default:
-      return 'STAR RATING: Infer tone faithfully from the customer answers and written comment without exaggerating.';
+      return 'STAR RATING: Match sentiment honestly to customer answers and written note.';
   }
 }
 
 export function buildHumanReviewSystemDirective(params: {
   voice: CustomerVoiceAnalysis;
+  language: QualityReviewLanguage;
   languageRule: string;
   staffRule: string;
   subcategoryVoice?: string;
+  allowBusinessNameInMain?: boolean;
+  allowCasualEmojis?: boolean;
 }): string {
-  const { voice, languageRule, staffRule, subcategoryVoice } = params;
+  const {
+    voice,
+    language,
+    languageRule,
+    staffRule,
+    subcategoryVoice,
+    allowBusinessNameInMain,
+    allowCasualEmojis,
+  } = params;
+
+  const businessNameRule = allowBusinessNameInMain
+    ? '- BUSINESS NAME USAGE: You may naturally mention the business name in ONE of the two drafts ONLY (NEVER repeat the business name in both drafts, and do NOT force it if it feels unnecessary).'
+    : '- BUSINESS NAME USAGE: Do NOT include the business name in Option 1 (Google Maps users already post directly on the shop page — say "the place" or refer directly to the item/service ordered). You may mention the business name at most optionally in ONE draft only if super natural, NEVER in every review.';
+
+  const emojiRule =
+    allowCasualEmojis && (!voice.starRating || voice.starRating >= 4) && language === 'en'
+      ? '- CASUAL EMOJI RULE: For casual/short positive drafts (NEVER in Professional style and NEVER on 1-3 star reviews), add authentic real-person emojis naturally — e.g. repeating one matching emoji like "😋😋" or "🔥🔥" or "👌👌" at the end or next to a dish/point so it feels like a real customer review. Keep Professional drafts completely emoji-free.'
+      : '- Keep emojis absent in Professional, Hindi, Marathi, Hinglish, and 1-3 star drafts.';
+
+  const strictLanguageRule =
+    language === 'en'
+      ? '- ENGLISH LANGUAGE PURITY (CRITICAL): Write 100% pure everyday English ONLY. NEVER insert Hindi/Hinglish/Marathi words ("yaar", "bhai", "mast", "bhot", "accha", "ekdm", "paisa vasool", "taaza", "swaad", "sach mai", "idhr") unless the customer explicitly typed them.'
+      : `- TARGET LANGUAGE PURITY: Stay strictly inside ${languageRule.split('\n')[0]}.`;
+
   return [
     'ROLE: You are ReviewFlow Human Review Writing Engine.',
-    'Generate the ENTIRE review independently with AI from the customer experience, selected star rating, written comment, and verified Business Knowledge Profile. NEVER stitch pre-written backend sentences or repetitive templates.',
+    'Write the ENTIRE review freshly with AI using only customer answers, star rating, written note, and verified business details. NEVER copy canned phrases or write repetitive stories.',
     buildStarToneRule(voice.starRating),
-    `DETECTED EMOTIONS: ${voice.detectedEmotion.join(', ')} | CUSTOMER VOICE STYLE: ${voice.writingStyle} | LANGUAGE LEVEL: ${voice.languageLevel} | TARGET LENGTH: ${voice.reviewLength}.`,
+    `DETECTED EMOTIONS: ${voice.detectedEmotion.join(', ')} | VOICE STYLE: ${voice.writingStyle} | LANGUAGE LEVEL: ${voice.languageLevel} | TARGET LENGTH: ${voice.reviewLength}.`,
     'STYLE & NATURAL LANGUAGE:',
-    '- Sound like one real person writing about their own visit, NOT marketing copy, ad copy, or polished corporate PR.',
-    '- Support fluent, simple, casual, conversational, informal, and tuta-futa / broken English. If the customer comment has simple or broken English ("food very good but late"), PRESERVE that authentic personal rhythm naturally rather than rewriting into textbook corporate English.',
-    '- CRITICAL: Do NOT deliberately invent or inject artificial typos or fake broken punctuation that the customer did not make.',
-    '- NEVER use promotional hype ("exceeded expectations", "world-class", "top-notch", "best experience ever", "seamless", "from start to finish", "nothing felt rushed", "everything was perfect").',
+    '- Sound like one real customer sharing their honest take — NEVER like marketing copy, a creative story, or AI templates.',
+    '- Support simple English, casual, expressive, professional, conversational, informal, and tuta-futa / broken English. If customer text has broken/tuta-futa English, keep that authentic flow instead of rewriting into corporate English.',
+    '- CRITICAL: Do NOT deliberately invent artificial comma typos or fake grammar errors that the customer did not make.',
+    '- Match exact requested length strictly: Very Short = 1 sentence (10-20w), Short = 1-2 short punchy sentences (14-28w), Medium/Professional = 2-3 clean polite sentences (28-50w), Detailed = 3-5 natural sentences (55-88w) WITHOUT inventing fake backstories.',
+    strictLanguageRule,
+    businessNameRule,
+    emojiRule,
     'ANTI-REPETITION RULES (MANDATORY):',
-    '- NEVER open with: "I recently visited...", "Had a great experience...", "I visited this place...", "One of the best places...", "I really enjoyed...", "Amazing experience...".',
-    '- NEVER end with: "Highly recommended!", "Must try!", "Will definitely visit again!", "Best experience ever!", "Keep up the good work!", "Glad I found such a dependable spot...", "Overall, a warm and comfortable visit and I left happy.".',
-    '- Produce 2 genuinely independent drafts in `drafts` (`drafts[0]` and `drafts[1]`) using DIFFERENT sentence structures, openings, lengths, and endings while staying 100% faithful to the same customer facts.',
+    '- NEVER use: "dropped by", "dropped in", "glad I picked...", "glad I found...", "sooo", "reallyy", "niiiice", "I recently visited...", "Had a great experience...", "I visited this place...", "One of the best places...", "I really enjoyed...", "Amazing experience...", "exceeded expectations", "seamless", "from start to finish", "nothing felt rushed".',
+    '- NEVER end with: "Highly recommended!", "Must try!", "Will definitely visit again!", "Best experience ever!", "Keep up the good work!", "Overall, a warm and comfortable visit and I left happy.".',
+    '- Produce 2 genuinely distinct drafts in `drafts` (`drafts[0]` and `drafts[1]`) with DIFFERENT lengths, openings, tones, and endings.',
     'GROUNDING & SEO RULES:',
-    '- NEVER invent unmentioned products, services, staff names, prices, discounts, facilities, or stories.',
-    '- Never force or stuff SEO keywords; include at most 1–2 relevant keywords only when they flow naturally, or 0 if awkward.',
+    '- NEVER invent unmentioned products, services, staff names, prices, discounts, wait times, or stories.',
+    '- Never force SEO keywords; only mention one naturally when context allows, otherwise use 0 keywords.',
     staffRule,
     subcategoryVoice ? `SUBCATEGORY VOICE CONTEXT: ${subcategoryVoice}` : '',
     languageRule,
-    'Return ONLY valid JSON matching the requested schema (no markdown, no explanation).',
+    'Return ONLY valid JSON matching the requested schema (no markdown, no commentary).',
   ]
     .filter(Boolean)
     .join('\n');
@@ -271,14 +339,20 @@ export function verifyHumanDraftCompliance(params: {
   text: string;
   starRating?: StarRatingValue;
   seoKeywordCountUsed?: number;
+  language?: QualityReviewLanguage;
+  customerComment?: string;
 }): HumanDraftComplianceResult {
   const clean = (params.text || '').trim();
   const reasons: string[] = [];
 
   const hasBannedOpener = BANNED_REPETITIVE_OPENERS.some((re) => re.test(clean));
   const hasBannedCloser = BANNED_REPETITIVE_CLOSERS.some((re) => re.test(clean));
-  if (hasBannedOpener) reasons.push('Uses a repetitive template opener.');
+  if (hasBannedOpener) reasons.push('Uses a repetitive template opener or phrase ("dropped by"/"glad I").');
   if (hasBannedCloser) reasons.push('Uses a repetitive template closer.');
+
+  if (params.language === 'en' && hasHinglishLeakInEnglish(clean, params.customerComment)) {
+    reasons.push('Hinglish/Hindi word leaked into English review.');
+  }
 
   let ratingConsistency = true;
   if (params.starRating && params.starRating <= 2) {
@@ -307,7 +381,7 @@ export function verifyHumanDraftCompliance(params: {
     unsupportedClaims: false,
     backendSentenceReused: hasBannedOpener || hasBannedCloser,
     repeatedTemplateDetected: hasBannedOpener || hasBannedCloser,
-    naturalLanguagePreserved: true,
+    naturalLanguagePreserved: reasons.every((r) => !r.includes('Hinglish')),
     completeReviewGenerated,
     seoKeywordStuffing,
   };

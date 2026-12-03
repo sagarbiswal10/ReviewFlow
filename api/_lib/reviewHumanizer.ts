@@ -22,8 +22,13 @@ export interface RotationSlot {
   touchSeed: number;
 }
 
-const STYLE_ROTATION: RotationStyle[] = ['short', 'detailed', 'professional'];
-const SEO_DENSITY_ROTATION = [1, 2, 1, 0];
+const STYLE_ROTATION: RotationStyle[] = ['short', 'professional', 'detailed'];
+const ALTERNATE_FOR_STYLE: Record<RotationStyle, RotationStyle> = {
+  short: 'professional',
+  professional: 'short',
+  detailed: 'short',
+};
+const SEO_DENSITY_ROTATION = [1, 0, 2, 0];
 const MAX_TRACKED_BUSINESSES = 2000;
 
 const rotationCounters = new Map<string, number>();
@@ -41,7 +46,6 @@ export function hashString(value: string): number {
 export function nextRotationSlot(businessId: string): RotationSlot {
   const key = businessId || '__anonymous__';
   const previous = rotationCounters.get(key);
-  // Start each business at a pseudo-random offset so businesses do not all begin on "short".
   const index = previous === undefined ? hashString(key) % 12 : previous + 1;
   rotationCounters.delete(key);
   rotationCounters.set(key, index);
@@ -50,7 +54,7 @@ export function nextRotationSlot(businessId: string): RotationSlot {
     if (oldest !== undefined) rotationCounters.delete(oldest);
   }
   const style = STYLE_ROTATION[index % STYLE_ROTATION.length];
-  const alternateStyle = STYLE_ROTATION[(index + 1) % STYLE_ROTATION.length];
+  const alternateStyle = ALTERNATE_FOR_STYLE[style];
   return {
     index,
     style,

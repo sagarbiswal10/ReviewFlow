@@ -55,6 +55,8 @@ const OVERUSED_EXPRESSION_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: 'will definitely visit again', regex: /\bwill\s+definitely\s+visit\s+again\b/i },
   { label: 'best experience ever', regex: /\bbest\s+experience\s+ever\b/i },
   { label: 'keep up the good work', regex: /\bkeep\s+up\s+the\s+good\s+work\b/i },
+  { label: 'dropped by or in', regex: /\bdropped\s+(?:by|in)\b/i },
+  { label: 'glad i cliché', regex: /\bglad\s+i\s+(?:picked|found|stopped|came|tried|visited|checked)\b/i },
 ];
 
 interface RecentBusinessDraftEntry {
@@ -177,17 +179,16 @@ export function selectDiverseReviewStructure(params: {
       'product_first',
       'conversational_opening',
       'overall_impression',
-      'storytelling',
       'two_sentence',
     ];
   } else {
     candidates = [
-      'storytelling',
       'detailed_multi',
       'product_first',
       'experience_first',
       'conversational_opening',
       'overall_impression',
+      'storytelling',
     ];
   }
 
@@ -213,58 +214,69 @@ export function buildDiversityPromptDirective(params: {
 }): string {
   const lengthInstruction: Record<ReviewLengthTier, string> = {
     very_short:
-      'LENGTH (very_short): 12–22 words (1 crisp, genuine phone-typed sentence with zero fluff).',
+      'LENGTH (very_short): 10–20 words (1 crisp, genuine phone-typed sentence with zero fluff).',
     short:
-      'LENGTH (short): 24–42 words (1–2 natural everyday sentences with a conversational pause "..." or contraction where natural).',
+      'LENGTH (short): 14–30 words STRICTLY (1–2 short direct sentences, NO backstory).',
     medium:
-      'LENGTH (medium): 45–72 words (2–4 smooth, relatable sentences covering the chosen highlights naturally).',
+      'LENGTH (medium / balanced): 30–55 words (2–3 clean sentences covering key points concisely).',
     detailed:
-      'LENGTH (detailed): 72–112 words (4–6 emotionally warm, real customer sentences weaving every selected detail + subtle human phone-typing feel like "..." pauses and an occasional light stretched word).',
+      'LENGTH (detailed): 60–92 words (3–5 natural sentences covering selected details without invented backstories).',
   };
 
   const styleInstruction: Record<ReviewWritingStyle, string> = {
     casual:
-      'TONE (casual): Laid-back, effortless everyday texting tone — contractions, relaxed phrasing, zero formality.',
+      'TONE (casual): Laid-back, effortless everyday texting tone — direct, relaxed phrasing, zero formality.',
     conversational:
-      'TONE (conversational): Friendly chatty tone as if telling a friend on WhatsApp/Google Maps ("honestly...", "pretty happy with...").',
+      'TONE (conversational): Friendly chatty tone as if texting a friend quickly about what you liked or didn’t like.',
     professional:
-      'TONE (professional): Clear, articulate, balanced everyday review — polite and specific without stiff PR buzzwords.',
+      'TONE (professional): Clear, articulate, polite businesslike review — zero slang, zero exclamation spam, concise and grounded.',
     warm:
-      'TONE (warm): Appreciative, heartfelt, emotionally genuine customer warmth toward the experience and care.',
+      'TONE (warm): Appreciative, genuinely kind customer warmth toward the experience and care.',
     enthusiastic:
-      'TONE (enthusiastic): Upbeat, genuinely excited energy (occasional light stretched word like "sooo" / "reallyy" / "masttt" / "खूपप" sparingly, zero emojis).',
+      'TONE (enthusiastic): Upbeat, genuinely happy energy reflecting genuine satisfaction.',
     personal_experience:
-      'TONE (personal_experience): First-person personal moment focusing on how the visit felt in real life.',
+      'TONE (personal_experience): First-person personal impression focusing directly on what stood out.',
     product_focused:
-      'TONE (product_focused): Anchor the review around the specific item/product tried, its quality/taste/build, and why first-timers should try it.',
+      'TONE (product_focused): Anchor the review directly around the specific item/product tried and its taste/quality.',
     service_focused:
-      'TONE (service_focused): Focus on how smoothly the service/work was handled, attention to detail, and helpfulness.',
+      'TONE (service_focused): Focus directly on how smoothly the service was handled and helpfulness.',
   };
+
+  const conversationalExample =
+    params.language === 'hinglish'
+      ? '"Sach bataun toh...", "Ek baat hai..."'
+      : params.language === 'hi'
+        ? '"सच कहूँ तो...", "बढ़िया लगा..."'
+        : params.language === 'mr'
+          ? '"खरं सांगायचं तर...", "मस्त वाटलं..."'
+          : '"Honestly...", "Really liked how..."';
 
   const structureInstruction: Record<ReviewStructureType, string> = {
     product_first:
-      'OPENING STRUCTURE (product_first): Start Sentence 1 directly with the specific product/item/treatment name — do NOT start with "Visited" or "I went to".',
+      'OPENING STRUCTURE (product_first): Start Sentence 1 directly with the specific product/item/treatment name.',
     experience_first:
-      'OPENING STRUCTURE (experience_first): Open directly with how the service or atmosphere felt during the visit.',
+      'OPENING STRUCTURE (experience_first): Open directly with how the service or food tasted/felt.',
     conversational_opening:
-      'OPENING STRUCTURE (conversational_opening): Open with a natural spoken aside ("Honestly didn\'t expect...", "Sach bataun toh...", "खरं सांगायचं तर...", "सच कहूँ तो...") followed by the main point.',
+      `OPENING STRUCTURE (conversational_opening): Open with a natural spoken aside (${conversationalExample}) followed straight by your main point.`,
     overall_impression:
-      'OPENING STRUCTURE (overall_impression): Lead with a concise everyday takeaway on the visit, then back it up with specific details.',
+      'OPENING STRUCTURE (overall_impression): Lead with a direct summary takeaway, then back it with one or two details.',
     one_sentence:
-      'OPENING STRUCTURE (one_sentence): Deliver the entire review in ONE natural, punchy human sentence (use "..." pause if helpful).',
+      'OPENING STRUCTURE (one_sentence): Deliver the entire review in ONE natural, punchy human sentence.',
     two_sentence:
-      'OPENING STRUCTURE (two_sentence): Write strictly TWO distinct, natural sentences — Sentence 1 on what you got, Sentence 2 on how it turned out.',
+      'OPENING STRUCTURE (two_sentence): Write strictly TWO crisp sentences — Sentence 1 on what you tried, Sentence 2 on how it was.',
     detailed_multi:
-      'OPENING STRUCTURE (detailed_multi): Multi-sentence varied rhythm (mix a short punchy sentence with a longer descriptive sentence).',
+      'OPENING STRUCTURE (detailed_multi): Multi-sentence varied rhythm covering chosen points cleanly without inventing a backstory.',
     storytelling:
-      'OPENING STRUCTURE (storytelling): Briefly frame why you dropped in or ordered, what you picked, and how satisfied you felt walking out.',
+      'OPENING STRUCTURE (storytelling): Connect what you ordered or booked with how it turned out — NEVER start with "Dropped by" or "Dropped in".',
   };
 
   return [
     lengthInstruction[params.lengthTier],
     styleInstruction[params.writingStyle],
     structureInstruction[params.structureType],
-    'HUMAN TYPING AUTHENTICITY: Keep real human phone-typing charm ("..." pauses, contractions, and at most 1 light stretched word when positive/enthusiastic) — NEVER sound like a polished corporate template.',
+    params.language === 'en'
+      ? 'LANGUAGE PURITY: Write strictly 100% in natural English — ZERO Hindi/Hinglish words (no "yaar", "bhai", "mast", "accha", "bhot", "ekdm").'
+      : 'LANGUAGE CONSISTENCY: Stay strictly inside the selected target language.',
   ].join('\n');
 }
 
@@ -545,13 +557,13 @@ export function shapeFallbackDraftWithDiversity(params: {
       !text.toLowerCase().startsWith(leadItem.toLowerCase().slice(0, 6))
     ) {
       const strippedLead = text.replace(/^(?:Tried|Got|Had|Ordered|Picked up|Dropped by)\s+/i, '');
-      text = `${leadItem} at ${params.businessName} reallyy hit the spot... ${strippedLead.charAt(0).toLowerCase()}${strippedLead.slice(1)}`;
+      text = `${leadItem} here reallyy hit the spot... ${strippedLead.charAt(0).toLowerCase()}${strippedLead.slice(1)}`;
     } else if (params.structureType === 'conversational_opening') {
       const asides = [
-        'Honestly glad I stopped by here... ',
+        'Honestly turned out nicer than I thought... ',
         'Didn\'t expect things to go this smoothly... ',
-        'Pretty happy with how this visit turned out... ',
-        'Walking in today turned out to be a solid call... ',
+        'Pretty happy with how things came out... ',
+        'Picked this spot on a whim today... ',
       ];
       const prefix = asides[(seed - 1) % asides.length];
       if (!text.toLowerCase().startsWith('honestly') && !text.toLowerCase().startsWith("didn't")) {
@@ -559,11 +571,11 @@ export function shapeFallbackDraftWithDiversity(params: {
       }
     } else if (params.structureType === 'storytelling' && params.lengthTier === 'detailed') {
       const storyLeads = [
-        `Was looking around for a reliable spot and ended up at ${params.businessName}... `,
-        `Dropped in earlier today after hearing good things about ${params.businessName}... `,
+        'Tried this place earlier today after hearing good things... ',
+        'Checked this out today for a quick meal and... ',
       ];
       const lead = storyLeads[(seed - 1) % storyLeads.length];
-      if (!text.toLowerCase().startsWith('was looking') && !text.toLowerCase().startsWith('dropped in')) {
+      if (!text.toLowerCase().startsWith('tried this') && !text.toLowerCase().startsWith('checked this')) {
         text = `${lead}${text}`;
       }
     }
