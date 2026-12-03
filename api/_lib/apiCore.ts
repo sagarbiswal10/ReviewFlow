@@ -14,6 +14,12 @@ import {
   selectDiverseReviewStructure,
   shapeFallbackDraftWithDiversity,
 } from './reviewDiversityEngine.js';
+import {
+  applyHumanTouches,
+  hashString,
+  lengthTierForRotationStyle,
+  nextRotationSlot,
+} from './reviewHumanizer.js';
 import type {
   PublicStaffOption,
   ReviewLengthTier,
@@ -107,6 +113,10 @@ export interface GenerateReviewBody {
   variationSeed?: number;
   previousDrafts?: string[];
   fewShotExamples?: FewShotExampleInput[];
+  /** When true the server round-robins review style / SEO density per business. */
+  rotateStyle?: boolean;
+  /** Style the alternate (second option) should use. Set server-side by the rotation wrapper. */
+  alternateStyleHint?: ReviewStyle;
 }
 
 export interface GenerateSeoKeywordsBody {
@@ -2033,7 +2043,75 @@ async function generateFreshReviewPoolBatchForLanguage(input: {
   return { reviews: collected, usedAi };
 }
 
+/**
+ * Public entry point. Applies per-business round-robin (style, length, SEO density) before
+ * generation and human typing touches (space-before-comma, occasional emoji) after it.
+ */
 export async function processGenerateReview(
+  body: Partial<GenerateReviewBody>,
+): Promise<{ status: number; data: Record<string, unknown> }> {
+  const isGuidedRequest =
+    body.rotateStyle === true &&
+    (body.mode === undefined || body.mode === 'guided') &&
+    Array.isArray(body.responses) &&
+    body.responses.length > 0 &&
+    typeof body.businessId === 'string' &&
+    body.businessId.trim().length > 0;
+
+  if (!isGuidedRequest) {
+    return processGenerateReviewCore(body);
+  }
+
+  const slot = nextRotationSlot(String(body.businessId).trim());
+  const rotatedBody: Partial<GenerateReviewBody> = {
+    ...body,
+    style: slot.style,
+    alternateStyleHint: slot.alternateStyle,
+    reviewLength: lengthTierForRotationStyle(slot.style),
+    seoKeywords: Array.isArray(body.seoKeywords)
+      ? body.seoKeywords.slice(0, slot.seoKeywordLimit)
+      : body.seoKeywords,
+  };
+  delete rotatedBody.writingStyle;
+  delete rotatedBody.structureType;
+
+  const result = await processGenerateReviewCore(rotatedBody);
+  if (result.status !== 200 || typeof result.data.review !== 'string') {
+    return result;
+  }
+
+  const sentiment = typeof result.data.sentiment === 'string' ? result.data.sentiment : undefined;
+  const category = typeof body.category === 'string' ? body.category : undefined;
+  const alternates = Array.isArray(result.data.alternates)
+    ? (result.data.alternates as unknown[]).filter((a): a is string => typeof a === 'string')
+    : [];
+  return {
+    status: result.status,
+    data: {
+      ...result.data,
+      review: applyHumanTouches(result.data.review, {
+        seed: slot.touchSeed,
+        sentiment,
+        category,
+      }),
+      alternates: alternates.slice(0, 2).map((alt, i) =>
+        applyHumanTouches(alt, {
+          seed: hashString(`${slot.touchSeed}:alt:${i}`),
+          sentiment,
+          category,
+        }),
+      ),
+      rotation: {
+        index: slot.index,
+        style: slot.style,
+        alternateStyle: slot.alternateStyle,
+        seoKeywordLimit: slot.seoKeywordLimit,
+      },
+    },
+  };
+}
+
+async function processGenerateReviewCore(
   body: Partial<GenerateReviewBody>,
 ): Promise<{ status: number; data: Record<string, unknown> }> {
   try {
@@ -2890,9 +2968,11 @@ export async function processGenerateReview(
       (sum, r) => sum + (Array.isArray(r.answers) ? r.answers.filter(Boolean).length : 0),
       0,
     );
-    const hasRichMultiOptions = selectedOptionCount >= 3 || style === 'detailed';
+    const hasRichMultiOptions = body.rotateStyle
+      ? style === 'detailed'
+      : selectedOptionCount >= 3 || style === 'detailed';
     const effectiveGuidedStyle: ReviewStyle =
-      selectedOptionCount >= 4 && style === 'short' ? 'detailed' : style;
+      selectedOptionCount >= 4 && style === 'short' && !body.rotateStyle ? 'detailed' : style;
 
     const styleGuidance: Record<ReviewStyle, string> =
       language === 'hi'
@@ -3151,7 +3231,10 @@ export async function processGenerateReview(
       '2. NEVER invent unmentioned staff names, waiting times, discounts, or fake prices. Preserve exact negative/average/mixed sentiment honestly without exaggeration.',
       '3. Use genuine phone-typing human feel sparingly ("...", contractions, light stretched words like "sooo", "reallyy", "niiiice", "मस्तत", "खूपप", "masttt"). ZERO emojis, quotes, bullet lists, hashtags, or superlatives ("best", "top-rated", "#1", "most popular").',
       '4. Avoid AI cliches ("nothing felt rushed", "warm without being pushy", "walked out feeling pleased", "from start to finish", "exceptional", "seamless", "highly recommended", "must visit", "must-visit", "everything was perfect").',
-      '5. In alternates, include 1 concise differently-angled variation in the same language and confirmed sentiment.',
+      body.rotateStyle
+        ? `5. In alternates, return EXACTLY 1 variation in the same language and confirmed sentiment, written in a clearly DIFFERENT shape from the main review: it must be a ${body.alternateStyleHint || 'detailed'} review (short = 20-35 words, professional = 40-65 words, detailed = 65-105 words) with a different opening and different wording. Do not reuse the same closing sentence in the main review and the alternate.`
+        : '5. In alternates, include 1 concise differently-angled variation in the same language and confirmed sentiment.',
+      '6. Do NOT end reviews with stock closers such as "Glad I found such a dependable spot for ...", "Overall, a warm and comfortable visit and I left happy" or "highly recommend". Vary how each review opens and ends. Use at most the number of local SEO keywords the context allows, and zero if none are listed.',
     ].join('\n');
 
     const reviewResponseSchema = {
@@ -3315,9 +3398,10 @@ export async function processGenerateReview(
         diagnostic: fallbackDiversityDiag,
       });
 
-      const alternateStyles: ReviewStyle[] = (['detailed', 'professional', 'short'] as ReviewStyle[]).filter(
-        (s) => s !== style,
-      );
+      const alternateStyles: ReviewStyle[] =
+        body.alternateStyleHint && body.alternateStyleHint !== style
+          ? [body.alternateStyleHint]
+          : (['detailed', 'professional', 'short'] as ReviewStyle[]).filter((s) => s !== style);
       const fallbackAlts = alternateStyles
         .slice(0, 1)
         .map(

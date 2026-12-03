@@ -278,8 +278,18 @@ function joinNaturalList(items: string[], conjunction: string): string {
 
 function lowercaseInitialIfPhrase(phrase: string): string {
   if (!phrase) return '';
-  if (/^[A-Z]{2,}/.test(phrase)) return phrase;
+  // Keep acronyms and Title Case product names (e.g. "Mexican Salad") intact.
+  if (/^[A-Z]{2,}/.test(phrase) || /\s[A-Z][a-z]/.test(phrase)) return phrase;
   return phrase.charAt(0).toLowerCase() + phrase.slice(1);
+}
+
+const HUMAN_FEEL_PATTERN =
+  /\.\.\.|sooo|reallyy|niiiice|superr|honestlyy|didn't|wasn't|it's|don't|couldn't|i'm|i've/i;
+
+/** Short drafts must still read like a person typing on a phone: guarantee one soft pause. */
+function ensureHumanTypingFeel(text: string): string {
+  if (!text || HUMAN_FEEL_PATTERN.test(text)) return text;
+  return text.replace(/^(\S+(?:\s+\S+){2,}?)\.(\s|$)/, '$1...$2');
 }
 
 function pickBySeed<T>(items: T[], seed: number): T {
@@ -418,14 +428,21 @@ function buildEnglishReview(
       short: [
         'Would visit again.',
         'Will probably come back.',
+        'Good stuff, thanks team.',
+        'Happy with it overall.',
       ],
       detailed: [
         'Overall, a warm and comfortable visit and I left happy.',
         'All in all, felt really comfortable here and happy to come back.',
+        'Already planning to bring a friend along next time.',
+        'Left with a good feeling and no complaints at all.',
+        'Easy to see why people keep coming back here.',
       ],
       professional: [
         'Overall, a calm and steady experience.',
         'Everything went smoothly and matched what I needed.',
+        'Reliable service and a courteous team, thank you.',
+        'Consistent quality and a pleasant visit overall.',
       ],
     },
     neutral: {
@@ -496,7 +513,7 @@ function buildEnglishReview(
     parts.push(cleanComment);
   }
 
-  if (extraList) {
+  if (extraList && (style !== 'short' || effectiveDetailed)) {
     parts.push(
       sentiment === 'negative' || sentiment === 'very_negative'
         ? `On top of that, ${extraList} also stood out as an issue.`
@@ -504,7 +521,7 @@ function buildEnglishReview(
     );
   }
 
-  if (isPositiveMood && extraContext.topProduct) {
+  if (isPositiveMood && extraContext.topProduct && (style !== 'short' || effectiveDetailed || seed % 2 === 0)) {
     parts.push(
       pickBySeed(
         [
@@ -517,18 +534,34 @@ function buildEnglishReview(
     );
   }
 
-  if (isPositiveMood && extraContext.seoPhrase && (effectiveDetailed || !extraContext.topProduct || seed % 2 === 1)) {
+  // SEO keyword is woven in only some of the time (detailed reviews more often) and with rotating phrasing.
+  const seoAllowedThisTime = effectiveDetailed ? seed % 3 !== 0 : seed % 4 === 1;
+  if (isPositiveMood && extraContext.seoPhrase && seoAllowedThisTime) {
     const seoClean = lowercaseInitialIfPhrase(extraContext.seoPhrase);
     if (!parts.join(' ').toLowerCase().includes(seoClean.toLowerCase())) {
-      parts.push(`Glad I found such a dependable spot for ${seoClean}.`);
+      parts.push(
+        pickBySeed(
+          [
+            `Easily one of the better places I have tried for ${seoClean}.`,
+            `If you are around and need ${seoClean}, this one is worth a stop.`,
+            `Good pick if you are looking for ${seoClean} nearby.`,
+            `Friends keep asking me about ${seoClean} and I will point them here.`,
+            `Solid choice for ${seoClean}, I will be back.`,
+            `Made for a nice stop when you want ${seoClean}.`,
+          ],
+          seed + 7,
+        ),
+      );
     }
   }
 
-  if (style !== 'short' || effectiveDetailed || parts.length < 2) {
+  // Closers are optional for non-short drafts so reviews do not all end on the same note.
+  const closerAllowed = style === 'short' ? parts.length < 2 : effectiveDetailed ? seed % 4 !== 2 : seed % 3 !== 1;
+  if (closerAllowed || parts.length < 2) {
     parts.push(pickBySeed(closings[sentiment][effectiveDetailed ? 'detailed' : style], seed + 2));
   }
 
-  return parts.join(' ').replace(/\s+/g, ' ').trim();
+  return ensureHumanTypingFeel(parts.join(' ').replace(/\s+/g, ' ').trim());
 }
 
 function buildHinglishReview(
@@ -648,7 +681,7 @@ function buildHinglishReview(
         : 'Logon ka bartaav aur poori jagah ki safai dekhkar sach mai apnapan mehsoos hua, kisi ne bilkul jaldbazi nahi dikhayi.',
     );
   }
-  if (isPositiveMood && extraContext.seoPhrase && (effectiveDetailed || seed % 2 === 1)) {
+  if (isPositiveMood && extraContext.seoPhrase && (effectiveDetailed ? seed % 3 !== 0 : seed % 4 === 1)) {
     const seoClean = extraContext.seoPhrase;
     if (!parts.join(' ').toLowerCase().includes(seoClean.toLowerCase())) {
       parts.push(`${seoClean} ke liye bharosemand aur sahi jagah hai.`);
@@ -882,7 +915,13 @@ export function composeGroundedFallbackReview(
   const effectiveOptionCount = Math.max(totalOptionCount, input.selectedOptionCount || 0);
   const topProduct = pickContextualProduct(input.productsOffered, cleanAnswers, seed);
   const seoPhrase = pickCleanSeo(input.seoKeywords, seed);
-  const isExpanded = effectiveOptionCount >= 3 || cleanAnswers.length >= 4;
+  // Round-robin lengths: 'short' stays short, 'professional' only expands for very rich answers.
+  const isExpanded =
+    input.style === 'short'
+      ? false
+      : input.style === 'professional'
+        ? effectiveOptionCount >= 5 || cleanAnswers.length >= 6
+        : effectiveOptionCount >= 3 || cleanAnswers.length >= 4;
 
   const extraContext = {
     topProduct,
