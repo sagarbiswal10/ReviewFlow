@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import type { Business, FeedbackQuestion, QuestionType, ReviewLanguage } from '../types';
 import { createCategoryQuestions } from '../data/categoryPresets';
+import { getResolvedSubcategoryTemplate } from '../data/businessTaxonomy';
+import { useCategoryCatalog } from '../services/categoryCatalogService';
 import {
   PHONETIC_HINDI_VOCAB_CHIPS,
   PHONETIC_MARATHI_VOCAB_CHIPS,
@@ -20,7 +22,9 @@ import {
   transliterateRomanToDevanagari,
 } from '../data/localizedQuestions';
 import { updateBusiness } from '../services/businessService';
+import { useBusinessKnowledgeProfile } from '../services/knowledgeProfileService';
 import { getAllowedLanguagesForTier } from '../utils/domainHelpers';
+import { generateDynamicQuestionsFromProfile } from '../utils/dynamicQuestionEngine';
 import { apiFetch } from '../utils/apiClient';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 
@@ -44,6 +48,12 @@ export function QuestionBuilderTab({
   canEdit = true,
   onOpenPreview,
 }: QuestionBuilderTabProps) {
+  const { catalog } = useCategoryCatalog();
+  const { profile: knowledgeProfile } = useBusinessKnowledgeProfile(business);
+  const resolvedTemplate = useMemo(
+    () => getResolvedSubcategoryTemplate(business.subcategoryId, business.category, catalog.templates),
+    [business.subcategoryId, business.category, catalog.templates],
+  );
   const allowedLanguages = useMemo(
     () => getAllowedLanguagesForTier(business.packageTier),
     [business.packageTier],
@@ -331,17 +341,33 @@ export function QuestionBuilderTab({
     setQuestions((prev) =>
       prev.map((q) => {
         if (q.id !== id) return q;
+        let nextOptions = q.options;
+        if (nextType === 'text') {
+          nextOptions = [];
+        } else if (nextType === 'boolean') {
+          nextOptions =
+            q.options.length === 2 ? q.options : ['Yes, definitely', 'Average / Could improve'];
+        } else if (nextType === 'rating') {
+          nextOptions =
+            q.options.length === 5
+              ? q.options
+              : ['Excellent', 'Very Good', 'Good', 'Average', 'Okay'];
+        } else if (q.options.length === 0) {
+          nextOptions = ['Option 1', 'Option 2'];
+        }
         return {
           ...q,
           type: nextType,
-          options:
-            nextType === 'text'
-              ? []
-              : q.options.length > 0
-                ? q.options
-                : ['Option 1', 'Option 2'],
+          options: nextOptions,
         };
       }),
+    );
+  };
+
+  const toggleQuestionEnabled = (id: string) => {
+    isDirtyRef.current = true;
+    setQuestions((prev) =>
+      prev.map((q) => (q.id === id ? { ...q, enabled: q.enabled === false } : q)),
     );
   };
 
@@ -429,6 +455,32 @@ export function QuestionBuilderTab({
     setSavedNotice('Loaded category defaults. Click Save Form to publish.');
   };
 
+  const loadSubcategoryQuestionBank = () => {
+    isDirtyRef.current = true;
+    const nextBank = resolvedTemplate.questionBank.map((item) => ({
+      ...item,
+      options: [...item.options],
+      enabled: item.enabled !== false,
+      translations: item.translations ? { ...item.translations } : undefined,
+    }));
+    setQuestions(nextBank);
+    setError(null);
+    setSavedNotice(
+      `Loaded ${resolvedTemplate.subcategoryName} question bank (${nextBank.length} questions with 4-language translations). Click Save Form to publish.`,
+    );
+  };
+
+  const syncFromKnowledgeProfile = () => {
+    if (!knowledgeProfile) return;
+    isDirtyRef.current = true;
+    const dynamicBank = generateDynamicQuestionsFromProfile(knowledgeProfile);
+    setQuestions(dynamicBank);
+    setError(null);
+    setSavedNotice(
+      `Generated ${dynamicBank.length} tailored questions from verified Products, Services & Staff. Click Save Form to publish.`,
+    );
+  };
+
   const handleSave = async () => {
     if (!canEdit) {
       setError('Editing custom questions is disabled for this workspace.');
@@ -503,14 +555,32 @@ export function QuestionBuilderTab({
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {canEdit && (
-              <button
-                type="button"
-                onClick={resetToCategoryDefaults}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset to {business.category} Defaults</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={syncFromKnowledgeProfile}
+                  className="px-3.5 py-2 rounded-xl bg-[#5146E5] hover:bg-[#4338CA] text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Sync from Verified Profile</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={loadSubcategoryQuestionBank}
+                  className="px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-800 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Load {resolvedTemplate.subcategoryName} Questions</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={resetToCategoryDefaults}
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset to {business.category} Defaults</span>
+                </button>
+              </>
             )}
             <button
               type="button"
@@ -894,6 +964,8 @@ export function QuestionBuilderTab({
                       >
                         <option value="multiple">Multiple Choice (Multi-Select)</option>
                         <option value="single">Single Choice</option>
+                        <option value="rating">Star Rating (1–5)</option>
+                        <option value="boolean">Yes / No Toggle</option>
                         <option value="text">Optional Text Input</option>
                       </select>
                     </div>
@@ -907,6 +979,17 @@ export function QuestionBuilderTab({
                         className="w-4 h-4 rounded border-slate-300 text-teal-700"
                       />
                       <span>Required question</span>
+                    </label>
+
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        disabled={!canEdit}
+                        checked={q.enabled !== false}
+                        onChange={() => toggleQuestionEnabled(q.id)}
+                        className="w-4 h-4 rounded border-slate-300 text-teal-700"
+                      />
+                      <span>{q.enabled === false ? 'Hidden on form' : 'Active on form'}</span>
                     </label>
                   </div>
 

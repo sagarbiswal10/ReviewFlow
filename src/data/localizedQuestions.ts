@@ -149,6 +149,53 @@ const PROMPT_TRANSLATIONS: Record<string, LangMap> = {
     hinglish: 'Kisi dish ya experience ke baare mein kuch likhna hai? (Optional)',
   },
 
+  // Fast Food & Cafes / Bakeries
+  'What did you try today?': {
+    mr: 'आज तुम्ही काय ट्राय केलं?',
+    hi: 'आज आपने क्या ट्राई किया?',
+    hinglish: 'Aaj aapne kya try kiya?',
+  },
+  'How was the taste & freshness?': {
+    mr: 'चव आणि ताजेपणा कसा होता?',
+    hi: 'स्वाद और ताज़गी कैसी थी?',
+    hinglish: 'Taste aur freshness kaisi thi?',
+  },
+  'What stood out about your order?': {
+    mr: 'तुमच्या ऑर्डरमध्ये सर्वात खास काय वाटलं?',
+    hi: 'आपके ऑर्डर में सबसे बढ़िया क्या लगा?',
+    hinglish: 'Order mein sabse accha kya laga?',
+  },
+  'Would you visit or order again?': {
+    mr: 'तुम्ही पुन्हा भेट द्याल किंवा ऑर्डर कराल का?',
+    hi: 'क्या आप फिर से आना या ऑर्डर करना चाहेंगे?',
+    hinglish: 'Kya aap dobara aayenge ya order karenge?',
+  },
+  'Favourite item or quick note? (Optional)': {
+    mr: 'आवडलेला पदार्थ किंवा काही खास अनुभव? (ऐच्छिक)',
+    hi: 'पसंदीदा आइटम या कोई छोटा अनुभव? (वैकल्पिक)',
+    hinglish: 'Favourite item ya koi chhota note? (Optional)',
+  },
+  'What did you enjoy today?': {
+    mr: 'आज तुम्ही काय ऑर्डर केलं आणि कसं वाटलं?',
+    hi: 'आज आपने क्या ऑर्डर किया?',
+    hinglish: 'Aaj aapne kya liya?',
+  },
+  'How was the taste & quality?': {
+    mr: 'चव आणि क्वालिटी कशी होती?',
+    hi: 'स्वाद और क्वालिटी कैसी थी?',
+    hinglish: 'Taste aur quality kaisi thi?',
+  },
+  'How were the vibe, freshness & service?': {
+    mr: 'वातावरण, ताजेपणा आणि सर्व्हिस कशी होती?',
+    hi: 'माहौल, ताज़गी और सर्विस कैसी थी?',
+    hinglish: 'Mahol, freshness aur service kaisi thi?',
+  },
+  'Any favourite drink, cake, or note? (Optional)': {
+    mr: 'आवडलेली कॉफी, केक किंवा अनुभव? (ऐच्छिक)',
+    hi: 'पसंदीदा ड्रिंक, केक या कोई बात? (वैकल्पिक)',
+    hinglish: 'Favourite coffee, cake ya koi note? (Optional)',
+  },
+
   // Beauty Salons
   'Which treatments did you have today?': {
     mr: 'आज तुम्ही कोणती ब्युटी ट्रीटमेंट घेतली?',
@@ -709,6 +756,20 @@ const OPTION_TRANSLATIONS: Record<string, LangMap> = {
   'Good Service Quality': { mr: 'सेवेचा उत्तम दर्जा', hi: 'सेवा की अच्छी गुणवत्ता', hinglish: 'Seva ka Accha Darja' },
   'Quick & Smooth': { mr: 'जलद आणि सुरळीत काम', hi: 'तेज़ और सहज सेवा', hinglish: 'Tez aur Aasaan Kaam' },
   'Clean Space': { mr: 'स्वच्छ परिसर', hi: 'साफ जगह', hinglish: 'Saaf Jagah' },
+
+  // Fast Food & Cafes / Bakeries
+  'Shawarma & Wraps': { mr: 'शॉर्मा आणि रॅप्स', hi: 'शॉर्मा और रैप्स', hinglish: 'Shawarma aur Rolls' },
+  'Rolls & Burgers': { mr: 'रोल्स आणि बर्गर्स', hi: 'रोल्स और बर्गर', hinglish: 'Rolls aur Burgers' },
+  'Combos & Meals': { mr: 'कॉम्बो आणि मील्स', hi: 'कॉम्बो और मील्स', hinglish: 'Combo aur Meals' },
+  'Fries & Sides': { mr: 'फ्राईज आणि साईड्स', hi: 'फ्राइज़ और साइड्स', hinglish: 'Fries aur Snacks' },
+  'Quick Bites & Chaats': { mr: 'क्विक बाईट्स आणि चाट', hi: 'क्विक बाइट्स और चाट', hinglish: 'Snacks aur Chaat' },
+  'Generous Portion & Filling': { mr: 'भरपूर क्वांटिटी आणि फिलिंग', hi: 'अच्छी मात्रा और स्टफिंग', hinglish: 'Acchi Quantity aur Filling' },
+  'Clean Counter & Hygiene': { mr: 'स्वच्छ काउंटर आणि हायजीन', hi: 'साफ काउंटर और हाइजीन', hinglish: 'Saaf Counter aur Safai' },
+  'Cakes & Pastries': { mr: 'केक आणि पेस्ट्री', hi: 'केक और पेस्ट्री', hinglish: 'Cakes aur Pastries' },
+  'Snacks & Bakes': { mr: 'स्नॅक्स आणि बेक आयटम्स', hi: 'स्नैक्स और बेक आइटम', hinglish: 'Snacks aur Bakes' },
+  'Custom Cake Order': { mr: 'कस्टम केक ऑर्डर', hi: 'कस्टम केक ऑर्डर', hinglish: 'Custom Cake Order' },
+  'Freshly Baked & Soft': { mr: 'ताजे आणि मऊ केक/बेक', hi: 'ताज़ा और नरम बेकिंग', hinglish: 'Taaza aur Soft Baking' },
+  'Clean & Neat Packing': { mr: 'स्वच्छ आणि नीट पॅकिंग', hi: 'साफ और बढ़िया पैकिंग', hinglish: 'Saaf aur Sahi Packing' },
 };
 
 const WORD_TRANSLITERATION_MAP: Record<string, string> = {

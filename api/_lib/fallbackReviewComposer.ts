@@ -13,11 +13,17 @@ export type FallbackSentimentLevel =
 export interface FallbackReviewInput {
   businessName: string;
   category?: string;
+  subcategoryName?: string;
+  businessDescription?: string;
   responses: Array<{ question: string; answers: string[] }>;
   additionalComments?: string;
   style: FallbackReviewStyle;
   language: QualityReviewLanguage;
   variationSeed?: number;
+  servicesOffered?: string[];
+  productsOffered?: string[];
+  seoKeywords?: string[];
+  selectedOptionCount?: number;
 }
 
 export interface FallbackReviewOutput {
@@ -228,16 +234,18 @@ function classifySentiment(
 
 function extractHighlights(
   responses: Array<{ question: string; answers: string[] }>,
-): { cleanAnswers: string[]; groundedFacts: string[] } {
+): { cleanAnswers: string[]; groundedFacts: string[]; totalOptionCount: number } {
   const seen = new Set<string>();
   const cleanAnswers: string[] = [];
   const groundedFacts: string[] = [];
+  let totalOptionCount = 0;
 
   for (const r of responses) {
     const cleanQ = stripLeadingDecorations(r.question);
     const cleaned = r.answers
       .map((a) => stripLeadingDecorations(a))
       .filter((a) => a.length > 0);
+    totalOptionCount += cleaned.length;
 
     for (const ans of cleaned) {
       const lower = ans.toLowerCase();
@@ -255,8 +263,9 @@ function extractHighlights(
   }
 
   return {
-    cleanAnswers: cleanAnswers.slice(0, 5),
-    groundedFacts: groundedFacts.slice(0, 8),
+    cleanAnswers: cleanAnswers.slice(0, 8),
+    groundedFacts: groundedFacts.slice(0, 10),
+    totalOptionCount,
   };
 }
 
@@ -283,6 +292,38 @@ const BARE_SENTIMENT_WORDS = new Set([
   'fine', 'okay', 'ok', 'decent', 'average', 'normal', 'mixed', 'bad', 'very bad', 'poor', 'very poor',
 ]);
 
+function pickContextualProduct(
+  productsOffered: string[] | undefined,
+  highlights: string[],
+  seed: number,
+): string {
+  const cleanProducts = (Array.isArray(productsOffered) ? productsOffered : [])
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 2);
+  if (cleanProducts.length === 0) return '';
+  const highlightCorpus = highlights.join(' ').toLowerCase();
+  const matched = cleanProducts.filter((p) =>
+    p
+      .toLowerCase()
+      .split(/\s+/)
+      .some((tok) => tok.length >= 4 && highlightCorpus.includes(tok)),
+  );
+  const candidates = matched.length > 0 ? matched : cleanProducts;
+  return pickBySeed(candidates, seed);
+}
+
+function pickCleanSeo(
+  seoKeywords: string[] | undefined,
+  seed: number,
+): string {
+  const banned = /\b(best|top-rated|top rated|number one|#1|no\.?\s*1|most popular|world class)\b/i;
+  const clean = (Array.isArray(seoKeywords) ? seoKeywords : [])
+    .map((k) => k.trim())
+    .filter((k) => k.length >= 3 && !banned.test(k));
+  if (clean.length === 0) return '';
+  return pickBySeed(clean, seed);
+}
+
 function buildEnglishReview(
   businessName: string,
   highlights: string[],
@@ -290,26 +331,33 @@ function buildEnglishReview(
   sentiment: FallbackSentimentLevel,
   style: FallbackReviewStyle,
   seed: number,
+  extraContext: {
+    topProduct: string;
+    seoPhrase: string;
+    isExpanded: boolean;
+  },
 ): string {
   const substantiveHighlights = highlights
     .map(lowercaseInitialIfPhrase)
     .filter((h) => !BARE_SENTIMENT_WORDS.has(h.trim().toLowerCase()));
   const topList = joinNaturalList(substantiveHighlights.slice(0, 3), 'and');
-  const extraList = joinNaturalList(substantiveHighlights.slice(3, 5), 'and');
+  const extraList = joinNaturalList(substantiveHighlights.slice(3, 7), 'and');
   const cleanComment = comment ? normalizeSentenceEnd(comment) : '';
+  const isPositiveMood = sentiment === 'very_positive' || sentiment === 'positive';
+  const effectiveDetailed = style === 'detailed' || extraContext.isExpanded;
 
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      `Reallyyy happy with how things turned out at ${businessName}.`,
+      `Reallyyy happy with how everything went at ${businessName}... honestly lifted my mood today.`,
       `Sooo satisfied with my visit to ${businessName}... turned out nicer than I expected.`,
-      `${businessName} did a superr job.`,
-      `Glad I picked ${businessName}... left happy with the result.`,
+      `${businessName} did a superr job today, genuinely walked out with a big smile.`,
+      `Glad I picked ${businessName}... left genuinely comforted and happy with how it went.`,
     ],
     positive: [
-      `Pretty happy with ${businessName}...`,
-      `Things went reallyy smoothly at ${businessName}.`,
-      `${businessName} worked out niiiice for me.`,
-      `Good, simple experience at ${businessName}.`,
+      `Pretty happy with my visit to ${businessName}...`,
+      `Things went reallyy smoothly at ${businessName} and left a nice impression.`,
+      `${businessName} worked out niiiice for me today.`,
+      `Warm, easygoing experience at ${businessName}.`,
     ],
     neutral: [
       `Pretty decent overall at ${businessName}...`,
@@ -345,9 +393,9 @@ function buildEnglishReview(
             `Here, ${topList}.`,
           ]
         : [
-            `Liked the ${topList}.`,
-            `Really appreciated the ${topList}.`,
-            `Was glad with ${topList}.`,
+            `Reallyyy appreciated the ${topList}... you can feel the care put into it.`,
+            `Was so pleased with ${topList}, everything felt genuinely welcoming.`,
+            `What stood out right away was ${topList}.`,
           ]
     : [];
 
@@ -358,12 +406,12 @@ function buildEnglishReview(
         'Happy to come back next time.',
       ],
       detailed: [
-        'Overall, felt really worth it and I will probably go back.',
-        'Everything went well and I would gladly visit again.',
+        'Overall, felt genuinely worth it and I am definitely coming back soon.',
+        'Walked away feeling really looked after, and I would gladly visit again.',
       ],
       professional: [
         'Steady work and polite people, happy to go back.',
-        'Left really satisfied with how everything went.',
+        'Left really satisfied with both the warmth and consistency.',
       ],
     },
     positive: {
@@ -372,8 +420,8 @@ function buildEnglishReview(
         'Will probably come back.',
       ],
       detailed: [
-        'Overall, a comfortable visit and I left happy.',
-        'All in all, a solid visit and happy to come back.',
+        'Overall, a warm and comfortable visit and I left happy.',
+        'All in all, felt really comfortable here and happy to come back.',
       ],
       professional: [
         'Overall, a calm and steady experience.',
@@ -448,12 +496,36 @@ function buildEnglishReview(
     parts.push(cleanComment);
   }
 
-  if (style === 'detailed' && extraList) {
-    parts.push(`Also noticed ${extraList}.`);
+  if (extraList) {
+    parts.push(
+      sentiment === 'negative' || sentiment === 'very_negative'
+        ? `On top of that, ${extraList} also stood out as an issue.`
+        : `Also noticed ${extraList}, which made the whole experience feel even nicer.`,
+    );
   }
 
-  if (style !== 'short' || parts.length < 2) {
-    parts.push(pickBySeed(closings[sentiment][style], seed + 2));
+  if (isPositiveMood && extraContext.topProduct) {
+    parts.push(
+      pickBySeed(
+        [
+          `If you are coming for the first time, you must try their ${extraContext.topProduct}... honestly made the visit.`,
+          `Definitely try the ${extraContext.topProduct} on your first visit, superr good.`,
+          `Special shoutout to their ${extraContext.topProduct} — worth trying if it's your first time here.`,
+        ],
+        seed + 3,
+      ),
+    );
+  }
+
+  if (isPositiveMood && extraContext.seoPhrase && (effectiveDetailed || !extraContext.topProduct || seed % 2 === 1)) {
+    const seoClean = lowercaseInitialIfPhrase(extraContext.seoPhrase);
+    if (!parts.join(' ').toLowerCase().includes(seoClean.toLowerCase())) {
+      parts.push(`Glad I found such a dependable spot for ${seoClean}.`);
+    }
+  }
+
+  if (style !== 'short' || effectiveDetailed || parts.length < 2) {
+    parts.push(pickBySeed(closings[sentiment][effectiveDetailed ? 'detailed' : style], seed + 2));
   }
 
   return parts.join(' ').replace(/\s+/g, ' ').trim();
@@ -465,12 +537,20 @@ function buildHinglishReview(
   sentiment: FallbackSentimentLevel,
   style: FallbackReviewStyle,
   seed: number,
+  extraContext: {
+    topProduct: string;
+    seoPhrase: string;
+    isExpanded: boolean;
+  },
 ): string {
+  const isPositiveMood = sentiment === 'very_positive' || sentiment === 'positive';
+  const effectiveDetailed = style === 'detailed' || extraContext.isExpanded;
+
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      `${businessName} par aakar bhottt masttt laga... sach mai majja aagaya.`,
+      `${businessName} par aakar bhottt masttt laga... sach mai dil khush hogya.`,
       `${businessName} ka kaam ekdm kadakkk tha, bilkul jhakaas.`,
-      `Pehli baar ${businessName} aya tha... aur bhot acha laga yaar.`,
+      `Pehli baar ${businessName} aya tha... aur sach mai mood ban gaya yaar.`,
     ],
     positive: [
       `${businessName} idhr kaam bhottt acha rha...`,
@@ -501,12 +581,12 @@ function buildHinglishReview(
 
   const middles: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      'Staff ne ache se samjhaya aur jaisa bola tha waisa hi kia.',
-      'Kaam ekdm time par aur poora paisa vasool hogya.',
+      'Staff ne ache se samjhaya aur jaisa bola tha waisa hi kia, bilkul ghai nahi dikhayi.',
+      'Saaf-safai aur apnapan dono dekhkar dil khush hogya, poora kaam waqt par hogya.',
     ],
     positive: [
-      'Idhr ka mahaul shaant tha aur staff ka bartaav bhot acha laga.',
-      'Sab kuch bina kisi dikkat ke aaram se hogya.',
+      'Idhr ka mahaul shaant tha aur logon ka bartaav bhot pyaar bhara laga.',
+      'Sab kuch bina kisi dikkat ke aaram se nipat gaya.',
     ],
     neutral: [
       'Koi badi dikkat nahi hui par kuch alag bhi nahi laga.',
@@ -517,7 +597,7 @@ function buildHinglishReview(
       'Kuch hisse pasand aye par baaki cheezon mai sudhaar chahiye.',
     ],
     negative: [
-      'Idhr ki suvidha aur time par aur dhyan dene ki zaroorat hai.',
+      'Idhr ki suvidha aur waqt par aur dhyan dene ki zaroorat hai.',
       'Agar buniyadi cheezon ko sudhara jaye toh behtar hoga.',
     ],
     very_negative: [
@@ -532,13 +612,10 @@ function buildHinglishReview(
       'Sach mai dobara zaroor aana chahunga.',
     ],
     positive: [
-      'Next time mauka mila toh idhr hi wapas aayenge.',
+      'Agli baar mauka mila toh idhr hi wapas aayenge.',
       'Kul milakar bhot acha laga, sahi hai.',
     ],
-    neutral: [
-      'Kul milakar theek rha.',
-      'Aam zaroorat ke liye jagah theek hai.',
-    ],
+    neutral: ['Kul milakar theek rha.', 'Aam zaroorat ke liye jagah theek hai.'],
     mixed: [
       'Ummeed hai agli baar sab cheezein aur behtar milengi.',
       'Sudhaar hone par agli baar aur acha lagega.',
@@ -559,14 +636,25 @@ function buildHinglishReview(
   } else {
     parts.push(pickBySeed(middles[sentiment], seed + 1));
   }
-  if (style === 'detailed') {
+  if (isPositiveMood && extraContext.topProduct) {
     parts.push(
-      sentiment === 'negative' || sentiment === 'very_negative'
-        ? 'Chhoti-chhoti baaton par dhyan dene se poori vyavastha kaafi sudhar sakti hai, isliye yeh feedback share kia.'
-        : 'Staff ka bartaav aur poore kaam ka tareeka bhot samajhdari bhara aur aasaan laga, bilkul jaldbazi nahi dikhi.',
+      `Agar pehli baar aa rhe ho toh ${extraContext.topProduct} zaroor try karna, swaad aur kaam dono ekdm jhakaas hain.`,
     );
   }
-  if (style !== 'short' || parts.length < 2) {
+  if (effectiveDetailed) {
+    parts.push(
+      sentiment === 'negative' || sentiment === 'very_negative'
+        ? 'Chhoti-chhoti baaton par dhyan dene se poori vyavastha kaafi sudhar sakti hai, isliye yeh baat share ki.'
+        : 'Logon ka bartaav aur poori jagah ki safai dekhkar sach mai apnapan mehsoos hua, kisi ne bilkul jaldbazi nahi dikhayi.',
+    );
+  }
+  if (isPositiveMood && extraContext.seoPhrase && (effectiveDetailed || seed % 2 === 1)) {
+    const seoClean = extraContext.seoPhrase;
+    if (!parts.join(' ').toLowerCase().includes(seoClean.toLowerCase())) {
+      parts.push(`${seoClean} ke liye bharosemand aur sahi jagah hai.`);
+    }
+  }
+  if (style !== 'short' || effectiveDetailed || parts.length < 2) {
     parts.push(pickBySeed(closings[sentiment], seed + 2));
   }
   return parts.join(' ').replace(/\s+/g, ' ').trim();
@@ -578,10 +666,18 @@ function buildHindiReview(
   sentiment: FallbackSentimentLevel,
   style: FallbackReviewStyle,
   seed: number,
+  extraContext: {
+    topProduct: string;
+    seoPhrase: string;
+    isExpanded: boolean;
+  },
 ): string {
+  const isPositiveMood = sentiment === 'very_positive' || sentiment === 'positive';
+  const effectiveDetailed = style === 'detailed' || extraContext.isExpanded;
+
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      `${businessName} में काम करवाके सही में मजा आ गया...`,
+      `${businessName} में काम करवाके सही में मजा आ गया... मन बहुतत खुश हुआ।`,
       `${businessName} का काम एकदम मस्तत लगा, दिल खुश कर दिया।`,
       `क्या काम किया है भाईी ${businessName} में, एकदम जबरदस्त।`,
     ],
@@ -610,17 +706,14 @@ function buildHindiReview(
 
   const middles: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      'आप लोगों का व्यवहार बहुत अच्छा है और काम में कोई जल्दबाजी नहीं थी।',
-      'सब कुछ टाइम पर और एकदम सफाई से कर दिया, पूरा पैसा वसूल लगा।',
+      'आप लोगों का व्यवहार बहुत अपनापन वाला है और काम में कोई जल्दबाजी नहीं थी।',
+      'सब कुछ टाइम पर और एकदम सफाई से कर दिया, उम्मीद से बढ़कर लगा।',
     ],
     positive: [
       'यहाँ का माहौल अपना सा लगा और काम भी आराम से निपट गया।',
       'लोगों ने बात ध्यान से सुनी और जैसा चाहिए था वैसा ही करके दिया।',
     ],
-    neutral: [
-      'कोई बड़ी दिक्कत नहीं हुई, काम ठीक से हो गया।',
-      'सामान्य काम के लिए जगह ठीक है।',
-    ],
+    neutral: ['कोई बड़ी दिक्कत नहीं हुई, काम ठीक से हो गया।', 'सामान्य काम के लिए जगह ठीक है।'],
     mixed: [
       'कुछ चीजें अच्छी रहीं पर थोड़ा इंतजार या तालमेल और सही हो सकता था।',
       'जगह और लोग ठीक हैं, बस कुछ जगह सुधार की गुंजाइश है।',
@@ -650,14 +743,22 @@ function buildHindiReview(
   } else {
     parts.push(pickBySeed(middles[sentiment], seed + 1));
   }
-  if (style === 'detailed') {
+  if (isPositiveMood && extraContext.topProduct) {
+    parts.push(
+      `अगर आप पहली बार आ रहे हो तो ${extraContext.topProduct} जरूर ट्राई करना... बहुत ही लाजवाब लगा।`,
+    );
+  }
+  if (effectiveDetailed) {
     parts.push(
       sentiment === 'negative' || sentiment === 'very_negative'
         ? 'छोटी-छोटी बातों पर ध्यान देने से पूरा अनुभव काफी बेहतर हो सकता है।'
-        : 'इधर का सहज माहौल और साफ-सुथरा काम देखकर बहुत अच्छा लगा।',
+        : 'इधर का सहज माहौल, साफ-सफाई और लोगों का व्यवहार देखकर सच में बहुत अच्छा लगा।',
     );
   }
-  if (style !== 'short' || parts.length < 2) {
+  if (isPositiveMood && extraContext.seoPhrase && /[\u0900-\u097F]/.test(extraContext.seoPhrase) && (effectiveDetailed || seed % 2 === 1)) {
+    parts.push(`${extraContext.seoPhrase} के लिए भरोसेमंद और बढ़िया जगह है।`);
+  }
+  if (style !== 'short' || effectiveDetailed || parts.length < 2) {
     parts.push(pickBySeed(closings[sentiment], seed + 2));
   }
   return parts.join(' ').replace(/\s+/g, ' ').trim();
@@ -669,11 +770,19 @@ function buildMarathiReview(
   sentiment: FallbackSentimentLevel,
   style: FallbackReviewStyle,
   seed: number,
+  extraContext: {
+    topProduct: string;
+    seoPhrase: string;
+    isExpanded: boolean;
+  },
 ): string {
+  const isPositiveMood = sentiment === 'very_positive' || sentiment === 'positive';
+  const effectiveDetailed = style === 'detailed' || extraContext.isExpanded;
+
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      `${businessName} मध्ये काम करून खरंच खूपप छान वाटलं...`,
-      `${businessName} मधला अनुभव एकदम मस्तत होता, मन खुश झालं.`,
+      `${businessName} मध्ये येऊन खरंच खूपप छान वाटलं... मनापासून समाधान मिळालं.`,
+      `${businessName} मधला अनुभव एकदम मस्तत होता, मूड फ्रेश झाला.`,
     ],
     positive: [
       `${businessName} इथे येऊन खूप छानन वाटलं...`,
@@ -699,17 +808,14 @@ function buildMarathiReview(
 
   const middles: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      'इथली व्यवस्था आणि बोलण्याची पद्धत दोन्ही खूप आवडली.',
+      'इथली व्यवस्था आणि बोलण्याची पद्धत दोन्ही खूप आपुलकीची वाटली.',
       'सगळं वेळेत आणि स्वच्छतेने करून दिलं, अजिबात घाई नाही.',
     ],
     positive: [
       'इथलं वातावरण छान वाटलं आणि काम पण आरामात झालं.',
       'कोणत्याही कटकटीशिवाय सगळं नीट पार पडलं.',
     ],
-    neutral: [
-      'कोणतीही मोठी अडचण आली नाही, काम ठीक झालं.',
-      'साधारण कामासाठी जागा ठीक आहे.',
-    ],
+    neutral: ['कोणतीही मोठी अडचण आली नाही, काम ठीक झालं.', 'साधारण कामासाठी जागा ठीक आहे.'],
     mixed: [
       'थोडं अजून लक्ष दिल्यास अनुभव नक्कीच अजून मस्त होईल.',
       'काही गोष्टी चांगल्या आहेत पण थोडी सुधारणा हवी आहे.',
@@ -725,7 +831,7 @@ function buildMarathiReview(
   };
 
   const closings: Record<FallbackSentimentLevel, string[]> = {
-    very_positive: ['परत नक्कीच इथे येईन...', 'एकदम पैसा वसूल आणि छानन अनुभव होता.'],
+    very_positive: ['परत नक्कीच इथे येईन...', 'एकदम भारीचच आणि छानन अनुभव होता.'],
     positive: ['पुढेही इथे यायला नक्की आवडेल.', 'एकूण अनुभव खूपप छान होता.'],
     neutral: ['एकूण अनुभव ठीक होता.', 'काम व्यवस्थित झालं.'],
     mixed: ['पुढच्या वेळी अनुभव अजून छान असेल अशी अपेक्षा आहे.', 'सुधारणा झाल्यावर नक्कीच छान वाटेल.'],
@@ -739,14 +845,22 @@ function buildMarathiReview(
   } else {
     parts.push(pickBySeed(middles[sentiment], seed + 1));
   }
-  if (style === 'detailed') {
+  if (isPositiveMood && extraContext.topProduct) {
+    parts.push(
+      `पहिल्यांदाच येत असाल तर इथला ${extraContext.topProduct} नक्की ट्राय करा... चव आणि दर्जा खूप भारी आहे.`,
+    );
+  }
+  if (effectiveDetailed) {
     parts.push(
       sentiment === 'negative' || sentiment === 'very_negative'
         ? 'लहान गोष्टींकडे थोडं लक्ष दिल्यास सगळी व्यवस्था खूप चांगली होऊ शकते.'
-        : 'इथलं शांत वातावरण आणि काम करण्याची पद्धत खरंच मस्त वाटली.',
+        : 'इथलं शांत वातावरण, स्वच्छता आणि स्टाफची आपुलकी खरंच मस्त वाटली.',
     );
   }
-  if (style !== 'short' || parts.length < 2) {
+  if (isPositiveMood && extraContext.seoPhrase && /[\u0900-\u097F]/.test(extraContext.seoPhrase) && (effectiveDetailed || seed % 2 === 1)) {
+    parts.push(`${extraContext.seoPhrase} साठी ही एक विश्वासार्ह जागा आहे.`);
+  }
+  if (style !== 'short' || effectiveDetailed || parts.length < 2) {
     parts.push(pickBySeed(closings[sentiment], seed + 2));
   }
   return parts.join(' ').replace(/\s+/g, ' ').trim();
@@ -759,22 +873,33 @@ export function composeGroundedFallbackReview(
   const additionalComments = (input.additionalComments || '').trim();
   const seed = Number.isFinite(input.variationSeed) ? Number(input.variationSeed) : 1;
   const sentiment = classifySentiment(input.responses || [], additionalComments);
-  const { cleanAnswers, groundedFacts } = extractHighlights(input.responses || []);
+  const { cleanAnswers, groundedFacts, totalOptionCount } = extractHighlights(input.responses || []);
 
   if (additionalComments) {
     groundedFacts.push(`Note: ${additionalComments.slice(0, 100)}`);
   }
+
+  const effectiveOptionCount = Math.max(totalOptionCount, input.selectedOptionCount || 0);
+  const topProduct = pickContextualProduct(input.productsOffered, cleanAnswers, seed);
+  const seoPhrase = pickCleanSeo(input.seoKeywords, seed);
+  const isExpanded = effectiveOptionCount >= 3 || cleanAnswers.length >= 4;
+
+  const extraContext = {
+    topProduct,
+    seoPhrase,
+    isExpanded,
+  };
 
   let reviewText = '';
   const script: 'roman' | 'devanagari' =
     input.language === 'hi' || input.language === 'mr' ? 'devanagari' : 'roman';
 
   if (input.language === 'hi') {
-    reviewText = buildHindiReview(businessName, additionalComments, sentiment, input.style, seed);
+    reviewText = buildHindiReview(businessName, additionalComments, sentiment, input.style, seed, extraContext);
   } else if (input.language === 'mr') {
-    reviewText = buildMarathiReview(businessName, additionalComments, sentiment, input.style, seed);
+    reviewText = buildMarathiReview(businessName, additionalComments, sentiment, input.style, seed, extraContext);
   } else if (input.language === 'hinglish') {
-    reviewText = buildHinglishReview(businessName, additionalComments, sentiment, input.style, seed);
+    reviewText = buildHinglishReview(businessName, additionalComments, sentiment, input.style, seed, extraContext);
   } else {
     reviewText = buildEnglishReview(
       businessName,
@@ -783,14 +908,21 @@ export function composeGroundedFallbackReview(
       sentiment,
       input.style,
       seed,
+      extraContext,
     );
   }
+
+  const keywordsUsed = [
+    ...cleanAnswers.slice(0, 3),
+    ...(topProduct ? [topProduct] : []),
+    ...(seoPhrase ? [seoPhrase] : []),
+  ].slice(0, 5);
 
   return {
     reviewText,
     script,
     sentiment,
     groundedFacts: groundedFacts.slice(0, 8),
-    keywordsUsed: cleanAnswers.slice(0, 3),
+    keywordsUsed,
   };
 }

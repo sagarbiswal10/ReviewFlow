@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowRight,
   ArrowUpRight,
+  Award,
   BarChart3,
   Bot,
   Calendar,
@@ -25,6 +26,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Package,
   Palette,
   PauseCircle,
   Plus,
@@ -35,6 +37,9 @@ import {
   Sparkles,
   Store,
   Sun,
+  Tag,
+  Users,
+  Wrench,
   X,
 } from 'lucide-react';
 import type {
@@ -50,6 +55,7 @@ import {
   subscribeToBusinessReviewDrafts,
   subscribeToBusinessStats,
 } from '../services/businessService';
+import { useBusinessKnowledgeProfile } from '../services/knowledgeProfileService';
 import { copyToClipboard } from '../utils/clipboard';
 import { getPublicAppUrl } from '../utils/apiClient';
 import { downloadQrPdf, downloadQrPng, renderQrToCanvas } from '../utils/qrAndPdf';
@@ -63,6 +69,10 @@ import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { getFormTemplateById } from '../data/formTemplates';
 import { AccountSecurityModal } from './AccountSecurityModal';
 import { BusinessLogo } from './BusinessLogo';
+import {
+  BusinessIntelligenceWorkspace,
+  type IntelligenceSubTab,
+} from './BusinessIntelligenceWorkspace';
 import { QrStudioTab } from './QrStudioTab';
 import { QuestionBuilderTab } from './QuestionBuilderTab';
 import { BrandingTab } from './BrandingTab';
@@ -71,12 +81,25 @@ import { QrStandsTab } from './QrStandsTab';
 import { WeeklyReportsTab } from './WeeklyReportsTab';
 import { TemplatesTab } from './TemplatesTab';
 import { FullActivityPage } from './FullActivityPage';
+import {
+  getSaasSurfaceClasses,
+  SaasButton,
+  SaasCard,
+  SaasKpiCard,
+  SaasStatusDot,
+} from './ui/saas-primitives';
 
 type PortalTab =
   | 'qr_features'
   | 'analytics'
   | 'full_activity'
   | 'qr_stands'
+  | 'bi_overview'
+  | 'bi_products'
+  | 'bi_services'
+  | 'bi_staff'
+  | 'bi_attributes'
+  | 'bi_seo'
   | 'gbp_reply'
   | 'weekly_reports'
   | 'templates'
@@ -208,9 +231,9 @@ export function ClientPortalView({
   const [theme, setTheme] = useState<PortalTheme>(() => {
     try {
       const saved = localStorage.getItem('reviewflow_portal_theme');
-      return saved === 'light' ? 'light' : 'dark';
+      return saved === 'dark' ? 'dark' : 'light';
     } catch {
-      return 'dark';
+      return 'light';
     }
   });
   const [activeTab, setActiveTab] = useState<PortalTab>('qr_features');
@@ -520,6 +543,8 @@ export function ClientPortalView({
     }
   };
 
+  const { profile: knowledgeProfile } = useBusinessKnowledgeProfile(activeBusiness);
+
   const previewProfile: PublicProfile | null = activeBusiness
     ? {
         businessId: activeBusiness.id,
@@ -531,6 +556,11 @@ export function ClientPortalView({
         slug: activeBusiness.slug,
         name: activeBusiness.name,
         category: activeBusiness.category,
+        customBusinessType: activeBusiness.customBusinessType,
+        secondaryActivities: activeBusiness.secondaryActivities,
+        publicStaffOptions: activeBusiness.publicStaffOptions,
+        specialtiesSummary: activeBusiness.specialtiesSummary,
+        amenitiesSummary: activeBusiness.amenitiesSummary,
         address: activeBusiness.address,
         locality: activeBusiness.locality,
         city: activeBusiness.city,
@@ -959,24 +989,19 @@ export function ClientPortalView({
   const activeTemplateDef = getFormTemplateById(activeBusiness?.formTemplate);
 
   // Theme-aware styling helpers
-  const borderHairline = isDark ? 'border-white/[0.07]' : 'border-slate-200/85';
-  const surfaceCard = isDark
-    ? 'bg-[#181820] border border-white/[0.08]'
-    : 'bg-white border border-slate-200/85 shadow-[0_1px_3px_rgba(15,23,42,0.04)]';
-  const surfaceMuted = isDark ? 'text-[#8E8EA0]' : 'text-slate-500';
-  const textPrimary = isDark ? 'text-[#F4F4F7]' : 'text-slate-900';
-  const navActiveClass = isDark
-    ? 'bg-[#252532] text-white font-semibold'
-    : 'bg-slate-900 text-white font-semibold';
-  const navIdleClass = isDark
-    ? 'text-[#9B9BAE] hover:text-white hover:bg-white/[0.04]'
-    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100';
+  const ui = getSaasSurfaceClasses(isDark);
+  const borderHairline = ui.border;
+  const surfaceCard = ui.card;
+  const surfaceMuted = ui.textSecondary;
+  const textPrimary = ui.textPrimary;
+  const navActiveClass = ui.navActive;
+  const navIdleClass = ui.navIdle;
 
   const sidebarBody = (
-    <div className="flex flex-col h-full justify-between gap-5">
+    <div className="flex flex-col h-full justify-between gap-6">
       <div className="space-y-5">
         {/* Top Wordmark */}
-        <div className="flex items-center justify-between px-2">
+        <div className="flex items-center justify-between px-2 pt-0.5">
           <button
             type="button"
             onClick={onViewLanding}
@@ -985,9 +1010,9 @@ export function ClientPortalView({
             <img
               src="/reviewflow-logo.png"
               alt="ReviewFlow"
-              className="w-8 h-8 rounded-xl object-cover shadow-xs shrink-0 bg-[#0E0A26]"
+              className="w-7 h-7 rounded-lg object-cover shrink-0 bg-[#0E0A26]"
             />
-            <span className={`font-display text-base font-bold tracking-tight ${textPrimary}`}>
+            <span className={`text-[15px] font-semibold tracking-tight ${textPrimary}`}>
               ReviewFlow
             </span>
           </button>
@@ -1003,8 +1028,8 @@ export function ClientPortalView({
                 businesses.length > 1 ? 'cursor-pointer' : 'cursor-default'
               } ${
                 isDark
-                  ? 'bg-[#16161E] border-white/[0.07] hover:border-white/15'
-                  : 'bg-slate-50 border-slate-200/80 hover:border-slate-300'
+                  ? 'bg-[#1A1E29] border-[#232735] hover:border-[#32384D]'
+                  : 'bg-[#F8F9FB] border-[#E9EBF0] hover:border-[#D5D9E2]'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1018,7 +1043,7 @@ export function ClientPortalView({
                   <p className={`text-xs font-semibold truncate ${textPrimary}`}>
                     {activeBusiness.name}
                   </p>
-                  <p className={`text-[10px] truncate ${surfaceMuted}`}>
+                  <p className={`text-[11px] truncate ${surfaceMuted}`}>
                     {activeBusiness.category}
                   </p>
                 </div>
@@ -1030,8 +1055,8 @@ export function ClientPortalView({
 
             {switcherOpen && businesses.length > 1 && (
               <div
-                className={`absolute left-0 right-0 mt-1.5 rounded-xl border p-1.5 space-y-1 z-50 shadow-xl ${
-                  isDark ? 'bg-[#1E1E28] border-white/10' : 'bg-white border-slate-200'
+                className={`absolute left-0 right-0 mt-1.5 rounded-xl border p-1.5 space-y-1 z-50 shadow-lg ${
+                  isDark ? 'bg-[#1A1E29] border-[#2B3042]' : 'bg-[#FFFFFF] border-[#E9EBF0]'
                 }`}
               >
                 {businesses.map((biz) => (
@@ -1065,10 +1090,71 @@ export function ClientPortalView({
 
         {/* Primary Pages */}
         {activeBusiness && (
-          <nav className="space-y-1">
-            {primarySidebarLinks
-              .filter((i) => i.visible)
-              .map((item) => {
+          <div className="space-y-1">
+            <p className={`px-2.5 text-[11px] font-medium mb-1 ${surfaceMuted}`}>
+              Overview
+            </p>
+            <nav className="space-y-0.5">
+              {primarySidebarLinks
+                .filter((i) => i.visible)
+                .map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => selectTab(item.id)}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[13px] transition-colors cursor-pointer ${
+                        active ? navActiveClass : navIdleClass
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+            </nav>
+          </div>
+        )}
+
+        {/* Adaptive Business Intelligence Modules (ReviewFlow 2.0) */}
+        {activeBusiness && (
+          <div className={`pt-4 border-t ${borderHairline} space-y-1`}>
+            <p className={`px-2.5 text-[11px] font-medium mb-1 ${surfaceMuted}`}>
+              Business Intelligence
+            </p>
+            <nav className="space-y-0.5">
+              {(
+                [
+                  { id: 'bi_overview' as PortalTab, label: 'Knowledge Profile', icon: Sparkles },
+                  {
+                    id: 'bi_products' as PortalTab,
+                    label: knowledgeProfile?.uiConfiguration.productsSectionTitle || 'Products Offered',
+                    icon: Package,
+                  },
+                  {
+                    id: 'bi_services' as PortalTab,
+                    label: knowledgeProfile?.uiConfiguration.servicesSectionTitle || 'Services Offered',
+                    icon: Wrench,
+                  },
+                  {
+                    id: 'bi_staff' as PortalTab,
+                    label: knowledgeProfile?.uiConfiguration.staffSectionTitle || 'Staff & Team',
+                    icon: Users,
+                  },
+                  {
+                    id: 'bi_attributes' as PortalTab,
+                    label: 'Specialties & Amenities',
+                    icon: Award,
+                  },
+                  {
+                    id: 'bi_seo' as PortalTab,
+                    label: '7-Bucket SEO',
+                    icon: Tag,
+                  },
+                ] as const
+              ).map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
                 return (
@@ -1076,7 +1162,7 @@ export function ClientPortalView({
                     key={item.id}
                     type="button"
                     onClick={() => selectTab(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] transition-colors cursor-pointer ${
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[13px] transition-colors cursor-pointer ${
                       active ? navActiveClass : navIdleClass
                     }`}
                   >
@@ -1085,82 +1171,83 @@ export function ClientPortalView({
                   </button>
                 );
               })}
-          </nav>
+            </nav>
+          </div>
         )}
 
         {/* Workspace Feature Pages */}
         {activeBusiness && (
           <div className={`pt-4 border-t ${borderHairline} space-y-1`}>
-            <p className={`px-3 text-[11px] font-medium mb-1.5 ${surfaceMuted}`}>
-              Workspace Tools
+            <p className={`px-2.5 text-[11px] font-medium mb-1 ${surfaceMuted}`}>
+              Workspace
             </p>
-            {toolSidebarLinks
-              .filter((i) => i.visible)
-              .map((item) => {
-                const Icon = item.icon;
-                const active = activeTab === item.id;
-                if (item.lockedComingSoon) {
+            <div className="space-y-0.5">
+              {toolSidebarLinks
+                .filter((i) => i.visible)
+                .map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  if (item.lockedComingSoon) {
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled
+                        aria-disabled="true"
+                        title="Coming Soon"
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[10px] text-[13px] opacity-60 cursor-not-allowed select-none ${surfaceMuted}`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium whitespace-nowrap shrink-0 ${
+                            isDark
+                              ? 'bg-[#222736] text-[#8B92A5]'
+                              : 'bg-[#F3F5F8] text-[#737887]'
+                          }`}
+                        >
+                          <Lock className="w-2.5 h-2.5 shrink-0" />
+                          <span>Coming Soon</span>
+                        </span>
+                      </button>
+                    );
+                  }
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      disabled
-                      aria-disabled="true"
-                      title="Coming Soon"
-                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[13px] opacity-65 cursor-not-allowed select-none ${
-                        isDark ? 'text-[#8E8EA0] bg-white/[0.02]' : 'text-slate-400 bg-slate-50/80'
+                      onClick={() => selectTab(item.id)}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[13px] transition-colors cursor-pointer ${
+                        active ? navActiveClass : navIdleClass
                       }`}
                     >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-semibold uppercase tracking-wide whitespace-nowrap shrink-0 ${
-                          isDark
-                            ? 'bg-amber-500/15 text-amber-300 border border-amber-500/25'
-                            : 'bg-amber-50 text-amber-700 border border-amber-200'
-                        }`}
-                      >
-                        <Lock className="w-2.5 h-2.5 shrink-0" />
-                        <span>Coming Soon</span>
-                      </span>
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
                     </button>
                   );
-                }
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => selectTab(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] transition-colors cursor-pointer ${
-                      active ? navActiveClass : navIdleClass
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                );
-              })}
+                })}
+            </div>
           </div>
         )}
       </div>
 
       {/* Bottom User & Account Footer */}
-      <div className={`pt-4 border-t ${borderHairline} space-y-2.5`}>
+      <div className={`pt-4 border-t ${borderHairline} space-y-2`}>
         <div className="flex items-center gap-2.5 px-2">
           <div
-            className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-              isDark ? 'bg-[#818CF8]/25 text-[#C7D2FE]' : 'bg-slate-900 text-white'
+            className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 ${
+              isDark ? 'bg-[#635BFF]/20 text-[#C7D2FE]' : 'bg-[#5146E5]/10 text-[#5146E5]'
             }`}
           >
             {(user.email || 'U').slice(0, 1).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <p className={`text-xs font-semibold truncate ${textPrimary}`}>
+            <p className={`text-xs font-medium truncate ${textPrimary}`}>
               {user.displayName || user.email?.split('@')[0] || 'Client'}
             </p>
-            <p className={`text-[10px] truncate ${surfaceMuted}`}>
+            <p className={`text-[11px] truncate ${surfaceMuted}`}>
               {activeBusiness ? ACCESS_LABELS[accessLevel] : 'Client Account'}
             </p>
           </div>
@@ -1174,7 +1261,7 @@ export function ClientPortalView({
                 setMobileSidebarOpen(false);
                 setAccountSecurityOpen(true);
               }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer ${navIdleClass}`}
+              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[10px] text-xs transition-colors cursor-pointer ${navIdleClass}`}
             >
               <KeyRound className="w-3.5 h-3.5 shrink-0" />
               <span>{hasPasswordAuth ? 'Account & Sign-In' : 'Set Email Password'}</span>
@@ -1184,7 +1271,7 @@ export function ClientPortalView({
           <button
             type="button"
             onClick={onViewLanding}
-            className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer ${navIdleClass}`}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[10px] text-xs transition-colors cursor-pointer ${navIdleClass}`}
           >
             <Home className="w-3.5 h-3.5 shrink-0" />
             <span>Landing Page</span>
@@ -1194,7 +1281,7 @@ export function ClientPortalView({
             <button
               type="button"
               onClick={onSwitchToAdmin}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer ${navIdleClass}`}
+              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[10px] text-xs transition-colors cursor-pointer ${navIdleClass}`}
             >
               <Shield className="w-3.5 h-3.5 shrink-0" />
               <span>Business Management</span>
@@ -1205,7 +1292,7 @@ export function ClientPortalView({
             type="button"
             onClick={onSignOut}
             aria-label="Sign Out"
-            className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer ${navIdleClass}`}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[10px] text-xs transition-colors cursor-pointer ${navIdleClass}`}
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" />
             <span>Log out</span>
@@ -1219,11 +1306,13 @@ export function ClientPortalView({
     <div
       className={`min-h-screen flex transition-colors duration-200 ${
         isDark ? 'portal-dark' : 'portal-light'
-      }`}
+      } ${ui.canvas}`}
     >
       {/* Desktop Left Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col w-[240px] shrink-0 border-r ${borderHairline} p-4 sticky top-0 h-screen overflow-y-auto`}
+        className={`hidden lg:flex flex-col w-[240px] shrink-0 border-r ${borderHairline} p-4 sticky top-0 h-screen overflow-y-auto ${
+          isDark ? 'bg-[#14171F]' : 'bg-[#FFFFFF]'
+        }`}
       >
         {sidebarBody}
       </aside>
@@ -1232,12 +1321,12 @@ export function ClientPortalView({
       {mobileSidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#171923]/40 backdrop-blur-xs"
             onClick={() => setMobileSidebarOpen(false)}
           />
           <div
             className={`relative z-10 w-72 max-w-[85vw] h-full p-5 overflow-y-auto border-r ${borderHairline} ${
-              isDark ? 'bg-[#14141B]' : 'bg-white'
+              isDark ? 'bg-[#14171F]' : 'bg-[#FFFFFF]'
             }`}
           >
             <div className="flex justify-end mb-2">
@@ -1258,8 +1347,8 @@ export function ClientPortalView({
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Search & Controls Header */}
         <header
-          className={`sticky top-0 z-30 border-b ${borderHairline} px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 ${
-            isDark ? 'bg-[#101015]/90 backdrop-blur-md' : 'bg-[#F4F5F9]/90 backdrop-blur-md'
+          className={`sticky top-0 z-30 border-b ${borderHairline} px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4 ${
+            isDark ? 'bg-[#0D0F14]/95 backdrop-blur-md' : 'bg-[#FFFFFF]/95 backdrop-blur-md'
           }`}
         >
           <div className="flex items-center gap-3 flex-1 min-w-0 max-w-md">
@@ -1267,8 +1356,8 @@ export function ClientPortalView({
               type="button"
               aria-label="Open menu"
               onClick={() => setMobileSidebarOpen(true)}
-              className={`lg:hidden p-2 rounded-xl border ${borderHairline} cursor-pointer ${
-                isDark ? 'bg-[#181820] text-white' : 'bg-white text-slate-800'
+              className={`lg:hidden p-2 rounded-[10px] border ${borderHairline} cursor-pointer ${
+                isDark ? 'bg-[#14171F] text-[#F3F4F6]' : 'bg-[#FFFFFF] text-[#171923]'
               }`}
             >
               <Menu className="w-4 h-4" />
@@ -1288,59 +1377,31 @@ export function ClientPortalView({
                     setActiveTab('analytics');
                   }
                 }}
-                placeholder="Search customer activity, stands, or tone..."
-                className={`w-full pl-9 pr-3 py-1.5 rounded-xl text-xs sm:text-sm focus:outline-none border transition-colors ${
-                  isDark
-                    ? 'bg-[#181820] border-white/[0.08] text-white placeholder:text-[#737388] focus:border-white/25'
-                    : 'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-slate-400'
-                }`}
+                placeholder="Search activity, stands, or tone..."
+                className={`w-full h-9 pl-9 pr-3 rounded-[10px] text-xs focus:outline-none border transition-colors ${ui.input}`}
               />
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             {activeBusiness && (
-              <span
-                className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-                  activeBusiness.qrConfig.isActive
-                    ? isDark
-                      ? 'bg-emerald-500/15 text-emerald-300'
-                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : isDark
-                    ? 'bg-amber-500/15 text-amber-300'
-                    : 'bg-amber-50 text-amber-700 border border-amber-200'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    activeBusiness.qrConfig.isActive ? 'bg-emerald-400' : 'bg-amber-400'
-                  }`}
+              <div className="hidden sm:flex items-center">
+                <SaasStatusDot
+                  tone={activeBusiness.qrConfig.isActive ? 'active' : 'paused'}
+                  label={activeBusiness.qrConfig.isActive ? 'QR Active' : 'QR Paused'}
+                  isDark={isDark}
                 />
-                <span>{activeBusiness.qrConfig.isActive ? 'QR Active' : 'QR Paused'}</span>
-              </span>
+              </div>
             )}
 
             {/* Dark / Light Mode Segmented Toggle */}
             <div
               role="group"
               aria-label="Theme mode"
-              className={`inline-flex items-center p-0.5 rounded-xl border ${borderHairline} ${
-                isDark ? 'bg-[#181820]' : 'bg-white'
+              className={`inline-flex items-center p-0.5 rounded-[10px] border ${borderHairline} ${
+                isDark ? 'bg-[#14171F]' : 'bg-[#F8F9FB]'
               }`}
             >
-              <button
-                type="button"
-                onClick={() => handleThemeChange('dark')}
-                title="Dark mode"
-                aria-label="Dark mode"
-                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                  isDark
-                    ? 'bg-[#272734] text-white'
-                    : 'text-slate-400 hover:text-slate-700'
-                }`}
-              >
-                <Moon className="w-3.5 h-3.5" />
-              </button>
               <button
                 type="button"
                 onClick={() => handleThemeChange('light')}
@@ -1348,17 +1409,33 @@ export function ClientPortalView({
                 aria-label="Light mode"
                 className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                   !isDark
-                    ? 'bg-slate-900 text-white'
-                    : 'text-[#8E8EA0] hover:text-white'
+                    ? 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                    : 'text-[#8B92A5] hover:text-[#F3F4F6]'
                 }`}
               >
                 <Sun className="w-3.5 h-3.5" />
               </button>
+              <button
+                type="button"
+                onClick={() => handleThemeChange('dark')}
+                title="Dark mode"
+                aria-label="Dark mode"
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  isDark
+                    ? 'bg-[#222736] text-[#F3F4F6]'
+                    : 'text-[#737887] hover:text-[#171923]'
+                }`}
+              >
+                <Moon className="w-3.5 h-3.5" />
+              </button>
             </div>
 
             {activeBusiness && (
-              <button
+              <SaasButton
                 type="button"
+                variant="primary"
+                size="sm"
+                isDark={isDark}
                 onClick={() => {
                   window.history.pushState(
                     { internalReviewNav: true },
@@ -1367,27 +1444,22 @@ export function ClientPortalView({
                   );
                   window.dispatchEvent(new PopStateEvent('popstate'));
                 }}
-                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                  isDark
-                    ? 'bg-white text-[#101015] hover:bg-slate-100'
-                    : 'bg-[#101015] text-white hover:bg-slate-800'
-                }`}
               >
                 <span className="hidden sm:inline">Open Live Review Page</span>
                 <span className="sm:hidden">Live Page</span>
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-              </button>
+              </SaasButton>
             )}
           </div>
         </header>
 
         {/* Page Stage */}
-        <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
           {!activeBusiness ? (
-            <div className={`${surfaceCard} rounded-2xl p-10 text-center space-y-5 max-w-xl mx-auto mt-8`}>
-              <QrCode className={`w-10 h-10 mx-auto ${surfaceMuted}`} />
+            <SaasCard isDark={isDark} padding="lg" className="text-center space-y-5 max-w-xl mx-auto mt-8">
+              <QrCode className={`w-9 h-9 mx-auto ${surfaceMuted}`} />
               <div className="space-y-2">
-                <h1 className={`font-display text-2xl font-bold ${textPrimary}`}>
+                <h1 className={`text-xl font-semibold tracking-tight ${textPrimary}`}>
                   {isAdmin ? 'No Business Selected Yet' : 'Client Portal Access Not Assigned'}
                 </h1>
                 <p className={`text-sm leading-relaxed ${surfaceMuted}`}>
@@ -1407,30 +1479,30 @@ export function ClientPortalView({
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 {isAdmin ? (
-                  <button
+                  <SaasButton
                     type="button"
+                    variant="primary"
+                    size="md"
+                    isDark={isDark}
                     onClick={onOpenNewBusiness}
-                    className={`px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer ${
-                      isDark ? 'bg-white text-[#101015]' : 'bg-slate-900 text-white'
-                    }`}
                   >
                     <Plus className="w-4 h-4" />
                     <span>Register Business</span>
-                  </button>
+                  </SaasButton>
                 ) : (
-                  <button
+                  <SaasButton
                     type="button"
+                    variant="primary"
+                    size="md"
+                    isDark={isDark}
                     onClick={onViewLanding}
-                    className={`px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer ${
-                      isDark ? 'bg-white text-[#101015]' : 'bg-slate-900 text-white'
-                    }`}
                   >
                     <Home className="w-4 h-4" />
                     <span>Go to Landing Page</span>
-                  </button>
+                  </SaasButton>
                 )}
               </div>
-            </div>
+            </SaasCard>
           ) : (
             <>
               {/* ==========================================
@@ -1438,31 +1510,120 @@ export function ClientPortalView({
                  ========================================== */}
               {activeTab === 'qr_features' && (
                 <div className="space-y-6">
-                  {/* Time-of-day greeting for business owner */}
-                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                  {/* Executive Greeting + Prominent QR Stand Quick Actions */}
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                      <h1 className={`font-display text-2xl sm:text-3xl font-bold tracking-tight ${textPrimary}`}>
+                      <h1 className={`text-xl sm:text-2xl font-semibold tracking-tight ${textPrimary}`}>
                         {getPortalTimeGreeting()}, {user.displayName?.trim() || activeBusiness.name || user.email?.split('@')[0] || 'there'}
                       </h1>
                       <p className={`text-xs sm:text-sm mt-1 ${surfaceMuted}`}>
                         Here is the live review overview for {activeBusiness.name}.
                       </p>
                     </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {activeBusiness.enabledFeatures.inStoreQrStands !== false && (
+                        <SaasButton
+                          type="button"
+                          variant="primary"
+                          size="md"
+                          isDark={isDark}
+                          onClick={() => selectTab('qr_stands')}
+                        >
+                          <Layers className="w-4 h-4" />
+                          <span>Manage QR Stands</span>
+                        </SaasButton>
+                      )}
+                      <SaasButton
+                        type="button"
+                        variant="secondary"
+                        size="md"
+                        isDark={isDark}
+                        onClick={handleCopyLink}
+                      >
+                        {copiedLink ? (
+                          <Check className="w-4 h-4 text-emerald-500" />
+                        ) : (
+                          <Copy className="w-4 h-4" />
+                        )}
+                        <span>{copiedLink ? 'Copied Link' : 'Copy Review Link'}</span>
+                      </SaasButton>
+                      <SaasButton
+                        type="button"
+                        variant="secondary"
+                        size="md"
+                        isDark={isDark}
+                        onClick={() => selectTab('preview')}
+                      >
+                        <Eye className="w-4 h-4" />
+                        <span>Preview Form</span>
+                      </SaasButton>
+                    </div>
                   </div>
 
                   {pdfExportError && (
-                    <div className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-xs text-red-400 font-medium">
+                    <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 font-medium">
                       {pdfExportError}
                     </div>
                   )}
 
-                  {/* Top Row: Segmented Stacked Activity Chart + 2 Summary Metric Cards */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                    {/* Left 8 cols: Segmented Block Chart (FlowDesk style, real ReviewFlow data) */}
-                    <div className={`lg:col-span-8 ${surfaceCard} rounded-2xl p-6 flex flex-col justify-between`}>
-                      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                  {/* Row 1: 4-Column Executive KPI Strip */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <SaasKpiCard
+                      label="QR Scans"
+                      value={scansCount}
+                      meta="Total customer scans"
+                      isDark={isDark}
+                      onClick={
+                        activeBusiness.enabledFeatures.analyticsView
+                          ? () => selectTab('analytics')
+                          : undefined
+                      }
+                    />
+                    <SaasKpiCard
+                      label="AI Drafts Generated"
+                      value={generatedCount}
+                      meta={`${draftCompletionRate}% draft completion`}
+                      isDark={isDark}
+                      onClick={
+                        activeBusiness.enabledFeatures.analyticsView
+                          ? () => selectTab('analytics')
+                          : undefined
+                      }
+                    />
+                    <SaasKpiCard
+                      label="Google Redirects"
+                      value={redirectsCount}
+                      meta="Completed Google handoffs"
+                      statusTone="positive"
+                      isDark={isDark}
+                      onClick={
+                        activeBusiness.enabledFeatures.analyticsView
+                          ? () => selectTab('full_activity')
+                          : undefined
+                      }
+                    />
+                    <SaasKpiCard
+                      label="Scan-to-Google Rate"
+                      value={`${conversionRate}%`}
+                      meta="Conversion efficiency"
+                      statusTone="accent"
+                      isDark={isDark}
+                      onClick={
+                        activeBusiness.enabledFeatures.analyticsView
+                          ? () => selectTab('analytics')
+                          : undefined
+                      }
+                    />
+                  </div>
+
+                  {/* Row 2: 8-Col 7-Day Activity Chart + 4-Col Prominent Business QR Stand Card */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    {/* Left 8 cols: Clean 7-Day Stacked Activity Chart */}
+                    <SaasCard isDark={isDark} padding="md" className="lg:col-span-8 flex flex-col justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
                         <div>
-                          <h2 className={`font-display text-lg font-semibold ${textPrimary}`}>
+                          <h2 className={`text-[15px] font-semibold tracking-tight ${textPrimary}`}>
                             Scan &amp; Review Flow
                           </h2>
                           <p className={`text-xs mt-0.5 ${surfaceMuted}`}>
@@ -1470,29 +1631,28 @@ export function ClientPortalView({
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-4 text-[11px]">
+                        <div className="flex items-center gap-4 text-xs">
                           <span className={`inline-flex items-center gap-1.5 ${surfaceMuted}`}>
-                            <span className="w-2.5 h-2.5 rounded-xs bg-[#818CF8]" />
+                            <span className="w-2 h-2 rounded-full bg-[#5146E5]" />
                             <span>Scans</span>
                           </span>
                           <span className={`inline-flex items-center gap-1.5 ${surfaceMuted}`}>
-                            <span className="w-2.5 h-2.5 rounded-xs bg-[#F472B6]" />
+                            <span className="w-2 h-2 rounded-full bg-[#818CF8]" />
                             <span>Drafts</span>
                           </span>
                           <span className={`inline-flex items-center gap-1.5 ${surfaceMuted}`}>
-                            <span className="w-2.5 h-2.5 rounded-xs bg-[#FBBF24]" />
+                            <span className="w-2 h-2 rounded-full bg-[#10B981]" />
                             <span>Google</span>
                           </span>
                         </div>
                       </div>
 
-                      {/* Segmented Rounded Block Bars */}
-                      <div className="relative grid grid-cols-7 gap-2 sm:gap-3 items-end h-44 pt-4">
+                      <div className="relative grid grid-cols-7 gap-3 sm:gap-4 items-end h-48 pt-6">
                         {chartSeries.map((bucket, idx) => {
                           const total = bucket.scans + bucket.generated + bucket.redirects;
-                          const scanH = Math.round((bucket.scans / maxStackedTotal) * 116);
-                          const draftH = Math.round((bucket.generated / maxStackedTotal) * 116);
-                          const redirH = Math.round((bucket.redirects / maxStackedTotal) * 116);
+                          const scanH = Math.round((bucket.scans / maxStackedTotal) * 124);
+                          const draftH = Math.round((bucket.generated / maxStackedTotal) * 124);
+                          const redirH = Math.round((bucket.redirects / maxStackedTotal) * 124);
                           const isHovered = hoveredBucketIdx === idx;
                           return (
                             <div
@@ -1503,41 +1663,43 @@ export function ClientPortalView({
                             >
                               {isHovered && (
                                 <div
-                                  className={`absolute -top-2 z-20 px-2.5 py-1.5 rounded-lg text-[10px] font-mono whitespace-nowrap shadow-lg border pointer-events-none ${
+                                  className={`absolute -top-2 z-20 px-2.5 py-1.5 rounded-[10px] text-[11px] whitespace-nowrap shadow-sm border pointer-events-none ${
                                     isDark
-                                      ? 'bg-white text-[#101015] border-black/10'
-                                      : 'bg-slate-900 text-white border-slate-800'
+                                      ? 'bg-[#1A1E29] text-[#F3F4F6] border-[#2F3547]'
+                                      : 'bg-[#171923] text-[#FFFFFF] border-[#171923]'
                                   }`}
                                 >
-                                  <p className="font-bold">{bucket.label}</p>
-                                  <p>Scans: {bucket.scans} · Drafts: {bucket.generated} · Google: {bucket.redirects}</p>
+                                  <p className="font-semibold">{bucket.label}</p>
+                                  <p className="tabular-nums opacity-85">
+                                    {bucket.scans} scans · {bucket.generated} drafts · {bucket.redirects} Google
+                                  </p>
                                 </div>
                               )}
 
-                              <div className="w-full max-w-[68px] flex flex-col-reverse gap-1 items-stretch">
+                              <div className="w-full max-w-[56px] flex flex-col-reverse gap-1 items-stretch">
                                 {total === 0 ? (
                                   <div
-                                    className={`h-2.5 rounded-md ${
-                                      isDark ? 'bg-white/[0.06]' : 'bg-slate-200/80'
+                                    className={`h-2 rounded ${
+                                      isDark ? 'bg-[#222736]' : 'bg-[#E9EBF0]'
                                     }`}
                                   />
                                 ) : (
                                   <>
                                     {bucket.scans > 0 && (
                                       <div
-                                        className="rounded-md bg-[#818CF8]/85 transition-opacity group-hover:opacity-100"
+                                        className="rounded bg-[#5146E5] transition-opacity group-hover:opacity-90"
                                         style={{ height: `${Math.max(8, scanH)}px` }}
                                       />
                                     )}
                                     {bucket.generated > 0 && (
                                       <div
-                                        className="rounded-md bg-[#F472B6]/85 transition-opacity group-hover:opacity-100"
+                                        className="rounded bg-[#818CF8] transition-opacity group-hover:opacity-90"
                                         style={{ height: `${Math.max(8, draftH)}px` }}
                                       />
                                     )}
                                     {bucket.redirects > 0 && (
                                       <div
-                                        className="rounded-md bg-[#FBBF24]/85 transition-opacity group-hover:opacity-100"
+                                        className="rounded bg-[#10B981] transition-opacity group-hover:opacity-90"
                                         style={{ height: `${Math.max(8, redirH)}px` }}
                                       />
                                     )}
@@ -1545,262 +1707,205 @@ export function ClientPortalView({
                                 )}
                               </div>
 
-                              <span className={`mt-2.5 text-[11px] font-mono ${surfaceMuted}`}>
+                              <span className={`mt-3 text-[11px] tabular-nums ${surfaceMuted}`}>
                                 {bucket.label}
                               </span>
                             </div>
                           );
                         })}
                       </div>
-                    </div>
+                    </SaasCard>
 
-                    {/* Right 4 cols: 2 Stacked KPI Cards */}
-                    <div className="lg:col-span-4 flex flex-col gap-5 justify-between">
-                      <div className={`${surfaceCard} rounded-2xl p-6 flex-1 flex flex-col justify-between`}>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className={`text-sm font-medium ${textPrimary}`}>
-                            Scan-to-Google Rate
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => selectTab('analytics')}
-                            className={`text-xs font-medium hover:underline cursor-pointer ${
-                              isDark ? 'text-[#A5B4FC]' : 'text-indigo-600'
-                            }`}
-                          >
-                            Details →
-                          </button>
+                    {/* Right 4 cols: Prominent Business QR Stand Card */}
+                    <SaasCard isDark={isDark} padding="md" className="lg:col-span-4 flex flex-col justify-between gap-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h2 className={`text-[15px] font-semibold tracking-tight ${textPrimary}`}>
+                            Business QR Stand
+                          </h2>
+                          <p className={`text-xs mt-0.5 ${surfaceMuted}`}>
+                            In-store scan point &amp; stand controls
+                          </p>
                         </div>
-
-                        <div className="flex items-center justify-between gap-3 pt-4">
-                          <span className={`font-display text-3xl sm:text-4xl font-semibold tabular-nums ${textPrimary}`}>
-                            {conversionRate}%
-                          </span>
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-semibold tabular-nums ${
-                              isDark
-                                ? 'bg-[#818CF8]/20 text-[#C7D2FE]'
-                                : 'bg-indigo-50 text-indigo-700'
-                            }`}
-                          >
-                            {redirectsCount} redirects
-                          </span>
-                        </div>
+                        <SaasStatusDot
+                          tone={activeBusiness.qrConfig.isActive ? 'active' : 'paused'}
+                          label={activeBusiness.qrConfig.isActive ? 'Live QR' : 'Paused'}
+                          isDark={isDark}
+                        />
                       </div>
 
-                      <div className={`${surfaceCard} rounded-2xl p-6 flex-1 flex flex-col justify-between`}>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className={`text-sm font-medium ${textPrimary}`}>
-                            AI Draft Completion
-                          </span>
-                          <span className={`text-xs font-mono tabular-nums ${surfaceMuted}`}>
-                            {scansCount} total scans
-                          </span>
+                      <div className="flex flex-col items-center text-center gap-3 py-1">
+                        <div
+                          className={`w-28 h-28 p-2.5 rounded-xl border ${borderHairline} shrink-0 overflow-hidden flex items-center justify-center [&>canvas]:!w-full [&>canvas]:!h-full`}
+                          style={{ backgroundColor: activeBusiness.qrConfig.bgColor }}
+                        >
+                          <canvas ref={qrCanvasRef} className="w-full h-full block" />
                         </div>
-
-                        <div className="flex items-center justify-between gap-3 pt-4">
-                          <span className={`font-display text-3xl sm:text-4xl font-semibold tabular-nums ${textPrimary}`}>
-                            {draftCompletionRate}%
-                          </span>
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-semibold tabular-nums ${
-                              isDark
-                                ? 'bg-[#F472B6]/20 text-[#FBCFE8]'
-                                : 'bg-pink-50 text-pink-700'
-                            }`}
-                          >
-                            {generatedCount} drafts
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Bottom 4-Column Structural Grid (Clean Shortcut Cards to Specific Pages) */}
-                  <div
-                    className={`grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 border-t ${borderHairline} pt-6 gap-5`}
-                  >
-                    {/* Column 1: Share & QR Link */}
-                    <div className={`${surfaceCard} rounded-2xl p-5 flex flex-col justify-between gap-4`}>
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
-                              isDark ? 'bg-[#F472B6]/20 text-[#F9A8D4]' : 'bg-pink-50 text-pink-700'
-                            }`}
-                          >
-                            Live Link
-                          </span>
-                          <span className={`font-mono text-[10px] ${surfaceMuted}`}>
-                            Rev {activeBusiness.qrConfig.token}
-                          </span>
-                        </div>
-
-                        <h2 className={`font-display text-base font-semibold ${textPrimary}`}>
-                          Customer Review Link
-                        </h2>
-                        <p className={`font-mono text-[11px] break-all ${surfaceMuted}`}>
-                          {displayReviewUrl}
+                        <p className={`text-xs leading-relaxed max-w-[260px] ${surfaceMuted}`}>
+                          Active customer scan link (Rev {activeBusiness.qrConfig.token}). Track per-table and counter conversions in QR Stands.
                         </p>
                       </div>
 
                       <div className="space-y-2">
+                        {activeBusiness.enabledFeatures.inStoreQrStands !== false ? (
+                          <SaasButton
+                            type="button"
+                            variant="primary"
+                            size="md"
+                            isDark={isDark}
+                            className="w-full"
+                            onClick={() => selectTab('qr_stands')}
+                          >
+                            <Layers className="w-4 h-4" />
+                            <span>Open QR Stands</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </SaasButton>
+                        ) : (
+                          <SaasButton
+                            type="button"
+                            variant="primary"
+                            size="md"
+                            isDark={isDark}
+                            className="w-full"
+                            onClick={() => selectTab('preview')}
+                          >
+                            <Eye className="w-4 h-4" />
+                            <span>Preview Customer Flow</span>
+                          </SaasButton>
+                        )}
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <SaasButton
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            isDark={isDark}
+                            onClick={handleCopyLink}
+                          >
+                            {copiedLink ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-500" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                            <span>{copiedLink ? 'Copied' : 'Copy Link'}</span>
+                          </SaasButton>
+
+                          {canEditQrOrQuestions && activeBusiness.enabledFeatures.qrStudio !== false ? (
+                            <SaasButton
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              isDark={isDark}
+                              onClick={() => selectTab('qr_editor')}
+                            >
+                              <QrCode className="w-3.5 h-3.5" />
+                              <span>QR Studio</span>
+                            </SaasButton>
+                          ) : (
+                            <SaasButton
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              isDark={isDark}
+                              onClick={() => selectTab('preview')}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Preview</span>
+                            </SaasButton>
+                          )}
+                        </div>
+                      </div>
+                    </SaasCard>
+                  </div>
+
+                  {/* Row 3: Clean 3-Column Configuration Strip */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {/* Column 1: Customer Review Link */}
+                    <SaasCard isDark={isDark} padding="md" className="flex flex-col justify-between gap-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`text-xs font-medium ${surfaceMuted}`}>
+                            Customer Review Link
+                          </span>
+                          <span className={`font-mono text-[11px] ${surfaceMuted}`}>
+                            v={activeBusiness.qrConfig.token}
+                          </span>
+                        </div>
+                        <p className={`font-mono text-xs break-all ${textPrimary}`}>
+                          {displayReviewUrl}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 pt-2 border-t border-dashed border-[#E9EBF0] dark:border-[#232735]">
                         <button
                           type="button"
                           onClick={handleCopyLink}
-                          className={`w-full py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                            isDark
-                              ? 'bg-[#252532] hover:bg-[#2F2F40] text-white'
-                              : 'bg-slate-900 hover:bg-slate-800 text-white'
-                          }`}
+                          className="text-xs font-medium text-[#5146E5] hover:text-[#4338CA] inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          {copiedLink ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 text-emerald-400" />
-                              <span>Copied Link</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>Copy Customer Link</span>
-                            </>
-                          )}
+                          {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                          <span>{copiedLink ? 'Copied Link' : 'Copy Customer Link'}</span>
                         </button>
                         {canEditQrOrQuestions && activeBusiness.enabledFeatures.qrStudio !== false && (
                           <button
                             type="button"
                             onClick={() => selectTab('qr_editor')}
-                            className={`w-full py-1.5 text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer ${
-                              isDark ? 'text-[#A5B4FC] hover:text-white' : 'text-indigo-600 hover:underline'
-                            }`}
+                            className={`text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${surfaceMuted} hover:${textPrimary}`}
                           >
-                            <span>Open QR Studio</span>
+                            <span>QR Studio</span>
                             <ArrowRight className="w-3 h-3" />
                           </button>
                         )}
                       </div>
-                    </div>
+                    </SaasCard>
 
-                    {/* Column 2: Business QR Stand Card (No Downloads in Client Portal) */}
-                    <div
-                      className="rounded-2xl p-5 text-[#101015] flex flex-col justify-between gap-4 shadow-md overflow-hidden"
-                      style={{
-                        background:
-                          'linear-gradient(145deg, #F6B985 0%, #E78FB3 52%, #B983E5 100%)',
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#101015] text-white text-[10px] font-semibold">
-                          Standee Kit
-                        </span>
-                        <span className="font-mono text-[10px] font-semibold text-[#101015]/75">
-                          Live QR
-                        </span>
-                      </div>
-
-                      <div className="flex flex-col items-center text-center gap-3">
-                        <div
-                          className="w-24 h-24 p-2 rounded-xl bg-white shadow-xs shrink-0 overflow-hidden flex items-center justify-center [&>canvas]:!w-full [&>canvas]:!h-full"
-                          style={{ backgroundColor: activeBusiness.qrConfig.bgColor }}
-                        >
-                          <canvas ref={qrCanvasRef} className="w-full h-full block" />
-                        </div>
-                        <div className="min-w-0 w-full">
-                          <h2 className="font-display text-base font-bold text-[#101015] leading-tight">
-                            Business QR Stand
-                          </h2>
-                          <p className="text-[11px] text-[#101015]/80 mt-1 leading-snug">
-                            Active customer scan link. Poster downloads are managed by Business Management.
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={handleCopyLink}
-                          className="py-2 px-2.5 rounded-xl bg-white/90 hover:bg-white text-[#101015] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                        >
-                          {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
-                          <span>{copiedLink ? 'Copied' : 'Copy Link'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => selectTab('preview')}
-                          className="py-2 px-2.5 rounded-xl bg-[#101015] hover:bg-black/85 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Preview</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Column 3: Google Destination */}
-                    <div className={`${surfaceCard} rounded-2xl p-5 flex flex-col justify-between gap-4`}>
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
-                              isDark ? 'bg-[#818CF8]/20 text-[#C7D2FE]' : 'bg-indigo-50 text-indigo-700'
-                            }`}
-                          >
-                            Google Maps
+                    {/* Column 2: Google Destination */}
+                    <SaasCard isDark={isDark} padding="md" className="flex flex-col justify-between gap-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`text-xs font-medium ${surfaceMuted}`}>
+                            Google Destination
                           </span>
                           <a
                             href={sanitizeGoogleDest}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={`text-xs font-medium inline-flex items-center gap-1 ${
-                              isDark ? 'text-emerald-300 hover:underline' : 'text-emerald-700 hover:underline'
-                            }`}
+                            className="text-xs font-medium text-[#5146E5] hover:text-[#4338CA] inline-flex items-center gap-1"
                           >
-                            <span>Test</span>
+                            <span>Test Link</span>
                             <ArrowUpRight className="w-3 h-3" />
                           </a>
                         </div>
-
-                        <h2 className={`font-display text-base font-semibold ${textPrimary}`}>
-                          Google Destination
-                        </h2>
-                        <p className={`font-mono text-[11px] truncate ${surfaceMuted}`}>
+                        <p className={`font-mono text-xs truncate ${textPrimary}`}>
                           {sanitizeGoogleDest.replace(/^https?:\/\//, '')}
                         </p>
                       </div>
 
-                      {canEditBranding && activeBusiness.enabledFeatures.brandingSettings !== false && (
-                        <button
-                          type="button"
-                          onClick={() => selectTab('branding')}
-                          className={`text-left text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
-                            isDark ? 'text-[#A5B4FC] hover:text-white' : 'text-indigo-600 hover:underline'
-                          }`}
-                        >
-                          <span>Manage Branding &amp; Link</span>
-                          <ArrowRight className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Column 4: Form, Templates & Languages */}
-                    <div className={`${surfaceCard} rounded-2xl p-5 flex flex-col justify-between gap-4`}>
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
-                              isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-50 text-emerald-700'
-                            }`}
+                      <div className="flex items-center justify-between gap-3 pt-2 border-t border-dashed border-[#E9EBF0] dark:border-[#232735]">
+                        <span className={`text-[11px] ${surfaceMuted}`}>Google Maps Handoff</span>
+                        {canEditBranding && activeBusiness.enabledFeatures.brandingSettings !== false && (
+                          <button
+                            type="button"
+                            onClick={() => selectTab('branding')}
+                            className="text-xs font-medium text-[#5146E5] hover:text-[#4338CA] inline-flex items-center gap-1 cursor-pointer"
                           >
-                            {activeTemplateDef.toneTag} Template
+                            <span>Manage Branding</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </SaasCard>
+
+                    {/* Column 3: Active Form Template & Languages */}
+                    <SaasCard isDark={isDark} padding="md" className="flex flex-col justify-between gap-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`text-xs font-medium ${surfaceMuted}`}>
+                            {activeTemplateDef.name.split('·')[0].trim()}
                           </span>
-                          <span className={`font-mono text-[10px] ${surfaceMuted}`}>
+                          <span className={`font-mono text-[11px] ${surfaceMuted}`}>
                             {activeBusiness.questions.length} prompts
                           </span>
                         </div>
-
-                        <h2 className={`font-display text-base font-semibold ${textPrimary}`}>
-                          {activeTemplateDef.name.split('·')[0].trim()}
-                        </h2>
                         <p className={`text-xs leading-relaxed ${surfaceMuted}`}>
                           {isStandardPlan
                             ? 'Supports English Ready AI Drafts across Short, Detailed, and Professional tones.'
@@ -1808,14 +1913,12 @@ export function ClientPortalView({
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-dashed border-[#E9EBF0] dark:border-[#232735]">
                         {activeBusiness.enabledFeatures.formTemplates !== false && (
                           <button
                             type="button"
                             onClick={() => selectTab('templates')}
-                            className={`text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
-                              isDark ? 'text-[#A5B4FC] hover:text-white' : 'text-indigo-600 hover:underline'
-                            }`}
+                            className="text-xs font-medium text-[#5146E5] hover:text-[#4338CA] inline-flex items-center gap-1 cursor-pointer"
                           >
                             <span>Templates</span>
                             <ArrowRight className="w-3 h-3" />
@@ -1824,19 +1927,17 @@ export function ClientPortalView({
                         {canEditQrOrQuestions &&
                           activeBusiness.enabledFeatures.customQuestions &&
                           isGuidedQuestionsAllowed && (
-                          <button
-                            type="button"
-                            onClick={() => selectTab('questions')}
-                            className={`text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
-                              isDark ? 'text-[#F9A8D4] hover:text-white' : 'text-pink-600 hover:underline'
-                            }`}
-                          >
-                            <span>Edit Questions</span>
-                            <ArrowRight className="w-3 h-3" />
-                          </button>
-                        )}
+                            <button
+                              type="button"
+                              onClick={() => selectTab('questions')}
+                              className={`text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${surfaceMuted} hover:${textPrimary}`}
+                            >
+                              <span>Edit Questions</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+                          )}
                       </div>
-                    </div>
+                    </SaasCard>
                   </div>
                 </div>
               )}
@@ -1845,25 +1946,25 @@ export function ClientPortalView({
                   PAGE 2: ONE-PAGE ANALYTICS SUMMARY
                  ========================================== */}
               {activeTab === 'analytics' && activeBusiness.enabledFeatures.analyticsView && (
-                <div className="space-y-4">
+                <div className="space-y-6">
                   {/* Period Filter Bar + See Full Activity + CSV Export */}
-                  <div className={`${surfaceCard} rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3`}>
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Calendar className={`w-4 h-4 shrink-0 ${isDark ? 'text-[#A5B4FC]' : 'text-indigo-600'}`} />
+                  <SaasCard isDark={isDark} padding="sm" className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0 px-1">
+                      <Calendar className="w-4 h-4 shrink-0 text-[#5146E5]" />
                       <div className="min-w-0">
                         <h1 className={`text-sm font-semibold truncate ${textPrimary}`}>
                           {reportWindowMeta.label}
                         </h1>
                         <p className={`text-xs truncate ${surfaceMuted}`}>
-                          Single-page summary of scans, Ready AI drafts, tone mix, and Google redirects
+                          Summary of scans, Ready AI drafts, tone mix, and Google redirects
                         </p>
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
                       <div
-                        className={`inline-flex flex-wrap items-center gap-1 p-1 rounded-xl ${
-                          isDark ? 'bg-[#121218]' : 'bg-slate-100'
+                        className={`inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-[10px] border ${borderHairline} ${
+                          isDark ? 'bg-[#0F1219]' : 'bg-[#F8F9FB]'
                         }`}
                       >
                         {(
@@ -1879,8 +1980,12 @@ export function ClientPortalView({
                             key={opt.id}
                             type="button"
                             onClick={() => setReportPeriod(opt.id)}
-                            className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                              reportPeriod === opt.id ? navActiveClass : navIdleClass
+                            className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                              reportPeriod === opt.id
+                                ? isDark
+                                  ? 'bg-[#222736] text-[#F3F4F6]'
+                                  : 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                                : `${surfaceMuted} hover:${textPrimary}`
                             }`}
                           >
                             {opt.label}
@@ -1897,87 +2002,67 @@ export function ClientPortalView({
                             if (e.target.value) setSelectedDate(e.target.value);
                           }}
                           aria-label="Choose report date"
-                          className={`px-2.5 py-1 rounded-lg border text-xs ${
-                            isDark
-                              ? 'bg-[#121218] border-white/15 text-white'
-                              : 'bg-white border-slate-200 text-slate-900'
-                          }`}
+                          className={`h-8 px-2.5 rounded-[10px] border text-xs focus:outline-none ${ui.input}`}
                         />
                       )}
 
-                      <button
+                      <SaasButton
                         type="button"
+                        variant="secondary"
+                        size="sm"
+                        isDark={isDark}
                         onClick={handleExportReportCsv}
-                        className={`px-3 py-1.5 rounded-xl border ${borderHairline} text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                          isDark
-                            ? 'bg-[#252532] hover:bg-[#2E2E3E] text-white'
-                            : 'bg-white hover:bg-slate-50 text-slate-800'
-                        }`}
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>Export CSV</span>
-                      </button>
+                      </SaasButton>
 
-                      <button
+                      <SaasButton
                         type="button"
+                        variant="primary"
+                        size="sm"
+                        isDark={isDark}
                         onClick={() => selectTab('full_activity')}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                       >
                         <span>See Full Activity</span>
                         <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
+                      </SaasButton>
                     </div>
-                  </div>
+                  </SaasCard>
 
                   {/* 4 KPI Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className={`${surfaceCard} rounded-2xl p-4 sm:p-5`}>
-                      <p className={`text-xs font-medium ${surfaceMuted}`}>
-                        QR Scans · {reportWindowMeta.shortLabel}
-                      </p>
-                      <p className={`mt-1.5 font-display text-3xl font-bold tabular-nums ${textPrimary}`}>
-                        {scansCount}
-                      </p>
-                      <p className={`mt-1 text-xs ${surfaceMuted}`}>
-                        All-time: {stats?.scans ?? scansCount}
-                      </p>
-                    </div>
-
-                    <div className={`${surfaceCard} rounded-2xl p-4 sm:p-5`}>
-                      <p className={`text-xs font-medium ${surfaceMuted}`}>AI Drafts Generated</p>
-                      <p className={`mt-1.5 font-display text-3xl font-bold tabular-nums ${textPrimary}`}>
-                        {generatedCount}
-                      </p>
-                      <p className={`mt-1 text-xs ${surfaceMuted}`}>
-                        {draftCompletionRate}% started draft
-                      </p>
-                    </div>
-
-                    <div className={`${surfaceCard} rounded-2xl p-4 sm:p-5`}>
-                      <p className={`text-xs font-medium ${surfaceMuted}`}>Draft Tone Mix</p>
-                      <p className={`mt-1.5 font-display text-3xl font-bold tabular-nums ${textPrimary}`}>
-                        {styleTotal}
-                      </p>
-                      <p className={`mt-1 text-[11px] font-mono ${surfaceMuted}`}>
-                        Short {pctShort}% · Detail {pctDetailed}% · Pro {pctProfessional}%
-                      </p>
-                    </div>
-
-                    <div className={`${surfaceCard} rounded-2xl p-4 sm:p-5`}>
-                      <p className={`text-xs font-medium ${surfaceMuted}`}>Google Redirects</p>
-                      <p className={`mt-1.5 font-display text-3xl font-bold tabular-nums ${textPrimary}`}>
-                        {redirectsCount}
-                      </p>
-                      <p className={`mt-1 text-xs ${surfaceMuted}`}>
-                        {conversionRate}% scan-to-Google
-                      </p>
-                    </div>
+                    <SaasKpiCard
+                      label={`QR Scans · ${reportWindowMeta.shortLabel}`}
+                      value={scansCount}
+                      meta={`All-time: ${stats?.scans ?? scansCount}`}
+                      isDark={isDark}
+                    />
+                    <SaasKpiCard
+                      label="AI Drafts Generated"
+                      value={generatedCount}
+                      meta={`${draftCompletionRate}% started draft`}
+                      isDark={isDark}
+                    />
+                    <SaasKpiCard
+                      label="Draft Tone Mix"
+                      value={styleTotal}
+                      meta={`Short ${pctShort}% · Detail ${pctDetailed}% · Pro ${pctProfessional}%`}
+                      isDark={isDark}
+                    />
+                    <SaasKpiCard
+                      label="Google Redirects"
+                      value={redirectsCount}
+                      meta={`${conversionRate}% scan-to-Google`}
+                      statusTone="positive"
+                      isDark={isDark}
+                    />
                   </div>
 
-                  {/* AI Drafts & Redirect Destination Visibility + Top Highlights (Compact One-Screen Layout) */}
+                  {/* AI Drafts & Redirect Destination Visibility + Top Highlights */}
                   {eventsAccessError ? (
-                    <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-sm text-amber-300 flex items-start gap-3">
-                      <Shield className="w-5 h-5 shrink-0 mt-0.5" />
+                    <div className="p-5 rounded-[14px] bg-amber-50 border border-amber-200 text-sm text-amber-900 flex items-start gap-3">
+                      <Shield className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
                       <div>
                         <p className="font-semibold">
                           Customer Review Flow Activity is blocked by Firestore Rules
@@ -1989,18 +2074,18 @@ export function ClientPortalView({
                       </div>
                     </div>
                   ) : !canReadEventHistory ? (
-                    <div className={`${surfaceCard} rounded-2xl p-5 text-sm ${surfaceMuted} flex items-center gap-3`}>
-                      <Store className="w-5 h-5 text-emerald-400 shrink-0" />
+                    <SaasCard isDark={isDark} padding="md" className={`text-sm ${surfaceMuted} flex items-center gap-3`}>
+                      <Store className="w-5 h-5 text-emerald-500 shrink-0" />
                       <span>
                         Linking detailed Customer Review Flow Activity for your client account.
                       </span>
-                    </div>
+                    </SaasCard>
                   ) : (
                     <>
-                      <div className={`${surfaceCard} rounded-2xl p-4 sm:p-5 space-y-4`}>
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <SaasCard isDark={isDark} padding="none" className="overflow-hidden">
+                        <div className={`p-5 sm:p-6 border-b ${borderHairline} flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
                           <div>
-                            <h2 className={`text-sm font-semibold ${textPrimary}`}>
+                            <h2 className={`text-[15px] font-semibold tracking-tight ${textPrimary}`}>
                               AI Drafts &amp; Google Redirect Breakdown ({reportWindowMeta.shortLabel})
                             </h2>
                             <p className={`text-xs mt-0.5 ${surfaceMuted}`}>
@@ -2009,53 +2094,57 @@ export function ClientPortalView({
                                 : 'Ready AI Drafts & Guided Form counts by language and QR stand source.'}
                             </p>
                           </div>
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span
-                              className={`px-2.5 py-1 rounded-lg font-medium border ${borderHairline} ${
-                                isDark ? 'bg-[#121218] text-slate-200' : 'bg-slate-50 text-slate-800'
-                              }`}
-                            >
-                              Ready AI Drafts: <strong>{destinationStats.readyAiDrafted}</strong> drafted →{' '}
-                              <strong className="text-emerald-400">{destinationStats.readyAiRedirects}</strong> Google
+                          <div className="flex flex-wrap items-center gap-4 text-xs">
+                            <span className={surfaceMuted}>
+                              Ready AI Drafts:{' '}
+                              <strong className={`tabular-nums ${textPrimary}`}>
+                                {destinationStats.readyAiDrafted}
+                              </strong>{' '}
+                              drafted →{' '}
+                              <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                {destinationStats.readyAiRedirects}
+                              </strong>{' '}
+                              Google
                             </span>
                             {!isStandardPlan && (
-                              <span
-                                className={`px-2.5 py-1 rounded-lg font-medium border ${borderHairline} ${
-                                  isDark ? 'bg-[#121218] text-slate-200' : 'bg-slate-50 text-slate-800'
-                                }`}
-                              >
-                                Guided Questions: <strong>{destinationStats.guidedDrafted}</strong> drafted →{' '}
-                                <strong className="text-emerald-400">{destinationStats.guidedRedirects}</strong> Google
+                              <span className={surfaceMuted}>
+                                Guided Questions:{' '}
+                                <strong className={`tabular-nums ${textPrimary}`}>
+                                  {destinationStats.guidedDrafted}
+                                </strong>{' '}
+                                drafted →{' '}
+                                <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                  {destinationStats.guidedRedirects}
+                                </strong>{' '}
+                                Google
                               </span>
                             )}
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                          <div className={`rounded-xl border ${borderHairline} p-3.5 space-y-2`}>
-                            <p className={`text-[11px] font-semibold uppercase tracking-wider ${surfaceMuted}`}>
+                        <div className={`grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x ${ui.divide}`}>
+                          <div className="p-5 sm:p-6 space-y-3">
+                            <p className={`text-xs font-medium ${surfaceMuted}`}>
                               By Language (AI Drafted → Google Redirect)
                             </p>
                             <div
-                              className={`grid gap-2 text-xs ${
+                              className={`grid gap-3 text-xs ${
                                 destinationStats.languages.length === 1
-                                  ? 'grid-cols-1 max-w-[220px]'
+                                  ? 'grid-cols-1 max-w-[240px]'
                                   : 'grid-cols-2 sm:grid-cols-4'
                               }`}
                             >
                               {destinationStats.languages.map(([langKey, bucket]) => (
                                 <div
                                   key={langKey}
-                                  className={`p-2 rounded-lg border ${borderHairline} ${
-                                    isDark ? 'bg-[#121218]' : 'bg-slate-50'
-                                  }`}
+                                  className={`p-3 rounded-xl border ${ui.subtleSurface}`}
                                 >
                                   <span lang={langKey} className={`block truncate text-[11px] ${surfaceMuted}`}>
                                     {bucket.label}
                                   </span>
-                                  <p className={`font-display text-sm font-bold mt-0.5 ${textPrimary}`}>
+                                  <p className={`text-base font-semibold tabular-nums mt-1 ${textPrimary}`}>
                                     {bucket.drafted}{' '}
-                                    <span className="text-xs font-normal text-emerald-400">
+                                    <span className="text-xs font-normal text-emerald-600 dark:text-emerald-400">
                                       → {bucket.redirects}
                                     </span>
                                   </p>
@@ -2064,29 +2153,29 @@ export function ClientPortalView({
                             </div>
                           </div>
 
-                          <div className={`rounded-xl border ${borderHairline} p-3.5 space-y-2`}>
-                            <p className={`text-[11px] font-semibold uppercase tracking-wider ${surfaceMuted}`}>
+                          <div className="p-5 sm:p-6 space-y-3">
+                            <p className={`text-xs font-medium ${surfaceMuted}`}>
                               By QR Stand / Source (Scan · Draft · Google)
                             </p>
                             {destinationStats.stands.length === 0 ? (
-                              <p className={`text-xs ${surfaceMuted}`}>
+                              <p className={`text-xs py-2 ${surfaceMuted}`}>
                                 No stand or direct QR activity recorded in {reportWindowMeta.shortLabel}.
                               </p>
                             ) : (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                              <div className={`divide-y ${ui.divide}`}>
                                 {destinationStats.stands.map((stand) => (
                                   <div
                                     key={stand.label}
-                                    className={`p-2 rounded-lg border ${borderHairline} flex items-center justify-between gap-2 ${
-                                      isDark ? 'bg-[#121218]' : 'bg-slate-50'
-                                    }`}
+                                    className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs"
                                   >
                                     <span className={`font-medium truncate ${textPrimary}`}>
                                       {stand.label}
                                     </span>
-                                    <span className="font-mono text-[11px] shrink-0 whitespace-nowrap">
+                                    <span className="font-mono text-[11px] tabular-nums shrink-0 whitespace-nowrap">
                                       <span className={surfaceMuted}>{stand.scans}s · {stand.drafted}d · </span>
-                                      <span className="text-emerald-400 font-semibold">{stand.redirects}g</span>
+                                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                        {stand.redirects}g
+                                      </span>
                                     </span>
                                   </div>
                                 ))}
@@ -2096,52 +2185,52 @@ export function ClientPortalView({
                         </div>
 
                         {topHighlights.length > 0 && (
-                          <div className={`pt-3 border-t ${borderHairline} flex flex-wrap items-center gap-2`}>
-                            <span className={`text-[11px] font-semibold uppercase tracking-wider mr-1 ${surfaceMuted}`}>
+                          <div className={`px-5 sm:px-6 py-3.5 border-t ${borderHairline} flex flex-wrap items-center gap-2`}>
+                            <span className={`text-xs font-medium mr-1 ${surfaceMuted}`}>
                               Top Highlights:
                             </span>
                             {topHighlights.slice(0, 6).map(([label, count]) => (
                               <span
                                 key={label}
-                                className={`px-2.5 py-1 rounded-lg border ${borderHairline} text-xs ${
-                                  isDark ? 'bg-[#121218] text-slate-200' : 'bg-slate-50 text-slate-700'
-                                }`}
+                                className={`px-2.5 py-1 rounded-lg border text-xs ${ui.subtleSurface} ${textPrimary}`}
                               >
-                                {label} <strong className="font-mono opacity-80">{count}×</strong>
+                                {label} <strong className={`font-mono ${surfaceMuted}`}>{count}×</strong>
                               </span>
                             ))}
                           </div>
                         )}
-                      </div>
+                      </SaasCard>
 
-                      {/* Compact Funnel Activity Totals + Direct Full Activity Link */}
-                      <div className={`${surfaceCard} rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4`}>
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          {funnelColumns.map((col) => (
-                            <div
-                              key={col.id}
-                              className={`px-3 py-2 rounded-xl border ${borderHairline} flex items-center gap-2 ${
-                                isDark ? 'bg-[#121218]' : 'bg-slate-50'
-                              }`}
-                            >
-                              <span className={`text-xs font-medium ${textPrimary}`}>{col.title}</span>
-                              <span className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold ${col.badgeClass}`}>
-                                {col.total}
-                              </span>
+                      {/* Clean Funnel Step Bar + Direct Full Activity Link */}
+                      <SaasCard isDark={isDark} padding="md" className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                          {funnelColumns.map((col, idx) => (
+                            <div key={col.id} className="flex items-center gap-3">
+                              {idx > 0 && (
+                                <ArrowRight className={`w-3.5 h-3.5 hidden sm:block ${surfaceMuted}`} />
+                              )}
+                              <div className="flex items-baseline gap-2">
+                                <span className={`text-xs ${surfaceMuted}`}>{col.title}</span>
+                                <span className={`text-sm font-semibold tabular-nums ${textPrimary}`}>
+                                  {col.total}
+                                </span>
+                              </div>
                             </div>
                           ))}
                         </div>
 
-                        <button
+                        <SaasButton
                           type="button"
+                          variant="primary"
+                          size="md"
+                          isDark={isDark}
                           onClick={() => selectTab('full_activity')}
-                          className="px-4 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
                         >
                           <Activity className="w-4 h-4" />
                           <span>See Full Activity &amp; Generated Drafts</span>
                           <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                        </SaasButton>
+                      </SaasCard>
                     </>
                   )}
                 </div>
@@ -2152,8 +2241,8 @@ export function ClientPortalView({
                  ========================================== */}
               {activeTab === 'full_activity' && activeBusiness.enabledFeatures.analyticsView && (
                 eventsAccessError ? (
-                  <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-sm text-amber-300 flex items-start gap-3">
-                    <Shield className="w-5 h-5 shrink-0 mt-0.5" />
+                  <div className="p-5 rounded-[14px] bg-amber-50 border border-amber-200 text-sm text-amber-900 flex items-start gap-3">
+                    <Shield className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
                     <div>
                       <p className="font-semibold">
                         Customer Review Flow Activity is blocked by Firestore Rules
@@ -2165,12 +2254,12 @@ export function ClientPortalView({
                     </div>
                   </div>
                 ) : !canReadEventHistory ? (
-                  <div className={`${surfaceCard} rounded-2xl p-6 text-sm ${surfaceMuted} flex items-center gap-3`}>
-                    <Store className="w-5 h-5 text-emerald-400 shrink-0" />
+                  <SaasCard isDark={isDark} padding="md" className={`text-sm ${surfaceMuted} flex items-center gap-3`}>
+                    <Store className="w-5 h-5 text-emerald-500 shrink-0" />
                     <span>
                       Linking detailed Customer Review Flow Activity for your client account.
                     </span>
-                  </div>
+                  </SaasCard>
                 ) : (
                   <FullActivityPage
                     title={`${activeBusiness.name} · Full Activity`}
@@ -2189,6 +2278,21 @@ export function ClientPortalView({
                   DEDICATED FEATURE PAGES (ONE PER SIDEBAR TAB)
                  ========================================== */}
               <div className="portal-embedded-stage">
+                {(activeTab === 'bi_overview' ||
+                  activeTab === 'bi_products' ||
+                  activeTab === 'bi_services' ||
+                  activeTab === 'bi_staff' ||
+                  activeTab === 'bi_attributes' ||
+                  activeTab === 'bi_seo') && (
+                  <BusinessIntelligenceWorkspace
+                    business={activeBusiness}
+                    initialSubTab={
+                      (activeTab.replace('bi_', '') as IntelligenceSubTab) || 'overview'
+                    }
+                    readOnly={!canEditBranding && !isAdmin}
+                  />
+                )}
+
                 {activeTab === 'qr_stands' &&
                   activeBusiness.enabledFeatures.inStoreQrStands !== false && (
                     <QrStandsTab

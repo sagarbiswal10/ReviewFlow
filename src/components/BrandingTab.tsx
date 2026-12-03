@@ -14,26 +14,37 @@ import {
   DEMO_BISTRO_LOGO,
   DEMO_SALON_LOGO,
 } from '../data/categoryPresets';
+import { getResolvedSubcategoryTemplate, inferSubcategoryForLegacyBusiness } from '../data/businessTaxonomy';
 import {
   buildWritingStyleProfile,
   getStarterReferenceReviewsForCategory,
 } from '../data/realReviewDatasets';
+import { getCategoryFieldConfig } from '../data/categoryUiConfig';
 import {
   deleteBusiness,
   fetchContextualSeoKeywords,
   sanitizeSlug,
   updateBusiness,
 } from '../services/businessService';
+import { useCategoryCatalog } from '../services/categoryCatalogService';
 import {
   getAllowedLanguagesForTier,
   sanitizePackageTier,
   sanitizeReviewFlowModeForTier,
 } from '../utils/domainHelpers';
 import { compressLogoFile } from '../utils/qrAndPdf';
-import { sanitizeSeoKeywordPhrase } from '../utils/seoKeywordEngine';
+import {
+  buildCategorizedSeoSuggestions,
+  buildContextualSeoSuggestions,
+  sanitizeSeoKeywordPhrase,
+} from '../utils/seoKeywordEngine';
 import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { BusinessLogo } from './BusinessLogo';
+import {
+  DynamicAttributesGrid,
+  DynamicCategorySelector,
+} from './DynamicCategorySelector';
 import { TypedConfirmModal } from './TypedConfirmModal';
 
 interface BrandingTabProps {
@@ -58,6 +69,18 @@ export function BrandingTab({
   sectionMode = 'all',
   onDeleted,
 }: BrandingTabProps) {
+  const { catalog } = useCategoryCatalog();
+  const initialTemplate = useMemo(
+    () =>
+      inferSubcategoryForLegacyBusiness({
+        category: business.category,
+        subcategoryId: business.subcategoryId,
+        name: business.name,
+        servicesOffered: business.servicesOffered,
+        productsOffered: business.productsOffered,
+      }),
+    [business.category, business.subcategoryId, business.name, business.servicesOffered, business.productsOffered],
+  );
   const packageTier = sanitizePackageTier(business.packageTier);
   const canEditGoogleReviewUrl = Boolean(isAdmin && allowGoogleLinkEdit);
   const canSwitchFlowMode =
@@ -73,6 +96,24 @@ export function BrandingTab({
   const [name, setName] = useState(business.name);
   const [ownerName, setOwnerName] = useState(business.ownerName || '');
   const [category, setCategory] = useState<BusinessCategory>(business.category);
+  const [categoryId, setCategoryId] = useState(business.categoryId || initialTemplate.categoryId);
+  const [typeId, setTypeId] = useState(business.typeId || initialTemplate.typeId);
+  const [subcategoryId, setSubcategoryId] = useState(
+    business.subcategoryId || initialTemplate.subcategoryId,
+  );
+  const [subcategoryName, setSubcategoryName] = useState(
+    business.subcategoryName || initialTemplate.subcategoryName,
+  );
+  const [templateVersion, setTemplateVersion] = useState(
+    business.templateVersion || initialTemplate.version || 1,
+  );
+  const [businessDescription, setBusinessDescription] = useState(
+    business.businessDescription || '',
+  );
+  const [operatingHours, setOperatingHours] = useState(business.operatingHours || '');
+  const [customAttributes, setCustomAttributes] = useState<Record<string, string>>(
+    business.customAttributes || {},
+  );
   const [slug, setSlug] = useState(business.slug);
   const [address, setAddress] = useState(business.address);
   const [locality, setLocality] = useState(business.locality || '');
@@ -160,12 +201,27 @@ export function BrandingTab({
     }
     lastBusinessIdRef.current = business.id;
     isDirtyRef.current = false;
+    const syncedTpl = inferSubcategoryForLegacyBusiness({
+      category: business.category,
+      subcategoryId: business.subcategoryId,
+      name: business.name,
+      servicesOffered: business.servicesOffered,
+      productsOffered: business.productsOffered,
+    });
     setReviewFlowMode(
       sanitizeReviewFlowModeForTier(business.reviewFlowMode, business.packageTier),
     );
     setName(business.name);
     setOwnerName(business.ownerName || '');
     setCategory(business.category);
+    setCategoryId(business.categoryId || syncedTpl.categoryId);
+    setTypeId(business.typeId || syncedTpl.typeId);
+    setSubcategoryId(business.subcategoryId || syncedTpl.subcategoryId);
+    setSubcategoryName(business.subcategoryName || syncedTpl.subcategoryName);
+    setTemplateVersion(business.templateVersion || syncedTpl.version || 1);
+    setBusinessDescription(business.businessDescription || '');
+    setOperatingHours(business.operatingHours || '');
+    setCustomAttributes(business.customAttributes || {});
     setSlug(business.slug);
     setAddress(business.address);
     setLocality(business.locality || '');
@@ -218,6 +274,44 @@ export function BrandingTab({
     [category, name, allowedLanguages],
   );
 
+  const resolvedTemplate = useMemo(
+    () => getResolvedSubcategoryTemplate(subcategoryId, category, catalog.templates),
+    [subcategoryId, category, catalog.templates],
+  );
+
+  const categorizedSeo = useMemo(
+    () =>
+      buildCategorizedSeoSuggestions({
+        businessName: name.trim() || business.name,
+        category,
+        subcategoryId,
+        businessDescription,
+        locality,
+        city,
+        address,
+        servicesOffered,
+        productsOffered,
+        businessHighlights,
+        packageTier,
+        liveTemplates: catalog.templates,
+      }),
+    [
+      name,
+      business.name,
+      category,
+      subcategoryId,
+      businessDescription,
+      locality,
+      city,
+      address,
+      servicesOffered,
+      productsOffered,
+      businessHighlights,
+      packageTier,
+      catalog.templates,
+    ],
+  );
+
   const styleSummary = useMemo(
     () =>
       buildWritingStyleProfile({
@@ -263,6 +357,14 @@ export function BrandingTab({
           ownerName: ownerName.trim(),
           ...(canSwitchFlowMode ? { reviewFlowMode } : {}),
           category,
+          categoryId,
+          typeId,
+          subcategoryId,
+          subcategoryName,
+          templateVersion,
+          businessDescription: businessDescription.trim(),
+          operatingHours: operatingHours.trim(),
+          customAttributes,
           ...(isAdmin ? { slug: sanitizeSlug(slug || name) } : {}),
           address: address.trim(),
           locality: locality.trim(),
@@ -421,12 +523,51 @@ export function BrandingTab({
     }
   };
 
+  const syncSeoWithOfferings = (nextServices: string[], nextProducts: string[]) => {
+    const generated = buildContextualSeoSuggestions({
+      businessName: name.trim(),
+      category,
+      address: address.trim(),
+      locality: locality.trim(),
+      city: city.trim(),
+      servicesOffered: nextServices,
+      productsOffered: nextProducts,
+      packageTier,
+    });
+    if (generated.en && generated.en.length > 0) {
+      setSeoKeywords((prev) => {
+        const merged = [...generated.en!.slice(0, 4), ...prev].filter(
+          (kw, idx, arr) =>
+            kw.trim().length >= 3 &&
+            arr.findIndex((other) => other.toLowerCase() === kw.toLowerCase()) === idx,
+        );
+        return merged.slice(0, 15);
+      });
+    }
+    setSeoKeywordsByLanguage((prev) => {
+      const next = { ...prev };
+      for (const [langKey, phrases] of Object.entries(generated) as Array<[ReviewLanguage, string[]]>) {
+        if (!phrases || phrases.length === 0) continue;
+        const existing = next[langKey] || [];
+        const merged = [...phrases.slice(0, 3), ...existing].filter(
+          (kw, idx, arr) =>
+            kw.trim().length >= 3 &&
+            arr.findIndex((other) => other.toLowerCase() === kw.toLowerCase()) === idx,
+        );
+        next[langKey] = merged.slice(0, 12);
+      }
+      return next;
+    });
+  };
+
   const handleAddServiceTag = () => {
     const clean = newService.trim().slice(0, 60);
     if (!clean) return;
     if (!servicesOffered.some((s) => s.toLowerCase() === clean.toLowerCase())) {
       isDirtyRef.current = true;
-      setServicesOffered((prev) => [...prev, clean].slice(0, 15));
+      const nextServices = [...servicesOffered, clean].slice(0, 15);
+      setServicesOffered(nextServices);
+      syncSeoWithOfferings(nextServices, productsOffered);
     }
     setNewService('');
   };
@@ -436,7 +577,9 @@ export function BrandingTab({
     if (!clean) return;
     if (!productsOffered.some((p) => p.toLowerCase() === clean.toLowerCase())) {
       isDirtyRef.current = true;
-      setProductsOffered((prev) => [...prev, clean].slice(0, 15));
+      const nextProducts = [...productsOffered, clean].slice(0, 15);
+      setProductsOffered(nextProducts);
+      syncSeoWithOfferings(servicesOffered, nextProducts);
     }
     setNewProduct('');
   };
@@ -615,24 +758,26 @@ export function BrandingTab({
             />
           </div>
 
-          <div>
+          <div className="sm:col-span-2">
             <label className="block text-xs font-medium text-slate-700 mb-1.5">
-              Category
+              Business Classification (Category → Type → Subcategory)
             </label>
-            <select
-              value={category}
-              onChange={(e) => {
+            <DynamicCategorySelector
+              categoryId={categoryId}
+              typeId={typeId}
+              subcategoryId={subcategoryId}
+              legacyCategory={category}
+              catalogOverride={catalog}
+              onSelect={(sel) => {
                 isDirtyRef.current = true;
-                setCategory(e.target.value as BusinessCategory);
+                setCategoryId(sel.categoryId);
+                setTypeId(sel.typeId);
+                setSubcategoryId(sel.subcategoryId);
+                setSubcategoryName(sel.subcategoryName);
+                setTemplateVersion(sel.template.version || 1);
+                setCategory(sel.legacyCategory);
               }}
-              className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm bg-white"
-            >
-              {BUSINESS_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           {isAdmin && (
@@ -793,122 +938,227 @@ export function BrandingTab({
           />
         </div>
 
-        {/* Services & Products Offered + Business Context */}
-        <div className="pt-4 border-t border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="space-y-2">
-            <label className="block text-xs font-medium text-slate-700">
-              Services Offered ({servicesOffered.length}/15)
-            </label>
-            <div className="flex flex-wrap gap-1.5 min-h-[28px]">
-              {servicesOffered.map((svc) => (
-                <span
-                  key={svc}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-800"
-                >
-                  <span>{svc}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      isDirtyRef.current = true;
-                      setServicesOffered((prev) => prev.filter((item) => item !== svc));
-                    }}
-                    className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                    aria-label={`Remove service ${svc}`}
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={newService}
-                onChange={(e) => setNewService(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddServiceTag();
-                  }
-                }}
-                placeholder="e.g., Haircut, Keratin Treatment..."
-                className="flex-1 h-9 px-3 rounded-lg border border-slate-200 text-xs"
-              />
-              <button
-                type="button"
-                onClick={handleAddServiceTag}
-                className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
-              >
-                Add
-              </button>
-            </div>
-          </div>
+        {/* Dynamic Subcategory Profile & Attributes */}
+        <DynamicAttributesGrid
+          customFields={resolvedTemplate.customFields}
+          customAttributes={customAttributes}
+          businessDescription={businessDescription}
+          operatingHours={operatingHours}
+          subcategoryName={subcategoryName || resolvedTemplate.subcategoryName}
+          onChangeCustomAttr={(key, val) => {
+            isDirtyRef.current = true;
+            setCustomAttributes((prev) => ({ ...prev, [key]: val }));
+          }}
+          onChangeDescription={(val) => {
+            isDirtyRef.current = true;
+            setBusinessDescription(val);
+          }}
+          onChangeOperatingHours={(val) => {
+            isDirtyRef.current = true;
+            setOperatingHours(val);
+          }}
+        />
 
-          <div className="space-y-2">
-            <label className="block text-xs font-medium text-slate-700">
-              Products Offered ({productsOffered.length}/15)
-            </label>
-            <div className="flex flex-wrap gap-1.5 min-h-[28px]">
-              {productsOffered.map((prod) => (
-                <span
-                  key={prod}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-800"
-                >
-                  <span>{prod}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      isDirtyRef.current = true;
-                      setProductsOffered((prev) => prev.filter((item) => item !== prod));
-                    }}
-                    className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                    aria-label={`Remove product ${prod}`}
+        {/* Category-Adaptive Services & Signature Menu/Product Offerings */}
+        {(() => {
+          const fieldConfig = getCategoryFieldConfig(category, subcategoryId, catalog.templates);
+          const servicesBlock = (
+            <div key="services" className="space-y-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  {fieldConfig.servicesLabel} ({servicesOffered.length}/15)
+                </label>
+                <p className="text-[11px] text-slate-500 mt-0.5">{fieldConfig.servicesHint}</p>
+              </div>
+              <div className="flex flex-wrap gap-1.5 min-h-[28px]">
+                {servicesOffered.length === 0 && fieldConfig.servicesEmptyState && (
+                  <p className="text-[11px] italic text-slate-400">{fieldConfig.servicesEmptyState}</p>
+                )}
+                {servicesOffered.map((svc) => (
+                  <span
+                    key={svc}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-800"
                   >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              ))}
+                    <span>{svc}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        isDirtyRef.current = true;
+                        setServicesOffered((prev) => prev.filter((item) => item !== svc));
+                      }}
+                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                      aria-label={`Remove service ${svc}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newService}
+                  onChange={(e) => setNewService(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddServiceTag();
+                    }
+                  }}
+                  placeholder={fieldConfig.servicesPlaceholder}
+                  className="flex-1 h-9 px-3 rounded-lg border border-slate-200 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddServiceTag}
+                  className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                >
+                  Add
+                </button>
+              </div>
+              {fieldConfig.servicesQuickAdd.filter(
+                (q) => !servicesOffered.some((s) => s.toLowerCase() === q.toLowerCase()),
+              ).length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className="text-[10px] font-medium text-slate-400">Quick add:</span>
+                  {fieldConfig.servicesQuickAdd
+                    .filter((q) => !servicesOffered.some((s) => s.toLowerCase() === q.toLowerCase()))
+                    .slice(0, 4)
+                    .map((suggestion) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        onClick={() => {
+                          if (servicesOffered.length >= 15) return;
+                          isDirtyRef.current = true;
+                          const nextServices = [...servicesOffered, suggestion].slice(0, 15);
+                          setServicesOffered(nextServices);
+                          syncSeoWithOfferings(nextServices, productsOffered);
+                        }}
+                        className="px-2 py-0.5 rounded-md border border-dashed border-slate-300 bg-slate-50 hover:bg-teal-50 hover:border-teal-300 text-[11px] text-slate-600 hover:text-teal-800 cursor-pointer"
+                      >
+                        + {suggestion}
+                      </button>
+                    ))}
+                </div>
+              )}
             </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={newProduct}
-                onChange={(e) => setNewProduct(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddProductTag();
-                  }
-                }}
-                placeholder="e.g., Botanical Hair Serum..."
-                className="flex-1 h-9 px-3 rounded-lg border border-slate-200 text-xs"
-              />
-              <button
-                type="button"
-                onClick={handleAddProductTag}
-                className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
-              >
-                Add
-              </button>
-            </div>
-          </div>
-        </div>
+          );
 
-        <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1.5">
-            Important Business Information &amp; Identity Notes (Optional)
-          </label>
-          <textarea
-            rows={2}
-            value={businessHighlights}
-            onChange={(e) => {
-              isDirtyRef.current = true;
-              setBusinessHighlights(e.target.value.slice(0, 500));
-            }}
-            placeholder="Specialties, hygiene standards, walk-in hours, or helpful context for AI grounding (never fabricated if customer doesn't experience it)..."
-            className="w-full p-3 rounded-lg border border-slate-200 text-sm resize-y"
-          />
-        </div>
+          const productsBlock = (
+            <div key="products" className="space-y-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  {fieldConfig.productsLabel} ({productsOffered.length}/15)
+                </label>
+                <p className="text-[11px] text-slate-500 mt-0.5">{fieldConfig.productsHint}</p>
+              </div>
+              <div className="flex flex-wrap gap-1.5 min-h-[28px]">
+                {productsOffered.map((prod) => (
+                  <span
+                    key={prod}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 border border-teal-200/70 text-xs font-medium text-teal-900"
+                  >
+                    <span>{prod}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        isDirtyRef.current = true;
+                        setProductsOffered((prev) => prev.filter((item) => item !== prod));
+                      }}
+                      className="text-teal-500 hover:text-teal-900 cursor-pointer"
+                      aria-label={`Remove product ${prod}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newProduct}
+                  onChange={(e) => setNewProduct(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddProductTag();
+                    }
+                  }}
+                  placeholder={fieldConfig.productsPlaceholder}
+                  className="flex-1 h-9 px-3 rounded-lg border border-slate-200 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddProductTag}
+                  className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                >
+                  Add
+                </button>
+              </div>
+              {fieldConfig.productsQuickAdd.filter(
+                (q) => !productsOffered.some((p) => p.toLowerCase() === q.toLowerCase()),
+              ).length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className="text-[10px] font-medium text-slate-400">Quick add:</span>
+                  {fieldConfig.productsQuickAdd
+                    .filter((q) => !productsOffered.some((p) => p.toLowerCase() === q.toLowerCase()))
+                    .slice(0, 4)
+                    .map((suggestion) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        onClick={() => {
+                          if (productsOffered.length >= 15) return;
+                          isDirtyRef.current = true;
+                          const nextProducts = [...productsOffered, suggestion].slice(0, 15);
+                          setProductsOffered(nextProducts);
+                          syncSeoWithOfferings(servicesOffered, nextProducts);
+                        }}
+                        className="px-2 py-0.5 rounded-md border border-dashed border-teal-300 bg-teal-50/40 hover:bg-teal-50 text-[11px] text-teal-800 cursor-pointer"
+                      >
+                        + {suggestion}
+                      </button>
+                    ))}
+                </div>
+              )}
+            </div>
+          );
+
+          return (
+            <>
+              <div className="pt-4 border-t border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-5">
+                {fieldConfig.showProductsFirst ? (
+                  <>
+                    {productsBlock}
+                    {servicesBlock}
+                  </>
+                ) : (
+                  <>
+                    {servicesBlock}
+                    {productsBlock}
+                  </>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  {fieldConfig.highlightsLabel} <span className="text-slate-400 font-normal">(Optional)</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={businessHighlights}
+                  onChange={(e) => {
+                    isDirtyRef.current = true;
+                    setBusinessHighlights(e.target.value.slice(0, 500));
+                  }}
+                  placeholder={fieldConfig.highlightsPlaceholder}
+                  className="w-full p-3 rounded-lg border border-slate-200 text-sm resize-y"
+                />
+              </div>
+            </>
+          );
+        })()}
       </div>
 
       {/* Customer QR Experience Mode Switcher */}
@@ -1071,10 +1321,79 @@ export function BrandingTab({
           </div>
         )}
 
+        {(() => {
+          const buckets = categorizedSeo.bucketsByLanguage[activeSeoLang];
+          if (!buckets) return null;
+          const approveSeoSuggestion = (kw: string) => {
+            const clean = sanitizeSeoKeywordPhrase(kw);
+            if (!clean) return;
+            isDirtyRef.current = true;
+            if (activeSeoLang === 'en') {
+              if (!seoKeywords.some((item) => item.toLowerCase() === clean.toLowerCase())) {
+                const next = [...seoKeywords, clean].slice(0, 15);
+                setSeoKeywords(next);
+                setSeoKeywordsByLanguage((prev) => ({ ...prev, en: next }));
+              }
+            } else {
+              const curr = seoKeywordsByLanguage[activeSeoLang] || [];
+              if (!curr.some((item) => item.toLowerCase() === clean.toLowerCase())) {
+                setSeoKeywordsByLanguage((prev) => ({
+                  ...prev,
+                  [activeSeoLang]: [...curr, clean].slice(0, 10),
+                }));
+              }
+            }
+          };
+
+          const groups: Array<{ label: string; items: string[]; chipClass: string }> = [
+            { label: 'Primary', items: buckets.primary, chipClass: 'border-indigo-200 bg-indigo-50/70 text-indigo-900 hover:bg-indigo-100' },
+            { label: 'Secondary', items: buckets.secondary, chipClass: 'border-teal-200 bg-teal-50/70 text-teal-900 hover:bg-teal-100' },
+            { label: 'Location-Based', items: buckets.locationBased, chipClass: 'border-amber-200 bg-amber-50/70 text-amber-900 hover:bg-amber-100' },
+          ].filter((g) => g.items.length > 0);
+
+          if (groups.length === 0) return null;
+          return (
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2.5">
+              <p className="text-[11px] font-semibold text-slate-600">
+                Suggested {resolvedTemplate.subcategoryName} Keywords (click + to approve)
+              </p>
+              <div className="space-y-2">
+                {groups.map((grp) => (
+                  <div key={grp.label} className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 min-w-[92px]">
+                      {grp.label}:
+                    </span>
+                    {grp.items.map((phrase) => {
+                      const alreadyAdded = activeSeoList.some(
+                        (a) => a.toLowerCase() === phrase.toLowerCase(),
+                      );
+                      return (
+                        <button
+                          key={phrase}
+                          type="button"
+                          disabled={alreadyAdded}
+                          onClick={() => approveSeoSuggestion(phrase)}
+                          className={`px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors ${
+                            alreadyAdded
+                              ? 'border-slate-200 bg-white text-slate-400 cursor-default'
+                              : `${grp.chipClass} cursor-pointer`
+                          }`}
+                        >
+                          {alreadyAdded ? `✓ ${phrase}` : `+ ${phrase}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
         <div className="flex flex-wrap gap-2">
           {activeSeoList.length === 0 ? (
             <p className="text-xs text-slate-500">
-              No keywords set for {activeSeoLang.toUpperCase()} yet. Click &quot;Generate Contextual SEO&quot; or add phrases below.
+              No keywords set for {activeSeoLang.toUpperCase()} yet. Click &quot;Generate Contextual SEO&quot; or approve suggestions above.
             </p>
           ) : (
             activeSeoList.map((kw) => (

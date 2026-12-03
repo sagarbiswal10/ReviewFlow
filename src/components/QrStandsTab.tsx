@@ -9,12 +9,10 @@ import {
   Download,
   FileText,
   Loader2,
-  PauseCircle,
   Plus,
   QrCode,
   Send,
   Trash2,
-  TrendingDown,
 } from 'lucide-react';
 import type { Business, QrStand, QrStandRequest, ReviewEvent } from '../types';
 import {
@@ -31,6 +29,12 @@ import { copyToClipboard } from '../utils/clipboard';
 import { downloadQrPdf, downloadQrPng, renderQrToCanvas } from '../utils/qrAndPdf';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { TypedConfirmModal } from './TypedConfirmModal';
+import {
+  SaasButton,
+  SaasCard,
+  SaasKpiCard,
+  SaasStatusDot,
+} from './ui/saas-primitives';
 
 interface QrStandsTabProps {
   business: Business;
@@ -362,103 +366,73 @@ export function QrStandsTab({
   return (
     <div className="space-y-6 pb-8">
       {/* Top Limit & Funnel Performance Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="liquid-glass spatial-card-3d rounded-2xl p-5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Active Stand Quota
-          </p>
-          <p className="mt-1.5 font-display text-2xl font-extrabold text-slate-900 tabular-nums">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <SaasCard padding="md" className="flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-[#737887]">Active Stand Quota</span>
+            <span className="text-xs font-mono text-[#737887] tabular-nums">
+              {remainingSlots} left
+            </span>
+          </div>
+          <div className="mt-2 text-[28px] leading-8 font-semibold tracking-tight text-[#171923] tabular-nums">
             {stands.length} / {standLimit}
-          </p>
-          <div className="mt-2.5 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+          </div>
+          <div className="mt-2.5 h-1.5 w-full rounded-full bg-[#E9EBF0] overflow-hidden">
             <div
-              className="h-full bg-[#0f766e] rounded-full transition-all"
+              className="h-full bg-[#5146E5] rounded-full transition-all"
               style={{ width: `${Math.min(100, Math.round((stands.length / standLimit) * 100))}%` }}
             />
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
-            {remainingSlots} slot{remainingSlots === 1 ? '' : 's'} remaining
-          </p>
-        </div>
+        </SaasCard>
 
-        <div className="liquid-glass spatial-card-3d rounded-2xl p-5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Unique Sessions
-          </p>
-          <p className="mt-1.5 font-display text-2xl font-extrabold text-slate-900 tabular-nums">
-            {standMetrics.uniqueSessions}
-          </p>
-          <p className="mt-2 text-xs text-slate-500 tabular-nums">
-            {standMetrics.totalScans} total QR scans
-          </p>
-        </div>
+        <SaasKpiCard
+          label="Unique Sessions"
+          value={standMetrics.uniqueSessions}
+          meta={`${standMetrics.totalScans} total QR scans`}
+        />
 
-        <div className="liquid-glass spatial-card-3d rounded-2xl p-5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Forms Started
-          </p>
-          <p className="mt-1.5 font-display text-2xl font-extrabold text-slate-900 tabular-nums">
-            {standMetrics.totalFormsStarted}
-          </p>
-          <p className="mt-2 text-xs text-slate-500 tabular-nums">
-            {standMetrics.totalDrafts} AI drafts · {standMetrics.totalRedirects} Google clicks
-          </p>
-        </div>
+        <SaasKpiCard
+          label="Forms Started"
+          value={standMetrics.totalFormsStarted}
+          meta={`${standMetrics.totalDrafts} AI drafts · ${standMetrics.totalRedirects} Google clicks`}
+        />
 
-        <div className="liquid-glass spatial-card-3d rounded-2xl p-5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Top Stand
-            </p>
-            <Award className="w-4 h-4 text-[#0f766e]" />
-          </div>
-          <p className="mt-1.5 font-display text-base font-bold text-slate-900 truncate">
-            {standMetrics.best ? standMetrics.best.stand.name : 'No stands yet'}
-          </p>
-          <p className="mt-1 text-xs font-semibold text-[#005c55] tabular-nums">
-            {standMetrics.best
-              ? `${standMetrics.best.scans} scans · ${standMetrics.best.redirects} Google`
-              : 'Create a stand below'}
-          </p>
-        </div>
-
-        <div className="liquid-glass spatial-card-3d rounded-2xl p-5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Lowest Stand
-            </p>
-            <TrendingDown className="w-4 h-4 text-amber-600" />
-          </div>
-          <p className="mt-1.5 font-display text-base font-bold text-slate-900 truncate">
-            {standMetrics.lowest ? standMetrics.lowest.stand.name : 'N/A'}
-          </p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            {standMetrics.lowest
-              ? `${standMetrics.lowest.scans} scans · Needs placement boost`
-              : 'Add 2+ stands to compare'}
-          </p>
-        </div>
+        <SaasKpiCard
+          label="Top Performing Stand"
+          value={standMetrics.best ? standMetrics.best.stand.name : 'No stands yet'}
+          meta={
+            standMetrics.best
+              ? `${standMetrics.best.scans} scans · ${standMetrics.best.redirects} Google${
+                  standMetrics.lowest
+                    ? ` · Lowest: ${standMetrics.lowest.stand.name} (${standMetrics.lowest.scans})`
+                    : ''
+                }`
+              : 'Create a stand below'
+          }
+          statusTone={standMetrics.best ? 'positive' : undefined}
+        />
       </div>
 
       {/* Create New QR Stand Card */}
       {canEdit && (
         <form
           onSubmit={handleCreateStand}
-          className="liquid-glass rounded-2xl p-6 space-y-5"
+          className="bg-[#FFFFFF] border border-[#E9EBF0] shadow-[0_1px_2px_rgba(23,25,35,0.03)] rounded-[14px] p-5 sm:p-6 space-y-5"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E9EBF0]">
             <div>
-              <h2 className="font-display text-lg font-bold text-slate-900">
+              <h2 className="text-base font-semibold tracking-tight text-[#171923]">
                 In-Store QR Stand Provisioning
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+              <p className="text-xs text-[#737887] mt-1">
                 Every business starts with 4 tracked stand slots (Entrance, Cash Counter, Dining Table, Reception). Each stand encodes a unique identifier for conversion tracking.
               </p>
             </div>
-            <button
+            <SaasButton
               type="submit"
+              variant="primary"
+              size="md"
               disabled={isCreating || remainingSlots === 0}
-              className="px-4 py-2.5 rounded-xl bg-[#0f766e] hover:bg-[#005c55] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
             >
               {isCreating ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -470,7 +444,7 @@ export function QrStandsTab({
                   ? `Limit Reached (${standLimit}/${standLimit})`
                   : 'Create Tracked QR Stand'}
               </span>
-            </button>
+            </SaasButton>
           </div>
 
           {standError && (
@@ -488,14 +462,14 @@ export function QrStandsTab({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-medium text-[#171923] mb-1.5">
                 Stand Placement Preset
               </label>
               <select
                 value={newPlacement}
                 onChange={(e) => setNewPlacement(e.target.value)}
                 disabled={remainingSlots === 0}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800"
+                className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs font-medium text-[#171923] focus:outline-none focus:border-[#5146E5]"
               >
                 {STAND_PLACEMENT_PRESETS.map((preset) => (
                   <option key={preset} value={preset}>
@@ -508,7 +482,7 @@ export function QrStandsTab({
 
             {newPlacement === 'Custom' ? (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-medium text-[#171923] mb-1.5">
                   Custom Placement Location
                 </label>
                 <input
@@ -517,12 +491,12 @@ export function QrStandsTab({
                   onChange={(e) => setCustomPlacement(e.target.value)}
                   placeholder="e.g., Patio Bar Stand"
                   disabled={remainingSlots === 0}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900"
+                  className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs text-[#171923] focus:outline-none focus:border-[#5146E5]"
                 />
               </div>
             ) : (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-medium text-[#171923] mb-1.5">
                   Display Label (Optional)
                 </label>
                 <input
@@ -531,15 +505,15 @@ export function QrStandsTab({
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder={`e.g., ${newPlacement} #${stands.length + 1}`}
                   disabled={remainingSlots === 0}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900"
+                  className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs text-[#171923] focus:outline-none focus:border-[#5146E5]"
                 />
               </div>
             )}
 
             <div className="flex items-end">
-              <div className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600">
-                <span className="font-semibold text-slate-900">Backend &amp; Rules Enforced:</span>{' '}
-                Slot {Math.min(standLimit, stands.length + 1)} of {standLimit} max active stands.
+              <div className="w-full h-10 px-3.5 rounded-[10px] bg-[#F8F9FB] border border-[#E9EBF0] flex items-center text-xs text-[#737887]">
+                <span className="font-medium text-[#171923] mr-1.5">Quota:</span>
+                Slot {Math.min(standLimit, stands.length + 1)} of {standLimit} max active stands
               </div>
             </div>
           </div>
@@ -548,15 +522,15 @@ export function QrStandsTab({
 
       {/* Active QR Stands Grid */}
       {stands.length === 0 ? (
-        <div className="liquid-glass rounded-2xl p-10 text-center space-y-3">
-          <QrCode className="w-9 h-9 text-slate-400 mx-auto" />
-          <h3 className="text-base font-bold text-slate-900">
+        <SaasCard padding="lg" className="text-center space-y-3">
+          <QrCode className="w-9 h-9 text-[#737887] mx-auto" />
+          <h3 className="text-base font-semibold text-[#171923]">
             No Dedicated QR Stands Created Yet
           </h3>
-          <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+          <p className="text-xs sm:text-sm text-[#737887] max-w-md mx-auto">
             Create up to {standLimit} individual stand QR codes above (such as Entrance, Cash Counter, Dining Table, and Reception) to track which physical spot generates the most reviews.
           </p>
-        </div>
+        </SaasCard>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {stands.map((stand) => {
@@ -564,13 +538,10 @@ export function QrStandsTab({
             const rowStat = standMetrics.ranked.find((r) => r.stand.id === stand.id);
             const isBest = standMetrics.best?.stand.id === stand.id && (rowStat?.scans || 0) > 0;
             return (
-              <div
-                key={stand.id}
-                className="liquid-glass spatial-card-3d rounded-2xl p-5 flex flex-col justify-between gap-4"
-              >
+              <SaasCard key={stand.id} padding="md" className="flex flex-col justify-between gap-5">
                 <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
                   <div
-                    className="p-3 rounded-2xl border border-slate-200 shadow-inner shrink-0"
+                    className="p-2.5 rounded-xl border border-[#E9EBF0] shrink-0"
                     style={{ backgroundColor: stand.bgColor }}
                   >
                     <StandQrCanvas
@@ -585,84 +556,68 @@ export function QrStandsTab({
                     />
                   </div>
 
-                  <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
-                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <span className="text-[11px] font-mono font-bold text-[#005c55] bg-[#f0fdfa] px-2 py-0.5 rounded-md">
+                  <div className="min-w-0 flex-1 space-y-3 text-center sm:text-left w-full">
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                      <span className="text-[11px] font-mono font-medium text-[#5146E5] bg-[#5146E5]/[0.08] px-2 py-0.5 rounded-md">
                         Slot #{stand.slotNumber}
                       </span>
                       {isBest && (
-                        <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
-                          <Award className="w-3 h-3" />
-                          Top Stand
+                        <span className="text-[11px] font-medium text-emerald-700 inline-flex items-center gap-1">
+                          <Award className="w-3.5 h-3.5" />
+                          <span>Top Stand</span>
                         </span>
                       )}
                       {isAdmin ? (
                         <button
                           type="button"
                           onClick={() => handleToggleStandActive(stand)}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 cursor-pointer hover:underline"
+                          className="inline-flex items-center gap-1 cursor-pointer hover:opacity-80"
                         >
-                          {stand.isActive ? (
-                            <>
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>Active</span>
-                            </>
-                          ) : (
-                            <>
-                              <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
-                              <span>Paused</span>
-                            </>
-                          )}
+                          <SaasStatusDot
+                            tone={stand.isActive ? 'active' : 'paused'}
+                            label={stand.isActive ? 'Active' : 'Paused'}
+                          />
                         </button>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700">
-                          {stand.isActive ? (
-                            <>
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>Active</span>
-                            </>
-                          ) : (
-                            <>
-                              <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
-                              <span>Paused</span>
-                            </>
-                          )}
-                        </span>
+                        <SaasStatusDot
+                          tone={stand.isActive ? 'active' : 'paused'}
+                          label={stand.isActive ? 'Active' : 'Paused'}
+                        />
                       )}
                     </div>
 
                     <div>
-                      <h3 className="font-display text-base font-bold text-slate-900 truncate">
+                      <h3 className="text-base font-semibold tracking-tight text-[#171923] truncate">
                         {stand.name}
                       </h3>
-                      <p className="text-xs text-slate-500">
-                        Placement: <span className="font-medium text-slate-700">{stand.placement}</span> · Code:{' '}
+                      <p className="text-xs text-[#737887] mt-0.5">
+                        Placement: <span className="font-medium text-[#171923]">{stand.placement}</span> · Code:{' '}
                         <span className="font-mono">{stand.standCode}</span>
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-4 gap-2 pt-1 text-center">
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-200/70">
-                        <p className="text-[10px] text-slate-500">Scans</p>
-                        <p className="text-xs font-bold text-slate-900 tabular-nums">
+                    <div className="grid grid-cols-4 divide-x divide-[#E9EBF0] rounded-xl border border-[#E9EBF0] bg-[#F8F9FB] py-2 text-center">
+                      <div className="px-1.5">
+                        <p className="text-[10px] text-[#737887]">Scans</p>
+                        <p className="text-xs font-semibold text-[#171923] tabular-nums mt-0.5">
                           {rowStat?.scans ?? 0}
                         </p>
                       </div>
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-200/70">
-                        <p className="text-[10px] text-slate-500">Sessions</p>
-                        <p className="text-xs font-bold text-slate-900 tabular-nums">
+                      <div className="px-1.5">
+                        <p className="text-[10px] text-[#737887]">Sessions</p>
+                        <p className="text-xs font-semibold text-[#171923] tabular-nums mt-0.5">
                           {rowStat?.uniqueSessions ?? 0}
                         </p>
                       </div>
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-200/70">
-                        <p className="text-[10px] text-slate-500">Drafts</p>
-                        <p className="text-xs font-bold text-slate-900 tabular-nums">
+                      <div className="px-1.5">
+                        <p className="text-[10px] text-[#737887]">Drafts</p>
+                        <p className="text-xs font-semibold text-[#171923] tabular-nums mt-0.5">
                           {rowStat?.drafts ?? 0}
                         </p>
                       </div>
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-200/70">
-                        <p className="text-[10px] text-slate-500">Google</p>
-                        <p className="text-xs font-bold text-[#005c55] tabular-nums">
+                      <div className="px-1.5">
+                        <p className="text-[10px] text-[#737887]">Google</p>
+                        <p className="text-xs font-semibold text-emerald-600 tabular-nums mt-0.5">
                           {rowStat?.redirects ?? 0}
                         </p>
                       </div>
@@ -670,54 +625,31 @@ export function QrStandsTab({
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div className="pt-3.5 border-t border-[#E9EBF0] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const canvas = canvasMapRef.current[stand.id];
-                          if (canvas) downloadQrPng(canvas, `${business.slug}-${stand.standCode}`);
-                        }}
-                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>PNG</span>
-                      </button>
-                    )}
-
-                    {isAdmin && business.enabledFeatures.pdfPosterExport && (
-                      <button
-                        type="button"
-                        disabled={exportingPdfId === stand.id}
-                        onClick={() => handleDownloadStandPdf(stand)}
-                        className="px-3 py-1.5 rounded-lg bg-[#0f766e] hover:bg-[#005c55] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-50"
-                      >
-                        <FileText className="w-3.5 h-3.5" />
-                        <span>{exportingPdfId === stand.id ? 'PDF...' : 'Poster PDF'}</span>
-                      </button>
-                    )}
-
-                    <button
+                    <SaasButton
                       type="button"
+                      variant="primary"
+                      size="sm"
                       onClick={() => handleCopyStandUrl(stand)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-[#f0fdfa] text-xs font-semibold text-slate-700 hover:text-[#005c55] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                     >
                       {copiedStandId === stand.id ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Copied</span>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Copied Link</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5" />
-                          <span>Copy Link</span>
+                          <span>Copy Stand Link</span>
                         </>
                       )}
-                    </button>
+                    </SaasButton>
 
-                    <button
+                    <SaasButton
                       type="button"
+                      variant="secondary"
+                      size="sm"
                       onClick={() => {
                         window.history.pushState(
                           { internalReviewNav: true },
@@ -726,11 +658,38 @@ export function QrStandsTab({
                         );
                         window.dispatchEvent(new PopStateEvent('popstate'));
                       }}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                     >
                       <span>Test Scan</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
-                    </button>
+                    </SaasButton>
+
+                    {isAdmin && (
+                      <SaasButton
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          const canvas = canvasMapRef.current[stand.id];
+                          if (canvas) downloadQrPng(canvas, `${business.slug}-${stand.standCode}`);
+                        }}
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>PNG</span>
+                      </SaasButton>
+                    )}
+
+                    {isAdmin && business.enabledFeatures.pdfPosterExport && (
+                      <SaasButton
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={exportingPdfId === stand.id}
+                        onClick={() => handleDownloadStandPdf(stand)}
+                      >
+                        <FileText className="w-3.5 h-3.5 text-[#5146E5]" />
+                        <span>{exportingPdfId === stand.id ? 'PDF...' : 'Poster PDF'}</span>
+                      </SaasButton>
+                    )}
                   </div>
 
                   {canEdit && (
@@ -744,7 +703,7 @@ export function QrStandsTab({
                     </button>
                   )}
                 </div>
-              </div>
+              </SaasCard>
             );
           })}
         </div>
@@ -752,13 +711,13 @@ export function QrStandsTab({
 
       {/* Per-Stand Comparison Table */}
       {stands.length > 0 && (
-        <div className="liquid-glass rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+        <SaasCard padding="none" className="overflow-hidden">
+          <div className="px-6 py-4 border-b border-[#E9EBF0] flex items-center justify-between gap-2">
             <div>
-              <h3 className="font-display text-base font-bold text-slate-900">
+              <h3 className="text-[15px] font-semibold tracking-tight text-[#171923]">
                 Per-Stand Conversion Funnel
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#737887] mt-0.5">
                 Scans, unique sessions, forms started, AI drafts, and Google review handoffs per physical location
               </p>
             </div>
@@ -766,7 +725,7 @@ export function QrStandsTab({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                <tr className="border-b border-[#E9EBF0] bg-[#F8F9FB] text-xs font-medium text-[#737887]">
                   <th className="py-3 px-6">Stand Name</th>
                   <th className="py-3 px-4">Placement</th>
                   <th className="py-3 px-4 text-right">Scans</th>
@@ -776,28 +735,28 @@ export function QrStandsTab({
                   <th className="py-3 px-6 text-right">Google Clicks</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-[#E9EBF0] text-xs">
                 {standMetrics.ranked.map((row) => (
-                  <tr key={row.stand.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-6 font-semibold text-slate-900 whitespace-nowrap">
+                  <tr key={row.stand.id} className="hover:bg-[#F8F9FB]">
+                    <td className="py-3 px-6 font-medium text-[#171923] whitespace-nowrap">
                       {row.stand.name}
                     </td>
-                    <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                    <td className="py-3 px-4 text-[#737887] whitespace-nowrap">
                       {row.stand.placement}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#171923]">
                       {row.scans}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#737887]">
                       {row.uniqueSessions}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#737887]">
                       {row.formsStarted}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#737887]">
                       {row.drafts}
                     </td>
-                    <td className="py-3 px-6 text-right font-mono font-bold tabular-nums text-[#005c55]">
+                    <td className="py-3 px-6 text-right font-mono font-semibold tabular-nums text-emerald-600">
                       {row.redirects}
                     </td>
                   </tr>
@@ -805,20 +764,20 @@ export function QrStandsTab({
               </tbody>
             </table>
           </div>
-        </div>
+        </SaasCard>
       )}
 
       {/* Request Additional QR Stands Section */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <form
           onSubmit={handleSubmitExtraRequest}
-          className="lg:col-span-6 liquid-glass rounded-2xl p-6 space-y-4"
+          className="lg:col-span-6 bg-[#FFFFFF] border border-[#E9EBF0] shadow-[0_1px_2px_rgba(23,25,35,0.03)] rounded-[14px] p-5 sm:p-6 space-y-4"
         >
           <div>
-            <h3 className="font-display text-base font-bold text-slate-900">
+            <h3 className="text-[15px] font-semibold tracking-tight text-[#171923]">
               Request Additional QR Stands
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#737887] mt-0.5">
               Need more than {standLimit} stands? Submit a request to Platform Management to unlock extra QR stand slots.
             </p>
           </div>
@@ -836,7 +795,7 @@ export function QrStandsTab({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-[#171923] mb-1">
                 Additional Stands
               </label>
               <input
@@ -845,11 +804,11 @@ export function QrStandsTab({
                 max={25}
                 value={reqCount}
                 onChange={(e) => setReqCount(Math.max(1, Number(e.target.value) || 1))}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-900"
+                className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs font-semibold text-[#171923] focus:outline-none focus:border-[#5146E5]"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-[#171923] mb-1">
                 Placement Reason
               </label>
               <input
@@ -858,15 +817,16 @@ export function QrStandsTab({
                 value={reqReason}
                 onChange={(e) => setReqReason(e.target.value)}
                 placeholder="e.g., Expanding patio seating with 4 new tables"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900"
+                className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs text-[#171923] focus:outline-none focus:border-[#5146E5]"
               />
             </div>
           </div>
 
-          <button
+          <SaasButton
             type="submit"
+            variant="primary"
+            size="md"
             disabled={isSubmittingReq}
-            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-50"
           >
             {isSubmittingReq ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -874,48 +834,53 @@ export function QrStandsTab({
               <Send className="w-3.5 h-3.5" />
             )}
             <span>Submit Stand Limit Request</span>
-          </button>
+          </SaasButton>
         </form>
 
-        <div className="lg:col-span-6 liquid-glass rounded-2xl p-6 space-y-3">
-          <h3 className="font-display text-base font-bold text-slate-900">
+        <SaasCard padding="md" className="lg:col-span-6 space-y-3">
+          <h3 className="text-[15px] font-semibold tracking-tight text-[#171923]">
             Stand Expansion Requests ({requests.length})
           </h3>
           {requests.length === 0 ? (
-            <p className="text-xs text-slate-500 py-4">
+            <p className="text-xs text-[#737887] py-4">
               No additional stand requests submitted yet. Current limit is {standLimit} stands.
             </p>
           ) : (
-            <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto">
+            <div className="divide-y divide-[#E9EBF0] max-h-60 overflow-y-auto">
               {requests.map((req) => (
                 <div key={req.id} className="py-3 flex items-start justify-between gap-3 text-xs">
                   <div className="min-w-0">
-                    <p className="font-semibold text-slate-900">
+                    <p className="font-medium text-[#171923]">
                       +{req.requestedAdditionalStands} Stand{req.requestedAdditionalStands === 1 ? '' : 's'} requested
                     </p>
-                    <p className="text-slate-600 mt-0.5">{req.reason}</p>
+                    <p className="text-[#737887] mt-0.5">{req.reason}</p>
                     {req.adminNote && (
-                      <p className="text-[11px] text-slate-500 mt-1">
+                      <p className="text-[11px] text-[#737887] mt-1">
                         Admin Note: {req.adminNote}
                       </p>
                     )}
                   </div>
-                  <span
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold uppercase whitespace-nowrap shrink-0 ${
+                  <SaasStatusDot
+                    tone={
                       req.status === 'approved'
-                        ? 'bg-emerald-50 text-emerald-700'
+                        ? 'active'
                         : req.status === 'rejected'
-                          ? 'bg-red-50 text-red-700'
-                          : 'bg-amber-50 text-amber-800'
-                    }`}
-                  >
-                    {req.status}
-                  </span>
+                          ? 'warning'
+                          : 'paused'
+                    }
+                    label={
+                      req.status === 'approved'
+                        ? 'Approved'
+                        : req.status === 'rejected'
+                          ? 'Rejected'
+                          : 'Pending'
+                    }
+                  />
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </SaasCard>
       </div>
 
       <TypedConfirmModal

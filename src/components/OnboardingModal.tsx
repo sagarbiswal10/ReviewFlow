@@ -1,34 +1,47 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
+  Award,
+  Briefcase,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Copy,
   ExternalLink,
+  FileText,
   Globe,
-  Layers,
   Loader2,
   MapPin,
-  Palette,
+  Package,
   Plus,
   QrCode,
   Shield,
+  Sliders,
   Sparkles,
+  Trash2,
   Upload,
+  Users,
   Wand2,
+  Wifi,
+  Wrench,
   X,
 } from 'lucide-react';
-import firestoreRulesRaw from '../../firestore.rules?raw';
-import {
-  BUSINESS_CATEGORIES,
-  type BusinessCategory,
-  type EnabledFeatures,
-  type FormTemplateId,
-  type PackageTier,
-  type ReviewFlowMode,
-  type ReviewLanguage,
-  type ReviewStyle,
+import type {
+  BusinessCategory,
+  BusinessKnowledgeProfile,
+  EnabledFeatures,
+  FormTemplateId,
+  InformationSourceRecord,
+  KnowledgeAttributeItem,
+  KnowledgeProductItem,
+  KnowledgeServiceItem,
+  PackageTier,
+  ReviewFlowMode,
+  ReviewStyle,
+  StaffMemberProfile,
 } from '../types';
 import {
   createCategoryQuestions,
@@ -36,27 +49,47 @@ import {
   DEMO_BISTRO_LOGO,
   DEMO_SALON_LOGO,
 } from '../data/categoryPresets';
-import { FORM_TEMPLATES, getFormTemplateById } from '../data/formTemplates';
-import {
-  getLocalizedFormUiStrings,
-  localizeQuestion,
-  localizeWelcomeMessage,
-} from '../data/localizedQuestions';
+import { getResolvedSubcategoryTemplate } from '../data/businessTaxonomy';
+import { getCategoryFieldConfig } from '../data/categoryUiConfig';
 import { getStarterReferenceReviewsForCategory } from '../data/realReviewDatasets';
-import { selectContextualReadyDrafts } from '../../api/_lib/reviewTemplateBank';
 import {
   createBusiness,
-  fetchContextualSeoKeywords,
   generateRandomToken,
   sanitizeSlug,
 } from '../services/businessService';
-import { getAllowedLanguagesForTier, sanitizePackageTier } from '../utils/domainHelpers';
+import {
+  analyzeBusinessDescriptionApi,
+  extractBusinessDocumentsApi,
+  importBusinessFromWebsiteApi,
+  readFilesForExtraction,
+} from '../services/businessIntelligenceClient';
+import { useCategoryCatalog } from '../services/categoryCatalogService';
+import {
+  computeOverallVerificationStatus,
+  extractVerifiedSummariesForBusinessSync,
+  saveBusinessKnowledgeProfile,
+} from '../services/knowledgeProfileService';
 import { getPublicAppUrl } from '../utils/apiClient';
 import { copyToClipboard } from '../utils/clipboard';
+import { sanitizePackageTier } from '../utils/domainHelpers';
+import { generateDynamicQuestionsFromProfile } from '../utils/dynamicQuestionEngine';
+import {
+  buildDynamicDashboardConfig,
+  mapToClosestLegacyCategory,
+} from '../utils/dynamicUiEngine';
 import { compressLogoFile } from '../utils/qrAndPdf';
+import {
+  buildSevenBucketSeoIntelligence,
+  syncApprovedSeoItemsToLegacyFields,
+} from '../utils/seoKeywordEngine';
 import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { BusinessLogo } from './BusinessLogo';
+import { DynamicCategorySelector } from './DynamicCategorySelector';
+import {
+  OnboardingIntelligenceReview,
+  type EditableIntelligenceDraft,
+} from './OnboardingIntelligenceReview';
 
 interface OnboardingModalProps {
   ownerId: string;
@@ -67,22 +100,11 @@ interface OnboardingModalProps {
   onCreated: (businessId: string) => void;
 }
 
-const LANGUAGE_BADGES: { id: ReviewLanguage; label: string }[] = [
-  { id: 'en', label: 'English' },
-  { id: 'hi', label: 'हिंदी' },
-  { id: 'mr', label: 'मराठी' },
-  { id: 'hinglish', label: 'Hinglish' },
-];
-
-const REVIEW_STYLE_OPTIONS: {
-  id: ReviewStyle;
-  label: string;
-  desc: string;
-}[] = [
-  { id: 'short', label: 'Short & Snappy', desc: '1–2 concise sentences' },
-  { id: 'detailed', label: 'Detailed Story', desc: 'Rich visit highlights' },
-  { id: 'professional', label: 'Professional', desc: 'Polished executive tone' },
-];
+type OnboardingIntakeOption =
+  | 'ai_description'
+  | 'website_import'
+  | 'document_upload'
+  | 'manual';
 
 export function OnboardingModal({
   ownerId,
@@ -92,286 +114,298 @@ export function OnboardingModal({
   onClose,
   onCreated,
 }: OnboardingModalProps) {
+  const { catalog } = useCategoryCatalog();
+  const initialTemplate = useMemo(
+    () => getResolvedSubcategoryTemplate('small_hair_salon', 'Hair Salons'),
+    [],
+  );
+
+  // Screen navigation: 1 = Business Info, 2 = Intelligent Intake (Options A/B/C/D), 3 = Launched
+  const [screen, setScreen] = useState<1 | 2 | 3>(1);
+  const [intakeOption, setIntakeOption] = useState<OnboardingIntakeOption>('ai_description');
+
+  // Screen 1 — Core Business Identity
   const [name, setName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
-  const [category, setCategory] = useState<BusinessCategory>('Hair Salons');
+  const [locality, setLocality] = useState('');
+  const [city, setCity] = useState('');
+  const [address, setAddress] = useState('');
+  const [website, setWebsite] = useState('');
+  const [googleReviewUrl, setGoogleReviewUrl] = useState('');
+  const [businessDescription, setBusinessDescription] = useState('');
+  const [phone, setPhone] = useState('');
+  const [contactEmail, setContactEmail] = useState(userEmail);
+  const [logoDataUrl, setLogoDataUrl] = useState('');
+  const [primaryColor, setPrimaryColor] = useState('#5146E5');
+  const [formTemplate] = useState<FormTemplateId>('classic_cards');
+  const [defaultStyle, setDefaultStyle] = useState<ReviewStyle>('short');
 
-  // Access & plan state
+  // Taxonomy fallback & category config compatibility
+  const [category, setCategory] = useState<BusinessCategory>('Hair Salons');
+  const [categoryId, setCategoryId] = useState(initialTemplate.categoryId);
+  const [typeId, setTypeId] = useState(initialTemplate.typeId);
+  const [subcategoryId, setSubcategoryId] = useState(initialTemplate.subcategoryId);
+  const [subcategoryName, setSubcategoryName] = useState(initialTemplate.subcategoryName);
+  const [templateVersion, setTemplateVersion] = useState(initialTemplate.version || 1);
+  const legacyFieldConfig = useMemo(() => getCategoryFieldConfig(category), [category]);
+
+  // Admin & Plan Configuration
   const [clientEmail, setClientEmail] = useState(isAdmin ? '' : userEmail);
-  const [clientAccessLevel, setClientAccessLevel] = useState<'read_only' | 'qr_and_questions' | 'full'>('full');
+  const [clientAccessLevel, setClientAccessLevel] = useState<
+    'read_only' | 'qr_and_questions' | 'full'
+  >('full');
   const [packageTier, setPackageTier] = useState<PackageTier>('standard_plus');
   const [reviewFlowMode, setReviewFlowMode] = useState<ReviewFlowMode>('ai_drafted_instant');
   const [allowClientFlowModeSwitch, setAllowClientFlowModeSwitch] = useState<boolean>(true);
   const [enabledFeatures, setEnabledFeatures] = useState<EnabledFeatures>({
     ...DEFAULT_ENABLED_FEATURES,
     gbpAutoReply: false,
+    formTemplates: true,
+    qrStudio: true,
+    brandingSettings: true,
   });
+  const [showAdminPlanDrawer, setShowAdminPlanDrawer] = useState(false);
 
-  // Location & contact
-  const [address, setAddress] = useState('');
-  const [locality, setLocality] = useState('');
-  const [city, setCity] = useState('');
-  const [phone, setPhone] = useState('');
-  const [contactEmail, setContactEmail] = useState(userEmail);
-  const [website, setWebsite] = useState('');
-  const [googleReviewUrl, setGoogleReviewUrl] = useState('');
+  // Screen 2 — Intelligence Extraction & Manual Draft State
+  const [aiNarrativeInput, setAiNarrativeInput] = useState('');
+  const [websiteImportUrl, setWebsiteImportUrl] = useState('');
+  const [selectedDocs, setSelectedDocs] = useState<File[]>([]);
+  const [extracting, setExtracting] = useState(false);
 
-  // Branding & Form Template
-  const [logoDataUrl, setLogoDataUrl] = useState('');
-  const [primaryColor, setPrimaryColor] = useState('#0F766E');
-  const [secondaryColor, setSecondaryColor] = useState('#0F172A');
-  const [questionColor, setQuestionColor] = useState('#0F172A');
-  const [backgroundColor, setBackgroundColor] = useState('#FFFFFF');
-  const [formTemplate, setFormTemplate] = useState<FormTemplateId>('classic_cards');
-  const [defaultReviewStyle, setDefaultReviewStyle] = useState<ReviewStyle>('short');
-  const [welcomeMessage, setWelcomeMessage] = useState('');
-  const [thankYouMessage, setThankYouMessage] = useState('');
+  const [intelligenceDraft, setIntelligenceDraft] = useState<EditableIntelligenceDraft>(() => ({
+    customBusinessType: '',
+    mainCategory: 'Hair Salons',
+    secondaryActivities: [],
+    businessDescription: '',
+    products: [],
+    services: [],
+    staffMembers: [],
+    specialties: [],
+    amenities: [],
+    informationSource: {
+      id: 'src_initial',
+      sourceType: 'manual',
+      label: 'Manual Entry',
+      extractedAt: new Date().toISOString(),
+      itemCount: 0,
+    },
+  }));
+  const [hasExtractedIntelligence, setHasExtractedIntelligence] = useState(false);
 
-  // AI Draft context & SEO keywords
-  const [servicesOffered, setServicesOffered] = useState<string[]>([]);
-  const [serviceInput, setServiceInput] = useState('');
-  const [productsOffered, setProductsOffered] = useState<string[]>([]);
-  const [productInput, setProductInput] = useState('');
-  const [businessHighlights, setBusinessHighlights] = useState('');
-  const [seoKeywords, setSeoKeywords] = useState<string[]>([]);
-  const [seoKeywordsByLanguage, setSeoKeywordsByLanguage] = useState<
-    Partial<Record<ReviewLanguage, string[]>>
-  >({});
-  const [activeSeoLang, setActiveSeoLang] = useState<ReviewLanguage>('en');
-  const [newKeyword, setNewKeyword] = useState('');
-  const [isGeneratingKeywords, setIsGeneratingKeywords] = useState(false);
-  const [keywordsTouched, setKeywordsTouched] = useState(false);
+  // Option D — 7 Skippable Manual Sections
+  const [openManualSection, setOpenManualSection] = useState<number>(1);
+  const [manualProdName, setManualProdName] = useState('');
+  const [manualProdCat, setManualProdCat] = useState('');
+  const [manualProdPrice, setManualProdPrice] = useState('');
+  const [manualSvcName, setManualSvcName] = useState('');
+  const [manualSvcCat, setManualSvcCat] = useState('');
+  const [manualSvcDuration, setManualSvcDuration] = useState('');
+  const [manualSvcPrice, setManualSvcPrice] = useState('');
+  const [manualStaffName, setManualStaffName] = useState('');
+  const [manualStaffRole, setManualStaffRole] = useState('');
+  const [manualStaffDept, setManualStaffDept] = useState('');
+  const [manualStaffSpecs, setManualStaffSpecs] = useState('');
+  const [manualStaffEmpId, setManualStaffEmpId] = useState('');
+  const [manualStaffCustomerFacing, setManualStaffCustomerFacing] = useState(true);
+  const [manualSpecInput, setManualSpecInput] = useState('');
+  const [manualAmenInput, setManualAmenInput] = useState('');
+  const [manualSecondaryInput, setManualSecondaryInput] = useState('');
 
-  // Live Preview controls
-  const [previewLang, setPreviewLang] = useState<ReviewLanguage>('en');
-  const [previewStyle, setPreviewStyle] = useState<ReviewStyle>('short');
-  const [showAiBankPreview, setShowAiBankPreview] = useState(false);
+  // Launch status
+  const [submitting, setSubmitting] = useState(false);
+  const [createdBusinessId, setCreatedBusinessId] = useState<string | null>(null);
+  const [createdSlug, setCreatedSlug] = useState<string>('');
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [error, setError] = useState('');
+  useAutoDismiss(error, () => setError(''), 6500);
 
-  const lastAutoKeyRef = useRef('');
-  const keywordRequestSeqRef = useRef(0);
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [permissionHelpText, setPermissionHelpText] = useState<string | null>(null);
-  const [copiedRules, setCopiedRules] = useState(false);
-  useAutoDismiss(error, () => setError(null));
-
-  const effectiveTier: PackageTier = isAdmin ? packageTier : 'standard_plus';
-  const effectiveFlowMode: ReviewFlowMode = isAdmin
-    ? effectiveTier === 'standard'
-      ? 'ai_drafted_instant'
-      : reviewFlowMode
-    : 'ai_drafted_instant';
-
-  const allowedLanguages = useMemo(
-    () => getAllowedLanguagesForTier(effectiveTier),
-    [effectiveTier],
-  );
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!allowedLanguages.includes(activeSeoLang)) {
-      setActiveSeoLang('en');
-    }
-    if (!allowedLanguages.includes(previewLang)) {
-      setPreviewLang('en');
-    }
-  }, [allowedLanguages, activeSeoLang, previewLang]);
-
-  const previewQuestions = useMemo(() => createCategoryQuestions(category), [category]);
-  const starterReferences = useMemo(
-    () => getStarterReferenceReviewsForCategory(category, name),
-    [category, name],
-  );
-  const previewSlug = useMemo(() => {
-    const raw = slug.trim() || name.trim();
-    return raw ? sanitizeSlug(raw) : 'your-business';
-  }, [slug, name]);
-  const publicBaseUrl = useMemo(() => getPublicAppUrl(), []);
-  const selectedTemplateDef = useMemo(() => getFormTemplateById(formTemplate), [formTemplate]);
-
-  useEffect(() => {
-    if (!canClose) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canClose, onClose]);
-
-  const runAutoKeywordGeneration = async (
-    targetName: string,
-    targetCategory: BusinessCategory,
-    targetAddress: string,
-    targetLocality: string = locality,
-    targetCity: string = city,
-    targetTier: PackageTier = effectiveTier,
-    targetServices: string[] = servicesOffered,
-    targetProducts: string[] = productsOffered,
-    targetHighlights: string = businessHighlights,
-  ) => {
-    const cleanName = targetName.trim();
-    if (cleanName.length < 2) return;
-    const requestSeq = keywordRequestSeqRef.current + 1;
-    keywordRequestSeqRef.current = requestSeq;
-    setIsGeneratingKeywords(true);
-    try {
-      const result = await fetchContextualSeoKeywords({
-        businessName: cleanName,
-        category: targetCategory,
-        address: targetAddress,
-        locality: targetLocality,
-        city: targetCity,
-        servicesOffered: targetServices,
-        productsOffered: targetProducts,
-        businessHighlights: targetHighlights,
-        packageTier: sanitizePackageTier(targetTier),
-      });
-      if (!mountedRef.current || requestSeq !== keywordRequestSeqRef.current) return;
-      setSeoKeywords(result.keywords);
-      setSeoKeywordsByLanguage(result.keywordsByLanguage);
-      lastAutoKeyRef.current = `${cleanName.toLowerCase()}|${targetCategory}|${targetAddress.trim().toLowerCase()}|${targetLocality.trim().toLowerCase()}|${targetCity.trim().toLowerCase()}|${targetTier}|${targetServices.join(',')}|${targetProducts.join(',')}`;
-    } finally {
-      if (mountedRef.current && requestSeq === keywordRequestSeqRef.current) {
-        setIsGeneratingKeywords(false);
-      }
-    }
-  };
-
-  useEffect(() => {
-    const cleanName = name.trim();
-    if (cleanName.length < 3 || keywordsTouched) return;
-    const signature = `${cleanName.toLowerCase()}|${category}|${address.trim().toLowerCase()}|${locality.trim().toLowerCase()}|${city.trim().toLowerCase()}|${effectiveTier}|${servicesOffered.join(',')}|${productsOffered.join(',')}`;
-    if (signature === lastAutoKeyRef.current) return;
-
-    const timer = setTimeout(() => {
-      runAutoKeywordGeneration(
-        cleanName,
-        category,
-        address,
-        locality,
-        city,
-        effectiveTier,
-        servicesOffered,
-        productsOffered,
-        businessHighlights,
-      );
-    }, 650);
-    return () => clearTimeout(timer);
-  }, [name, category, address, locality, city, effectiveTier, servicesOffered, productsOffered, keywordsTouched]);
-
-  const handleNameChange = (val: string) => {
-    setName(val);
     if (!slugTouched) {
-      setSlug(val.trim() ? sanitizeSlug(val) : '');
+      setSlug(sanitizeSlug(name || 'my-business'));
     }
-  };
+  }, [name, slugTouched]);
 
-  const applySamplePreset = (preset: 'salon' | 'restaurant') => {
-    setKeywordsTouched(false);
-    setError(null);
-    setPermissionHelpText(null);
-    if (preset === 'salon') {
-      setName('Stylish Hair Studio');
-      setOwnerName('Aarav Sharma');
-      setSlug('stylish-hair-studio');
-      setSlugTouched(true);
-      setCategory('Hair Salons');
-      setAddress('240 Mercer Street, Suite 2B');
-      setLocality('Andheri West');
+  const applySamplePreset = (
+    presetKey: 'shawarma' | 'salon' | 'computer' | 'dental' | 'custom3d',
+  ) => {
+    const nowIso = new Date().toISOString();
+    setSlugTouched(false);
+    if (presetKey === 'shawarma') {
+      setName('Shawarma Hub');
+      setLocality('Baner');
+      setCity('Pune');
+      setAddress('High Street Food Lane, Baner, Pune');
+      setGoogleReviewUrl('https://www.google.com/maps');
+      setLogoDataUrl(DEMO_BISTRO_LOGO);
+      setPrimaryColor('#EA580C');
+      setCategory('Fast Food & Street Food');
+      const desc =
+        'Authentic charcoal-grilled Lebanese & Arabian shawarma outlet in Baner, Pune serving Chicken Rumali Shawarma, Peri Peri Cheese Shawarma, Crispy Falafel Wraps, Loaded Fries, and Mint Mojito with dine-in, takeaway, and late-night delivery.';
+      setBusinessDescription(desc);
+      setAiNarrativeInput(desc);
+      setIntelligenceDraft({
+        customBusinessType: 'Shawarma Shop',
+        mainCategory: 'Fast Food & Street Food',
+        secondaryActivities: ['Takeaway Counter', 'Late-Night Delivery'],
+        businessDescription: desc,
+        products: [
+          {
+            id: 'prod_1',
+            name: 'Chicken Rumali Shawarma',
+            category: 'Signature Wraps',
+            priceLabel: '₹140',
+            active: true,
+            source: 'manual',
+            confidenceScore: 1,
+            verificationStatus: 'owner_confirmed',
+            updatedAt: nowIso,
+          },
+          {
+            id: 'prod_2',
+            name: 'Peri Peri Cheese Shawarma',
+            category: 'Signature Wraps',
+            priceLabel: '₹170',
+            active: true,
+            source: 'manual',
+            confidenceScore: 1,
+            verificationStatus: 'owner_confirmed',
+            updatedAt: nowIso,
+          },
+          {
+            id: 'prod_3',
+            name: 'Crispy Falafel Platter',
+            category: 'Platters & Sides',
+            priceLabel: '₹190',
+            active: true,
+            source: 'manual',
+            confidenceScore: 1,
+            verificationStatus: 'owner_confirmed',
+            updatedAt: nowIso,
+          },
+        ],
+        services: [
+          {
+            id: 'svc_1',
+            name: 'Quick Counter Takeaway',
+            category: 'Ordering',
+            assignedStaffIds: [],
+            active: true,
+            source: 'manual',
+            confidenceScore: 1,
+            verificationStatus: 'owner_confirmed',
+            updatedAt: nowIso,
+          },
+          {
+            id: 'svc_2',
+            name: 'Dine-In Seating',
+            category: 'Ordering',
+            assignedStaffIds: [],
+            active: true,
+            source: 'manual',
+            confidenceScore: 1,
+            verificationStatus: 'owner_confirmed',
+            updatedAt: nowIso,
+          },
+        ],
+        staffMembers: [],
+        specialties: [
+          {
+            id: 'sp_1',
+            name: 'Fresh In-House Garlic Toum Sauce',
+            kind: 'specialty',
+            active: true,
+            source: 'manual',
+            confidenceScore: 1,
+            verificationStatus: 'owner_confirmed',
+            updatedAt: nowIso,
+          },
+          {
+            id: 'sp_2',
+            name: 'Live Charcoal Spit Grill',
+            kind: 'specialty',
+            active: true,
+            source: 'manual',
+            confidenceScore: 1,
+            verificationStatus: 'owner_confirmed',
+            updatedAt: nowIso,
+          },
+        ],
+        amenities: [
+          {
+            id: 'am_1',
+            name: 'Hygienic Open Kitchen',
+            kind: 'amenity',
+            active: true,
+            source: 'manual',
+            confidenceScore: 1,
+            verificationStatus: 'owner_confirmed',
+            updatedAt: nowIso,
+          },
+        ],
+        informationSource: {
+          id: 'src_preset_shawarma',
+          sourceType: 'manual',
+          label: 'Shawarma Hub Sample Preset',
+          extractedAt: nowIso,
+          itemCount: 8,
+        },
+      });
+      setHasExtractedIntelligence(true);
+    } else if (presetKey === 'salon') {
+      setName('Velvet Crown Hair Studio');
+      setLocality('Bandra West');
       setCity('Mumbai');
-      setPhone('+91 98201 44510');
-      setServicesOffered(['Haircut', 'Keratin Treatment', 'Hair Spa', 'Hair Colour']);
-      setProductsOffered(['Sulfate-Free Serum', 'Keratin Mask']);
-      setBusinessHighlights('Warm stylists, minimal wait time, clean hygienic stations');
-      setGoogleReviewUrl('https://search.google.com/local/writereview');
+      setAddress('Linking Road, Bandra West, Mumbai');
+      setGoogleReviewUrl('https://www.google.com/maps');
       setLogoDataUrl(DEMO_SALON_LOGO);
-      setPrimaryColor('#0F766E');
-      setSecondaryColor('#0F172A');
-      setQuestionColor('#0F172A');
-      setBackgroundColor('#FFFFFF');
-      setFormTemplate('spatial_glass_3d');
-      setDefaultReviewStyle('detailed');
-      setPreviewStyle('detailed');
-    } else {
-      setName('Mashoor Bistro');
-      setOwnerName('Priya Nair');
-      setSlug('mashoor-restaurant');
-      setSlugTouched(true);
-      setCategory('Restaurants');
-      setAddress('88 Oakwood Avenue');
+      setPrimaryColor('#7C3AED');
+      setCategory('Hair Salons');
+      const desc =
+        'Unisex hair & skin studio in Bandra West offering Keratin Hair Spa, Balayage Coloring, Precision Haircuts, and Hydra Facials led by Senior Stylist Rahul Verma and Color Specialist Neha Kapoor.';
+      setBusinessDescription(desc);
+      setAiNarrativeInput(desc);
+    } else if (presetKey === 'computer') {
+      setName('TechForge Computers & Repair Lab');
+      setLocality('Kothrud');
+      setCity('Pune');
+      setAddress('Paud Road, Kothrud, Pune');
+      setGoogleReviewUrl('https://www.google.com/maps');
+      setPrimaryColor('#2563EB');
+      setCategory('Retail Stores');
+      const desc =
+        'Multi-activity Computer Shop in Kothrud selling Custom Gaming PCs, RTX Laptops, NVMe SSDs, and Mechanical Keyboards alongside Chip-Level Motherboard Repair, OS Tune-Up, and Thermal Paste Servicing.';
+      setBusinessDescription(desc);
+      setAiNarrativeInput(desc);
+    } else if (presetKey === 'dental') {
+      setName('PearlCare Dental & Implant Clinic');
       setLocality('Indiranagar');
       setCity('Bengaluru');
-      setPhone('+91 98450 77812');
-      setServicesOffered(['Dine-In', 'Quick Table Service', 'Craft Coffee']);
-      setProductsOffered(['Wood-Fired Pizza', 'Truffle Pasta', 'Tiramisu']);
-      setBusinessHighlights('Fresh hot food, cosy lighting, friendly servers');
-      setGoogleReviewUrl('https://search.google.com/local/writereview');
-      setLogoDataUrl(DEMO_BISTRO_LOGO);
-      setPrimaryColor('#14532D');
-      setSecondaryColor('#1E293B');
-      setQuestionColor('#0F172A');
-      setBackgroundColor('#FAF7F2');
-      setFormTemplate('warm_editorial');
-      setDefaultReviewStyle('short');
-      setPreviewStyle('short');
+      setAddress('100 Feet Road, Indiranagar, Bengaluru');
+      setGoogleReviewUrl('https://www.google.com/maps');
+      setPrimaryColor('#0D9488');
+      setCategory('Healthcare');
+      const desc =
+        'Modern dental clinic in Indiranagar offering Painless Root Canal Treatment, Dental Implants, Clear Aligners, and Ultrasonic Scaling with digital X-ray diagnostics and sterilized suites.';
+      setBusinessDescription(desc);
+      setAiNarrativeInput(desc);
+    } else {
+      setName('LayerCraft 3D Printing & Prototyping Lab');
+      setLocality('HSR Layout');
+      setCity('Bengaluru');
+      setAddress('27th Main, HSR Layout, Bengaluru');
+      setGoogleReviewUrl('https://www.google.com/maps');
+      setPrimaryColor('#5146E5');
+      setCategory('Other Businesses');
+      const desc =
+        'Custom uncategorized fabrication studio in HSR Layout offering Resin Miniatures, Carbon-Fiber FDM Functional Parts, Architectural Scale Models, CAD 3D Scanning, and Small-Batch Silicone Molding.';
+      setBusinessDescription(desc);
+      setAiNarrativeInput(desc);
     }
-  };
-
-  const currentLangKeywords = useMemo(() => {
-    if (activeSeoLang === 'en') {
-      const enList = seoKeywordsByLanguage.en;
-      return enList && enList.length > 0 ? enList : seoKeywords;
-    }
-    return seoKeywordsByLanguage[activeSeoLang] || [];
-  }, [activeSeoLang, seoKeywords, seoKeywordsByLanguage]);
-
-  const handleAddKeyword = () => {
-    const clean = newKeyword.trim().slice(0, 55);
-    if (!clean) return;
-    setKeywordsTouched(true);
-    const existing = currentLangKeywords;
-    if (!existing.some((k) => k.toLowerCase() === clean.toLowerCase())) {
-      const updated = [...existing, clean].slice(0, 12);
-      setSeoKeywordsByLanguage((prev) => ({ ...prev, [activeSeoLang]: updated }));
-      if (activeSeoLang === 'en') {
-        setSeoKeywords(updated.slice(0, 15));
-      }
-    }
-    setNewKeyword('');
-  };
-
-  const handleRemoveKeyword = (kw: string) => {
-    setKeywordsTouched(true);
-    const updated = currentLangKeywords.filter((item) => item !== kw);
-    setSeoKeywordsByLanguage((prev) => ({ ...prev, [activeSeoLang]: updated }));
-    if (activeSeoLang === 'en') {
-      setSeoKeywords(updated);
-    }
-  };
-
-  const handleAddTag = (
-    raw: string,
-    list: string[],
-    setList: (next: string[]) => void,
-    clearInput: () => void,
-  ) => {
-    const clean = raw.trim().slice(0, 60);
-    if (!clean) return;
-    if (!list.some((item) => item.toLowerCase() === clean.toLowerCase())) {
-      setList([...list, clean].slice(0, 15));
-    }
-    clearInput();
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -380,1459 +414,1808 @@ export function OnboardingModal({
     try {
       const compressed = await compressLogoFile(file);
       setLogoDataUrl(compressed);
-      setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to process uploaded logo.');
+      setError(err instanceof Error ? err.message : 'Unable to process logo image.');
     }
   };
 
-  const liveReadyDraftPreviews = useMemo(() => {
-    const activeKw =
-      (seoKeywordsByLanguage[previewLang] && seoKeywordsByLanguage[previewLang]!.length > 0
-        ? seoKeywordsByLanguage[previewLang]
-        : seoKeywords) || [];
-    return selectContextualReadyDrafts({
-      businessName: name.trim() || 'Your Business Name',
-      category,
-      ownerName: ownerName.trim(),
-      locality: locality.trim(),
-      city: city.trim(),
-      address: address.trim(),
-      servicesOffered,
-      productsOffered,
-      seoKeywords: activeKw,
-      referenceReviews: starterReferences,
-      language: previewLang,
-      count: 5,
-      seed: 1,
-    }).slice(0, 3);
-  }, [
-    name,
-    category,
-    ownerName,
-    locality,
-    city,
-    address,
-    servicesOffered,
-    productsOffered,
-    seoKeywords,
-    seoKeywordsByLanguage,
-    starterReferences,
-    previewLang,
-  ]);
+  const handleContinueToScreen2 = () => {
+    if (!name.trim()) {
+      setError('Please enter your Business Name to continue.');
+      return;
+    }
+    if (!locality.trim() && !city.trim() && !address.trim()) {
+      setError('Please enter at least your Locality or City.');
+      return;
+    }
+    if (!aiNarrativeInput.trim() && businessDescription.trim()) {
+      setAiNarrativeInput(businessDescription.trim());
+    }
+    if (!websiteImportUrl.trim() && website.trim()) {
+      setWebsiteImportUrl(website.trim());
+    }
+    setScreen(2);
+  };
 
-  const previewUiStrings = useMemo(() => getLocalizedFormUiStrings(previewLang), [previewLang]);
-  const previewWelcomeText = useMemo(
-    () => localizeWelcomeMessage(welcomeMessage.trim() || undefined, name.trim() || 'our business', previewLang),
-    [welcomeMessage, name, previewLang],
-  );
+  const applyExtractionPayloadToDraft = (
+    intelligence: Awaited<ReturnType<typeof analyzeBusinessDescriptionApi>>,
+  ) => {
+    const mappedLegacy = mapToClosestLegacyCategory({
+      mainCategory: intelligence.businessIdentity.mainCategory,
+      customBusinessType: intelligence.businessIdentity.customBusinessType,
+      businessDescription: intelligence.businessIdentity.businessDescription,
+    });
+    setCategory(mappedLegacy);
+    if (!locality && intelligence.businessIdentity.locality) {
+      setLocality(intelligence.businessIdentity.locality);
+    }
+    if (!city && intelligence.businessIdentity.city) {
+      setCity(intelligence.businessIdentity.city);
+    }
+    if (intelligence.businessIdentity.businessDescription && !businessDescription.trim()) {
+      setBusinessDescription(intelligence.businessIdentity.businessDescription);
+    }
+    setIntelligenceDraft({
+      customBusinessType:
+        intelligence.businessIdentity.customBusinessType ||
+        intelligence.businessIdentity.mainCategory ||
+        'Local Business',
+      mainCategory: intelligence.businessIdentity.mainCategory || mappedLegacy,
+      secondaryActivities: intelligence.businessIdentity.secondaryActivities || [],
+      businessDescription:
+        intelligence.businessIdentity.businessDescription || businessDescription,
+      products: intelligence.products || [],
+      services: intelligence.services || [],
+      staffMembers: intelligence.staffMembers || [],
+      specialties: intelligence.specialties || [],
+      amenities: intelligence.amenities || [],
+      informationSource: intelligence.informationSource,
+    });
+    setHasExtractedIntelligence(true);
+  };
 
-  const isDarkPreviewTemplate =
-    formTemplate === 'emoji_checklist_dark' || formTemplate === 'obsidian_cyber_3d';
-  const previewSurfaceBg = isDarkPreviewTemplate ? selectedTemplateDef.surfaceHex : backgroundColor || '#FFFFFF';
-  const previewHeadingColor = isDarkPreviewTemplate ? '#F8FAFC' : questionColor || '#0F172A';
-  const previewMutedColor = isDarkPreviewTemplate ? '#94A3B8' : '#64748B';
+  const handleRunAiDescriptionAnalysis = async () => {
+    const narrative = aiNarrativeInput.trim() || businessDescription.trim();
+    if (narrative.length < 10) {
+      setError(
+        'Please write 1–3 sentences describing what your business sells, services offered, or specialties.',
+      );
+      return;
+    }
+    setExtracting(true);
+    setError('');
+    try {
+      const intelligence = await analyzeBusinessDescriptionApi({
+        businessName: name.trim(),
+        description: narrative,
+        locality: locality.trim(),
+        city: city.trim(),
+      });
+      applyExtractionPayloadToDraft(intelligence);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not analyze description.');
+    } finally {
+      setExtracting(false);
+    }
+  };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setPermissionHelpText(null);
+  const handleRunWebsiteImport = async () => {
+    const targetUrl = websiteImportUrl.trim() || website.trim();
+    if (!targetUrl) {
+      setError('Please enter a public website URL (e.g. https://yourbusiness.com).');
+      return;
+    }
+    setExtracting(true);
+    setError('');
+    try {
+      const intelligence = await importBusinessFromWebsiteApi({
+        businessName: name.trim(),
+        websiteUrl: targetUrl,
+        locality: locality.trim(),
+        city: city.trim(),
+      });
+      setWebsite(targetUrl);
+      applyExtractionPayloadToDraft(intelligence);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Website extraction failed.');
+    } finally {
+      setExtracting(false);
+    }
+  };
 
+  const handleRunDocumentExtraction = async () => {
+    if (selectedDocs.length === 0) {
+      setError('Please choose at least one PDF, menu photo, or catalogue file.');
+      return;
+    }
+    setExtracting(true);
+    setError('');
+    try {
+      const payloads = await readFilesForExtraction(selectedDocs);
+      const intelligence = await extractBusinessDocumentsApi({
+        businessName: name.trim(),
+        locality: locality.trim(),
+        city: city.trim(),
+        description: businessDescription.trim(),
+        documents: payloads,
+      });
+      applyExtractionPayloadToDraft(intelligence);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Document extraction failed.');
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const handleLaunchBusiness = async () => {
     if (!name.trim()) {
       setError('Business Name is required.');
       return;
     }
 
-    setIsSubmitting(true);
+    // Warn if AI suggested items were extracted in Option A/B/C and ZERO items were confirmed yet
+    const totalPendingSuggestions =
+      intelligenceDraft.products.filter((p) => p.verificationStatus === 'ai_suggested').length +
+      intelligenceDraft.services.filter((s) => s.verificationStatus === 'ai_suggested').length +
+      intelligenceDraft.staffMembers.filter((st) => st.verificationStatus === 'ai_suggested').length;
+    const totalConfirmed =
+      intelligenceDraft.products.filter((p) => p.verificationStatus === 'owner_confirmed').length +
+      intelligenceDraft.services.filter((s) => s.verificationStatus === 'owner_confirmed').length +
+      intelligenceDraft.staffMembers.filter((st) => st.verificationStatus === 'owner_confirmed').length;
+
+    if (intakeOption !== 'manual' && totalPendingSuggestions > 0 && totalConfirmed === 0) {
+      setError(
+        'Please click "Confirm All" or confirm individual AI-suggested items before launching so unverified items are not ignored.',
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    setError('');
+
     try {
-      let finalKeywords = seoKeywords;
-      let finalKeywordsByLang = seoKeywordsByLanguage;
-      if (finalKeywords.length === 0) {
-        const contextual = await fetchContextualSeoKeywords({
+      const resolvedCustomType =
+        intelligenceDraft.customBusinessType.trim() ||
+        subcategoryName.trim() ||
+        category ||
+        'Local Business';
+      const resolvedLegacyCategory = mapToClosestLegacyCategory({
+        mainCategory: intelligenceDraft.mainCategory,
+        customBusinessType: resolvedCustomType,
+        businessDescription:
+          intelligenceDraft.businessDescription || businessDescription,
+      });
+      const effectiveTier = sanitizePackageTier(packageTier);
+      const finalSlugCandidate = sanitizeSlug(slug || name);
+      const finalDescription =
+        intelligenceDraft.businessDescription.trim() || businessDescription.trim();
+      const finalAddress =
+        address.trim() || [locality.trim(), city.trim()].filter(Boolean).join(', ') || 'India';
+
+      const uiConfig = buildDynamicDashboardConfig({
+        businessName: name.trim(),
+        mainCategory: intelligenceDraft.mainCategory || resolvedLegacyCategory,
+        customBusinessType: resolvedCustomType,
+        secondaryActivities: intelligenceDraft.secondaryActivities,
+        businessDescription: finalDescription,
+        products: intelligenceDraft.products,
+        services: intelligenceDraft.services,
+        staffMembers: intelligenceDraft.staffMembers,
+      });
+
+      const provisionalProfile: BusinessKnowledgeProfile = {
+        businessId: 'pending',
+        ownerId,
+        clientEmail: (clientEmail || userEmail || '').trim().toLowerCase(),
+        profileVersion: 1,
+        businessIdentity: {
           businessName: name.trim(),
-          category,
-          address: address.trim(),
+          mainCategory: intelligenceDraft.mainCategory || resolvedLegacyCategory,
+          customBusinessType: resolvedCustomType,
+          secondaryActivities: intelligenceDraft.secondaryActivities,
           locality: locality.trim(),
           city: city.trim(),
-          servicesOffered,
-          productsOffered,
-          businessHighlights: businessHighlights.trim(),
-          packageTier: effectiveTier,
-        });
-        finalKeywords = contextual.keywords;
-        finalKeywordsByLang =
-          Object.keys(finalKeywordsByLang).length > 0
-            ? { ...contextual.keywordsByLanguage, ...finalKeywordsByLang }
-            : contextual.keywordsByLanguage;
-      }
+          address: finalAddress,
+          websiteUrl: website.trim() || undefined,
+          targetCustomers: [],
+          gbpStatus: 'not_connected_coming_soon',
+        },
+        businessDescription: finalDescription,
+        categories: [intelligenceDraft.mainCategory || resolvedLegacyCategory],
+        businessTypes: [resolvedCustomType, ...intelligenceDraft.secondaryActivities],
+        products: intelligenceDraft.products,
+        services: intelligenceDraft.services,
+        staffMembers: intelligenceDraft.staffMembers,
+        specialties: intelligenceDraft.specialties,
+        amenities: intelligenceDraft.amenities,
+        experienceAttributes: [],
+        targetCustomers: [],
+        uniqueSellingPoints: intelligenceDraft.specialties
+          .filter((s) => s.verificationStatus === 'owner_confirmed')
+          .map((s) => s.name)
+          .slice(0, 5),
+        uiConfiguration: uiConfig,
+        seoConfiguration: {
+          items: [],
+        },
+        feedbackConfiguration: {
+          autoIncludeStaffQuestion: true,
+          staffQuestionRequired: false,
+          preferredQuestionIds: [],
+        },
+        aiConfiguration: {
+          defaultLength: defaultStyle === 'detailed' ? 'detailed' : 'short',
+          allowedWritingStyles: [
+            'casual',
+            'conversational',
+            'warm',
+            'personal_experience',
+            'product_focused',
+            'service_focused',
+            'professional',
+            'enthusiastic',
+          ],
+          similarityThreshold: 0.64,
+          maxRegenerationAttempts: 2,
+        },
+        informationSources: [
+          {
+            ...intelligenceDraft.informationSource,
+            itemCount:
+              intelligenceDraft.products.length +
+              intelligenceDraft.services.length +
+              intelligenceDraft.staffMembers.length +
+              intelligenceDraft.specialties.length +
+              intelligenceDraft.amenities.length,
+          } satisfies InformationSourceRecord,
+        ],
+        verificationStatus: computeOverallVerificationStatus(intelligenceDraft),
+      };
 
-      const defaultWelcome = `Thanks for visiting ${name.trim()}! Tap a few quick options and we will draft a personalized review for you.`;
-      const defaultThanks = `Thank you for supporting ${name.trim()}. We appreciate your time!`;
-      const normalizedSlug = sanitizeSlug(slug || name);
+      // Generate 7-Bucket SEO Intelligence & Dynamic Feedback Questions strictly from confirmed items
+      const seoResult = buildSevenBucketSeoIntelligence(provisionalProfile, effectiveTier);
+      const syncedSeo = syncApprovedSeoItemsToLegacyFields(seoResult.items, effectiveTier);
+      provisionalProfile.seoConfiguration = {
+        items: seoResult.items,
+        bucketsByLanguage: seoResult.bucketsByLanguage,
+      };
 
-      const businessId = await createBusiness(ownerId, {
-        ownerName: ownerName.trim(),
+      const dynamicQuestions = generateDynamicQuestionsFromProfile(provisionalProfile);
+      const questionsToSave =
+        dynamicQuestions.length > 0
+          ? dynamicQuestions
+          : createCategoryQuestions(resolvedLegacyCategory);
+
+      const syncSummary = extractVerifiedSummariesForBusinessSync(provisionalProfile);
+
+      const newBusinessId = await createBusiness(ownerId, {
+        ownerName: ownerName.trim() || undefined,
         packageTier: effectiveTier,
-        reviewFlowMode: effectiveFlowMode,
-        allowClientFlowModeSwitch:
-          isAdmin && effectiveTier === 'standard_plus' ? allowClientFlowModeSwitch : false,
-        clientEmail: isAdmin ? clientEmail : userEmail,
-        clientAccessLevel: isAdmin ? clientAccessLevel : 'full',
-        enabledFeatures: isAdmin
-          ? { ...enabledFeatures, gbpAutoReply: false }
-          : { ...DEFAULT_ENABLED_FEATURES, gbpAutoReply: false },
+        reviewFlowMode,
+        allowClientFlowModeSwitch,
+        clientEmail: (clientEmail || userEmail || '').trim(),
+        clientAccessLevel,
+        enabledFeatures,
         name: name.trim(),
-        slug: normalizedSlug,
-        category,
-        address: address.trim(),
+        slug: finalSlugCandidate,
+        category: resolvedLegacyCategory,
+        categoryId,
+        typeId,
+        subcategoryId,
+        subcategoryName: resolvedCustomType,
+        customBusinessType: syncSummary.customBusinessType,
+        secondaryActivities: syncSummary.secondaryActivities,
+        knowledgeProfileVersion: 1,
+        publicStaffOptions: syncSummary.publicStaffOptions,
+        specialtiesSummary: syncSummary.specialtiesSummary,
+        amenitiesSummary: syncSummary.amenitiesSummary,
+        templateVersion,
+        businessDescription: finalDescription,
+        address: finalAddress,
         locality: locality.trim(),
         city: city.trim(),
-        servicesOffered,
-        productsOffered,
-        businessHighlights: businessHighlights.trim(),
+        servicesOffered: syncSummary.servicesOffered,
+        productsOffered: syncSummary.productsOffered,
+        businessHighlights: syncSummary.specialtiesSummary.join(', '),
         phone: phone.trim(),
-        contactEmail: (contactEmail || userEmail).trim(),
-        website: website.trim() ? sanitizeExternalUrl(website, '') : '',
-        googleReviewUrl: sanitizeExternalUrl(googleReviewUrl, 'https://www.google.com/maps'),
+        contactEmail: (contactEmail || userEmail || '').trim(),
+        website: website.trim() ? sanitizeExternalUrl(website.trim(), '') : '',
+        googleReviewUrl: sanitizeExternalUrl(
+          googleReviewUrl.trim(),
+          'https://www.google.com/maps',
+        ),
         logoDataUrl,
         branding: {
           primaryColor,
-          secondaryColor,
-          questionColor,
-          backgroundColor,
-          welcomeMessage: welcomeMessage.trim() || defaultWelcome,
-          thankYouMessage: thankYouMessage.trim() || defaultThanks,
-          defaultReviewStyle,
+          secondaryColor: '#0F172A',
+          welcomeMessage: `Thank you for visiting ${name.trim()}! Share your quick feedback below.`,
+          thankYouMessage: 'Thank you for your feedback! Copy your review and post on Google.',
+          defaultReviewStyle: defaultStyle,
         },
         qrConfig: {
           isActive: true,
-          fgColor: '#0F172A',
+          fgColor: '#171923',
           bgColor: '#FFFFFF',
-          token: generateRandomToken(),
+          token: generateRandomToken(12),
           includeLogo: Boolean(logoDataUrl),
         },
-        questions: previewQuestions,
+        questions: questionsToSave,
         formTemplate,
-        seoKeywords: finalKeywords,
-        seoKeywordsByLanguage: finalKeywordsByLang,
-        referenceReviews: starterReferences,
+        seoKeywords: syncedSeo.seoKeywords,
+        seoKeywordsByLanguage: syncedSeo.seoKeywordsByLanguage,
+        referenceReviews: getStarterReferenceReviewsForCategory(resolvedLegacyCategory),
       });
 
-      onCreated(businessId);
+      await saveBusinessKnowledgeProfile(
+        {
+          id: newBusinessId,
+          ownerId,
+          clientEmail: (clientEmail || userEmail || '').trim().toLowerCase(),
+          slug: finalSlugCandidate,
+        },
+        {
+          ...provisionalProfile,
+          businessId: newBusinessId,
+        },
+        {
+          changeSummary: `Initial Business Knowledge Profile created via ${intakeOption}`,
+          syncBusinessSummary: true,
+          incrementVersion: false,
+        },
+      );
+
+      setCreatedBusinessId(newBusinessId);
+      setCreatedSlug(finalSlugCandidate);
+      setScreen(3);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to save business registration.';
-      setError(msg);
-      if (msg.toLowerCase().includes('permission') || msg.includes('firestore.rules')) {
-        setPermissionHelpText(msg);
-      }
+      setError(err instanceof Error ? err.message : 'Failed to create business profile.');
     } finally {
-      setIsSubmitting(false);
+      setSubmitting(false);
     }
   };
 
-  const activeErrorBanner = permissionHelpText || error;
+  const nowIso = () => new Date().toISOString();
+  const publicReviewLink = createdSlug ? `${getPublicAppUrl()}/review/${createdSlug}` : '';
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-50 text-slate-900 overflow-y-auto">
-      {/* Sticky Executive Header */}
-      <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-8">
-        <div className="max-w-7xl mx-auto h-full flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto">
+      <div className="relative w-full max-w-4xl rounded-2xl border border-[#E9EBF0] bg-[#F8F9FB] shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+        {/* Modal Header */}
+        <div className="flex items-center justify-between border-b border-[#E9EBF0] bg-white px-5 py-4 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#5146E5]/10 text-[#5146E5]">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm sm:text-base font-semibold text-[#171923]">
+                  {screen === 1 && 'Step 1 of 2 · Business Information'}
+                  {screen === 2 && 'Step 2 of 2 · Intelligent Business Setup'}
+                  {screen === 3 && 'Business Knowledge Profile Ready'}
+                </h2>
+                <span className="rounded-full bg-[#5146E5]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#5146E5]">
+                  ReviewFlow 2.0
+                </span>
+              </div>
+              <p className="text-xs text-[#737887]">
+                {screen === 1 &&
+                  'Enter your core business details. Works for any standard or completely custom business.'}
+                {screen === 2 &&
+                  'Choose how ReviewFlow should configure your Products, Services, Staff, SEO & Feedback Questions.'}
+                {screen === 3 &&
+                  'Your dynamic dashboard, 7-bucket SEO keywords, and tailored feedback flow are live.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {screen < 3 && (
+              <div className="hidden sm:flex items-center gap-1.5 mr-2">
+                <span
+                  className={`h-2 w-7 rounded-full transition ${
+                    screen >= 1 ? 'bg-[#5146E5]' : 'bg-slate-200'
+                  }`}
+                />
+                <span
+                  className={`h-2 w-7 rounded-full transition ${
+                    screen >= 2 ? 'bg-[#5146E5]' : 'bg-slate-200'
+                  }`}
+                />
+              </div>
+            )}
             {canClose && (
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back</span>
-              </button>
-            )}
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-teal-700 text-white flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-slate-900 truncate">
-                  Create Business &amp; AI Review Studio
-                </p>
-                <p className="text-[11px] font-mono text-slate-500 truncate">
-                  /review/{previewSlug}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="hidden md:flex items-center gap-1.5 pr-2 border-r border-slate-200">
-              <span className="text-[11px] font-medium text-slate-500 mr-1">Samples:</span>
-              <button
-                type="button"
-                onClick={() => applySamplePreset('salon')}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
-              >
-                Hair Studio
-              </button>
-              <button
-                type="button"
-                onClick={() => applySamplePreset('restaurant')}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
-              >
-                Bistro
-              </button>
-            </div>
-
-            <button
-              type="submit"
-              form="onboarding-business-form"
-              disabled={isSubmitting}
-              className="min-h-[40px] px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 shadow-sm"
-            >
-              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <QrCode className="w-4 h-4" />}
-              <span>Create Business &amp; QR</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Workspace */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-slate-200">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 border border-teal-200/70 text-[11px] font-semibold text-teal-800 mb-2">
-              <Wand2 className="w-3.5 h-3.5" />
-              <span>AI Draft Engine · 4 Languages · 10 Form Themes</span>
-            </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-              Register New Business Profile
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Configure business identity, services &amp; SEO context, AI writing styles, and customer form design in one workflow.
-            </p>
-          </div>
-
-          <div className="flex md:hidden items-center gap-2">
-            <span className="text-xs font-medium text-slate-500">Quick sample:</span>
-            <button
-              type="button"
-              onClick={() => applySamplePreset('salon')}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
-            >
-              Stylish Hair Studio
-            </button>
-            <button
-              type="button"
-              onClick={() => applySamplePreset('restaurant')}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
-            >
-              Mashoor Bistro
-            </button>
-          </div>
-        </div>
-
-        {/* Persistent Permission Diagnostic Alert (if Firestore rules fail) */}
-        {activeErrorBanner && (
-          <div
-            role="alert"
-            className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-xs sm:text-sm text-red-800 space-y-3 shadow-sm"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <p className="font-medium leading-relaxed">{activeErrorBanner}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setError(null);
-                  setPermissionHelpText(null);
-                }}
-                aria-label="Dismiss error"
-                className="text-red-500 hover:text-red-800 cursor-pointer shrink-0"
+                className="rounded-lg p-1.5 text-[#737887] hover:bg-slate-100 hover:text-[#171923]"
               >
                 <X className="w-4 h-4" />
               </button>
-            </div>
-            {(activeErrorBanner.toLowerCase().includes('permission') ||
-              activeErrorBanner.includes('firestore.rules')) && (
-              <div className="space-y-2 pt-1 border-t border-red-200/70">
-                <p className="text-xs text-red-700">
-                  Make sure the latest rules are <strong>Published</strong> (not just saved as draft) in Firebase Console for project <span className="font-mono">review-generator-1a999</span>:
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const ok = await copyToClipboard(firestoreRulesRaw);
-                      if (ok) {
-                        setCopiedRules(true);
-                        window.setTimeout(() => setCopiedRules(false), 3000);
-                      }
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    {copiedRules ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedRules ? 'Copied latest firestore.rules!' : '1. Copy Latest firestore.rules'}</span>
-                  </button>
-                  <a
-                    href="https://console.firebase.google.com/project/review-generator-1a999/firestore/rules"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-3 py-1.5 rounded-lg bg-white border border-red-300 hover:bg-red-100 text-red-800 text-xs font-semibold inline-flex items-center gap-1"
-                  >
-                    <span>2. Open Firebase Console Rules (Paste &amp; Click Publish)</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                </div>
-              </div>
             )}
+          </div>
+        </div>
+
+        {/* Error Banner */}
+        {error && (
+          <div className="mx-5 mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700 shrink-0">
+            {error}
           </div>
         )}
 
-        {/* 12-Col Layout: 7 Cols Form + 5 Cols Sticky Live Preview */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <form
-            id="onboarding-business-form"
-            onSubmit={handleSubmit}
-            className="lg:col-span-7 space-y-6"
-          >
-            {/* Card 1: Business Identity, Brand Palette & AI Context */}
-            <section className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 sm:p-7 space-y-6">
-              <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 font-mono text-[11px] font-bold">
-                      01
-                    </span>
-                    <h2 className="font-display text-lg font-bold text-slate-900">
-                      Business Identity &amp; Brand Studio
-                    </h2>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Logo, brand palette, and services/highlights used to personalize AI review drafts.
-                  </p>
-                </div>
-                <Palette className="w-5 h-5 text-teal-700 shrink-0" />
-              </div>
-
-              {/* Logo + 4-Color Palette */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center p-4 rounded-xl bg-slate-50/80 border border-slate-200/70">
-                <div className="md:col-span-5 flex items-center gap-3.5 min-w-0">
-                  <BusinessLogo
-                    src={logoDataUrl}
-                    name={name || 'Business'}
-                    primaryColor={primaryColor}
-                    sizeClass="w-14 h-14"
-                  />
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <label className="min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>Upload Logo</span>
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp,image/gif"
-                          onChange={handleLogoUpload}
-                          className="hidden"
-                        />
-                      </label>
-                      {logoDataUrl && (
-                        <button
-                          type="button"
-                          onClick={() => setLogoDataUrl('')}
-                          className="px-2 py-1 text-xs font-medium text-slate-500 hover:text-red-600 cursor-pointer"
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-slate-500">PNG, JPG, WebP (max 5 MB)</p>
-                  </div>
-                </div>
-
-                <div className="md:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {[
-                    { id: 'onboarding-primary-color', label: 'Primary', value: primaryColor, set: setPrimaryColor },
-                    { id: 'onboarding-secondary-color', label: 'Accent', value: secondaryColor, set: setSecondaryColor },
-                    { id: 'onboarding-question-color', label: 'Question Text', value: questionColor, set: setQuestionColor },
-                    { id: 'onboarding-bg-color', label: 'Card Bg', value: backgroundColor, set: setBackgroundColor },
-                  ].map((c) => (
-                    <label
-                      key={c.id}
-                      htmlFor={c.id}
-                      className="flex flex-col gap-1 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:border-slate-300"
-                    >
-                      <span className="text-[10px] font-medium text-slate-500 truncate">{c.label}</span>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          id={c.id}
-                          type="color"
-                          value={c.value}
-                          onChange={(e) => c.set(e.target.value)}
-                          className="w-6 h-6 rounded border border-slate-200 p-0 bg-transparent cursor-pointer shrink-0"
-                        />
-                        <span className="font-mono text-[10px] text-slate-600 uppercase truncate">
-                          {c.value}
-                        </span>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Core Identity Inputs */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="min-w-0">
-                  <label htmlFor="onboarding-name" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Business Name *
-                  </label>
-                  <input
-                    id="onboarding-name"
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => handleNameChange(e.target.value)}
-                    placeholder="e.g., Stylish Hair Studio"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                  />
-                </div>
-
-                <div className="min-w-0">
-                  <label htmlFor="onboarding-category" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Industry Category *
-                  </label>
-                  <select
-                    id="onboarding-category"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as BusinessCategory)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {/* ================================================================
+              SCREEN 1: BUSINESS INFORMATION + OPTIONAL GBP COMING SOON
+             ================================================================ */}
+          {screen === 1 && (
+            <>
+              {/* Quick Sample Presets Bar */}
+              <div className="rounded-xl border border-[#E9EBF0] bg-white p-3.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#737887]">
+                  Quick-fill a sample business to explore:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => applySamplePreset('shawarma')}
+                    className="rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1 text-xs font-medium text-[#171923] hover:border-[#5146E5]"
                   >
-                    {BUSINESS_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
+                    Shawarma Hub
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applySamplePreset('salon')}
+                    className="rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1 text-xs font-medium text-[#171923] hover:border-[#5146E5]"
+                  >
+                    Hair Salon
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applySamplePreset('computer')}
+                    className="rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1 text-xs font-medium text-[#171923] hover:border-[#5146E5]"
+                  >
+                    Computer Shop
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applySamplePreset('dental')}
+                    className="rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1 text-xs font-medium text-[#171923] hover:border-[#5146E5]"
+                  >
+                    Dental Clinic
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applySamplePreset('custom3d')}
+                    className="rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1 text-xs font-medium text-[#171923] hover:border-[#5146E5]"
+                  >
+                    Custom 3D Studio
+                  </button>
+                </div>
+              </div>
+
+              {/* Primary Business Information Card */}
+              <div className="rounded-xl border border-[#E9EBF0] bg-white p-5 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#171923] mb-1.5">
+                      Business Name <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder={
+                        legacyFieldConfig.nameLabel
+                          ? `Enter ${legacyFieldConfig.nameLabel}`
+                          : 'e.g. Shawarma Hub, LayerCraft Studio'
+                      }
+                      className="w-full rounded-xl border border-[#E9EBF0] px-3.5 py-2.5 text-sm text-[#171923] focus:border-[#5146E5] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#171923] mb-1.5">
+                      Public Review URL Slug
+                    </label>
+                    <div className="flex items-center rounded-xl border border-[#E9EBF0] bg-[#F8F9FB] px-3 py-2 text-xs text-[#737887]">
+                      <span className="truncate mr-1">/review/</span>
+                      <input
+                        type="text"
+                        value={slug}
+                        onChange={(e) => {
+                          setSlugTouched(true);
+                          setSlug(sanitizeSlug(e.target.value));
+                        }}
+                        className="flex-1 bg-transparent font-medium text-[#171923] focus:outline-none"
+                      />
+                    </div>
+                  </div>
                 </div>
 
-                <div className="min-w-0">
-                  <label htmlFor="onboarding-slug" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Public Review URL Slug *
-                  </label>
-                  <div className="flex items-center h-10 rounded-xl border border-slate-200 overflow-hidden bg-slate-50 focus-within:ring-2 focus-within:ring-teal-700/20 focus-within:border-teal-700">
-                    <span className="px-2.5 text-xs font-mono text-slate-500 border-r border-slate-200 shrink-0">
-                      /review/
-                    </span>
+                {/* Location Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#171923] mb-1.5">
+                      Locality / Area <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <MapPin className="w-3.5 h-3.5 text-[#737887] absolute left-3 top-3" />
+                      <input
+                        type="text"
+                        value={locality}
+                        onChange={(e) => setLocality(e.target.value)}
+                        placeholder="e.g. Baner, Bandra West"
+                        className="w-full rounded-xl border border-[#E9EBF0] pl-8 pr-3 py-2 text-sm text-[#171923] focus:border-[#5146E5] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#171923] mb-1.5">
+                      City <span className="text-rose-500">*</span>
+                    </label>
                     <input
-                      id="onboarding-slug"
                       type="text"
-                      value={slug}
-                      onChange={(e) => {
-                        setSlugTouched(true);
-                        setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'));
-                      }}
-                      placeholder="stylish-hair-studio"
-                      className="flex-1 min-w-0 h-full px-2.5 text-sm font-mono bg-white focus:outline-none"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      placeholder="e.g. Pune, Mumbai, Bengaluru"
+                      className="w-full rounded-xl border border-[#E9EBF0] px-3.5 py-2 text-sm text-[#171923] focus:border-[#5146E5] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#171923] mb-1.5">
+                      Street / Landmark Address
+                    </label>
+                    <input
+                      type="text"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="Optional street or building"
+                      className="w-full rounded-xl border border-[#E9EBF0] px-3.5 py-2 text-sm text-[#171923] focus:border-[#5146E5] focus:outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="min-w-0">
-                  <label htmlFor="onboarding-owner" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Owner Name <span className="font-normal text-slate-400">(Optional)</span>
-                  </label>
-                  <input
-                    id="onboarding-owner"
-                    type="text"
-                    value={ownerName}
-                    onChange={(e) => setOwnerName(e.target.value)}
-                    placeholder="e.g., Rohan Mehta"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                  />
-                </div>
-              </div>
-
-              {/* Services, Products & Highlights for AI Context */}
-              <div className="pt-3 border-t border-slate-100 space-y-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-slate-800">
-                    AI Draft Grounding Context (Services, Products &amp; Highlights)
-                  </p>
-                  <span className="text-[11px] text-slate-500">Helps AI write specific, authentic drafts</span>
-                </div>
-
+                {/* Website & Google Review Destination */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Services Offered */}
-                  <div className="space-y-2">
-                    <label htmlFor="onboarding-service-input" className="block text-xs font-medium text-slate-700">
-                      Key Services Offered
+                  <div>
+                    <label className="block text-xs font-semibold text-[#171923] mb-1.5">
+                      Website URL <span className="text-[#737887] font-normal">(Optional)</span>
                     </label>
-                    <div className="flex gap-1.5">
+                    <div className="relative">
+                      <Globe className="w-3.5 h-3.5 text-[#737887] absolute left-3 top-3" />
                       <input
-                        id="onboarding-service-input"
-                        type="text"
-                        value={serviceInput}
-                        onChange={(e) => setServiceInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddTag(serviceInput, servicesOffered, setServicesOffered, () => setServiceInput(''));
-                          }
-                        }}
-                        placeholder="e.g., Keratin Treatment"
-                        className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                        type="url"
+                        value={website}
+                        onChange={(e) => setWebsite(e.target.value)}
+                        placeholder="https://yourbusiness.com"
+                        className="w-full rounded-xl border border-[#E9EBF0] pl-8 pr-3 py-2 text-sm text-[#171923] focus:border-[#5146E5] focus:outline-none"
                       />
-                      <button
-                        type="button"
-                        onClick={() => handleAddTag(serviceInput, servicesOffered, setServicesOffered, () => setServiceInput(''))}
-                        className="h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
                     </div>
-                    {servicesOffered.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {servicesOffered.map((item) => (
-                          <span
-                            key={item}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 border border-teal-200/80 text-[11px] font-medium text-teal-800"
-                          >
-                            <span>{item}</span>
-                            <button
-                              type="button"
-                              onClick={() => setServicesOffered((prev) => prev.filter((x) => x !== item))}
-                              className="text-teal-600 hover:text-teal-900 cursor-pointer"
-                              aria-label={`Remove service ${item}`}
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
                   </div>
-
-                  {/* Products / Specialties */}
-                  <div className="space-y-2">
-                    <label htmlFor="onboarding-product-input" className="block text-xs font-medium text-slate-700">
-                      Popular Items / Products
+                  <div>
+                    <label className="block text-xs font-semibold text-[#171923] mb-1.5">
+                      Google Review Link
                     </label>
-                    <div className="flex gap-1.5">
-                      <input
-                        id="onboarding-product-input"
-                        type="text"
-                        value={productInput}
-                        onChange={(e) => setProductInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddTag(productInput, productsOffered, setProductsOffered, () => setProductInput(''));
-                          }
-                        }}
-                        placeholder="e.g., Cold Brew, Gold Rings"
-                        className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddTag(productInput, productsOffered, setProductsOffered, () => setProductInput(''))}
-                        className="h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    {productsOffered.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {productsOffered.map((item) => (
-                          <span
-                            key={item}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700"
-                          >
-                            <span>{item}</span>
-                            <button
-                              type="button"
-                              onClick={() => setProductsOffered((prev) => prev.filter((x) => x !== item))}
-                              className="text-slate-500 hover:text-slate-900 cursor-pointer"
-                              aria-label={`Remove product ${item}`}
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                    <input
+                      type="url"
+                      value={googleReviewUrl}
+                      onChange={(e) => setGoogleReviewUrl(e.target.value)}
+                      placeholder="https://g.page/r/.../review"
+                      className="w-full rounded-xl border border-[#E9EBF0] px-3.5 py-2 text-sm text-[#171923] focus:border-[#5146E5] focus:outline-none"
+                    />
                   </div>
                 </div>
 
+                {/* Business Description */}
                 <div>
-                  <label htmlFor="onboarding-highlights" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Business Highlights &amp; Vibe <span className="font-normal text-slate-400">(Optional)</span>
+                  <label className="block text-xs font-semibold text-[#171923] mb-1.5">
+                    Business Description
                   </label>
                   <textarea
-                    id="onboarding-highlights"
-                    rows={2}
-                    maxLength={500}
-                    value={businessHighlights}
-                    onChange={(e) => setBusinessHighlights(e.target.value)}
-                    placeholder="e.g., Hygienic private rooms, friendly senior stylists, valet parking available..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 resize-none"
-                  />
-                </div>
-              </div>
-            </section>
-
-            {/* Card 2: Google Destination & Storefront Contact */}
-            <section className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 sm:p-7 space-y-5">
-              <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 font-mono text-[11px] font-bold">
-                      02
-                    </span>
-                    <h2 className="font-display text-lg font-bold text-slate-900">
-                      Google Review Destination &amp; Contact
-                    </h2>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Customers open this Google link automatically after copying their AI-drafted review.
-                  </p>
-                </div>
-                <MapPin className="w-5 h-5 text-teal-700 shrink-0" />
-              </div>
-
-              <div>
-                <label htmlFor="onboarding-google-url" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Google Business Profile Review Link
-                </label>
-                <input
-                  id="onboarding-google-url"
-                  type="url"
-                  value={googleReviewUrl}
-                  onChange={(e) => setGoogleReviewUrl(e.target.value)}
-                  placeholder="https://g.page/r/YOUR_PLACE_ID/review"
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                />
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Leave blank to start with Google Maps; admins can update the direct place link anytime.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="min-w-0">
-                  <label htmlFor="onboarding-email" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Business Contact Email
-                  </label>
-                  <input
-                    id="onboarding-email"
-                    type="email"
-                    value={contactEmail}
-                    onChange={(e) => setContactEmail(e.target.value)}
-                    placeholder="owner@business.com"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    rows={3}
+                    value={businessDescription}
+                    onChange={(e) => setBusinessDescription(e.target.value)}
+                    placeholder="Briefly describe what your business sells, services offered, signature items, or what customers love most..."
+                    className="w-full rounded-xl border border-[#E9EBF0] px-3.5 py-2.5 text-sm text-[#171923] focus:border-[#5146E5] focus:outline-none"
                   />
                 </div>
 
-                <div className="min-w-0">
-                  <label htmlFor="onboarding-phone" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Phone Number <span className="font-normal text-slate-400">(Optional)</span>
-                  </label>
-                  <input
-                    id="onboarding-phone"
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+91 98765 43210"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                  />
-                </div>
-
-                <div className="min-w-0">
-                  <label htmlFor="onboarding-locality" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Locality / Area
-                  </label>
-                  <input
-                    id="onboarding-locality"
-                    type="text"
-                    value={locality}
-                    onChange={(e) => setLocality(e.target.value)}
-                    placeholder="e.g., Andheri West, Vashi"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                  />
-                </div>
-
-                <div className="min-w-0">
-                  <label htmlFor="onboarding-city" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    City
-                  </label>
-                  <input
-                    id="onboarding-city"
-                    type="text"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="e.g., Mumbai"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                  />
-                </div>
-
-                <div className="min-w-0">
-                  <label htmlFor="onboarding-address" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Street Address
-                  </label>
-                  <input
-                    id="onboarding-address"
-                    type="text"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="Shop no., street, landmark"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                  />
-                </div>
-
-                <div className="min-w-0">
-                  <label htmlFor="onboarding-website" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Website <span className="font-normal text-slate-400">(Optional)</span>
-                  </label>
-                  <input
-                    id="onboarding-website"
-                    type="url"
-                    value={website}
-                    onChange={(e) => setWebsite(e.target.value)}
-                    placeholder="https://mybusiness.com"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                  />
-                </div>
-              </div>
-            </section>
-
-            {/* Card 3: AI Review Draft Studio, Templates & SEO Keywords */}
-            <section className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 sm:p-7 space-y-6">
-              <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 font-mono text-[11px] font-bold">
-                      03
-                    </span>
-                    <h2 className="font-display text-lg font-bold text-slate-900">
-                      AI Review Draft Studio &amp; Form Experience
-                    </h2>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Configure AI languages, writing styles, customer form template, and local SEO keywords.
-                  </p>
-                </div>
-                <Sparkles className="w-5 h-5 text-teal-700 shrink-0" />
-              </div>
-
-              {/* Plan Tier & Languages (Admin picks tier; Client gets Standard Plus badge) */}
-              {isAdmin ? (
-                <div className="space-y-2.5">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Plan Permissions &amp; AI Draft Languages
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPackageTier('standard');
-                        setReviewFlowMode('ai_drafted_instant');
-                        setAllowClientFlowModeSwitch(false);
-                      }}
-                      className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
-                        packageTier === 'standard'
-                          ? 'border-teal-700 bg-teal-50/70 ring-1 ring-teal-700/20'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-900">₹3,000 · Standard</span>
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                          English Only
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-600 mt-1">
-                        5+ Ready AI Reviews in English with instant Copy &amp; Post to Google.
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setPackageTier('standard_plus')}
-                      className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
-                        packageTier === 'standard_plus'
-                          ? 'border-teal-700 bg-teal-50/70 ring-1 ring-teal-700/20'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-900">₹4,000 · Standard Plus</span>
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">
-                          All 4 Languages
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-600 mt-1">
-                        English, हिंदी, मराठी &amp; Hinglish + Ready AI Drafts &amp; Guided Questions.
-                      </p>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-3.5 rounded-xl bg-teal-50/70 border border-teal-200/80 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <Globe className="w-4 h-4 text-teal-700 shrink-0" />
+                {/* Compact Logo & Brand Accent Row */}
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[#E9EBF0]">
+                  <div className="flex items-center gap-3">
+                    <BusinessLogo
+                      src={logoDataUrl}
+                      name={name || 'Business'}
+                      primaryColor={primaryColor}
+                      sizeClass="w-11 h-11"
+                    />
                     <div>
-                      <p className="text-xs font-bold text-teal-950">
-                        4-Language AI Review Drafts Included
-                      </p>
-                      <p className="text-[11px] text-teal-800">
-                        Customers can draft reviews in English, हिंदी, मराठी, or Hinglish.
-                      </p>
+                      <input
+                        ref={logoInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={handleLogoUpload}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => logoInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-3 py-1.5 text-xs font-medium text-[#171923] hover:bg-slate-100"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        Upload Logo
+                      </button>
                     </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-[#737887]">Brand Accent:</span>
+                    <input
+                      type="color"
+                      value={primaryColor}
+                      onChange={(e) => setPrimaryColor(e.target.value)}
+                      className="h-8 w-10 cursor-pointer rounded-lg border border-[#E9EBF0] bg-white p-0.5"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Optional Google Business Profile Card — Strictly Honest & Non-Blocking */}
+              <div className="rounded-xl border border-dashed border-[#E9EBF0] bg-white p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-[#737887] shrink-0">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-[#171923]">
+                        Connect Google Business Profile
+                      </span>
+                      <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                        Coming Soon · Optional
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#737887] mt-0.5">
+                      Direct Google Business Profile API sync is optional and currently pending API access approval. ReviewFlow configures everything from your description, website, documents, or manual input.
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[11px] font-medium text-[#737887] shrink-0">
+                  Not Connected (Optional)
+                </span>
+              </div>
+
+              {/* Admin-Only Client Account & Package Tier Drawer */}
+              {isAdmin && (
+                <div className="rounded-xl border border-[#E9EBF0] bg-white overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminPlanDrawer((v) => !v)}
+                    className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-[#171923] hover:bg-[#F8F9FB]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Shield className="w-4 h-4 text-[#5146E5]" />
+                      Admin Client Access, Plan Tier & Module Permissions
+                    </span>
+                    {showAdminPlanDrawer ? (
+                      <ChevronUp className="w-4 h-4 text-[#737887]" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-[#737887]" />
+                    )}
+                  </button>
+                  {showAdminPlanDrawer && (
+                    <div className="border-t border-[#E9EBF0] p-4 space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#737887] mb-1">
+                            Client Login Email
+                          </label>
+                          <input
+                            type="email"
+                            value={clientEmail}
+                            onChange={(e) => setClientEmail(e.target.value)}
+                            placeholder="owner@business.com"
+                            className="w-full rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#737887] mb-1">
+                            Package Tier
+                          </label>
+                          <select
+                            value={packageTier}
+                            onChange={(e) => setPackageTier(e.target.value as PackageTier)}
+                            className="w-full rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs bg-white"
+                          >
+                            <option value="standard_plus">
+                              Standard Plus (EN + HI + MR + Hinglish)
+                            </option>
+                            <option value="standard">Standard (English Only)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#737887] mb-1">
+                            Portal Access Level
+                          </label>
+                          <select
+                            value={clientAccessLevel}
+                            onChange={(e) =>
+                              setClientAccessLevel(
+                                e.target.value as 'read_only' | 'qr_and_questions' | 'full',
+                              )
+                            }
+                            className="w-full rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs bg-white"
+                          >
+                            <option value="full">Full Workspace Access</option>
+                            <option value="qr_and_questions">QR & Questions Only</option>
+                            <option value="read_only">Read Only</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        {(
+                          [
+                            ['aiReviewDrafts', 'AI Review Drafts'],
+                            ['customQuestions', 'Question Builder'],
+                            ['inStoreQrStands', 'QR Stands'],
+                            ['formTemplates', 'Form Templates'],
+                            ['qrStudio', 'QR Studio'],
+                            ['brandingSettings', 'Branding Settings'],
+                            ['weeklyReports', 'Weekly Reports'],
+                          ] as Array<[keyof EnabledFeatures, string]>
+                        ).map(([flagKey, label]) => (
+                          <label
+                            key={flagKey}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1.5 text-xs text-[#171923] cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={Boolean(enabledFeatures[flagKey])}
+                              onChange={(e) =>
+                                setEnabledFeatures((prev) => ({
+                                  ...prev,
+                                  [flagKey]: e.target.checked,
+                                }))
+                              }
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* ================================================================
+              SCREEN 2: HOW WOULD YOU LIKE TO ADD BUSINESS INFORMATION?
+             ================================================================ */}
+          {screen === 2 && (
+            <>
+              {/* 4 Intake Mode Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {(
+                  [
+                    {
+                      id: 'ai_description',
+                      title: 'Option A · Let AI Understand',
+                      desc: 'Describe your business in plain words — AI extracts offerings & roles.',
+                      icon: Wand2,
+                    },
+                    {
+                      id: 'website_import',
+                      title: 'Option B · Import Website',
+                      desc: 'Extract products, services, and specialties from your public site.',
+                      icon: Globe,
+                    },
+                    {
+                      id: 'document_upload',
+                      title: 'Option C · Upload Documents',
+                      desc: 'Upload PDF menus, service lists, price cards, or brochures.',
+                      icon: FileText,
+                    },
+                    {
+                      id: 'manual',
+                      title: 'Option D · Add Manually',
+                      desc: '7 structured, skippable sections with full item-by-item control.',
+                      icon: Sliders,
+                    },
+                  ] as const
+                ).map((card) => {
+                  const Icon = card.icon;
+                  const active = intakeOption === card.id;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      onClick={() => setIntakeOption(card.id)}
+                      className={`text-left rounded-xl border p-3.5 transition ${
+                        active
+                          ? 'border-[#5146E5] bg-[#5146E5]/[0.05] shadow-xs'
+                          : 'border-[#E9EBF0] bg-white hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1.5">
+                        <div
+                          className={`flex h-7 w-7 items-center justify-center rounded-lg ${
+                            active
+                              ? 'bg-[#5146E5] text-white'
+                              : 'bg-[#F8F9FB] text-[#737887]'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                        </div>
+                        {active && (
+                          <span className="h-2 w-2 rounded-full bg-[#5146E5]" />
+                        )}
+                      </div>
+                      <div className="text-xs font-semibold text-[#171923]">{card.title}</div>
+                      <p className="text-[11px] text-[#737887] mt-0.5 leading-relaxed">
+                        {card.desc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* OPTION A: AI Natural-Language Understanding */}
+              {intakeOption === 'ai_description' && (
+                <div className="rounded-xl border border-[#E9EBF0] bg-white p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-[#171923]">
+                      Tell AI about {name || 'your business'} (products, services, team roles, specialties, facilities)
+                    </label>
+                  </div>
+                  <textarea
+                    rows={4}
+                    value={aiNarrativeInput}
+                    onChange={(e) => setAiNarrativeInput(e.target.value)}
+                    placeholder="Example: We run a Computer Sales & Repair Shop in Kothrud, Pune. We sell custom gaming PCs, RTX laptops, SSDs, and mechanical keyboards, and we also do laptop motherboard repair, screen replacement, and thermal servicing. Technician Amit handles hardware repairs. Free parking available."
+                    className="w-full rounded-xl border border-[#E9EBF0] px-3.5 py-2.5 text-xs sm:text-sm text-[#171923] focus:border-[#5146E5] focus:outline-none"
+                  />
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={extracting}
+                      onClick={handleRunAiDescriptionAnalysis}
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#5146E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA] disabled:opacity-50"
+                    >
+                      {extracting ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5" />
+                      )}
+                      {extracting ? 'Analyzing Business...' : 'Analyze & Extract Business Profile'}
+                    </button>
                   </div>
                 </div>
               )}
 
-              {/* QR Experience Mode + Default Review Style */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label htmlFor="onboarding-flow-mode" className="block text-xs font-semibold text-slate-700">
-                    QR Scan Experience Mode
+              {/* OPTION B: Website Import */}
+              {intakeOption === 'website_import' && (
+                <div className="rounded-xl border border-[#E9EBF0] bg-white p-4 space-y-3">
+                  <label className="block text-xs font-semibold text-[#171923]">
+                    Public Website URL (Homepage, Menu, Services, and About pages will be scanned safely)
                   </label>
-                  <select
-                    id="onboarding-flow-mode"
-                    disabled={!isAdmin || effectiveTier === 'standard'}
-                    value={effectiveFlowMode}
-                    onChange={(e) => setReviewFlowMode(e.target.value as ReviewFlowMode)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
-                  >
-                    <option value="ai_drafted_instant">5+ Ready AI Reviews → Direct Post to Google</option>
-                    <option value="guided_questions">Guided Questions → Custom AI Draft</option>
-                  </select>
-                </div>
-
-                <div className="space-y-2">
-                  <span className="block text-xs font-semibold text-slate-700">
-                    Default AI Writing Style
-                  </span>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {REVIEW_STYLE_OPTIONS.map((styleOpt) => {
-                      const active = defaultReviewStyle === styleOpt.id;
-                      return (
-                        <button
-                          key={styleOpt.id}
-                          type="button"
-                          onClick={() => {
-                            setDefaultReviewStyle(styleOpt.id);
-                            setPreviewStyle(styleOpt.id);
-                          }}
-                          className={`px-2 py-2 rounded-xl border text-center transition-colors cursor-pointer ${
-                            active
-                              ? 'border-teal-700 bg-teal-700 text-white'
-                              : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
-                          }`}
-                        >
-                          <p className="text-[11px] font-bold leading-tight">{styleOpt.label.split(' ')[0]}</p>
-                          <p className={`text-[9px] mt-0.5 leading-tight ${active ? 'text-teal-100' : 'text-slate-400'}`}>
-                            {styleOpt.id === 'short' ? 'Quick' : styleOpt.id === 'detailed' ? 'Story' : 'Formal'}
-                          </p>
-                        </button>
-                      );
-                    })}
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="url"
+                      value={websiteImportUrl}
+                      onChange={(e) => setWebsiteImportUrl(e.target.value)}
+                      placeholder="https://yourbusiness.com"
+                      className="flex-1 rounded-xl border border-[#E9EBF0] px-3.5 py-2 text-sm text-[#171923] focus:border-[#5146E5] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={extracting}
+                      onClick={handleRunWebsiteImport}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#5146E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA] disabled:opacity-50"
+                    >
+                      {extracting ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Globe className="w-3.5 h-3.5" />
+                      )}
+                      {extracting ? 'Scanning Website...' : 'Import from Website'}
+                    </button>
                   </div>
                 </div>
-              </div>
+              )}
 
-              {/* Customer Form Template Picker */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-teal-700" />
-                    <span>Customer Form Template ({FORM_TEMPLATES.length} Themes)</span>
-                  </span>
-                  <span className="text-[11px] text-slate-500 truncate max-w-[200px]">
-                    {selectedTemplateDef.name}
-                  </span>
+              {/* OPTION C: Document Upload */}
+              {intakeOption === 'document_upload' && (
+                <div className="rounded-xl border border-[#E9EBF0] bg-white p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-xs font-semibold text-[#171923]">
+                        Upload Menu Images, PDF Catalogues, Service Lists, or Brochures
+                      </div>
+                      <p className="text-[11px] text-[#737887]">
+                        Supports PDF, PNG, JPEG, WebP, CSV, TXT (up to 5 files, max 5 MB each).
+                      </p>
+                    </div>
+                    <input
+                      ref={docInputRef}
+                      type="file"
+                      multiple
+                      accept=".pdf,image/png,image/jpeg,image/webp,.txt,.csv"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []).slice(0, 5);
+                        setSelectedDocs(files);
+                      }}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => docInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-3 py-2 text-xs font-medium text-[#171923] hover:bg-slate-100"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      Select Files
+                    </button>
+                  </div>
+
+                  {selectedDocs.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {selectedDocs.map((f, idx) => (
+                        <span
+                          key={`${f.name}_${idx}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1 text-xs text-[#171923]"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-[#5146E5]" />
+                          {f.name}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedDocs((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="text-[#737887] hover:text-rose-600"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={extracting || selectedDocs.length === 0}
+                      onClick={handleRunDocumentExtraction}
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#5146E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA] disabled:opacity-50"
+                    >
+                      {extracting ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5" />
+                      )}
+                      {extracting ? 'Extracting Offerings...' : 'Extract Offerings from Files'}
+                    </button>
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
-                  {FORM_TEMPLATES.map((tpl) => {
-                    const selected = formTemplate === tpl.id;
-                    return (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        onClick={() => setFormTemplate(tpl.id)}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                          selected
-                            ? 'border-teal-700 bg-teal-50/70 ring-1 ring-teal-700/20'
-                            : 'border-slate-200 bg-white hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1.5 mb-1">
-                          <div className="flex items-center gap-1">
-                            <span
-                              className="w-3 h-3 rounded-full border border-slate-300 shrink-0"
-                              style={{ backgroundColor: tpl.surfaceHex }}
-                            />
-                            <span
-                              className="w-3 h-3 rounded-full shrink-0"
-                              style={{ backgroundColor: tpl.accentHex }}
+              )}
+
+              {/* Owner Verification UI for Options A, B, C */}
+              {intakeOption !== 'manual' && hasExtractedIntelligence && (
+                <OnboardingIntelligenceReview
+                  draft={intelligenceDraft}
+                  onChange={setIntelligenceDraft}
+                />
+              )}
+
+              {/* OPTION D: 7 Structured Skippable Manual Sections */}
+              {intakeOption === 'manual' && (
+                <div className="space-y-2.5">
+                  {/* Section 1: Business Information & Custom Type */}
+                  <div className="rounded-xl border border-[#E9EBF0] bg-white overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setOpenManualSection(openManualSection === 1 ? 0 : 1)}
+                      className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-[#171923] hover:bg-[#F8F9FB]"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Briefcase className="w-4 h-4 text-[#5146E5]" />
+                        1. Business Information & Type
+                      </span>
+                      <span className="text-[11px] font-normal text-[#737887]">
+                        {intelligenceDraft.customBusinessType || subcategoryName || 'Configure'}
+                      </span>
+                    </button>
+                    {openManualSection === 1 && (
+                      <div className="border-t border-[#E9EBF0] p-4 space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-medium text-[#737887] mb-1">
+                              Exact Business Type (Custom or Standard)
+                            </label>
+                            <input
+                              type="text"
+                              value={intelligenceDraft.customBusinessType}
+                              onChange={(e) =>
+                                setIntelligenceDraft((prev) => ({
+                                  ...prev,
+                                  customBusinessType: e.target.value,
+                                }))
+                              }
+                              placeholder="e.g. Shawarma Shop, Computer Repair & Sales, Custom 3D Studio"
+                              className="w-full rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
                             />
                           </div>
-                          <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                            {tpl.toneTag}
-                          </span>
+                          <div>
+                            <label className="block text-[11px] font-medium text-[#737887] mb-1">
+                              Secondary Activities (Optional)
+                            </label>
+                            <div className="flex gap-1.5">
+                              <input
+                                type="text"
+                                value={manualSecondaryInput}
+                                onChange={(e) => setManualSecondaryInput(e.target.value)}
+                                placeholder="e.g. Hardware Repair, Catering"
+                                className="flex-1 rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!manualSecondaryInput.trim()) return;
+                                  setIntelligenceDraft((prev) => ({
+                                    ...prev,
+                                    secondaryActivities: Array.from(
+                                      new Set([
+                                        ...prev.secondaryActivities,
+                                        manualSecondaryInput.trim(),
+                                      ]),
+                                    ),
+                                  }));
+                                  setManualSecondaryInput('');
+                                }}
+                                className="rounded-lg bg-[#171923] px-3 py-2 text-xs font-medium text-white"
+                              >
+                                Add
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                        <p className="text-[11px] font-semibold text-slate-900 truncate">
-                          {tpl.name.split('·')[0].trim()}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
 
-              {/* Multi-Language Local SEO Keywords */}
-              <div className="pt-3 border-t border-slate-100 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-semibold text-slate-800">
-                      Local SEO Keywords by AI Draft Language
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Woven naturally into AI-generated reviews without spammy hype words.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isGeneratingKeywords || name.trim().length < 2}
-                    onClick={() => {
-                      setKeywordsTouched(false);
-                      runAutoKeywordGeneration(
-                        name,
-                        category,
-                        address,
-                        locality,
-                        city,
-                        effectiveTier,
-                        servicesOffered,
-                        productsOffered,
-                        businessHighlights,
-                      );
-                    }}
-                    className="min-h-[34px] px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-teal-700" />
-                    <span>{isGeneratingKeywords ? 'Generating...' : 'Auto-Generate AI Keywords'}</span>
-                  </button>
-                </div>
-
-                {/* Language tabs */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {LANGUAGE_BADGES.filter((l) => allowedLanguages.includes(l.id)).map((lang) => (
-                    <button
-                      key={lang.id}
-                      type="button"
-                      onClick={() => setActiveSeoLang(lang.id)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                        activeSeoLang === lang.id
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      {lang.label}
-                    </button>
-                  ))}
-                </div>
-
-                {currentLangKeywords.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {currentLangKeywords.map((kw) => (
-                      <span
-                        key={kw}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700"
-                      >
-                        <span>{kw}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveKeyword(kw)}
-                          className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                          aria-label={`Remove ${kw}`}
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                <div className="flex gap-2 max-w-md">
-                  <input
-                    type="text"
-                    value={newKeyword}
-                    onChange={(e) => setNewKeyword(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddKeyword();
-                      }
-                    }}
-                    placeholder={`Add ${activeSeoLang.toUpperCase()} keyword...`}
-                    className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddKeyword}
-                    className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Welcome & Thank-you copy */}
-              <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="onboarding-welcome" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Welcome Message <span className="font-normal text-slate-400">(Optional)</span>
-                  </label>
-                  <input
-                    id="onboarding-welcome"
-                    type="text"
-                    maxLength={240}
-                    value={welcomeMessage}
-                    onChange={(e) => setWelcomeMessage(e.target.value)}
-                    placeholder={`Thanks for visiting ${name.trim() || 'us'}!`}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="onboarding-thankyou" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Thank-You Message <span className="font-normal text-slate-400">(Optional)</span>
-                  </label>
-                  <input
-                    id="onboarding-thankyou"
-                    type="text"
-                    maxLength={240}
-                    value={thankYouMessage}
-                    onChange={(e) => setThankYouMessage(e.target.value)}
-                    placeholder={`Thank you for supporting ${name.trim() || 'us'}!`}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                  />
-                </div>
-              </div>
-
-              {/* Collapsible AI Reference & Questions Bank Preview */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setShowAiBankPreview((v) => !v)}
-                  className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left text-xs font-semibold text-slate-800 hover:bg-slate-100/70 cursor-pointer"
-                >
-                  <span>
-                    Included Category Preset: {previewQuestions.length} Questions &amp; {starterReferences.length} Reference Reviews
-                  </span>
-                  {showAiBankPreview ? (
-                    <ChevronUp className="w-4 h-4 text-slate-500" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-slate-500" />
-                  )}
-                </button>
-                {showAiBankPreview && (
-                  <div className="px-4 pb-4 pt-1 border-t border-slate-200/70 space-y-3 text-xs">
-                    <div className="space-y-1.5">
-                      <p className="font-semibold text-slate-700">Tailored Guided Questions ({category}):</p>
-                      <ul className="space-y-1 text-slate-600 list-disc pl-4">
-                        {previewQuestions.map((q) => (
-                          <li key={q.id}>{q.prompt}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    {starterReferences.length > 0 && (
-                      <div className="space-y-1.5">
-                        <p className="font-semibold text-slate-700">
-                          Sample Reference Tone Anchors (AI learns cadence without copying):
-                        </p>
-                        {starterReferences.slice(0, 2).map((refItem) => (
-                          <p
-                            key={refItem.id}
-                            className="p-2.5 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-600 italic"
+                        <DynamicCategorySelector
+                          catalogOverride={catalog}
+                          categoryId={categoryId}
+                          typeId={typeId}
+                          subcategoryId={subcategoryId}
+                          legacyCategory={category}
+                          onSelect={(sel) => {
+                            setCategoryId(sel.categoryId);
+                            setTypeId(sel.typeId);
+                            setSubcategoryId(sel.subcategoryId);
+                            setSubcategoryName(sel.subcategoryName);
+                            setCategory(sel.legacyCategory);
+                            setTemplateVersion(sel.template.version || 1);
+                            if (!intelligenceDraft.customBusinessType) {
+                              setIntelligenceDraft((prev) => ({
+                                ...prev,
+                                customBusinessType: sel.subcategoryName,
+                                mainCategory: sel.template.categoryName,
+                              }));
+                            }
+                          }}
+                        />
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setOpenManualSection(2)}
+                            className="text-xs font-semibold text-[#5146E5]"
                           >
-                            &ldquo;{refItem.text}&rdquo;
-                          </p>
-                        ))}
+                            Next: Products Offered →
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
-                )}
-              </div>
-            </section>
 
-            {/* Card 4 (Admin Only): Client Portal Access & Feature Permissions */}
-            {isAdmin && (
-              <section className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 sm:p-7 space-y-5">
-                <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 font-mono text-[11px] font-bold">
-                        04
-                      </span>
-                      <h2 className="font-display text-lg font-bold text-slate-900">
-                        Customer Client Portal Access &amp; Features
-                      </h2>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Assign the customer&apos;s Google account and control enabled portal capabilities.
-                    </p>
-                  </div>
-                  <Shield className="w-5 h-5 text-teal-700 shrink-0" />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="min-w-0">
-                    <label htmlFor="onboarding-client-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Customer Gmail Address
-                    </label>
-                    <input
-                      id="onboarding-client-email"
-                      type="email"
-                      value={clientEmail}
-                      onChange={(e) => setClientEmail(e.target.value)}
-                      placeholder="customer@gmail.com"
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <label htmlFor="onboarding-client-tier" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Client Access Level
-                    </label>
-                    <select
-                      id="onboarding-client-tier"
-                      value={clientAccessLevel}
-                      onChange={(e) =>
-                        setClientAccessLevel(e.target.value as 'read_only' | 'qr_and_questions' | 'full')
-                      }
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                  {/* Section 2: Products Offered */}
+                  <div className="rounded-xl border border-[#E9EBF0] bg-white overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setOpenManualSection(openManualSection === 2 ? 0 : 2)}
+                      className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-[#171923] hover:bg-[#F8F9FB]"
                     >
-                      <option value="read_only">Read-Only (View QR &amp; Stats)</option>
-                      <option value="qr_and_questions">QR &amp; Questions Editor</option>
-                      <option value="full">Full Self-Service</option>
-                    </select>
+                      <span className="flex items-center gap-2">
+                        <Package className="w-4 h-4 text-[#5146E5]" />
+                        2. Products Offered ({intelligenceDraft.products.length})
+                      </span>
+                      <span className="text-[11px] font-normal text-[#737887]">Optional · Skippable</span>
+                    </button>
+                    {openManualSection === 2 && (
+                      <div className="border-t border-[#E9EBF0] p-4 space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                          <input
+                            type="text"
+                            value={manualProdName}
+                            onChange={(e) => setManualProdName(e.target.value)}
+                            placeholder="Product / Menu item name"
+                            className="sm:col-span-2 rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={manualProdCat}
+                            onChange={(e) => setManualProdCat(e.target.value)}
+                            placeholder="Category (e.g. Wraps, Laptops)"
+                            className="rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
+                          />
+                          <div className="flex gap-1.5">
+                            <input
+                              type="text"
+                              value={manualProdPrice}
+                              onChange={(e) => setManualProdPrice(e.target.value)}
+                              placeholder="Price (Opt)"
+                              className="w-full rounded-lg border border-[#E9EBF0] px-2.5 py-2 text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!manualProdName.trim()) return;
+                                const nextItem: KnowledgeProductItem = {
+                                  id: `prod_${Date.now()}`,
+                                  name: manualProdName.trim(),
+                                  category: manualProdCat.trim() || 'Featured',
+                                  priceLabel: manualProdPrice.trim() || undefined,
+                                  active: true,
+                                  source: 'manual',
+                                  confidenceScore: 1,
+                                  verificationStatus: 'owner_confirmed',
+                                  updatedAt: nowIso(),
+                                };
+                                setIntelligenceDraft((prev) => ({
+                                  ...prev,
+                                  products: [...prev.products, nextItem],
+                                }));
+                                setManualProdName('');
+                                setManualProdPrice('');
+                              }}
+                              className="rounded-lg bg-[#171923] px-3 py-2 text-xs font-medium text-white shrink-0"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        {intelligenceDraft.products.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {intelligenceDraft.products.map((p) => (
+                              <span
+                                key={p.id}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1 text-xs"
+                              >
+                                <strong>{p.name}</strong>
+                                <span className="text-[#737887]">({p.category})</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setIntelligenceDraft((prev) => ({
+                                      ...prev,
+                                      products: prev.products.filter((x) => x.id !== p.id),
+                                    }))
+                                  }
+                                  className="text-[#737887] hover:text-rose-600"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setOpenManualSection(3)}
+                            className="text-xs font-semibold text-[#5146E5]"
+                          >
+                            Skip / Next: Services Offered →
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
 
-                <label
-                  className={`px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2 text-xs font-medium text-slate-700 ${
-                    packageTier === 'standard' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-                  }`}
-                >
-                  <span>Allow client to switch between Ready AI Drafts &amp; Guided Questions later</span>
-                  <input
-                    type="checkbox"
-                    disabled={packageTier === 'standard'}
-                    checked={packageTier === 'standard' ? false : allowClientFlowModeSwitch}
-                    onChange={(e) => setAllowClientFlowModeSwitch(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 text-teal-700"
-                  />
-                </label>
+                  {/* Section 3: Services Offered */}
+                  <div className="rounded-xl border border-[#E9EBF0] bg-white overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setOpenManualSection(openManualSection === 3 ? 0 : 3)}
+                      className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-[#171923] hover:bg-[#F8F9FB]"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Wrench className="w-4 h-4 text-[#5146E5]" />
+                        3. Services Offered ({intelligenceDraft.services.length})
+                      </span>
+                      <span className="text-[11px] font-normal text-[#737887]">Optional · Skippable</span>
+                    </button>
+                    {openManualSection === 3 && (
+                      <div className="border-t border-[#E9EBF0] p-4 space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                          <input
+                            type="text"
+                            value={manualSvcName}
+                            onChange={(e) => setManualSvcName(e.target.value)}
+                            placeholder="Service / Treatment / Repair name"
+                            className="sm:col-span-2 rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={manualSvcCat}
+                            onChange={(e) => setManualSvcCat(e.target.value)}
+                            placeholder="Category"
+                            className="rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
+                          />
+                          <div className="flex gap-1.5">
+                            <input
+                              type="text"
+                              value={manualSvcDuration || manualSvcPrice}
+                              onChange={(e) => setManualSvcPrice(e.target.value)}
+                              placeholder="Price/Duration"
+                              className="w-full rounded-lg border border-[#E9EBF0] px-2.5 py-2 text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!manualSvcName.trim()) return;
+                                const nextSvc: KnowledgeServiceItem = {
+                                  id: `svc_${Date.now()}`,
+                                  name: manualSvcName.trim(),
+                                  category: manualSvcCat.trim() || 'Services',
+                                  priceLabel: manualSvcPrice.trim() || undefined,
+                                  durationLabel: manualSvcDuration.trim() || undefined,
+                                  assignedStaffIds: [],
+                                  active: true,
+                                  source: 'manual',
+                                  confidenceScore: 1,
+                                  verificationStatus: 'owner_confirmed',
+                                  updatedAt: nowIso(),
+                                };
+                                setIntelligenceDraft((prev) => ({
+                                  ...prev,
+                                  services: [...prev.services, nextSvc],
+                                }));
+                                setManualSvcName('');
+                                setManualSvcPrice('');
+                                setManualSvcDuration('');
+                              }}
+                              className="rounded-lg bg-[#171923] px-3 py-2 text-xs font-medium text-white shrink-0"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        {intelligenceDraft.services.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {intelligenceDraft.services.map((s) => (
+                              <span
+                                key={s.id}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1 text-xs"
+                              >
+                                <strong>{s.name}</strong>
+                                <span className="text-[#737887]">({s.category})</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setIntelligenceDraft((prev) => ({
+                                      ...prev,
+                                      services: prev.services.filter((x) => x.id !== s.id),
+                                    }))
+                                  }
+                                  className="text-[#737887] hover:text-rose-600"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setOpenManualSection(4)}
+                            className="text-xs font-semibold text-[#5146E5]"
+                          >
+                            Skip / Next: Staff & Team Members →
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
 
-                <div className="pt-2 space-y-2.5">
-                  <p className="text-xs font-semibold text-slate-800">
-                    Enabled Portal Features
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {(
-                      [
-                        { key: 'aiReviewDrafts', label: 'AI Review Drafts', disabled: false },
-                        { key: 'formTemplates', label: 'Customer Form Templates', disabled: false },
-                        { key: 'customQuestions', label: 'Custom Question Builder', disabled: false },
-                        { key: 'qrStudio', label: 'QR Studio & Styling', disabled: false },
-                        { key: 'brandingSettings', label: 'Branding & Profile', disabled: false },
-                        { key: 'pdfPosterExport', label: 'Printable A4 PDF Posters', disabled: false },
-                        { key: 'analyticsView', label: 'Client Analytics View', disabled: false },
-                        { key: 'inStoreQrStands', label: 'In-Store QR Stands', disabled: false },
-                        { key: 'weeklyReports', label: 'Weekly Reports', disabled: false },
-                        { key: 'gbpAutoReply', label: 'GBP AI Auto Reply (Disabled)', disabled: true },
-                      ] as const
-                    ).map((feat) => (
-                      <label
-                        key={feat.key}
-                        className={`px-3 py-2 rounded-xl border border-slate-200 flex items-center justify-between gap-2 text-xs font-medium ${
-                          feat.disabled
-                            ? 'bg-slate-50 text-slate-400 cursor-not-allowed'
-                            : 'bg-white text-slate-700 cursor-pointer hover:bg-slate-50'
-                        }`}
-                      >
-                        <span>{feat.label}</span>
-                        <input
-                          type="checkbox"
-                          disabled={feat.disabled}
-                          checked={feat.disabled ? false : Boolean(enabledFeatures[feat.key])}
+                  {/* Section 4: Staff & Team Members */}
+                  <div className="rounded-xl border border-[#E9EBF0] bg-white overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setOpenManualSection(openManualSection === 4 ? 0 : 4)}
+                      className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-[#171923] hover:bg-[#F8F9FB]"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Users className="w-4 h-4 text-[#5146E5]" />
+                        4. Staff & Team Members ({intelligenceDraft.staffMembers.length})
+                      </span>
+                      <span className="text-[11px] font-normal text-[#737887]">Optional · Skippable</span>
+                    </button>
+                    {openManualSection === 4 && (
+                      <div className="border-t border-[#E9EBF0] p-4 space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            value={manualStaffName}
+                            onChange={(e) => setManualStaffName(e.target.value)}
+                            placeholder="Full Name *"
+                            className="rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={manualStaffRole}
+                            onChange={(e) => setManualStaffRole(e.target.value)}
+                            placeholder="Designation / Role (e.g. Senior Stylist)"
+                            className="rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={manualStaffDept}
+                            onChange={(e) => setManualStaffDept(e.target.value)}
+                            placeholder="Department (Optional)"
+                            className="rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+                          <input
+                            type="text"
+                            value={manualStaffSpecs}
+                            onChange={(e) => setManualStaffSpecs(e.target.value)}
+                            placeholder="Specializations (comma-separated)"
+                            className="rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={manualStaffEmpId}
+                            onChange={(e) => setManualStaffEmpId(e.target.value)}
+                            placeholder="Internal Employee ID (Private)"
+                            className="rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
+                          />
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="inline-flex items-center gap-1.5 text-xs text-[#171923]">
+                              <input
+                                type="checkbox"
+                                checked={manualStaffCustomerFacing}
+                                onChange={(e) => setManualStaffCustomerFacing(e.target.checked)}
+                              />
+                              Customer-Facing
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!manualStaffName.trim()) return;
+                                const nextStaff: StaffMemberProfile = {
+                                  id: `staff_${Date.now()}`,
+                                  fullName: manualStaffName.trim(),
+                                  designation: manualStaffRole.trim() || 'Team Member',
+                                  department: manualStaffDept.trim() || undefined,
+                                  specializations: manualStaffSpecs
+                                    .split(',')
+                                    .map((s) => s.trim())
+                                    .filter(Boolean),
+                                  assignedServiceIds: [],
+                                  active: true,
+                                  customerFacing: manualStaffCustomerFacing,
+                                  employeeId: manualStaffEmpId.trim() || undefined,
+                                  source: 'manual',
+                                  confidenceScore: 1,
+                                  verificationStatus: 'owner_confirmed',
+                                  updatedAt: nowIso(),
+                                };
+                                setIntelligenceDraft((prev) => ({
+                                  ...prev,
+                                  staffMembers: [...prev.staffMembers, nextStaff],
+                                }));
+                                setManualStaffName('');
+                                setManualStaffRole('');
+                                setManualStaffDept('');
+                                setManualStaffSpecs('');
+                                setManualStaffEmpId('');
+                              }}
+                              className="rounded-lg bg-[#171923] px-3 py-2 text-xs font-medium text-white"
+                            >
+                              Add Staff
+                            </button>
+                          </div>
+                        </div>
+                        {intelligenceDraft.staffMembers.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {intelligenceDraft.staffMembers.map((st) => (
+                              <span
+                                key={st.id}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1 text-xs"
+                              >
+                                <strong>{st.fullName}</strong>
+                                <span className="text-[#737887]">— {st.designation}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setIntelligenceDraft((prev) => ({
+                                      ...prev,
+                                      staffMembers: prev.staffMembers.filter((x) => x.id !== st.id),
+                                    }))
+                                  }
+                                  className="text-[#737887] hover:text-rose-600"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setOpenManualSection(5)}
+                            className="text-xs font-semibold text-[#5146E5]"
+                          >
+                            Skip / Next: Specialties & Expertise →
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Section 5: Specialties & Expertise */}
+                  <div className="rounded-xl border border-[#E9EBF0] bg-white overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setOpenManualSection(openManualSection === 5 ? 0 : 5)}
+                      className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-[#171923] hover:bg-[#F8F9FB]"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Award className="w-4 h-4 text-[#5146E5]" />
+                        5. Specialties & Expertise ({intelligenceDraft.specialties.length})
+                      </span>
+                      <span className="text-[11px] font-normal text-[#737887]">Optional · Skippable</span>
+                    </button>
+                    {openManualSection === 5 && (
+                      <div className="border-t border-[#E9EBF0] p-4 space-y-3">
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={manualSpecInput}
+                            onChange={(e) => setManualSpecInput(e.target.value)}
+                            placeholder="Add specialty (e.g. Same-Day Motherboard Repair, Organic Ingredients)"
+                            className="flex-1 rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!manualSpecInput.trim()) return;
+                              const nextSpec: KnowledgeAttributeItem = {
+                                id: `spec_${Date.now()}`,
+                                name: manualSpecInput.trim(),
+                                kind: 'specialty',
+                                active: true,
+                                source: 'manual',
+                                confidenceScore: 1,
+                                verificationStatus: 'owner_confirmed',
+                                updatedAt: nowIso(),
+                              };
+                              setIntelligenceDraft((prev) => ({
+                                ...prev,
+                                specialties: [...prev.specialties, nextSpec],
+                              }));
+                              setManualSpecInput('');
+                            }}
+                            className="rounded-lg bg-[#171923] px-3.5 py-2 text-xs font-medium text-white"
+                          >
+                            Add
+                          </button>
+                        </div>
+                        {intelligenceDraft.specialties.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {intelligenceDraft.specialties.map((sp) => (
+                              <span
+                                key={sp.id}
+                                className="inline-flex items-center gap-1 rounded-md border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1 text-xs"
+                              >
+                                {sp.name}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setIntelligenceDraft((prev) => ({
+                                      ...prev,
+                                      specialties: prev.specialties.filter((x) => x.id !== sp.id),
+                                    }))
+                                  }
+                                >
+                                  <X className="w-3 h-3 text-[#737887]" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setOpenManualSection(6)}
+                            className="text-xs font-semibold text-[#5146E5]"
+                          >
+                            Skip / Next: Amenities & Facilities →
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Section 6: Amenities & Facilities */}
+                  <div className="rounded-xl border border-[#E9EBF0] bg-white overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setOpenManualSection(openManualSection === 6 ? 0 : 6)}
+                      className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-[#171923] hover:bg-[#F8F9FB]"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Wifi className="w-4 h-4 text-[#5146E5]" />
+                        6. Amenities & Facilities ({intelligenceDraft.amenities.length})
+                      </span>
+                      <span className="text-[11px] font-normal text-[#737887]">Optional · Skippable</span>
+                    </button>
+                    {openManualSection === 6 && (
+                      <div className="border-t border-[#E9EBF0] p-4 space-y-3">
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={manualAmenInput}
+                            onChange={(e) => setManualAmenInput(e.target.value)}
+                            placeholder="Add facility (e.g. Free Wi-Fi, Valet Parking, AC Lounge, Wheelchair Access)"
+                            className="flex-1 rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!manualAmenInput.trim()) return;
+                              const nextAmen: KnowledgeAttributeItem = {
+                                id: `amen_${Date.now()}`,
+                                name: manualAmenInput.trim(),
+                                kind: 'amenity',
+                                active: true,
+                                source: 'manual',
+                                confidenceScore: 1,
+                                verificationStatus: 'owner_confirmed',
+                                updatedAt: nowIso(),
+                              };
+                              setIntelligenceDraft((prev) => ({
+                                ...prev,
+                                amenities: [...prev.amenities, nextAmen],
+                              }));
+                              setManualAmenInput('');
+                            }}
+                            className="rounded-lg bg-[#171923] px-3.5 py-2 text-xs font-medium text-white"
+                          >
+                            Add
+                          </button>
+                        </div>
+                        {intelligenceDraft.amenities.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {intelligenceDraft.amenities.map((am) => (
+                              <span
+                                key={am.id}
+                                className="inline-flex items-center gap-1 rounded-md border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1 text-xs"
+                              >
+                                {am.name}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setIntelligenceDraft((prev) => ({
+                                      ...prev,
+                                      amenities: prev.amenities.filter((x) => x.id !== am.id),
+                                    }))
+                                  }
+                                >
+                                  <X className="w-3 h-3 text-[#737887]" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setOpenManualSection(7)}
+                            className="text-xs font-semibold text-[#5146E5]"
+                          >
+                            Skip / Next: Description & Preferences →
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Section 7: Business Description & Review Preferences */}
+                  <div className="rounded-xl border border-[#E9EBF0] bg-white overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setOpenManualSection(openManualSection === 7 ? 0 : 7)}
+                      className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-[#171923] hover:bg-[#F8F9FB]"
+                    >
+                      <span className="flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-[#5146E5]" />
+                        7. Business Description & Review Preferences
+                      </span>
+                      <span className="text-[11px] font-normal text-[#737887]">Optional · Skippable</span>
+                    </button>
+                    {openManualSection === 7 && (
+                      <div className="border-t border-[#E9EBF0] p-4 space-y-3">
+                        <textarea
+                          rows={3}
+                          value={intelligenceDraft.businessDescription || businessDescription}
                           onChange={(e) => {
-                            if (feat.disabled) return;
-                            setEnabledFeatures((prev) => ({
+                            setBusinessDescription(e.target.value);
+                            setIntelligenceDraft((prev) => ({
                               ...prev,
-                              [feat.key]: e.target.checked,
+                              businessDescription: e.target.value,
                             }));
                           }}
-                          className="w-4 h-4 rounded border-slate-300 text-teal-700"
+                          placeholder="Any additional brand story, tone notes, or customer experience details..."
+                          className="w-full rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
                         />
-                      </label>
-                    ))}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-medium text-[#737887] mb-1">
+                              Customer QR Flow Mode
+                            </label>
+                            <select
+                              value={reviewFlowMode}
+                              onChange={(e) =>
+                                setReviewFlowMode(e.target.value as ReviewFlowMode)
+                              }
+                              className="w-full rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs bg-white"
+                            >
+                              <option value="ai_drafted_instant">
+                                Instant Ready AI Drafts + Guided Switch
+                              </option>
+                              <option value="guided_questions">
+                                Dynamic Guided Feedback Questions First
+                              </option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium text-[#737887] mb-1">
+                              Default Review Length
+                            </label>
+                            <select
+                              value={defaultStyle}
+                              onChange={(e) => setDefaultStyle(e.target.value as ReviewStyle)}
+                              className="w-full rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs bg-white"
+                            >
+                              <option value="short">Short & Natural</option>
+                              <option value="professional">Medium Conversational</option>
+                              <option value="detailed">Detailed Story</option>
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
-              </section>
-            )}
+              )}
+            </>
+          )}
 
-            {/* Bottom Action Bar */}
-            <div className="bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-slate-500">
-                Publishes live customer QR form &amp; analytics dashboard immediately.
-              </p>
-              <div className="flex flex-wrap items-center gap-2.5">
-                {canClose && (
+          {/* ================================================================
+              SCREEN 3: READY LAUNCH CARD
+             ================================================================ */}
+          {screen === 3 && createdBusinessId && (
+            <div className="rounded-2xl border border-[#E9EBF0] bg-white p-6 text-center space-y-4">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-lg font-semibold text-[#171923]">
+                  {name} is Live on ReviewFlow 2.0
+                </h3>
+                <p className="text-xs text-[#737887] max-w-lg mx-auto">
+                  Your Business Knowledge Profile (v1), adaptive dashboard modules, 7-bucket SEO keywords, and tailored feedback questions have been configured.
+                </p>
+              </div>
+
+              {publicReviewLink && (
+                <div className="mx-auto max-w-lg flex items-center gap-2 rounded-xl border border-[#E9EBF0] bg-[#F8F9FB] px-3.5 py-2.5 text-xs">
+                  <QrCode className="w-4 h-4 text-[#5146E5] shrink-0" />
+                  <span className="truncate flex-1 text-left font-medium text-[#171923]">
+                    {publicReviewLink}
+                  </span>
                   <button
                     type="button"
-                    onClick={onClose}
-                    className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer"
+                    onClick={async () => {
+                      const ok = await copyToClipboard(publicReviewLink);
+                      if (ok) {
+                        setCopiedLink(true);
+                        setTimeout(() => setCopiedLink(false), 2000);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-white border border-[#E9EBF0] px-2.5 py-1 font-medium text-[#171923] hover:bg-slate-50"
                   >
-                    Cancel
+                    {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedLink ? 'Copied' : 'Copy'}
                   </button>
-                )}
+                  <a
+                    href={publicReviewLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-white border border-[#E9EBF0] px-2.5 py-1 font-medium text-[#5146E5]"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              )}
+
+              <div className="pt-2">
                 <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="min-h-[40px] px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 shadow-sm"
+                  type="button"
+                  onClick={() => onCreated(createdBusinessId)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#5146E5] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#4338CA]"
                 >
-                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                  <span>Register Business &amp; Launch AI Form</span>
+                  Open Business Workspace
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
-          </form>
-
-          {/* Right Column: Sticky Live AI Draft & Customer Form Preview */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-24 space-y-5">
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-              {/* Preview Top Bar */}
-              <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
-                <div className="min-w-0">
-                  <span className="text-xs font-bold text-slate-900">
-                    Live Customer Form &amp; AI Draft Preview
-                  </span>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    Theme: {selectedTemplateDef.name}
-                  </p>
-                </div>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200/70">
-                  {effectiveFlowMode === 'ai_drafted_instant' ? '5+ Ready AI Reviews' : 'Guided Questions'}
-                </span>
-              </div>
-
-              {/* Preview Controls: Languages & Styles */}
-              <div className="px-5 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-white">
-                <div className="flex flex-wrap items-center gap-1">
-                  {LANGUAGE_BADGES.filter((l) => allowedLanguages.includes(l.id)).map((lang) => (
-                    <button
-                      key={lang.id}
-                      type="button"
-                      onClick={() => setPreviewLang(lang.id)}
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
-                        previewLang === lang.id
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      {lang.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex items-center gap-1">
-                  {(['short', 'detailed', 'professional'] as ReviewStyle[]).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setPreviewStyle(st)}
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize cursor-pointer ${
-                        previewStyle === st
-                          ? 'bg-teal-700 text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Simulated Phone / Card Surface */}
-              <div
-                className="p-5 space-y-4 transition-colors"
-                style={{ backgroundColor: previewSurfaceBg }}
-              >
-                <div className="flex items-start gap-3">
-                  <BusinessLogo
-                    src={logoDataUrl}
-                    name={name || 'Business'}
-                    primaryColor={primaryColor}
-                    sizeClass="w-11 h-11"
-                  />
-                  <div className="min-w-0">
-                    <h3
-                      className="font-display text-base font-bold truncate"
-                      style={{ color: previewHeadingColor }}
-                    >
-                      {name.trim() || 'Your Business Name'}
-                    </h3>
-                    <p className="text-[11px] mt-0.5 truncate" style={{ color: previewMutedColor }}>
-                      {category}
-                      {locality.trim() || city.trim()
-                        ? ` · ${[locality.trim(), city.trim()].filter(Boolean).join(', ')}`
-                        : address.trim()
-                          ? ` · ${address.trim()}`
-                          : ''}
-                    </p>
-                  </div>
-                </div>
-
-                <p className="text-xs leading-relaxed" style={{ color: previewMutedColor }}>
-                  {previewWelcomeText}
-                </p>
-
-                {effectiveFlowMode === 'ai_drafted_instant' ? (
-                  <div className="space-y-2.5 pt-2 border-t border-slate-200/40">
-                    <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider" style={{ color: previewMutedColor }}>
-                      <span>AI Ready Reviews ({previewLang.toUpperCase()})</span>
-                      <span>Tap → Post to Google</span>
-                    </div>
-                    {liveReadyDraftPreviews.map((draft, idx) => (
-                      <div
-                        key={idx}
-                        className={`p-3 rounded-xl border space-y-2 ${
-                          isDarkPreviewTemplate
-                            ? 'bg-white/5 border-white/10 text-slate-200'
-                            : 'bg-slate-50/90 border-slate-200/80 text-slate-700'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className="text-[10px] font-bold uppercase tracking-wider"
-                            style={{ color: primaryColor }}
-                          >
-                            Review {idx + 1} · 5★
-                          </span>
-                          <span className="text-[10px] capitalize" style={{ color: previewMutedColor }}>
-                            {previewStyle}
-                          </span>
-                        </div>
-                        <p className="text-[11px] leading-relaxed line-clamp-3">
-                          {draft}
-                        </p>
-                        <div
-                          className="w-full py-1.5 rounded-lg text-white text-[11px] font-semibold flex items-center justify-center gap-1"
-                          style={{ backgroundColor: primaryColor }}
-                        >
-                          <span>Copy &amp; Post to Google</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="space-y-3.5 pt-2 border-t border-slate-200/40">
-                    {previewQuestions.slice(0, 2).map((q, idx) => {
-                      const locQ = localizeQuestion(q, previewLang);
-                      return (
-                        <div key={q.id} className="space-y-1.5">
-                          <p
-                            className="text-xs font-semibold"
-                            style={{ color: previewHeadingColor }}
-                          >
-                            {idx + 1}. {locQ.prompt}
-                          </p>
-                          {locQ.options.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {locQ.options.slice(0, 4).map((opt, optIdx) => {
-                                const selected = optIdx === 0;
-                                return (
-                                  <span
-                                    key={opt.canonicalValue}
-                                    style={
-                                      selected
-                                        ? {
-                                            backgroundColor: primaryColor,
-                                            borderColor: primaryColor,
-                                            color: '#FFFFFF',
-                                          }
-                                        : undefined
-                                    }
-                                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 ${
-                                      selected
-                                        ? ''
-                                        : isDarkPreviewTemplate
-                                          ? 'border-white/15 bg-white/5 text-slate-200'
-                                          : 'border-slate-200 bg-white text-slate-700'
-                                    }`}
-                                  >
-                                    {selected && <Check className="w-3 h-3" />}
-                                    <span>{opt.displayLabel}</span>
-                                  </span>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                    <div
-                      style={{ backgroundColor: primaryColor }}
-                      className="w-full h-9 rounded-xl text-white text-xs font-semibold flex items-center justify-center gap-1.5"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>{previewUiStrings.generateReviewButton}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Provisioning Summary */}
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-display text-sm font-bold text-slate-900">
-                  Ready Immediately on Save
-                </h3>
-                <QrCode className="w-4 h-4 text-teal-700 shrink-0" />
-              </div>
-
-              <div className="divide-y divide-slate-100 text-xs">
-                <div className="py-2 flex items-center justify-between gap-3">
-                  <span className="text-slate-500">Customer URL</span>
-                  <span className="font-mono text-slate-900 truncate max-w-[220px]">
-                    {publicBaseUrl ? `${publicBaseUrl}/review/${previewSlug}` : `/review/${previewSlug}`}
-                  </span>
-                </div>
-                <div className="py-2 flex items-center justify-between gap-3">
-                  <span className="text-slate-500">AI Languages</span>
-                  <span className="font-medium text-slate-900">
-                    {allowedLanguages.length === 1 ? 'English' : 'EN · HI · MR · Hinglish'}
-                  </span>
-                </div>
-                <div className="py-2 flex items-center justify-between gap-3">
-                  <span className="text-slate-500">SEO Keywords</span>
-                  <span className="font-medium text-slate-900 tabular-nums">
-                    {currentLangKeywords.length > 0 ? `${currentLangKeywords.length} active` : 'Auto-generated'}
-                  </span>
-                </div>
-                <div className="py-2 flex items-center justify-between gap-3">
-                  <span className="text-slate-500">QR &amp; Posters</span>
-                  <span className="font-medium text-slate-900">PNG &amp; A4 Printable PDF</span>
-                </div>
-                <div className="py-2 flex items-center justify-between gap-3">
-                  <span className="text-slate-500">Google Link</span>
-                  <span className="font-medium text-slate-900 truncate max-w-[180px]">
-                    {googleReviewUrl.trim() ? 'Custom Link Set' : 'Google Maps Default'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </aside>
+          )}
         </div>
+
+        {/* Footer Actions */}
+        {screen < 3 && (
+          <div className="flex items-center justify-between border-t border-[#E9EBF0] bg-white px-5 py-3.5 shrink-0">
+            <div>
+              {screen === 2 ? (
+                <button
+                  type="button"
+                  onClick={() => setScreen(1)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9EBF0] bg-white px-3.5 py-2 text-xs font-medium text-[#171923] hover:bg-[#F8F9FB]"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Back to Business Info
+                </button>
+              ) : canClose ? (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-xl px-3.5 py-2 text-xs font-medium text-[#737887] hover:text-[#171923]"
+                >
+                  Cancel
+                </button>
+              ) : null}
+            </div>
+
+            <div>
+              {screen === 1 && (
+                <button
+                  type="button"
+                  onClick={handleContinueToScreen2}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#5146E5] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#4338CA]"
+                >
+                  Continue to Business Intelligence
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {screen === 2 && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleLaunchBusiness}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#5146E5] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#4338CA] disabled:opacity-50"
+                >
+                  {submitting ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Check className="w-3.5 h-3.5" />
+                  )}
+                  {submitting ? 'Creating Workspace...' : 'Create Business & Configure AI'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
