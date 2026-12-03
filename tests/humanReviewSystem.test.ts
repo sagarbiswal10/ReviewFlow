@@ -100,21 +100,52 @@ test('TC-HRS-03: Customer voice analyzer detects emotions, broken tuta-futa Engl
 
   const directive = buildHumanReviewSystemDirective({
     voice: brokenVoice,
+    language: 'en',
     languageRule: 'Target Language: English.',
     staffRule: 'Mention staff only if explicitly selected.',
+    allowBusinessNameInMain: false,
+    allowCasualEmojis: true,
   });
-  assert.match(directive, /Do NOT deliberately invent or inject artificial typos/i);
+  assert.match(directive, /Do NOT deliberately invent artificial comma typos/i);
   assert.match(directive, /I recently visited/);
-  assert.match(directive, /Highly recommended/);
+  assert.match(directive, /dropped by/i);
+
+  const shortEvenWithManyTags = analyzeCustomerVoice({
+    selectedStarRating: 5,
+    responses: [
+      { question: 'Items', answers: ['A', 'B', 'C', 'D', 'E', 'F'] },
+    ],
+    additionalComments: '',
+    language: 'en',
+    lengthTier: 'short',
+    honorExplicitLength: true,
+  });
+  assert.equal(shortEvenWithManyTags.reviewLength, 'Short');
 });
 
-test('TC-HRS-04: Compliance & diversity verifier catch banned template phrasing and 1-star contradictions', () => {
+test('TC-HRS-04: Compliance & diversity verifier catch banned phrasing, Hinglish leaks into English, and 1-star contradictions', () => {
   const bannedOpener = verifyHumanDraftCompliance({
     text: 'I recently visited this cafe with friends and tried their cold brew.',
     starRating: 5,
   });
   assert.equal(bannedOpener.passed, false);
   assert.equal(bannedOpener.qualityChecks.repeatedTemplateDetected, true);
+
+  const droppedByLead = verifyHumanDraftCompliance({
+    text: 'Dropped by for a quick shawarma and everything tasted fresh.',
+    starRating: 5,
+    language: 'en',
+  });
+  assert.equal(droppedByLead.passed, false);
+
+  const hinglishLeak = verifyHumanDraftCompliance({
+    text: 'The shawarma was ekdm mast yaar and quick service too.',
+    starRating: 5,
+    language: 'en',
+    customerComment: 'fresh taste and quick service',
+  });
+  assert.equal(hinglishLeak.passed, false);
+  assert.equal(hinglishLeak.qualityChecks.naturalLanguagePreserved, false);
 
   const bannedCloser = verifyHumanDraftCompliance({
     text: 'Loved the shawarma and garlic dip here. Will definitely visit again!',
