@@ -16,6 +16,8 @@ import {
 } from './reviewDiversityEngine.js';
 import {
   applyPersonaTouches,
+  deCorporatizeReview,
+  trimToShort,
   getRecentOpenings,
   personaDirective,
   pickPersona,
@@ -2112,7 +2114,13 @@ export async function processGenerateReview(
   const alternates = Array.isArray(result.data.alternates)
     ? (result.data.alternates as unknown[]).filter((a): a is string => typeof a === 'string')
     : [];
-  const mainTouched = applyPersonaTouches(result.data.review, {
+  const isEnglish = !body.language || body.language === 'en';
+  const shapeDraft = (text: string, draftStyle: string): string => {
+    let t = isEnglish ? deCorporatizeReview(text) : text;
+    if (draftStyle === 'short') t = trimToShort(t);
+    return t;
+  };
+  const mainTouched = applyPersonaTouches(shapeDraft(result.data.review, slot.style), {
     persona,
     businessId: businessKey,
     seed: slot.touchSeed,
@@ -2120,7 +2128,7 @@ export async function processGenerateReview(
     category,
   });
   const altTouched = alternates.slice(0, 2).map((alt, i) =>
-    applyPersonaTouches(alt, {
+    applyPersonaTouches(shapeDraft(alt, slot.alternateStyle), {
       persona: alternatePersona,
       businessId: businessKey,
       seed: hashString(`${slot.touchSeed}:alt:${i}`),
@@ -3297,6 +3305,8 @@ async function processGenerateReviewCore(
 - drafts[0] ${body.personaDirective || ''}
 - drafts[1] ${body.alternatePersonaDirective || ''}
 - drafts[1] STRICTLY matches contrasting style="${body.alternateStyleHint || 'professional'}" (${(body.alternateStyleHint || 'professional') === 'short' ? '14-28 words, crisp casual punch with natural emojis like 😋😋 if positive' : (body.alternateStyleHint || 'professional') === 'professional' ? '28-50 words, clean polite tone, ZERO emojis' : '55-88 words, detailed without fake story'}).
+- The two drafts MUST clearly differ in length (one short, one longer). Never return two drafts of similar length.
+- Write like a real customer, never like an ad: NEVER use professionalism, highly experienced, premium, efficient, exceptional, top-notch, seamless, impeccable, hospitality, maintains.
 - NEVER use the business name in BOTH drafts; usually omit the business name in drafts[0] (and omit from both if cleaner).`
         : 'DRAFT 2 RULE: Return 2 complete independently written drafts in `drafts` with varied structure, opening, and wording while keeping exact customer facts and star rating sentiment.',
     ].join('\n');
