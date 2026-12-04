@@ -408,7 +408,7 @@ function buildEnglishReview(
             `Here, ${topList}.`,
           ]
         : [
-            `Reallyyy appreciated the ${topList}... you can feel the care put into it.`,
+            `Genuinely appreciated the ${topList}... you can feel the care put into it.`,
             `Was so pleased with ${topList}, everything felt genuinely welcoming.`,
             `What stood out right away was ${topList}.`,
           ]
@@ -531,7 +531,7 @@ function buildEnglishReview(
       pickBySeed(
         [
           `If you are coming for the first time, you must try their ${extraContext.topProduct}... honestly made the visit.`,
-          `Definitely try the ${extraContext.topProduct} on your first visit, superr good.`,
+          `Definitely try the ${extraContext.topProduct} on your first visit, really good.`,
           `Special shoutout to their ${extraContext.topProduct} — worth trying if it's your first time here.`,
         ],
         seed + 3,

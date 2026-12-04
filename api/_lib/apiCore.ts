@@ -15,7 +15,11 @@ import {
   shapeFallbackDraftWithDiversity,
 } from './reviewDiversityEngine.js';
 import {
-  applyHumanTouches,
+  applyPersonaTouches,
+  getRecentOpenings,
+  personaDirective,
+  pickPersona,
+  recordRecentOutputs,
   hashString,
   lengthTierForRotationStyle,
   nextRotationSlot,
@@ -123,6 +127,10 @@ export interface GenerateReviewBody {
   rotateStyle?: boolean;
   /** Style the alternate (second option) should use. Set server-side by the rotation wrapper. */
   alternateStyleHint?: ReviewStyle;
+  /** Voice directives + recent openings injected by the rotation wrapper (server-side only). */
+  personaDirective?: string;
+  alternatePersonaDirective?: string;
+  recentOpenings?: string[];
 }
 
 export interface GenerateSeoKeywordsBody {
@@ -2070,7 +2078,15 @@ export async function processGenerateReview(
     return processGenerateReviewCore(body);
   }
 
-  const slot = nextRotationSlot(String(body.businessId).trim());
+  const businessKey = String(body.businessId).trim();
+  const slot = nextRotationSlot(businessKey);
+  const persona = pickPersona(businessKey, slot.style, slot.touchSeed >>> 3);
+  const alternatePersona = pickPersona(
+    businessKey,
+    slot.alternateStyle,
+    (slot.touchSeed >>> 5) + 1,
+    persona,
+  );
   const rotatedBody: Partial<GenerateReviewBody> = {
     ...body,
     style: slot.style,
@@ -2079,6 +2095,9 @@ export async function processGenerateReview(
     seoKeywords: Array.isArray(body.seoKeywords)
       ? body.seoKeywords.slice(0, slot.seoKeywordLimit)
       : body.seoKeywords,
+    personaDirective: personaDirective(persona),
+    alternatePersonaDirective: personaDirective(alternatePersona),
+    recentOpenings: getRecentOpenings(businessKey),
   };
   delete rotatedBody.writingStyle;
   delete rotatedBody.structureType;
@@ -2093,22 +2112,23 @@ export async function processGenerateReview(
   const alternates = Array.isArray(result.data.alternates)
     ? (result.data.alternates as unknown[]).filter((a): a is string => typeof a === 'string')
     : [];
-  const mainTouched = applyHumanTouches(result.data.review, {
+  const mainTouched = applyPersonaTouches(result.data.review, {
+    persona,
+    businessId: businessKey,
     seed: slot.touchSeed,
     sentiment,
     category,
-    disableEmoji: slot.style === 'professional',
-    disableCommaQuirk: slot.style === 'professional',
   });
   const altTouched = alternates.slice(0, 2).map((alt, i) =>
-    applyHumanTouches(alt, {
+    applyPersonaTouches(alt, {
+      persona: alternatePersona,
+      businessId: businessKey,
       seed: hashString(`${slot.touchSeed}:alt:${i}`),
       sentiment,
       category,
-      disableEmoji: slot.alternateStyle === 'professional',
-      disableCommaQuirk: slot.alternateStyle === 'professional',
     }),
   );
+  recordRecentOutputs(businessKey, [mainTouched, ...altTouched]);
 
   return {
     status: result.status,
@@ -2121,6 +2141,8 @@ export async function processGenerateReview(
         style: slot.style,
         alternateStyle: slot.alternateStyle,
         seoKeywordLimit: slot.seoKeywordLimit,
+        persona,
+        alternatePersona,
       },
     },
   };
@@ -3109,6 +3131,10 @@ async function processGenerateReviewCore(
       previousDrafts.length > 0
         ? `Avoid repeating previous drafts:\n${previousDrafts.slice(-2).map((d) => `- "${d}"`).join('\n')}`
         : '';
+    const recentOpeningsBlock =
+      Array.isArray(body.recentOpenings) && body.recentOpenings.length > 0
+        ? `Other customers of this business recently started their reviews with these openings. Every draft MUST begin with a completely different first word and angle, and must not reuse their phrasing: ${body.recentOpenings.map((o) => `"${o}"`).join(', ')}`
+        : '';
 
     const seoKeywordsBlock =
       promptSeoKeywords.length > 0
@@ -3238,6 +3264,7 @@ async function processGenerateReviewCore(
       referenceStyleBlock,
       calibrationBlock,
       previousDraftsBlock,
+      recentOpeningsBlock,
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -3267,6 +3294,8 @@ async function processGenerateReviewCore(
       body.rotateStyle
         ? `DRAFT PAIR RULE: Return 2 genuinely DIFFERENT drafts in \`drafts\`.
 - drafts[0] STRICTLY matches requested style="${style}" (${style === 'short' ? '14-28 words, 1-2 short direct sentences' : style === 'professional' ? '28-50 words, clear polite tone, ZERO emojis' : '55-88 words, rich personal take without fake story'}).
+- drafts[0] ${body.personaDirective || ''}
+- drafts[1] ${body.alternatePersonaDirective || ''}
 - drafts[1] STRICTLY matches contrasting style="${body.alternateStyleHint || 'professional'}" (${(body.alternateStyleHint || 'professional') === 'short' ? '14-28 words, crisp casual punch with natural emojis like 😋😋 if positive' : (body.alternateStyleHint || 'professional') === 'professional' ? '28-50 words, clean polite tone, ZERO emojis' : '55-88 words, detailed without fake story'}).
 - NEVER use the business name in BOTH drafts; usually omit the business name in drafts[0] (and omit from both if cleaner).`
         : 'DRAFT 2 RULE: Return 2 complete independently written drafts in `drafts` with varied structure, opening, and wording while keeping exact customer facts and star rating sentiment.',
@@ -3348,7 +3377,7 @@ async function processGenerateReviewCore(
           responseMimeType: 'application/json',
           responseSchema: reviewResponseSchema,
           temperature: 0.78,
-          maxOutputTokens: 520,
+          maxOutputTokens: 650,
         },
         1,
       );

@@ -557,7 +557,7 @@ export function shapeFallbackDraftWithDiversity(params: {
       !text.toLowerCase().startsWith(leadItem.toLowerCase().slice(0, 6))
     ) {
       const strippedLead = text.replace(/^(?:Tried|Got|Had|Ordered|Picked up|Dropped by)\s+/i, '');
-      text = `${leadItem} here reallyy hit the spot... ${strippedLead.charAt(0).toLowerCase()}${strippedLead.slice(1)}`;
+      text = `${leadItem} here hit the spot... ${strippedLead.charAt(0).toLowerCase()}${strippedLead.slice(1)}`;
     } else if (params.structureType === 'conversational_opening') {
       const asides = [
         'Honestly turned out nicer than I thought... ',

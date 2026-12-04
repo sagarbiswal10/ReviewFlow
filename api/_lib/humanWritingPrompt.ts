@@ -307,7 +307,7 @@ export function buildHumanReviewSystemDirective(params: {
     `DETECTED EMOTIONS: ${voice.detectedEmotion.join(', ')} | VOICE STYLE: ${voice.writingStyle} | LANGUAGE LEVEL: ${voice.languageLevel} | TARGET LENGTH: ${voice.reviewLength}.`,
     'STYLE & NATURAL LANGUAGE:',
     '- Sound like one real customer sharing their honest take — NEVER like marketing copy, a creative story, or AI templates.',
-    '- Support simple English, casual, expressive, professional, conversational, informal, and tuta-futa / broken English. For casual/short positive drafts, light natural phone-typing charm ("..." pauses, contractions, occasional stretched word like "reallyy"/"sooo") makes reviews read authentically human — keep Professional drafts clean without stretched words or emojis.',
+    '- Support simple English, casual, expressive, professional, conversational, informal, and tuta-futa / broken English. For casual/short positive drafts, light natural phone-typing charm ("..." pauses, contractions; do NOT stretch letters yourself — the app adds that separately) makes reviews read authentically human — keep Professional drafts clean without stretched words or emojis.',
     '- Match exact requested length strictly: Very Short = 1 sentence (10-20w), Short = 1-2 short punchy sentences (14-28w), Medium/Professional = 2-3 clean polite sentences (28-50w), Detailed = 3-5 natural sentences (55-88w) WITHOUT inventing fake backstories.',
     strictLanguageRule,
     businessNameRule,
