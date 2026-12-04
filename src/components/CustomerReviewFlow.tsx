@@ -1182,6 +1182,7 @@ export function CustomerReviewFlow({
       const resolvedTpl = getResolvedSubcategoryTemplate(profile.subcategoryId, profile.category);
       const res = await apiFetch('/api/generate-review', {
         method: 'POST',
+        timeoutMs: 11000,
         body: JSON.stringify({
           businessId: profile.businessId,
           standId: standContext.standId,
@@ -1207,8 +1208,8 @@ export function CustomerReviewFlow({
           businessHighlights: profile.businessHighlights,
           packageTier,
           includeBusinessName,
-          seoKeywords: langSeoKeywords.slice(0, 15),
-          referenceReviews: (profile.referenceReviews || []).slice(0, 20),
+          seoKeywords: langSeoKeywords.slice(0, 8),
+          referenceReviews: (profile.referenceReviews || []).slice(0, 4),
           responses,
           additionalComments,
           style: activeStyle,
@@ -1599,17 +1600,11 @@ export function CustomerReviewFlow({
     await withMinLoader(() => requestAiDraft(selectedLanguage, nextSeed, feedbackSubmissionId, nextStyle));
   };
 
-  const MIN_LOADER_MS = 650;
   const withMinLoader = async (work: () => Promise<void>) => {
-    const startedAt = Date.now();
     setLoaderHold(true);
     try {
       await work();
     } finally {
-      const remaining = MIN_LOADER_MS - (Date.now() - startedAt);
-      if (remaining > 0) {
-        await new Promise((resolve) => window.setTimeout(resolve, remaining));
-      }
       setLoaderHold(false);
     }
   };
@@ -1913,6 +1908,7 @@ export function CustomerReviewFlow({
     try {
       const res = await apiFetch('/api/generate-review', {
         method: 'POST',
+        timeoutMs: 12000,
         body: JSON.stringify({
           businessId: profile.businessId,
           standId: standContext.standId,
@@ -1931,8 +1927,8 @@ export function CustomerReviewFlow({
           mode: 'instant_batch',
           refreshWithAi: true,
           count: 5,
-          seoKeywords: (seoForLang || []).slice(0, 15),
-          referenceReviews: (profile.referenceReviews || []).slice(0, 25),
+          seoKeywords: (seoForLang || []).slice(0, 8),
+          referenceReviews: (profile.referenceReviews || []).slice(0, 4),
           responses: [],
           style: selectedStyle,
           language: effectiveInstantLanguage,

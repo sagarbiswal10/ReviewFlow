@@ -53,6 +53,8 @@
           "description": "Business industry category.",
           "enum": [
             "Restaurants",
+            "Fast Food & Street Food",
+            "Cafes & Bakeries",
             "Hair Salons",
             "Beauty Salons",
             "Hotels",
@@ -60,6 +62,9 @@
             "Gyms",
             "Healthcare",
             "Retail Stores",
+            "Clothing & Apparel",
+            "Jewelry & Gold Shops",
+            "Local Shops & Stores",
             "Automobile Services",
             "Other Businesses"
           ]
@@ -878,6 +883,77 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "BusinessMainCategory": {
+      "title": "BusinessMainCategory",
+      "description": "Top-level industry category record managed by platform administrators.",
+      "type": "object",
+      "properties": {
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["categoryId", "name", "active"]
+    },
+    "BusinessType": {
+      "title": "BusinessType",
+      "description": "Industry sub-type record grouping specific business subcategories.",
+      "type": "object",
+      "properties": {
+        "typeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["typeId", "categoryId", "name", "active"]
+    },
+    "BusinessSubcategoryTemplate": {
+      "title": "BusinessSubcategoryTemplate",
+      "description": "Subcategory schema, question bank, UI configuration, and SEO template.",
+      "type": "object",
+      "properties": {
+        "templateId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subcategoryId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subcategoryName": { "type": "string", "minLength": 1, "maxLength": 120 }
+      },
+      "required": ["templateId", "subcategoryId", "subcategoryName"]
+    },
+    "FeedbackTemplate": {
+      "title": "FeedbackTemplate",
+      "description": "Default feedback question template keyed by subcategory.",
+      "type": "object",
+      "properties": {
+        "templateId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subcategoryId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "questions": { "type": "array" }
+      },
+      "required": ["templateId", "subcategoryId", "questions"]
+    },
+    "BusinessKnowledgeProfile": {
+      "title": "BusinessKnowledgeProfile",
+      "description": "Owner-verified Business Intelligence profile storing products, services, staff roles, specialties, amenities, and 7-bucket SEO keywords.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clientEmail": { "type": "string", "maxLength": 120 },
+        "profileVersion": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessId", "ownerId"]
+    },
+    "BusinessKnowledgeProfileVersion": {
+      "title": "BusinessKnowledgeProfileVersion",
+      "description": "Immutable snapshot history entry for Business Knowledge Profile edits.",
+      "type": "object",
+      "properties": {
+        "versionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "businessId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "profileVersion": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["versionId", "businessId", "ownerId", "profileVersion"]
     }
   },
   "firestore": {
@@ -948,6 +1024,30 @@
     "/adminEmails/{emailId}": {
       "schema": { "$ref": "#/entities/AdminEmail" },
       "description": "Platform management administrator registry by normalized Gmail/email address."
+    },
+    "/businessCategories/{categoryId}": {
+      "schema": { "$ref": "#/entities/BusinessMainCategory" },
+      "description": "Dynamic business main categories readable publicly and managed by admins."
+    },
+    "/businessTypes/{typeId}": {
+      "schema": { "$ref": "#/entities/BusinessType" },
+      "description": "Dynamic business types and subcategory summaries readable publicly and managed by admins."
+    },
+    "/businessTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/BusinessSubcategoryTemplate" },
+      "description": "Dynamic subcategory catalog schemas, SEO defaults, and AI instructions."
+    },
+    "/feedbackTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/FeedbackTemplate" },
+      "description": "Dynamic feedback question templates per subcategory."
+    },
+    "/businessKnowledgeProfiles/{businessId}": {
+      "schema": { "$ref": "#/entities/BusinessKnowledgeProfile" },
+      "description": "Verified Business Intelligence knowledge profiles scoped to admins and assigned full-access owners."
+    },
+    "/businessKnowledgeProfileVersions/{versionId}": {
+      "schema": { "$ref": "#/entities/BusinessKnowledgeProfileVersion" },
+      "description": "Immutable version history snapshots for Business Knowledge Profiles."
     }
   }
 }

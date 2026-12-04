@@ -18,10 +18,11 @@ export function getPublicAppUrl(): string {
 
 interface ApiFetchOptions extends RequestInit {
   requireAuth?: boolean;
+  timeoutMs?: number;
 }
 
 export async function apiFetch(path: string, options: ApiFetchOptions = {}): Promise<Response> {
-  const { requireAuth = false, headers: customHeaders, ...rest } = options;
+  const { requireAuth = false, timeoutMs, headers: customHeaders, signal: externalSignal, ...rest } = options;
   const headers = new Headers(customHeaders);
   if (!headers.has('Content-Type') && rest.body) {
     headers.set('Content-Type', 'application/json');
@@ -36,10 +37,32 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}): Pro
   }
 
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  return fetch(`${getApiBaseUrl()}${normalizedPath}`, {
-    ...rest,
-    headers,
-  });
+  let controller: AbortController | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let signal: AbortSignal | undefined = externalSignal ?? undefined;
+
+  if (typeof timeoutMs === 'number' && timeoutMs > 0) {
+    controller = new AbortController();
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        controller.abort();
+      } else {
+        externalSignal.addEventListener('abort', () => controller?.abort(), { once: true });
+      }
+    }
+    signal = controller.signal;
+    timer = setTimeout(() => controller?.abort(), timeoutMs);
+  }
+
+  try {
+    return await fetch(`${getApiBaseUrl()}${normalizedPath}`, {
+      ...rest,
+      headers,
+      signal,
+    });
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 export async function parseApiJson<T = Record<string, unknown>>(

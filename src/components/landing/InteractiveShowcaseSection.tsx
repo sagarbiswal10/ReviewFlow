@@ -812,7 +812,7 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                                 byModel: [
                                   {
                                     provider: 'gemini',
-                                    modelId: 'gemini-2.5-flash-lite',
+                                    modelId: 'gemini-3.1-flash-lite',
                                     count: 112,
                                     successCount: 112,
                                     failedCount: 0,

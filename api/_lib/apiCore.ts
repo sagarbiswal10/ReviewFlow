@@ -647,7 +647,7 @@ export async function consumePersistentRateLimitSlot(
     const getRes = await fetchWithTimeout(
       docUrl,
       { headers: { Authorization: `Bearer ${serviceToken}` } },
-      850,
+      350,
     ).catch(() => null);
 
     let remoteCount = 0;
@@ -723,11 +723,23 @@ interface AuthoritativeBusinessPolicy {
   standPaused: boolean;
 }
 
+const BUSINESS_POLICY_CACHE_TTL_MS = 45_000;
+const businessPolicyCache = new Map<
+  string,
+  { value: AuthoritativeBusinessPolicy | null; expiresAt: number }
+>();
+
 async function resolveAuthoritativeBusinessPolicy(
   businessId: string,
   standId?: string,
 ): Promise<AuthoritativeBusinessPolicy | null> {
   if (!businessId || !FIREBASE_PROJECT_ID) return null;
+  const cacheKey = `${businessId}:${standId || ''}`;
+  const now = Date.now();
+  const cached = businessPolicyCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    return cached.value;
+  }
   try {
     const serviceToken = await getServiceAccountFirestoreToken();
     if (!serviceToken) return null;
@@ -736,13 +748,13 @@ async function resolveAuthoritativeBusinessPolicy(
       fetchWithTimeout(
         `${fsBase}/businesses/${encodeURIComponent(businessId)}`,
         { headers: { Authorization: `Bearer ${serviceToken}` } },
-        1000,
+        500,
       ).catch(() => null),
       standId
         ? fetchWithTimeout(
             `${fsBase}/qrStands/${encodeURIComponent(standId)}`,
             { headers: { Authorization: `Bearer ${serviceToken}` } },
-            900,
+            450,
           ).catch(() => null)
         : Promise.resolve(null),
     ]);
@@ -782,7 +794,7 @@ async function resolveAuthoritativeBusinessPolicy(
         const pubRes = await fetchWithTimeout(
           `${fsBase}/publicProfiles/${encodeURIComponent(slug)}`,
           { headers: { Authorization: `Bearer ${serviceToken}` } },
-          900,
+          450,
         ).catch(() => null);
         if (pubRes && pubRes.ok) {
           const pubJson = (await pubRes.json()) as {
@@ -796,7 +808,7 @@ async function resolveAuthoritativeBusinessPolicy(
       }
     }
 
-    return {
+    const resolvedPolicy: AuthoritativeBusinessPolicy = {
       found: true,
       ownerId,
       clientEmail,
@@ -806,6 +818,16 @@ async function resolveAuthoritativeBusinessPolicy(
       lifecycleStatus,
       standPaused,
     };
+    if (businessPolicyCache.size > 500) {
+      for (const [k, entry] of businessPolicyCache.entries()) {
+        if (entry.expiresAt <= now) businessPolicyCache.delete(k);
+      }
+    }
+    businessPolicyCache.set(cacheKey, {
+      value: resolvedPolicy,
+      expiresAt: now + BUSINESS_POLICY_CACHE_TTL_MS,
+    });
+    return resolvedPolicy;
   } catch {
     return null;
   }
@@ -998,19 +1020,72 @@ interface GeminiGenerationResult {
   totalTokens: number;
 }
 
+const GEMINI_ROUTE_CACHE_TTL_MS = 10 * 60 * 1000;
+let cachedWorkingGeminiRoute: {
+  keyFingerprint: string;
+  useVertexAi: boolean;
+  modelName: string;
+  expiresAt: number;
+} | null = null;
+
+async function withPromiseTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  label: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`${label} timed out after ${timeoutMs}ms`));
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 async function generateGeminiContentWithFallback(
   contents: string,
   config: Record<string, unknown>,
   maxTransientAttempts = 1,
+  timeoutMs = 7500,
 ): Promise<GeminiGenerationResult> {
-  const modelAttempts = Array.from(
+  const apiKey = getGeminiApiKey();
+  const keyFingerprint = apiKey
+    ? crypto.createHash('sha256').update(apiKey).digest('hex').slice(0, 12)
+    : 'none';
+  const now = Date.now();
+
+  const baseModels = Array.from(
     new Set(
       [GEMINI_MODEL, GEMINI_FALLBACK_MODEL, 'gemini-3.1-flash-lite'].filter(
         Boolean,
       ),
     ),
   );
-  const endpointModes = getVertexEndpointModes();
+  const baseModes = getVertexEndpointModes();
+
+  const cachedRoute =
+    cachedWorkingGeminiRoute &&
+    cachedWorkingGeminiRoute.keyFingerprint === keyFingerprint &&
+    cachedWorkingGeminiRoute.expiresAt > now
+      ? cachedWorkingGeminiRoute
+      : null;
+
+  const endpointModes =
+    cachedRoute && baseModes.includes(cachedRoute.useVertexAi)
+      ? [cachedRoute.useVertexAi, ...baseModes.filter((m) => m !== cachedRoute.useVertexAi)]
+      : baseModes;
+
+  const modelAttempts =
+    cachedRoute && baseModels.includes(cachedRoute.modelName)
+      ? [cachedRoute.modelName, ...baseModels.filter((m) => m !== cachedRoute.modelName)]
+      : baseModels;
+
   let lastErr: unknown;
 
   for (let modeIdx = 0; modeIdx < endpointModes.length; modeIdx += 1) {
@@ -1025,30 +1100,42 @@ async function generateGeminiContentWithFallback(
             modelName.startsWith('gemini-3.') && modelName.includes('flash-lite');
           const supportsLowThinking =
             modelName === 'gemini-4-hydrogen' || modelName === 'gemini-4-neon';
+          const supportsZeroBudgetThinking = modelName.startsWith('gemini-2.5-');
           const modelConfig = supportsMinimalThinking
             ? { ...config, thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } }
             : supportsLowThinking
               ? { ...config, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-              : config;
+              : supportsZeroBudgetThinking
+                ? { ...config, thinkingConfig: { thinkingBudget: 0 } }
+                : config;
           let response;
           try {
-            response = await ai.models.generateContent({
-              model: modelName,
-              contents,
-              config: modelConfig,
-            });
+            response = await withPromiseTimeout(
+              ai.models.generateContent({
+                model: modelName,
+                contents,
+                config: modelConfig,
+              }),
+              timeoutMs,
+              `Gemini ${modelName}`,
+            );
           } catch (innerErr) {
             const innerMsg = innerErr instanceof Error ? innerErr.message : String(innerErr);
-            const usedThinkingConfig = supportsMinimalThinking || supportsLowThinking;
+            const usedThinkingConfig =
+              supportsMinimalThinking || supportsLowThinking || supportsZeroBudgetThinking;
             if (
               usedThinkingConfig &&
               (innerMsg.includes('400') || innerMsg.includes('INVALID_ARGUMENT'))
             ) {
-              response = await ai.models.generateContent({
-                model: modelName,
-                contents,
-                config,
-              });
+              response = await withPromiseTimeout(
+                ai.models.generateContent({
+                  model: modelName,
+                  contents,
+                  config,
+                }),
+                timeoutMs,
+                `Gemini ${modelName}`,
+              );
             } else {
               throw innerErr;
             }
@@ -1062,6 +1149,12 @@ async function generateGeminiContentWithFallback(
             Number(usage?.totalTokenCount || 0),
           );
           if (text) {
+            cachedWorkingGeminiRoute = {
+              keyFingerprint,
+              useVertexAi,
+              modelName,
+              expiresAt: Date.now() + GEMINI_ROUTE_CACHE_TTL_MS,
+            };
             return {
               text,
               modelId: modelName,
@@ -1074,6 +1167,10 @@ async function generateGeminiContentWithFallback(
         } catch (err) {
           lastErr = err;
           const msg = err instanceof Error ? err.message : String(err);
+          const isTimeout = msg.includes('timed out after');
+          if (isTimeout) {
+            throw err;
+          }
           const isApiKeyInvalid =
             msg.includes('API_KEY_INVALID') ||
             msg.toLowerCase().includes('api key not valid');
@@ -1629,9 +1726,12 @@ interface ReviewPoolState {
 }
 
 const memoryReviewPools = new Map<string, ReviewPoolState>();
+const memoryReviewPoolFreshUntil = new Map<string, number>();
+const REVIEW_POOL_MEMORY_TTL_MS = 30_000;
 
 export function clearMemoryReviewPoolsForTest(): void {
   memoryReviewPools.clear();
+  memoryReviewPoolFreshUntil.clear();
 }
 
 export function hashReviewPoolText(text: string): string {
@@ -1652,14 +1752,18 @@ async function loadReviewPool(
   language: ReviewLanguage,
 ): Promise<ReviewPoolState | null> {
   const memKey = `${businessId || 'default'}:${language}`;
+  const cachedMem = memoryReviewPools.get(memKey);
+  if (cachedMem && (memoryReviewPoolFreshUntil.get(memKey) ?? 0) > Date.now()) {
+    return cachedMem;
+  }
   if (!businessId || !FIREBASE_PROJECT_ID) {
-    return memoryReviewPools.get(memKey) ?? null;
+    return cachedMem ?? null;
   }
 
   try {
     const serviceToken = await getServiceAccountFirestoreToken();
     if (!serviceToken) {
-      return memoryReviewPools.get(memKey) ?? null;
+      return cachedMem ?? null;
     }
 
     const docId = getReviewPoolDocId(businessId, language);
@@ -1667,17 +1771,17 @@ async function loadReviewPool(
     const res = await fetchWithTimeout(
       `${fsBase}/reviewPools/${encodeURIComponent(docId)}`,
       { headers: { Authorization: `Bearer ${serviceToken}` } },
-      2500,
+      800,
     ).catch(() => null);
 
     if (!res || !res.ok) {
-      return memoryReviewPools.get(memKey) ?? null;
+      return cachedMem ?? null;
     }
 
     const docJson = (await res.json()) as { fields?: Record<string, FirestoreFieldValue> };
     const fields = docJson.fields;
     if (!fields) {
-      return memoryReviewPools.get(memKey) ?? null;
+      return cachedMem ?? null;
     }
 
     const available = (fields.available?.arrayValue?.values || [])
@@ -1715,9 +1819,10 @@ async function loadReviewPool(
       updatedAt: fields.updatedAt?.timestampValue || new Date().toISOString(),
     };
     memoryReviewPools.set(memKey, loaded);
+    memoryReviewPoolFreshUntil.set(memKey, Date.now() + REVIEW_POOL_MEMORY_TTL_MS);
     return loaded;
   } catch {
-    return memoryReviewPools.get(memKey) ?? null;
+    return cachedMem ?? null;
   }
 }
 
@@ -1738,6 +1843,7 @@ async function saveReviewPool(state: ReviewPoolState): Promise<void> {
     updatedAt: new Date().toISOString(),
   };
   memoryReviewPools.set(memKey, normalizedState);
+  memoryReviewPoolFreshUntil.set(memKey, Date.now() + REVIEW_POOL_MEMORY_TTL_MS);
 
   if (!normalizedState.businessId || !FIREBASE_PROJECT_ID) return;
 
@@ -2313,12 +2419,12 @@ async function processGenerateReviewCore(
       seed: variationSeed,
     });
     const combinedRefs = (langMatchedRefs.length > 0 ? langMatchedRefs : rawReferenceReviews)
-      .slice(0, 4)
-      .map((r) => r.text.trim().slice(0, 240));
+      .slice(0, 3)
+      .map((r) => r.text.trim().slice(0, 150));
     const referenceStylePatterns =
-      combinedRefs.length >= 3
-        ? combinedRefs
-        : [...combinedRefs, ...bankExemplars.slice(0, 4 - combinedRefs.length)];
+      combinedRefs.length >= 2
+        ? combinedRefs.slice(0, 3)
+        : [...combinedRefs, ...bankExemplars.slice(0, 3 - combinedRefs.length).map((t) => t.slice(0, 150))];
 
     if (!businessName) {
       return { status: 400, data: { error: 'Business name is required.' } };
@@ -2544,7 +2650,7 @@ async function processGenerateReviewCore(
           delete pool.sessionAssignments[sid];
         }
       }
-      await saveReviewPool(pool);
+      void saveReviewPool(pool);
 
       return {
         status: 200,
@@ -2626,7 +2732,7 @@ async function processGenerateReviewCore(
         pool.scanCursor = 0;
         pool.poolVersion = REVIEW_POOL_ENGINE_VERSION;
         pool.sessionAssignments = {};
-        await saveReviewPool(pool);
+        void saveReviewPool(pool);
       }
 
       const usedHashSet = new Set(pool.usedHashes);
@@ -2870,9 +2976,10 @@ async function processGenerateReviewCore(
                       required: ['drafts'],
                     },
                     temperature: 0.85,
-                    maxOutputTokens: 1100,
+                    maxOutputTokens: 780,
                   },
                   1,
+                  9500,
                 );
 
           const parsed = JSON.parse(aiRaw.text || '{}') as { drafts?: unknown };
@@ -2901,7 +3008,7 @@ async function processGenerateReviewCore(
             if (sessionId) {
               pool.sessionAssignments[sessionId] = merged;
             }
-            await saveReviewPool(pool);
+            void saveReviewPool(pool);
 
             if (policy?.found && businessId && policy.ownerId) {
               void writeServerAiUsageLog({
@@ -2944,7 +3051,7 @@ async function processGenerateReviewCore(
       if (sessionId) {
         pool.sessionAssignments[sessionId] = instantDrafts;
       }
-      await saveReviewPool(pool);
+      void saveReviewPool(pool);
 
       return {
         status: 200,
@@ -3137,7 +3244,7 @@ async function processGenerateReviewCore(
 
     const previousDraftsBlock =
       previousDrafts.length > 0
-        ? `Avoid repeating previous drafts:\n${previousDrafts.slice(-2).map((d) => `- "${d}"`).join('\n')}`
+        ? `Avoid repeating previous drafts:\n${previousDrafts.slice(-2).map((d) => `- "${d.slice(0, 150)}"`).join('\n')}`
         : '';
     const recentOpeningsBlock =
       Array.isArray(body.recentOpenings) && body.recentOpenings.length > 0
@@ -3238,7 +3345,7 @@ async function processGenerateReviewCore(
         ? Math.min(3, Math.round(body.maxRegenerationAttempts))
         : body.rotateStyle
           ? 0
-          : 2;
+          : 1;
 
     const customerVoice = analyzeCustomerVoice({
       selectedStarRating: body.selectedStarRating,
@@ -3311,40 +3418,18 @@ async function processGenerateReviewCore(
         : 'DRAFT 2 RULE: Return 2 complete independently written drafts in `drafts` with varied structure, opening, and wording while keeping exact customer facts and star rating sentiment.',
     ].join('\n');
 
+    // Minimal JSON schema so Gemini spends tokens only on actual review text instead of redundant metadata
     const reviewResponseSchema = {
       type: Type.OBJECT,
       properties: {
-        selectedStarRating: { type: Type.INTEGER },
-        detectedEmotion: {
-          type: Type.ARRAY,
-          items: { type: Type.STRING },
-        },
-        writingStyle: { type: Type.STRING },
-        languageLevel: { type: Type.STRING },
-        reviewLength: { type: Type.STRING },
         drafts: {
           type: Type.ARRAY,
           items: {
             type: Type.OBJECT,
             properties: {
               text: { type: Type.STRING },
-              style: { type: Type.STRING },
-              length: { type: Type.STRING },
             },
-            required: ['text', 'style', 'length'],
-          },
-        },
-        qualityChecks: {
-          type: Type.OBJECT,
-          properties: {
-            customerFactsPreserved: { type: Type.BOOLEAN },
-            ratingConsistency: { type: Type.BOOLEAN },
-            unsupportedClaims: { type: Type.BOOLEAN },
-            backendSentenceReused: { type: Type.BOOLEAN },
-            repeatedTemplateDetected: { type: Type.BOOLEAN },
-            naturalLanguagePreserved: { type: Type.BOOLEAN },
-            completeReviewGenerated: { type: Type.BOOLEAN },
-            seoKeywordStuffing: { type: Type.BOOLEAN },
+            required: ['text'],
           },
         },
         sentiment: {
@@ -3356,22 +3441,13 @@ async function processGenerateReviewCore(
           items: { type: Type.STRING },
         },
       },
-      required: [
-        'selectedStarRating',
-        'detectedEmotion',
-        'writingStyle',
-        'languageLevel',
-        'reviewLength',
-        'drafts',
-        'qualityChecks',
-        'sentiment',
-        'keywordsUsed',
-      ],
+      required: ['drafts', 'sentiment'],
     };
 
     const runModelCall = async (
       callSystem: string,
       callPrompt: string,
+      timeoutMs = 7500,
     ): Promise<GeminiGenerationResult> => {
       if (AI_PROVIDER === 'openai') {
         return callOpenAIJson(callSystem, callPrompt);
@@ -3387,9 +3463,10 @@ async function processGenerateReviewCore(
           responseMimeType: 'application/json',
           responseSchema: reviewResponseSchema,
           temperature: 0.78,
-          maxOutputTokens: 650,
+          maxOutputTokens: 380,
         },
         1,
+        timeoutMs,
       );
     };
 
@@ -3632,9 +3709,12 @@ async function processGenerateReviewCore(
       }
     }
 
+    const llmStartedAt = Date.now();
+    const LLM_REPAIR_BUDGET_MS = 3800;
+
     let genResult: GeminiGenerationResult;
     try {
-      genResult = await runModelCall(systemInstruction, prompt);
+      genResult = await runModelCall(systemInstruction, prompt, 7500);
     } catch (upstreamErr) {
       const formatted = formatGeminiEndpointError(upstreamErr, 'generating review');
       return buildGroundedFallbackResponse(formatted.message);
@@ -3916,7 +3996,48 @@ async function processGenerateReviewCore(
       (qualityReport.ownerHallucinationCount ?? 0) > 0 ||
       needsModelValidationRepair ||
       (!body.rotateStyle && qualityReport.score < 70);
-    if (hasCriticalQualityIssue) {
+
+    // Zero-latency swap: if alternates[0] already passes quality & script checks, promote it locally instead of making a 2nd LLM round-trip
+    let resolvedViaAlternateSwap = false;
+    if (hasCriticalQualityIssue && alternates.length > 0) {
+      const altCandidate = alternates[0]?.trim();
+      if (altCandidate && altCandidate.length >= 18) {
+        const altReport = validateReviewQuality({
+          reviewText: altCandidate,
+          language,
+          businessName,
+          category,
+          ownerName,
+          servicesOffered,
+          productsOffered,
+          seoKeywords: promptSeoKeywords,
+          responses,
+          additionalComments,
+          previousDrafts,
+          referenceReviews: referenceTexts,
+          autoRepaired: true,
+        });
+        if (
+          altReport.scriptCompliant &&
+          altReport.contradictionCount === 0 &&
+          (altReport.ownerHallucinationCount ?? 0) === 0 &&
+          altReport.score >= qualityReport.score
+        ) {
+          alternates = [reviewText, ...alternates.slice(1)];
+          reviewText = altCandidate;
+          qualityReport = altReport;
+          resolvedViaAlternateSwap = true;
+        }
+      }
+    }
+
+    const shouldRunRepairCall =
+      hasCriticalQualityIssue &&
+      !resolvedViaAlternateSwap &&
+      (!qualityReport.scriptCompliant ||
+        Date.now() - llmStartedAt < LLM_REPAIR_BUDGET_MS);
+
+    if (shouldRunRepairCall) {
       const repairIssues = [
         ...qualityReport.issues.map(
           (i) => `- [${i.type}] ${i.message}${i.evidence ? ` (Evidence: "${i.evidence}")` : ''}`,
@@ -3948,7 +4069,7 @@ async function processGenerateReviewCore(
         .join('\n\n');
 
       try {
-        const repairRes = await runModelCall(systemInstruction, repairPrompt);
+        const repairRes = await runModelCall(systemInstruction, repairPrompt, 4500);
         totalInputTokens += repairRes.inputTokens;
         totalOutputTokens += repairRes.outputTokens;
         totalTokens += repairRes.totalTokens;
@@ -4010,7 +4131,9 @@ async function processGenerateReviewCore(
 
     for (
       let regenAttempt = 1;
-      (!diversityDiagnostic.passed || !complianceCheck.passed) && regenAttempt <= maxRegenAttempts;
+      (!diversityDiagnostic.passed || !complianceCheck.passed) &&
+      regenAttempt <= maxRegenAttempts &&
+      Date.now() - llmStartedAt < LLM_REPAIR_BUDGET_MS;
       regenAttempt += 1
     ) {
       const nextStructure = selectDiverseReviewStructure({
@@ -4039,7 +4162,7 @@ async function processGenerateReviewCore(
         .join('\n\n');
 
       try {
-        const divRes = await runModelCall(systemInstruction, diversityRepairPrompt);
+        const divRes = await runModelCall(systemInstruction, diversityRepairPrompt, 4500);
         totalInputTokens += divRes.inputTokens;
         totalOutputTokens += divRes.outputTokens;
         totalTokens += divRes.totalTokens;

@@ -1791,14 +1791,26 @@ service cloud.firestore {
           isAssignedClient(get(/databases/$(database)/documents/businesses/$(businessId)).data)
         )
       );
-      allow create, update: if isVerifiedUser() &&
+      allow create: if isVerifiedUser() &&
         isValidId(businessId) &&
         incoming().businessId == businessId &&
+        exists(/databases/$(database)/documents/businesses/$(businessId)) &&
+        incoming().ownerId == get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId &&
         (
           isAdmin() ||
-          incoming().ownerId == request.auth.uid ||
           (
-            exists(/databases/$(database)/documents/businesses/$(businessId)) &&
+            isAssignedClient(get(/databases/$(database)/documents/businesses/$(businessId)).data) &&
+            get(/databases/$(database)/documents/businesses/$(businessId)).data.clientAccessLevel == 'full'
+          )
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(businessId) &&
+        incoming().businessId == existing().businessId &&
+        incoming().ownerId == existing().ownerId &&
+        exists(/databases/$(database)/documents/businesses/$(businessId)) &&
+        (
+          isAdmin() ||
+          (
             isAssignedClient(get(/databases/$(database)/documents/businesses/$(businessId)).data) &&
             get(/databases/$(database)/documents/businesses/$(businessId)).data.clientAccessLevel == 'full'
           )
@@ -1818,11 +1830,11 @@ service cloud.firestore {
       );
       allow create: if isVerifiedUser() &&
         isValidId(versionId) &&
+        exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
+        incoming().ownerId == get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId &&
         (
           isAdmin() ||
-          incoming().ownerId == request.auth.uid ||
           (
-            exists(/databases/$(database)/documents/businesses/$(incoming().businessId)) &&
             isAssignedClient(get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data) &&
             get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.clientAccessLevel == 'full'
           )

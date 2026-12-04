@@ -722,7 +722,6 @@ async function runGeminiStructuredExtraction(params: {
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey: geminiKey });
     const systemInstruction = [
       'You are the ReviewFlow 2.0 AI Business Understanding Engine.',
       'Analyze the provided business information (description, website content, or uploaded menu/catalogue/document) and extract structured business intelligence.',
@@ -734,19 +733,54 @@ async function runGeminiStructuredExtraction(params: {
       '5. Assign realistic confidenceScore values between 0.55 and 0.96.',
     ].join('\n');
 
-    const modelId = cleanEnvSecret(process.env.GEMINI_MODEL) || 'gemini-2.5-flash';
-    const response = await ai.models.generateContent({
-      model: modelId,
-      contents: [{ role: 'user', parts: params.parts }],
-      config: {
-        systemInstruction,
-        responseMimeType: 'application/json',
-        responseSchema: EXTRACTION_RESPONSE_SCHEMA,
-        temperature: 0.2,
-      },
-    });
+    const envModel = cleanEnvSecret(process.env.GEMINI_MODEL);
+    const modelAttempts = Array.from(
+      new Set([envModel, 'gemini-3.1-flash-lite', 'gemini-4-hydrogen'].filter(Boolean)),
+    );
+    const explicitVertex = cleanEnvSecret(process.env.GOOGLE_GENAI_USE_VERTEXAI).toLowerCase();
+    const endpointModes =
+      explicitVertex === 'true'
+        ? [true, false]
+        : geminiKey.startsWith('AQ.')
+          ? [false, true]
+          : [false];
 
-    const parsed = JSON.parse(response.text || '{}') as Record<string, unknown>;
+    let responseText = '';
+    let modelId = modelAttempts[0] || 'gemini-3.1-flash-lite';
+    for (const useVertexAi of endpointModes) {
+      const ai = new GoogleGenAI({
+        apiKey: geminiKey,
+        ...(useVertexAi ? { vertexai: true } : {}),
+      });
+      for (const candidateModel of modelAttempts) {
+        try {
+          const response = await ai.models.generateContent({
+            model: candidateModel,
+            contents: [{ role: 'user', parts: params.parts }],
+            config: {
+              systemInstruction,
+              responseMimeType: 'application/json',
+              responseSchema: EXTRACTION_RESPONSE_SCHEMA,
+              temperature: 0.2,
+            },
+          });
+          if (response.text) {
+            responseText = response.text;
+            modelId = candidateModel;
+            break;
+          }
+        } catch {
+          // Try next fallback model or endpoint mode
+        }
+      }
+      if (responseText) break;
+    }
+
+    if (!responseText) {
+      return deterministic;
+    }
+
+    const parsed = JSON.parse(responseText) as Record<string, unknown>;
     const nowIso = new Date().toISOString();
     const srcType = params.fallbackInput.sourceType;
 
