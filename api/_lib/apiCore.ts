@@ -15,6 +15,8 @@ import {
   shapeFallbackDraftWithDiversity,
 } from './reviewDiversityEngine.js';
 import {
+  applyHumanTouches,
+  hashString,
   lengthTierForRotationStyle,
   nextRotationSlot,
 } from './reviewHumanizer.js';
@@ -2086,10 +2088,34 @@ export async function processGenerateReview(
     return result;
   }
 
+  const sentiment = typeof result.data.sentiment === 'string' ? result.data.sentiment : undefined;
+  const category = typeof body.category === 'string' ? body.category : undefined;
+  const alternates = Array.isArray(result.data.alternates)
+    ? (result.data.alternates as unknown[]).filter((a): a is string => typeof a === 'string')
+    : [];
+  const mainTouched = applyHumanTouches(result.data.review, {
+    seed: slot.touchSeed,
+    sentiment,
+    category,
+    disableEmoji: slot.style === 'professional',
+    disableCommaQuirk: slot.style === 'professional',
+  });
+  const altTouched = alternates.slice(0, 2).map((alt, i) =>
+    applyHumanTouches(alt, {
+      seed: hashString(`${slot.touchSeed}:alt:${i}`),
+      sentiment,
+      category,
+      disableEmoji: slot.alternateStyle === 'professional',
+      disableCommaQuirk: slot.alternateStyle === 'professional',
+    }),
+  );
+
   return {
     status: result.status,
     data: {
       ...result.data,
+      review: mainTouched,
+      alternates: altTouched,
       rotation: {
         index: slot.index,
         style: slot.style,
@@ -3176,7 +3202,9 @@ async function processGenerateReviewCore(
     const maxRegenAttempts =
       typeof body.maxRegenerationAttempts === 'number' && body.maxRegenerationAttempts >= 0
         ? Math.min(3, Math.round(body.maxRegenerationAttempts))
-        : 2;
+        : body.rotateStyle
+          ? 0
+          : 2;
 
     const customerVoice = analyzeCustomerVoice({
       selectedStarRating: body.selectedStarRating,
@@ -3320,7 +3348,7 @@ async function processGenerateReviewCore(
           responseMimeType: 'application/json',
           responseSchema: reviewResponseSchema,
           temperature: 0.78,
-          maxOutputTokens: 1200,
+          maxOutputTokens: 520,
         },
         1,
       );
@@ -3848,7 +3876,7 @@ async function processGenerateReviewCore(
       (qualityReport.copiedReferenceCount ?? 0) > 0 ||
       (qualityReport.ownerHallucinationCount ?? 0) > 0 ||
       needsModelValidationRepair ||
-      qualityReport.score < 70;
+      (!body.rotateStyle && qualityReport.score < 70);
     if (hasCriticalQualityIssue) {
       const repairIssues = [
         ...qualityReport.issues.map(

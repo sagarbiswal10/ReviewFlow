@@ -107,20 +107,51 @@ export function applySpaceBeforeCommaQuirk(text: string, seed: number): string {
   return `${text.slice(0, commaIdx)} ${text.slice(commaIdx)}`;
 }
 
+const STRETCH_WORDS: Array<[RegExp, string]> = [
+  [/\breally\b/i, 'reallyy'],
+  [/\bgood\b/i, 'goood'],
+  [/\bnice\b/i, 'niiiice'],
+  [/\bsuper\b/i, 'superr'],
+  [/\bloved\b/i, 'loveedd'],
+  [/\bso\b/i, 'sooo'],
+];
+
+/** Adds one subtle casual phone-typing stretch ("reallyy") or "..." pause when none exists yet. */
+export function applyPhoneStretchOrPause(text: string, seed: number): string {
+  if (!text) return text;
+  if (/(?:\.\.\.|sooo|reallyy|goood|niiiice|superr|loveedd|masttt|bhottt|खूपप|मस्तत)/i.test(text)) {
+    return text;
+  }
+  const offset = seed % STRETCH_WORDS.length;
+  for (let i = 0; i < STRETCH_WORDS.length; i += 1) {
+    const [regex, replacement] = STRETCH_WORDS[(offset + i) % STRETCH_WORDS.length];
+    if (regex.test(text)) {
+      return text.replace(regex, (m) =>
+        m[0] === m[0].toUpperCase()
+          ? replacement[0].toUpperCase() + replacement.slice(1)
+          : replacement,
+      );
+    }
+  }
+  // Fall back to a light "..." pause after the first sentence
+  return text.replace(/^([^.!?]{12,}?)\.\s+/, '$1... ');
+}
+
 export function appendPositiveEmoji(text: string, seed: number, category?: string): string {
   if (/\p{Extended_Pictographic}/u.test(text)) return text;
   const pool = category && FOOD_CATEGORY_PATTERN.test(category) ? FOOD_EMOJIS : POSITIVE_EMOJIS;
   const first = pool[seed % pool.length];
-  const useTwo = (seed >>> 3) % 4 === 0;
-  const second = pool[((seed >>> 5) + 3) % pool.length];
-  const emojis = useTwo && second !== first ? `${first}${second}` : first;
+  // Often repeat one emoji (e.g. "😋😋" or "🔥🔥") to look authentic on mobile
+  const repeatMode = (seed >>> 3) % 3;
+  const emojis = repeatMode === 0 ? `${first}${first}` : first;
   return `${text.trimEnd()} ${emojis}`;
 }
 
 /**
- * Applies human typing touches. Chance gates (all deterministic from seed):
- *  - comma quirk: ~40% of reviews
- *  - emoji: ~30% of positive reviews
+ * Applies human typing touches. Chance gates (deterministic from seed):
+ *  - comma quirk ("sagar , biswal"): ~40% of casual reviews
+ *  - casual stretch / "..." pause: ~45% of positive casual reviews
+ *  - positive emoji (single or repeated): ~35% of positive casual reviews
  */
 export function applyHumanTouches(text: string, options: HumanTouchOptions): string {
   let out = text;
@@ -128,7 +159,10 @@ export function applyHumanTouches(text: string, options: HumanTouchOptions): str
   if (!options.disableCommaQuirk && seed % 100 < 40) {
     out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
   }
-  if (!options.disableEmoji && isPositive(options.sentiment) && (seed >>> 7) % 100 < 30) {
+  if (!options.disableCommaQuirk && isPositive(options.sentiment) && (seed >>> 5) % 100 < 45) {
+    out = applyPhoneStretchOrPause(out, seed >>> 6);
+  }
+  if (!options.disableEmoji && isPositive(options.sentiment) && (seed >>> 7) % 100 < 35) {
     out = appendPositiveEmoji(out, seed >>> 4, options.category);
   }
   return out;

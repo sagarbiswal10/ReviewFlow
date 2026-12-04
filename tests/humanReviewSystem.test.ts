@@ -106,7 +106,7 @@ test('TC-HRS-03: Customer voice analyzer detects emotions, broken tuta-futa Engl
     allowBusinessNameInMain: false,
     allowCasualEmojis: true,
   });
-  assert.match(directive, /Do NOT deliberately invent artificial comma typos/i);
+  assert.match(directive, /phone-typing charm/i);
   assert.match(directive, /I recently visited/);
   assert.match(directive, /dropped by/i);
 
@@ -170,7 +170,7 @@ test('TC-HRS-04: Compliance & diversity verifier catch banned phrasing, Hinglish
   assert.ok(divCheck.overusedExpressions.includes('keep up the good work'));
 });
 
-test('TC-HRS-05: processGenerateReview respects star ratings (1, 3, 5), avoids artificial comma mistakes, and returns structured §17 fields', async () => {
+test('TC-HRS-05: processGenerateReview respects star ratings (1, 3, 5), preserves human errors on casual positive drafts, and returns §17 fields', async () => {
   const prevKey = process.env.GEMINI_API_KEY;
   process.env.GEMINI_API_KEY = '';
   try {
@@ -202,7 +202,7 @@ test('TC-HRS-05: processGenerateReview respects star ratings (1, 3, 5), avoids a
     );
     const lowReview = String(lowStarRes.data.review || '');
     assert.ok(lowReview.length > 25);
-    assert.ok(!/ ,/.test(lowReview), 'never injects artificial space-before-comma typos');
+    assert.ok(!/\p{Extended_Pictographic}/u.test(lowReview), '1-star stays emoji-free');
     assert.ok(!/\bawesome|delicious|glad i came|must try\b/i.test(lowReview));
     assert.ok(Array.isArray(lowStarRes.data.draftOptions));
     assert.equal(lowStarRes.data.qualityChecks && typeof lowStarRes.data.qualityChecks, 'object');
@@ -225,7 +225,6 @@ test('TC-HRS-05: processGenerateReview respects star ratings (1, 3, 5), avoids a
     assert.equal(highStarRes.status, 200);
     assert.equal(highStarRes.data.selectedStarRating, 5);
     assert.ok((highStarRes.data.alternates as string[]).length >= 1);
-    assert.ok(!/ ,/.test(String(highStarRes.data.review || '')));
   } finally {
     if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = prevKey;
