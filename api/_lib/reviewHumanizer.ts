@@ -24,7 +24,7 @@ export interface RotationSlot {
 
 const STYLE_ROTATION: RotationStyle[] = ['short', 'professional', 'detailed'];
 const ALTERNATE_FOR_STYLE: Record<RotationStyle, RotationStyle> = {
-  short: 'professional',
+  short: 'detailed',
   professional: 'short',
   detailed: 'short',
 };
@@ -180,12 +180,7 @@ export type ReviewPersona =
   | 'crisp_emoji'
   | 'clean_natural';
 
-const CASUAL_PERSONAS: ReviewPersona[] = [
-  'casual_tuta_futa',
-  'crisp_emoji',
-  'casual_typo',
-  'clean_natural',
-];
+const CASUAL_PERSONAS: ReviewPersona[] = ['casual_tuta_futa', 'crisp_emoji', 'casual_typo'];
 
 interface BusinessHumanMemory {
   personas: ReviewPersona[];
@@ -195,7 +190,7 @@ interface BusinessHumanMemory {
 }
 
 const humanMemory = new Map<string, BusinessHumanMemory>();
-const MEMORY_LIMITS = { personas: 3, errorIds: 5, emojis: 4, openings: 8 };
+const MEMORY_LIMITS = { personas: 2, errorIds: 6, emojis: 4, openings: 8 };
 
 function memoryFor(businessId: string): BusinessHumanMemory {
   const key = businessId || '__anonymous__';
@@ -249,9 +244,9 @@ export function personaDirective(persona: ReviewPersona): string {
     case 'casual_typo':
       return 'Voice: ordinary person typing fast on a phone. Casual, lowercase-ish feel allowed, contractions without apostrophes (didnt, its) and at most one small typo. Do NOT stretch letters (no "reallyyy"/"sooo").';
     case 'crisp_emoji':
-      return 'Voice: punchy casual everyday English, one or two quick sentences. Emojis will be added later, so do not include any yourself.';
+      return 'Voice: punchy casual everyday English, quick and direct like a phone message. Emojis will be added later, so do not include any yourself.';
     case 'clean_professional':
-      return 'Voice: polite, clear and professional. ZERO typos, ZERO emojis, ZERO slang.';
+      return 'Voice: a normal customer writing neatly and politely, NOT corporate or advertising. Plain everyday words that say what actually happened (e.g. "haircut came out neat", "they explained the treatment properly"). NEVER use: professionalism, highly experienced, premium, efficient, exceptional, top-notch, seamless, impeccable, hospitality, maintains, state-of-the-art. ZERO typos, ZERO emojis.';
     default:
       return 'Voice: relaxed, natural, grammatically normal customer. No deliberate typos, no emojis.';
   }
@@ -306,7 +301,7 @@ interface ErrorRule {
   id: string;
   pattern: RegExp;
   replace: string | ((m: string) => string);
-  group: 'stretch' | 'typo' | 'apostrophe' | 'case';
+  group: 'stretch' | 'typo' | 'apostrophe' | 'case' | 'pause';
 }
 
 const ERROR_BANK: ErrorRule[] = [
@@ -318,6 +313,20 @@ const ERROR_BANK: ErrorRule[] = [
   { id: 'str_tasty', pattern: /\btasty\b/i, replace: 'tastyy', group: 'stretch' },
   { id: 'str_great', pattern: /\bgreat\b/i, replace: 'greatt', group: 'stretch' },
   { id: 'str_love', pattern: /\bloved\b/i, replace: 'loveed', group: 'stretch' },
+  { id: 'str_too', pattern: /\btoo\b/i, replace: 'tooo', group: 'stretch' },
+  { id: 'str_yummy', pattern: /\byummy\b/i, replace: 'yummmy', group: 'stretch' },
+  { id: 'str_happy', pattern: /\bhappy\b/i, replace: 'happyy', group: 'stretch' },
+  { id: 'str_fresh', pattern: /\bfresh\b/i, replace: 'freshh', group: 'stretch' },
+  { id: 'str_best', pattern: /\bbest\b/i, replace: 'bestt', group: 'stretch' },
+  { id: 'str_amazing', pattern: /\bamazing\b/i, replace: 'amazingg', group: 'stretch' },
+  { id: 'str_super', pattern: /\bsuper\b/i, replace: 'superr', group: 'stretch' },
+  { id: 'str_honestly', pattern: /\bhonestly\b/i, replace: 'honestlyy', group: 'stretch' },
+  {
+    id: 'pause_dots',
+    pattern: /^([^.!?]{12,}?)\.\s+(?=\S)/,
+    replace: (m: string) => m.replace(/\.\s+$/, '... '),
+    group: 'pause',
+  },
   { id: 'ap_didnt', pattern: /\bdidn't\b/i, replace: 'didnt', group: 'apostrophe' },
   { id: 'ap_wasnt', pattern: /\bwasn't\b/i, replace: 'wasnt', group: 'apostrophe' },
   { id: 'ap_its', pattern: /\bit's\b/i, replace: 'its', group: 'apostrophe' },
@@ -346,9 +355,15 @@ export function applyCooledHumanErrors(
   businessId: string,
   seed: number,
   count: number,
+  groups?: Array<ErrorRule['group']>,
 ): string {
   const mem = memoryFor(businessId);
-  const available = ERROR_BANK.filter((r) => !mem.errorIds.includes(r.id) && r.pattern.test(text));
+  const available = ERROR_BANK.filter(
+    (r) =>
+      !mem.errorIds.includes(r.id) &&
+      (!groups || groups.includes(r.group)) &&
+      r.pattern.test(text),
+  );
   if (available.length === 0) return text;
   let out = text;
   const usedGroups = new Set<string>();
@@ -436,15 +451,19 @@ export function applyPersonaTouches(text: string, options: PersonaTouchOptions):
   const neutralOrNegative = !positive && sentiment !== undefined;
 
   if (persona === 'casual_typo') {
-    out = collapseStretchedWords(out);
-    out = applyCooledHumanErrors(out, businessId, seed, (seed >>> 4) % 3 === 0 ? 2 : 1);
-    if ((seed >>> 8) % 100 < 35) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
+    // Phone typing: stretch/pause + typo/apostrophe slips, all from the cooled bank.
+    out = applyCooledHumanErrors(out, businessId, seed, (seed >>> 4) % 3 === 0 ? 3 : 2);
+    if ((seed >>> 8) % 100 < 45) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
   } else if (persona === 'casual_tuta_futa') {
-    out = collapseStretchedWords(out);
-    if ((seed >>> 8) % 100 < 30) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
+    if ((seed >>> 6) % 100 < 55) {
+      out = applyCooledHumanErrors(out, businessId, seed, 1, ['stretch', 'pause', 'apostrophe']);
+    }
+    if ((seed >>> 8) % 100 < 40) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
   } else if (persona === 'crisp_emoji') {
-    out = collapseStretchedWords(out);
-    if ((seed >>> 8) % 100 < 25) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
+    if ((seed >>> 6) % 100 < 60) {
+      out = applyCooledHumanErrors(out, businessId, seed, 1, ['stretch', 'pause']);
+    }
+    if ((seed >>> 8) % 100 < 30) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
   }
 
   const wantsEmoji =
@@ -460,4 +479,63 @@ export function applyPersonaTouches(text: string, options: PersonaTouchOptions):
     pushBounded(mem.errorIds, `tok:${tok}`, MEMORY_LIMITS.errorIds + 3);
   }
   return out.replace(/\s{2,}/g, ' ').trim();
+}
+
+const CORPORATE_SWAPS: Array<[RegExp, string]> = [
+  [/\b(?:was|were) handled with (?:great |utmost |real )?professionalism\b/gi, 'went really well'],
+  [/\bwith (?:great |utmost |real )?professionalism\b/gi, 'with care'],
+  [/\bprofessionalism\b/gi, 'care'],
+  [/\bhighly (?:experienced|skilled|trained)\b/gi, 'good at their job'],
+  [/\buses premium products\b/gi, 'used good products'],
+  [/\bpremium[- ]quality\b/gi, 'good quality'],
+  [/\bpremium\b/gi, 'good'],
+  [/\bmaintains? a (?:very |highly )?efficient service\b/gi, 'everything moved quickly'],
+  [/\b(?:very |highly )?efficient(?:ly)?\b/gi, 'quick'],
+  [/\bexceptional(?:ly)?\b/gi, 'really good'],
+  [/\boutstanding\b/gi, 'really good'],
+  [/\bimpeccable\b/gi, 'spot on'],
+  [/\btop[- ]notch\b/gi, 'really good'],
+  [/\bseamless(?:ly)?\b/gi, 'smooth'],
+  [/\bwell[- ]organi[sz]ed\b/gi, 'well sorted'],
+  [/\bhospitality\b/gi, 'the way they treated me'],
+  [/\bstate[- ]of[- ]the[- ]art\b/gi, 'modern'],
+  [/\bmeticulous(?:ly)?\b/gi, 'careful'],
+  [/\bcommendable\b/gi, 'nice'],
+  [/\bhighly recommended\b/gi, 'worth trying'],
+  [/\bhighly recommend\b/gi, 'would suggest'],
+];
+
+/** Swaps corporate / advertising words for plain customer words (English drafts only). */
+export function deCorporatizeReview(text: string): string {
+  let out = text;
+  for (const [re, plain] of CORPORATE_SWAPS) {
+    out = out.replace(re, (m, offset: number, full: string) => {
+      const before = full.slice(0, offset);
+      const sentenceStart = before.trim() === '' || /[.!?]\s*$/.test(before);
+      return sentenceStart || m[0] !== m[0].toLowerCase()
+        ? plain[0].toUpperCase() + plain.slice(1)
+        : plain;
+    });
+  }
+  return out.replace(/\bThe staff is good at their job\b/g, 'The staff knew what they were doing');
+}
+
+function wordCount(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
+/** Trims a draft meant to be short down to its first 1-2 sentences (max ~30 words). */
+export function trimToShort(text: string, maxWords = 30): string {
+  if (wordCount(text) <= maxWords) return text;
+  const sentences = text.match(/[^.!?]+[.!?]+(?:\s*\p{Extended_Pictographic}+)?|[^.!?]+$/gu) || [text];
+  let out = '';
+  for (const s of sentences) {
+    const next = `${out} ${s.trim()}`.trim();
+    if (out && wordCount(next) > maxWords) break;
+    out = next;
+  }
+  if (wordCount(out) > maxWords + 6) {
+    out = `${out.split(/\s+/).slice(0, maxWords).join(' ').replace(/[,;:]$/, '')}.`;
+  }
+  return out;
 }

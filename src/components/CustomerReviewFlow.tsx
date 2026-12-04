@@ -198,13 +198,6 @@ function readPersistedFlowState(businessId: string): PersistedCustomerFlowState 
 
 const INITIALIZED_SCAN_PAGE_SCOPES = new Set<string>();
 
-function describeReviewLength(text: string): string {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-  if (words <= 32) return 'Short';
-  if (words <= 56) return 'Professional';
-  return 'Detailed';
-}
-
 export function CustomerReviewFlow({
   profile,
   isPreview = false,
@@ -4750,7 +4743,7 @@ export function CustomerReviewFlow({
                             <span
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${skin.badge}`}
                             >
-                              Option {optionIdx + 1} · {draftOptionLabels[optionIdx] || describeReviewLength(optionText)}
+                              Option {optionIdx + 1}
                             </span>
                           ) : (
                             <label

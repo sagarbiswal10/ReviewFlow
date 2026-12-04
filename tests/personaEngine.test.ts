@@ -63,3 +63,21 @@ test('TC-PERSONA-05: collapse retires stretched words and openings are remembere
   recordRecentOutputs('b5', ['Crispy wrap and fast service 😋', 'Staff was polite today']);
   assert.deepEqual(getRecentOpenings('b5'), ['Crispy wrap and fast', 'Staff was polite today']);
 });
+
+import { deCorporatizeReview, trimToShort, applyCooledHumanErrors } from '../api/_lib/reviewHumanizer';
+
+test('TC-PERSONA-06: corporate wording is replaced with plain customer words', () => {
+  const out = deCorporatizeReview(
+    'My visit for a haircut was handled with great professionalism. The staff is highly experienced, uses premium products, and maintains a very efficient service.',
+  );
+  assert.doesNotMatch(out, /professionalism|highly experienced|premium|efficient/i);
+});
+
+test('TC-PERSONA-07: short drafts are trimmed, casual typo persona adds human errors', () => {
+  const long = 'The shawarma was tasty and fresh. Staff was nice and quick. Price felt fair for the portion. Seating was clean and the music was chill. Will come back with friends next weekend for sure.';
+  assert.ok(trimToShort(long).split(/\s+/).length <= 30);
+  resetHumanMemoryForTesting();
+  const out = applyPersonaTouches('I really liked it. The food was so good, staff was nice.', { persona: 'casual_typo', businessId: 'b7', seed: 12345, sentiment: 'positive' });
+  assert.notEqual(out, 'I really liked it. The food was so good, staff was nice.');
+  assert.ok(typeof applyCooledHumanErrors === 'function');
+});
