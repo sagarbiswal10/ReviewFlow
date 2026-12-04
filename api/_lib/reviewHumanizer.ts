@@ -167,3 +167,297 @@ export function applyHumanTouches(text: string, options: HumanTouchOptions): str
   }
   return out;
 }
+
+/* ------------------------------------------------------------------ *
+ * Persona engine: decides WHEN to use which human imperfection, keeps a
+ * per-business cooldown so one typo/stretch/emoji never repeats back-to-back.
+ * ------------------------------------------------------------------ */
+
+export type ReviewPersona =
+  | 'clean_professional'
+  | 'casual_tuta_futa'
+  | 'casual_typo'
+  | 'crisp_emoji'
+  | 'clean_natural';
+
+const CASUAL_PERSONAS: ReviewPersona[] = [
+  'casual_tuta_futa',
+  'crisp_emoji',
+  'casual_typo',
+  'clean_natural',
+];
+
+interface BusinessHumanMemory {
+  personas: ReviewPersona[];
+  errorIds: string[];
+  emojis: string[];
+  openings: string[];
+}
+
+const humanMemory = new Map<string, BusinessHumanMemory>();
+const MEMORY_LIMITS = { personas: 3, errorIds: 5, emojis: 4, openings: 8 };
+
+function memoryFor(businessId: string): BusinessHumanMemory {
+  const key = businessId || '__anonymous__';
+  let mem = humanMemory.get(key);
+  if (mem) {
+    humanMemory.delete(key);
+  } else {
+    mem = { personas: [], errorIds: [], emojis: [], openings: [] };
+  }
+  humanMemory.set(key, mem);
+  if (humanMemory.size > MAX_TRACKED_BUSINESSES) {
+    const oldest = humanMemory.keys().next().value;
+    if (oldest !== undefined) humanMemory.delete(oldest);
+  }
+  return mem;
+}
+
+function pushBounded<T>(list: T[], item: T, max: number): void {
+  list.push(item);
+  if (list.length > max) list.splice(0, list.length - max);
+}
+
+export function resetHumanMemoryForTesting(): void {
+  humanMemory.clear();
+}
+
+/** Picks a persona for a draft, avoiding the last personas used and any excluded one. */
+export function pickPersona(
+  businessId: string,
+  style: RotationStyle,
+  seed: number,
+  exclude?: ReviewPersona,
+): ReviewPersona {
+  if (style === 'professional') return 'clean_professional';
+  const mem = memoryFor(businessId);
+  const recent = mem.personas.slice(-2);
+  const ordered = CASUAL_PERSONAS.map((_, i) => CASUAL_PERSONAS[(seed + i) % CASUAL_PERSONAS.length]);
+  const choice =
+    ordered.find((p) => p !== exclude && !recent.includes(p)) ||
+    ordered.find((p) => p !== exclude) ||
+    ordered[0];
+  pushBounded(mem.personas, choice, MEMORY_LIMITS.personas);
+  return choice;
+}
+
+/** Short instruction for the AI describing exactly how this draft should sound. */
+export function personaDirective(persona: ReviewPersona): string {
+  switch (persona) {
+    case 'casual_tuta_futa':
+      return 'Voice: first-time / beginner English speaker (tuta-futa English). Very simple words, short broken clauses, small natural grammar slips such as missing "the"/"is"/"was", "taste very good", "staff also nice", "price ok". Still readable and honest. NO Hindi/Hinglish words, NO fancy vocabulary, NO polished transitions.';
+    case 'casual_typo':
+      return 'Voice: ordinary person typing fast on a phone. Casual, lowercase-ish feel allowed, contractions without apostrophes (didnt, its) and at most one small typo. Do NOT stretch letters (no "reallyyy"/"sooo").';
+    case 'crisp_emoji':
+      return 'Voice: punchy casual everyday English, one or two quick sentences. Emojis will be added later, so do not include any yourself.';
+    case 'clean_professional':
+      return 'Voice: polite, clear and professional. ZERO typos, ZERO emojis, ZERO slang.';
+    default:
+      return 'Voice: relaxed, natural, grammatically normal customer. No deliberate typos, no emojis.';
+  }
+}
+
+export function getRecentOpenings(businessId: string): string[] {
+  return [...memoryFor(businessId).openings];
+}
+
+function openingOf(text: string): string {
+  return text
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 4)
+    .join(' ');
+}
+
+export function recordRecentOutputs(businessId: string, texts: string[]): void {
+  const mem = memoryFor(businessId);
+  for (const t of texts) {
+    const o = openingOf(t);
+    if (o) pushBounded(mem.openings, o, MEMORY_LIMITS.openings);
+  }
+}
+
+const KNOWN_STRETCH_BASES = [
+  'really', 'good', 'nice', 'so', 'super', 'very', 'loved', 'love', 'tasty', 'great',
+  'too', 'yummy', 'best', 'amazing', 'happy', 'soft', 'fresh', 'tasted', 'honestly', 'sure',
+];
+
+/** Collapses an over-used stretched word ("reallyyyy" -> "really") so it cools down. */
+export function collapseStretchedWords(text: string, onlyTokens?: Set<string>): string {
+  return text.replace(/\b[\p{L}]*([\p{L}])\1{2,}[\p{L}]*\b/gu, (word) => {
+    const lower = word.toLowerCase();
+    if (onlyTokens && !onlyTokens.has(lower)) return word;
+    for (const keep of [1, 2]) {
+      const candidate = lower.replace(/([a-z])\1{2,}/g, (_m, c: string) => c.repeat(keep));
+      if (KNOWN_STRETCH_BASES.includes(candidate)) {
+        return word[0] === word[0].toUpperCase() ? candidate[0].toUpperCase() + candidate.slice(1) : candidate;
+      }
+    }
+    return word;
+  });
+}
+
+function stretchTokens(text: string): string[] {
+  return (text.match(/\b[\p{L}]*([\p{L}])\1{2,}[\p{L}]*\b/gu) || []).map((w) => w.toLowerCase());
+}
+
+interface ErrorRule {
+  id: string;
+  pattern: RegExp;
+  replace: string | ((m: string) => string);
+  group: 'stretch' | 'typo' | 'apostrophe' | 'case';
+}
+
+const ERROR_BANK: ErrorRule[] = [
+  { id: 'str_really', pattern: /\breally\b/i, replace: 'reallyy', group: 'stretch' },
+  { id: 'str_good', pattern: /\bgood\b/i, replace: 'goood', group: 'stretch' },
+  { id: 'str_nice', pattern: /\bnice\b/i, replace: 'niiice', group: 'stretch' },
+  { id: 'str_so', pattern: /\bso\b/i, replace: 'soo', group: 'stretch' },
+  { id: 'str_very', pattern: /\bvery\b/i, replace: 'veryy', group: 'stretch' },
+  { id: 'str_tasty', pattern: /\btasty\b/i, replace: 'tastyy', group: 'stretch' },
+  { id: 'str_great', pattern: /\bgreat\b/i, replace: 'greatt', group: 'stretch' },
+  { id: 'str_love', pattern: /\bloved\b/i, replace: 'loveed', group: 'stretch' },
+  { id: 'ap_didnt', pattern: /\bdidn't\b/i, replace: 'didnt', group: 'apostrophe' },
+  { id: 'ap_wasnt', pattern: /\bwasn't\b/i, replace: 'wasnt', group: 'apostrophe' },
+  { id: 'ap_its', pattern: /\bit's\b/i, replace: 'its', group: 'apostrophe' },
+  { id: 'ap_dont', pattern: /\bdon't\b/i, replace: 'dont', group: 'apostrophe' },
+  { id: 'ap_im', pattern: /\bI'm\b/, replace: 'im', group: 'apostrophe' },
+  { id: 'ty_definitely', pattern: /\bdefinitely\b/i, replace: 'definately', group: 'typo' },
+  { id: 'ty_awesome', pattern: /\bawesome\b/i, replace: 'awsome', group: 'typo' },
+  { id: 'ty_recommend', pattern: /\brecommend/i, replace: 'recomend', group: 'typo' },
+  { id: 'ty_delicious', pattern: /\bdelicious\b/i, replace: 'delicous', group: 'typo' },
+  { id: 'ty_experience', pattern: /\bexperience\b/i, replace: 'experiance', group: 'typo' },
+  { id: 'ty_because', pattern: /\bbecause\b/i, replace: 'becuase', group: 'typo' },
+  { id: 'ty_really', pattern: /\breally\b/i, replace: 'realy', group: 'typo' },
+  { id: 'ty_the', pattern: /\bthe\b(?=[^.]{6,})/, replace: 'teh', group: 'typo' },
+  { id: 'ty_too', pattern: /\bdefinite/i, replace: 'definit', group: 'typo' },
+  {
+    id: 'case_i',
+    pattern: /\bI\b(?=\s+(?:was|had|tried|ordered|loved|liked|will|would|got|went|came))/,
+    replace: 'i',
+    group: 'case',
+  },
+];
+
+/** Applies 1-2 human errors the business has NOT used in its last few reviews. */
+export function applyCooledHumanErrors(
+  text: string,
+  businessId: string,
+  seed: number,
+  count: number,
+): string {
+  const mem = memoryFor(businessId);
+  const available = ERROR_BANK.filter((r) => !mem.errorIds.includes(r.id) && r.pattern.test(text));
+  if (available.length === 0) return text;
+  let out = text;
+  const usedGroups = new Set<string>();
+  let applied = 0;
+  for (let i = 0; i < available.length && applied < count; i += 1) {
+    const rule = available[(seed + i * 3) % available.length];
+    if (usedGroups.has(rule.group)) continue;
+    const next = out.replace(rule.pattern, (m) => {
+      const r = typeof rule.replace === 'function' ? rule.replace(m) : rule.replace;
+      return m[0] === m[0].toUpperCase() && rule.group !== 'case' ? r[0].toUpperCase() + r.slice(1) : r;
+    });
+    if (next === out) continue;
+    out = next;
+    usedGroups.add(rule.group);
+    pushBounded(mem.errorIds, rule.id, MEMORY_LIMITS.errorIds);
+    applied += 1;
+  }
+  return out;
+}
+
+const EMOJI_POOL = ['😋', '🔥', '👌', '😍', '🤤', '🙌', '❤️', '👍', '✨', '💯', '😊', '🥰'];
+const FOOD_EMOJI_POOL = ['😋', '🔥', '👌', '😍', '🤤', '🙌', '❤️', '👍', '💯', '🍽️'];
+
+/** Builds an emoji tail: same emoji repeated 1-5x, or 2-3 different emojis. Avoids recently used emojis. */
+export function buildEmojiTail(businessId: string, seed: number, category?: string): string {
+  const mem = memoryFor(businessId);
+  const pool = category && FOOD_CATEGORY_PATTERN.test(category) ? FOOD_EMOJI_POOL : EMOJI_POOL;
+  const fresh = pool.filter((e) => !mem.emojis.includes(e));
+  const source = fresh.length >= 3 ? fresh : pool;
+  const pick = (i: number) => source[(seed + i * 5) % source.length];
+  const mode = (seed >>> 3) % 8; // 0-4 repeat counts 1..5, 5 combo2, 6 combo3, 7 repeat x4
+  let tail: string;
+  let used: string[];
+  if (mode <= 4) {
+    tail = pick(0).repeat(mode + 1);
+    used = [pick(0)];
+  } else if (mode === 7) {
+    tail = pick(0).repeat(4);
+    used = [pick(0)];
+  } else {
+    const n = mode === 5 ? 2 : 3;
+    const set: string[] = [];
+    for (let i = 0; set.length < n && i < source.length * 2; i += 1) {
+      const e = pick(i);
+      if (!set.includes(e)) set.push(e);
+    }
+    tail = set.join('');
+    used = set;
+  }
+  for (const e of used) pushBounded(mem.emojis, e, MEMORY_LIMITS.emojis);
+  return tail;
+}
+
+export interface PersonaTouchOptions {
+  persona: ReviewPersona;
+  businessId: string;
+  seed: number;
+  sentiment?: string;
+  category?: string;
+}
+
+/**
+ * Applies human touches strictly according to the persona. Clean personas get
+ * nothing artificial. Overused stretched words are collapsed to cool down.
+ */
+export function applyPersonaTouches(text: string, options: PersonaTouchOptions): string {
+  const { persona, businessId, sentiment, category } = options;
+  const seed = options.seed >>> 0;
+  const mem = memoryFor(businessId);
+  let out = text;
+
+  // Retire stretched words that were used recently (or by the AI) so they don't repeat.
+  const recentStretches = new Set<string>();
+  for (const id of mem.errorIds) {
+    if (id.startsWith('tok:')) recentStretches.add(id.slice(4));
+  }
+  if (recentStretches.size > 0) out = collapseStretchedWords(out, recentStretches);
+
+  if (persona === 'clean_professional' || persona === 'clean_natural') {
+    out = collapseStretchedWords(out);
+    return out.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s{2,}/g, ' ').trim();
+  }
+
+  const positive = isPositive(sentiment);
+  const neutralOrNegative = !positive && sentiment !== undefined;
+
+  if (persona === 'casual_typo') {
+    out = collapseStretchedWords(out);
+    out = applyCooledHumanErrors(out, businessId, seed, (seed >>> 4) % 3 === 0 ? 2 : 1);
+    if ((seed >>> 8) % 100 < 35) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
+  } else if (persona === 'casual_tuta_futa') {
+    out = collapseStretchedWords(out);
+    if ((seed >>> 8) % 100 < 30) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
+  } else if (persona === 'crisp_emoji') {
+    out = collapseStretchedWords(out);
+    if ((seed >>> 8) % 100 < 25) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
+  }
+
+  const wantsEmoji =
+    persona === 'crisp_emoji' || (persona === 'casual_tuta_futa' && (seed >>> 10) % 100 < 55);
+  if (wantsEmoji && !neutralOrNegative) {
+    out = out.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').trimEnd();
+    out = `${out} ${buildEmojiTail(businessId, seed >>> 3, category)}`;
+  } else {
+    out = out.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').trimEnd();
+  }
+
+  for (const tok of stretchTokens(out)) {
+    pushBounded(mem.errorIds, `tok:${tok}`, MEMORY_LIMITS.errorIds + 3);
+  }
+  return out.replace(/\s{2,}/g, ' ').trim();
+}
