@@ -38,6 +38,7 @@ import {
 import { apiFetch, formatApiError } from '../utils/apiClient';
 import { composeGroundedFallbackReview, validateReviewQuality } from '../utils/reviewQuality';
 import { selectContextualReadyDrafts } from '../../api/_lib/reviewTemplateBank';
+import { applyHumanTouches, hashString } from '../../api/_lib/reviewHumanizer';
 import { GeneratingOverlay } from './GeneratingOverlay';
 import { StarRatingSelector } from './StarRatingSelector';
 import { getDraftSkin } from '../utils/draftSkin';
@@ -983,10 +984,23 @@ export function CustomerReviewFlow({
           seoKeywords: langSeoKeywordsForFallback,
           selectedOptionCount: selectedOptionCountForFallback,
         });
+        const tSeed = hashString(`${profile.businessId}:${seed}:${languageToUse}`);
         return {
           composed: main,
-          mainText: main.reviewText,
-          altText: alt.reviewText,
+          mainText: applyHumanTouches(main.reviewText, {
+            seed: tSeed,
+            sentiment: main.sentiment,
+            category: profile.category,
+            disableEmoji: activeStyle === 'professional',
+            disableCommaQuirk: activeStyle === 'professional',
+          }),
+          altText: applyHumanTouches(alt.reviewText, {
+            seed: hashString(`${tSeed}:alt`),
+            sentiment: alt.sentiment,
+            category: profile.category,
+            disableEmoji: altStyle === 'professional',
+            disableCommaQuirk: altStyle === 'professional',
+          }),
         };
       };
 
@@ -1343,7 +1357,15 @@ export function CustomerReviewFlow({
           previousDrafts: previousDrafts.slice(-4),
           referenceReviews: isolatedRefTexts,
         });
-        const networkMain = composed.reviewText;
+        const netSeed = hashString(`${profile.businessId}:${seed}:${languageToUse}:net`);
+        const netAltStyle = getNextReviewStyle(activeStyle, 1);
+        const networkMain = applyHumanTouches(composed.reviewText, {
+          seed: netSeed,
+          sentiment: composed.sentiment,
+          category: profile.category,
+          disableEmoji: activeStyle === 'professional',
+          disableCommaQuirk: activeStyle === 'professional',
+        });
         const networkAltComposed = composeGroundedFallbackReview({
           businessName: profile.name,
           category: profile.category,
@@ -1351,7 +1373,7 @@ export function CustomerReviewFlow({
           businessDescription: profile.businessDescription,
           responses,
           additionalComments,
-          style: getNextReviewStyle(activeStyle, 1),
+          style: netAltStyle,
           language: languageToUse,
           variationSeed: seed + 1,
           servicesOffered: profile.servicesOffered,
@@ -1359,7 +1381,13 @@ export function CustomerReviewFlow({
           seoKeywords: networkFallbackSeo,
           selectedOptionCount: networkSelectedCount,
         });
-        const networkAlt = networkAltComposed.reviewText;
+        const networkAlt = applyHumanTouches(networkAltComposed.reviewText, {
+          seed: hashString(`${netSeed}:alt`),
+          sentiment: networkAltComposed.sentiment,
+          category: profile.category,
+          disableEmoji: netAltStyle === 'professional',
+          disableCommaQuirk: netAltStyle === 'professional',
+        });
         setDraftOptions(
           networkAlt.trim() && networkAlt.trim() !== networkMain.trim() ? [networkMain, networkAlt] : [networkMain],
         );
@@ -1578,7 +1606,7 @@ export function CustomerReviewFlow({
     await withMinLoader(() => requestAiDraft(selectedLanguage, nextSeed, feedbackSubmissionId, nextStyle));
   };
 
-  const MIN_LOADER_MS = 2600;
+  const MIN_LOADER_MS = 650;
   const withMinLoader = async (work: () => Promise<void>) => {
     const startedAt = Date.now();
     setLoaderHold(true);
