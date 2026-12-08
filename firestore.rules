@@ -192,7 +192,12 @@ service cloud.firestore {
 
     function isAssignedClient(data) {
       return isVerifiedUser() && (
-        (data.clientEmail is string && data.clientEmail.size() > 0 && data.clientEmail.lower() == userEmailLower()) ||
+        (
+          userEmailLower().size() > 0 &&
+          data.clientEmail is string &&
+          data.clientEmail.size() > 0 &&
+          (data.clientEmail == userEmailLower() || data.clientEmail.lower() == userEmailLower())
+        ) ||
         (
           (!('clientEmail' in data) || !(data.clientEmail is string) || data.clientEmail.size() == 0) &&
           data.ownerId == request.auth.uid
@@ -202,7 +207,11 @@ service cloud.firestore {
 
     function isSelfOwnedOrAssignedClient(data) {
       return isVerifiedUser() && (
-        (userEmailLower().size() > 0 && data.clientEmail is string && data.clientEmail.lower() == userEmailLower()) ||
+        (
+          userEmailLower().size() > 0 &&
+          data.clientEmail is string &&
+          (data.clientEmail == userEmailLower() || data.clientEmail.lower() == userEmailLower())
+        ) ||
         (
           (!('clientEmail' in data) || !(data.clientEmail is string) || data.clientEmail.size() == 0) &&
           data.ownerId == request.auth.uid

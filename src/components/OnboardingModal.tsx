@@ -166,7 +166,7 @@ export function OnboardingModal({
     qrStudio: true,
     brandingSettings: true,
   });
-  const [showAdminPlanDrawer, setShowAdminPlanDrawer] = useState(false);
+  const [showAdminPlanDrawer, setShowAdminPlanDrawer] = useState(isAdmin);
 
   // Screen 2 — Intelligence Extraction & Manual Draft State
   const [aiNarrativeInput, setAiNarrativeInput] = useState('');
@@ -428,6 +428,11 @@ export function OnboardingModal({
       setError('Please enter at least your Locality or City.');
       return;
     }
+    const cleanClientEmail = clientEmail.trim().toLowerCase();
+    if (cleanClientEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanClientEmail)) {
+      setError('Please enter a valid Client Login Email (or leave it blank to assign later).');
+      return;
+    }
     if (!aiNarrativeInput.trim() && businessDescription.trim()) {
       setAiNarrativeInput(businessDescription.trim());
     }
@@ -603,10 +608,14 @@ export function OnboardingModal({
         staffMembers: intelligenceDraft.staffMembers,
       });
 
+      const resolvedClientEmail = (isAdmin ? clientEmail : clientEmail || userEmail || '')
+        .trim()
+        .toLowerCase();
+
       const provisionalProfile: BusinessKnowledgeProfile = {
         businessId: 'pending',
         ownerId,
-        clientEmail: (clientEmail || userEmail || '').trim().toLowerCase(),
+        clientEmail: resolvedClientEmail,
         profileVersion: 1,
         businessIdentity: {
           businessName: name.trim(),
@@ -693,7 +702,7 @@ export function OnboardingModal({
         packageTier: effectiveTier,
         reviewFlowMode,
         allowClientFlowModeSwitch,
-        clientEmail: (clientEmail || userEmail || '').trim(),
+        clientEmail: resolvedClientEmail,
         clientAccessLevel,
         enabledFeatures,
         name: name.trim(),
@@ -718,7 +727,7 @@ export function OnboardingModal({
         productsOffered: syncSummary.productsOffered,
         businessHighlights: syncSummary.specialtiesSummary.join(', '),
         phone: phone.trim(),
-        contactEmail: (contactEmail || userEmail || '').trim(),
+        contactEmail: (contactEmail || resolvedClientEmail || userEmail || '').trim(),
         website: website.trim() ? sanitizeExternalUrl(website.trim(), '') : '',
         googleReviewUrl: sanitizeExternalUrl(
           googleReviewUrl.trim(),
@@ -750,7 +759,7 @@ export function OnboardingModal({
         {
           id: newBusinessId,
           ownerId,
-          clientEmail: (clientEmail || userEmail || '').trim().toLowerCase(),
+          clientEmail: resolvedClientEmail,
           slug: finalSlugCandidate,
         },
         {
@@ -1106,15 +1115,18 @@ export function OnboardingModal({
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
                           <label className="block text-[11px] font-medium text-[#737887] mb-1">
-                            Client Login Email
+                            Client Login Email (for /portal)
                           </label>
                           <input
                             type="email"
                             value={clientEmail}
                             onChange={(e) => setClientEmail(e.target.value)}
-                            placeholder="owner@business.com"
+                            placeholder="client@gmail.com"
                             className="w-full rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs"
                           />
+                          <p className="mt-1 text-[10px] text-[#737887]">
+                            When the client signs in with this email, /portal loads this business.
+                          </p>
                         </div>
                         <div>
                           <label className="block text-[11px] font-medium text-[#737887] mb-1">
@@ -2116,6 +2128,14 @@ export function OnboardingModal({
                 <p className="text-xs text-[#737887] max-w-lg mx-auto">
                   Your Business Knowledge Profile (v1), adaptive dashboard modules, 7-bucket SEO keywords, and tailored feedback questions have been configured.
                 </p>
+                {isAdmin && (
+                  <p className="text-xs text-[#171923] pt-1">
+                    Client Portal Login:{' '}
+                    <span className="font-mono font-semibold text-[#5146E5]">
+                      {clientEmail.trim().toLowerCase() || 'Unassigned (assign in Business Management → Client Access)'}
+                    </span>
+                  </p>
+                )}
               </div>
 
               {publicReviewLink && (
