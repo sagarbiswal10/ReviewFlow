@@ -170,11 +170,53 @@ test('TC-DRC-05: 5 drafted reviews enforce exact order (1 Excellent Balanced, 2 
   assert.match(drafts[4].toLowerCase(), /disappointed|below|not satisfied|frustrated|would not recommend/);
   assert.ok(wc(drafts[4]) < wc(drafts[3]) || wc(drafts[4]) <= 26, `Card 5 should be short (${wc(drafts[4])}w)`);
 
-  // DynamicReviewComposer component exists & CustomerReviewFlow wires inline dropdowns
+  // DynamicReviewComposer component exists & CustomerReviewFlow applies starter item selections cleanly as text
   const flowSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/CustomerReviewFlow.tsx'),
     'utf8',
   );
   assert.ok(flowSrc.includes('DynamicReviewComposer'));
-  assert.ok(flowSrc.includes('tokenizeReviewWithCatalogueDropdowns'));
+  assert.ok(flowSrc.includes('applySelectedItemsToDraft'));
+  assert.ok(flowSrc.includes('What dishes or drinks did you have?'));
+  assert.ok(flowSrc.includes('How was your experience?'));
+});
+
+test('TC-DRC-06: PlaceholderResolver.applySelectedItemsToDraft weaves customer-picked dishes cleanly into plain review text', () => {
+  const cafeCatalog = BusinessCatalogService.fromProfile({
+    ...SAMPLE_FOOD_PROFILE,
+    businessId: 'cafe-ilaaqa',
+    name: 'Ilaaqa Cafe',
+    category: 'Cafes & Bakeries',
+    productsOffered: ['Salt and Caramel Cold Coffee', 'Hazelnut Frappe', 'Paneer Tikka Sandwich'],
+    servicesOffered: ['Dine-In', 'Takeaway'],
+  });
+
+  const baseDraft = 'Had the Hazelnut Frappe at Ilaaqa Cafe and loved how smooth the brew tasted.';
+  const updatedSingle = PlaceholderResolver.applySelectedItemsToDraft(
+    baseDraft,
+    cafeCatalog,
+    ['Salt and Caramel Cold Coffee'],
+    'en',
+  );
+  assert.ok(updatedSingle.includes('Salt and Caramel Cold Coffee'));
+  assert.equal(updatedSingle.includes('Hazelnut Frappe'), false);
+
+  const updatedMulti = PlaceholderResolver.applySelectedItemsToDraft(
+    baseDraft,
+    cafeCatalog,
+    ['Salt and Caramel Cold Coffee', 'Paneer Tikka Sandwich'],
+    'en',
+  );
+  assert.ok(updatedMulti.includes('Salt and Caramel Cold Coffee and Paneer Tikka Sandwich'));
+
+  // Generic draft without catalogue item weaves crisp lead note instead of breaking text
+  const genericDraft = 'Friendly vibes and quick service on our evening visit.';
+  const updatedGeneric = PlaceholderResolver.applySelectedItemsToDraft(
+    genericDraft,
+    cafeCatalog,
+    ['Salt and Caramel Cold Coffee'],
+    'en',
+  );
+  assert.ok(updatedGeneric.includes('Salt and Caramel Cold Coffee'));
+  assert.ok(updatedGeneric.includes(genericDraft));
 });

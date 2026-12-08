@@ -465,13 +465,13 @@ export function DynamicReviewComposer({
         )}
 
         {/* Composer Action Row */}
-        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+        <div className="mt-4 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
           <button
             type="button"
             disabled={!validation.valid || isGenerating}
             onClick={handleGenerate}
             style={{ backgroundColor: primaryColor }}
-            className="flex-1 min-w-[200px] min-h-[44px] px-5 py-2.5 rounded-xl text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed"
+            className="w-full sm:w-auto sm:flex-1 sm:min-w-[200px] min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed"
           >
             {isGenerating ? (
               <>

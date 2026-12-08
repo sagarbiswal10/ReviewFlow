@@ -17,6 +17,7 @@ import {
 import {
   applyPersonaTouches,
   deCorporatizeReview,
+  diversifyPooledDraftHumanErrors,
   trimToShort,
   getRecentOpenings,
   personaDirective,
@@ -40,11 +41,14 @@ import type {
 import { validateReviewQuality, type QualityReviewLanguage, type ReviewQualityReport } from './reviewQualityCore.js';
 import {
   buildBackendPoolReviewsForLanguage,
+  buildBucketedBackendPoolsForLanguage,
   extractLocationCandidates,
   getTrainingExemplarsFromBank,
   normalizeEnglishSeoKeyword,
   selectContextualReadyDrafts,
   stripSectorPhaseTokens,
+  type BucketedReviewPools,
+  type ReviewQualityTier,
 } from './reviewTemplateBank.js';
 
 export type ReviewStyle = 'short' | 'detailed' | 'professional';
@@ -85,6 +89,7 @@ export interface GenerateReviewBody {
   count?: number;
   refreshWithAi?: boolean;
   usedReviewText?: string;
+  originalDraftText?: string;
   excludeDrafts?: string[];
   questionsToTranslate?: Array<{
     id: string;
@@ -1617,12 +1622,77 @@ export async function processGenerateSeoKeywords(
   }
 }
 
-const REVIEW_POOL_ENGINE_VERSION = 7;
+const REVIEW_POOL_ENGINE_VERSION = 8;
+
+const REVIEW_QUALITY_TIERS: readonly ReviewQualityTier[] = [
+  'excellent',
+  'very_good',
+  'good',
+  'average',
+  'poor',
+];
+
+function emptyReviewBuckets(): BucketedReviewPools {
+  return {
+    excellent: [],
+    very_good: [],
+    good: [],
+    average: [],
+    poor: [],
+  };
+}
+
+function flattenReviewBuckets(buckets: BucketedReviewPools): string[] {
+  const seen = new Set<string>();
+  const flat: string[] = [];
+  for (const tier of REVIEW_QUALITY_TIERS) {
+    for (const item of buckets[tier] || []) {
+      const clean = typeof item === 'string' ? item.trim() : '';
+      if (!clean) continue;
+      const h = hashReviewPoolText(clean);
+      if (seen.has(h)) continue;
+      seen.add(h);
+      flat.push(clean);
+    }
+  }
+  return flat;
+}
+
+function diversifyBucketedPools(
+  rawBuckets: BucketedReviewPools,
+  businessId: string,
+  baseSeed: number,
+): BucketedReviewPools {
+  const out = emptyReviewBuckets();
+  const seen = new Set<string>();
+  let step = 0;
+
+  for (const tier of REVIEW_QUALITY_TIERS) {
+    const isCleanTier = tier === 'average' || tier === 'poor';
+    for (const raw of rawBuckets[tier] || []) {
+      step += 1;
+      const clean = stripSectorPhaseTokens(raw).replace(/\s+/g, ' ').trim();
+      if (!clean) continue;
+      // Rotate phone-typing errors across positive drafts; keep Average/Poor authentic & crisp
+      const diversified = isCleanTier
+        ? clean
+        : diversifyPooledDraftHumanErrors(clean, businessId, baseSeed + step, false);
+      const h = hashReviewPoolText(diversified);
+      if (!seen.has(h)) {
+        seen.add(h);
+        out[tier].push(diversified);
+      }
+    }
+  }
+
+  return out;
+}
 
 interface ReviewPoolState {
   businessId: string;
   language: ReviewLanguage;
   available: string[];
+  buckets: BucketedReviewPools;
   usedHashes: string[];
   scanCursor: number;
   generationRound: number;
@@ -1686,6 +1756,21 @@ async function loadReviewPool(
     const available = (fields.available?.arrayValue?.values || [])
       .map((v) => (typeof v.stringValue === 'string' ? v.stringValue.trim() : ''))
       .filter(Boolean);
+    const buckets = emptyReviewBuckets();
+    const rawBucketMap = fields.buckets?.mapValue?.fields;
+    let hasBucketData = false;
+    if (rawBucketMap && typeof rawBucketMap === 'object') {
+      for (const tier of REVIEW_QUALITY_TIERS) {
+        const list = (rawBucketMap[tier]?.arrayValue?.values || [])
+          .map((item) => (typeof item.stringValue === 'string' ? item.stringValue.trim() : ''))
+          .filter(Boolean);
+        if (list.length > 0) {
+          buckets[tier] = list;
+          hasBucketData = true;
+        }
+      }
+    }
+
     const usedHashes = (fields.usedHashes?.arrayValue?.values || [])
       .map((v) => (typeof v.stringValue === 'string' ? v.stringValue.trim() : ''))
       .filter(Boolean);
@@ -1709,7 +1794,8 @@ async function loadReviewPool(
     const loaded: ReviewPoolState = {
       businessId,
       language,
-      available,
+      available: hasBucketData ? flattenReviewBuckets(buckets) : available,
+      buckets,
       usedHashes,
       scanCursor,
       generationRound,
@@ -1733,9 +1819,15 @@ async function saveReviewPool(state: ReviewPoolState): Promise<void> {
       trimmedSessions[sid.slice(0, 96)] = drafts.slice(0, 6);
     }
   }
+  const normalizedBuckets = emptyReviewBuckets();
+  for (const tier of REVIEW_QUALITY_TIERS) {
+    normalizedBuckets[tier] = (state.buckets?.[tier] || []).slice(0, 35);
+  }
+  const flattened = flattenReviewBuckets(normalizedBuckets);
   const normalizedState: ReviewPoolState = {
     ...state,
-    available: state.available.slice(0, 120),
+    buckets: normalizedBuckets,
+    available: (flattened.length > 0 ? flattened : state.available).slice(0, 140),
     usedHashes: state.usedHashes.slice(-800),
     sessionAssignments: trimmedSessions,
     updatedAt: new Date().toISOString(),
@@ -1759,6 +1851,15 @@ async function saveReviewPool(state: ReviewPoolState): Promise<void> {
       };
     }
 
+    const bucketFields: Record<string, FirestoreFieldValue> = {};
+    for (const tier of REVIEW_QUALITY_TIERS) {
+      bucketFields[tier] = {
+        arrayValue: {
+          values: normalizedState.buckets[tier].map((s) => ({ stringValue: s })),
+        },
+      };
+    }
+
     await fetchWithTimeout(
       `${fsBase}/reviewPools/${encodeURIComponent(docId)}`,
       {
@@ -1775,6 +1876,9 @@ async function saveReviewPool(state: ReviewPoolState): Promise<void> {
               arrayValue: {
                 values: normalizedState.available.map((t) => ({ stringValue: t })),
               },
+            },
+            buckets: {
+              mapValue: { fields: bucketFields },
             },
             usedHashes: {
               arrayValue: {
@@ -1961,9 +2065,9 @@ async function generateFreshReviewPoolBatchForLanguage(input: {
           ? 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 Balanced 30-50w positive reviews, ~6 Detailed 55-90w emotionally relatable positive reviews with specific product/menu items, ~3 Average polite professional reviews, ~2 Short 1-2 sentence constructive poor reviews). Vary customer perspectives cleanly — zero emojis and never repeatedly start with "पहली बार आया था".'
           : 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 Balanced 28-48w positive reviews, ~6 Detailed 55-90w rich positive reviews, ~3 Average polite professional 25-42w reviews, ~2 Short 12-24w honest constructive poor reviews).',
         'ANTI-AI DETECTION, PRODUCT & SEO RULES:',
-        '1. Sound like genuine Mumbai/Maharashtra/Indian customers sharing a real relatable moment (e.g., after work craving, hangout with friends, first-time discovery). Include subtle natural phone-typing quirks ("...", contractions, occasional light stretched word) without hurting readability.',
+        '1. Sound like genuine Mumbai/Maharashtra/Indian customers sharing a real relatable moment (e.g., after work craving, hangout with friends, first-time discovery). Mix creative, varied phone-typing imperfections across different reviews — e.g. different stretched words ("reallly", "reeally", "taasty", "freeesh", "soo", "suuper", "niice"), dropped apostrophes ("didnt", "wasnt"), occasional lowercase "i", and "..." pauses — NEVER repeating the same stretch word or opening twice!',
         '2. NEVER use stiff PR or AI clichés ("nothing felt rushed", "warm without being pushy", "walked out feeling pleased", "from start to finish", "exceptional", "seamless", "highly recommended", "must visit", "must-visit").',
-        '3. MANDATORY OFFERING & BESTSELLER WEAVING: In at least 11 of 15 reviews, name a specific configured Product/Menu Item or Service from the prompt naturally — and in at least 7 positive reviews include a warm first-timer recommendation like "you must try [item] if you are coming for the first time" (adapted naturally in target language).',
+        '3. MANDATORY OFFERING & BESTSELLER WEAVING: In at least 11 of 15 reviews, name a specific configured Product/Menu Item or Service from the prompt naturally — and in at least 7 positive reviews include a warm first-timer recommendation like "you must try [item] if you are coming for the first time" (adapted naturally in target language). When pairing an item with neighborhood, attach location to the business ("... for [item] at [business] in [area]"), NEVER "[item] in [area]" directly.',
         '4. SEO PLACEMENT: Weave at least 1 relevant SEO keyword naturally into at least 11 of the 15 positive reviews (never stuffed awkwardly into Sentence 1).',
         '5. NEVER write "best", "top-rated", "number one", "#1", or generic sector/phase/block numbers like "Sector 19" or "Phase 2". No hashtags, quotes, bullet lists, or emojis.',
       ]
@@ -2058,6 +2162,188 @@ async function generateFreshReviewPoolBatchForLanguage(input: {
     });
     for (const candidate of fallbackPool) {
       pushUnique(candidate);
+    }
+  }
+
+  return { reviews: collected, usedAi };
+}
+
+async function generateFreshReviewsForTierWithAi(
+  tier: ReviewQualityTier,
+  input: {
+    businessId: string;
+    businessName: string;
+    ownerName: string;
+    category: string;
+    subcategoryName?: string;
+    businessDescription?: string;
+    aiInstructions?: string;
+    locationSummary: string;
+    locality: string;
+    city: string;
+    address: string;
+    servicesOffered: string[];
+    productsOffered: string[];
+    businessHighlights: string;
+    seoKeywords: string[];
+    referenceReviews: ReferenceReviewPatternInput[];
+    language: ReviewLanguage;
+    generationRound: number;
+    usedHashSet: Set<string>;
+    policy: AuthoritativeBusinessPolicy | null;
+  },
+): Promise<{ reviews: string[]; usedAi: boolean }> {
+  const geminiKey = getGeminiApiKey();
+  const canUseAi =
+    AI_PROVIDER === 'openai' || (Boolean(geminiKey) && geminiKey !== 'MY_GEMINI_API_KEY');
+
+  const collected: string[] = [];
+  const seenHashes = new Set<string>(input.usedHashSet);
+
+  const pushUnique = (raw: string) => {
+    const clean = stripSectorPhaseTokens(raw)
+      .trim()
+      .replace(/^["']|["']$/g, '')
+      .replace(/\s+/g, ' ');
+    if (!isGeneratedReviewValidForPoolLanguage(clean, input.language)) return;
+    const h = hashReviewPoolText(clean);
+    if (!seenHashes.has(h)) {
+      seenHashes.add(h);
+      collected.push(clean);
+    }
+  };
+
+  let usedAi = false;
+  if (canUseAi) {
+    try {
+      const langLabel =
+        input.language === 'hi'
+          ? 'Hindi (Natural everyday spoken Indian Hindi in Devanagari script ONLY, ZERO emojis)'
+          : input.language === 'mr'
+            ? 'Marathi (Devanagari script only)'
+            : input.language === 'hinglish'
+              ? 'Hinglish (Natural Mumbai/Maharashtra Hinglish WhatsApp-style Roman mix, ZERO emojis)'
+              : 'English (Natural conversational Indian-English)';
+
+      const tierSpec =
+        tier === 'excellent'
+          ? '10 DISTINCT EXCELLENT BALANCED 5-star reviews (25-48 words each, enthusiastic natural emotion + creative varied phone-typing quirks like different letter stretches "reallly"/"reeally"/"soo"/"freeesh"/"taasty", missing apostrophes, casual "..." pauses — never repeat the same quirk!). Mention signature dishes/services and business name naturally.'
+          : tier === 'very_good'
+            ? '10 DISTINCT VERY GOOD DETAILED 4.5-5 star reviews (55-85 words each, storytelling from a real moment + creative varied human typing quirks & different openings on every single review). Recommend a signature dish/service for first-timers.'
+            : tier === 'good'
+              ? '10 DISTINCT GOOD DETAILED 4 star positive reviews (52-80 words each, grounded warm feedback highlighting a specific item & staff vibe, subtle everyday texting quirks — distinct angles & different sentence starters on all 10).'
+              : tier === 'average'
+                ? '10 DISTINCT AVERAGE 3-star mixed/balanced polite reviews (24-44 words each — decent overall with mild practical room to improve, honest everyday wording without sounding harsh or promotional).'
+                : '10 DISTINCT POOR 1-2 star short honest reviews (12-26 words each — direct practical disappointment about taste, wait time, or value, polite & believable with zero abuse).';
+
+      const tierSystem = [
+        `You are refilling ONLY the "${tier.toUpperCase()}" bucket for a business strictly in ${langLabel}.`,
+        'Return ONLY valid JSON: {"reviews": [string, ...]} containing exactly 10 COMPLETELY DIFFERENT reviews for this single experience tier.',
+        `TIER REQUIREMENT: ${tierSpec}`,
+        buildIndianMasterPromptGuidance({
+          language: input.language,
+          category: input.category,
+          businessName: input.businessName,
+          servicesOffered: input.servicesOffered,
+          productsOffered: input.productsOffered,
+          mode: 'pool',
+        }),
+        input.aiInstructions ? `SUBCATEGORY AI VOICE GUIDANCE: ${input.aiInstructions}` : '',
+        'STRICT ANTI-AI & UNIQUENESS RULES:',
+        '1. Invent fresh sentence structures — zero repetitive openings ("Came here", "Visited", "I really liked" repeated). Vary creative typing quirks across reviews (never use the exact same stretched spelling twice in the batch!).',
+        '2. When mentioning a neighborhood/city with a product/dish, ALWAYS pair it with the business ("at [business] in [area]"), NEVER write "[product] in [area]" awkwardly. Only mention the neighborhood in 2-3 out of 10 reviews.',
+        '3. Zero emojis, hashtags, bullet points, or sector/phase/block numbers. Never use "best", "top-rated", "number one", "#1", "must-visit", or corporate AI clichés.',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const tierPrompt = [
+        `Business: ${input.businessName}${input.category ? ` (${input.category}${input.subcategoryName ? ` · ${input.subcategoryName}` : ''})` : ''}`,
+        `Target Exhausted Bucket: ${tier} (Refill Round #${input.generationRound})`,
+        input.locationSummary ? `Neighborhood/City (mention sparingly): ${input.locationSummary}` : '',
+        input.ownerName ? `Owner/Staff (optional, max 1-2 reviews): ${input.ownerName}` : '',
+        input.productsOffered.length > 0 ? `Menu / Products: ${input.productsOffered.join(', ')}` : '',
+        input.servicesOffered.length > 0 ? `Services: ${input.servicesOffered.join(', ')}` : '',
+        input.seoKeywords.length > 0 ? `SEO Keywords (for positive tiers): ${input.seoKeywords.slice(0, 8).join(', ')}` : '',
+        input.businessDescription ? `About: ${input.businessDescription}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const aiRaw =
+        AI_PROVIDER === 'openai'
+          ? await callOpenAIJson(tierSystem, tierPrompt)
+          : await generateGeminiContentWithFallback(
+              tierPrompt,
+              {
+                systemInstruction: tierSystem,
+                responseMimeType: 'application/json',
+                responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                    reviews: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                  },
+                  required: ['reviews'],
+                },
+                temperature: 0.92,
+                maxOutputTokens: 1800,
+              },
+              1,
+            );
+
+      const parsed = JSON.parse(aiRaw.text || '{}') as { reviews?: unknown };
+      if (Array.isArray(parsed.reviews)) {
+        for (const item of parsed.reviews) {
+          if (typeof item === 'string') pushUnique(item);
+        }
+      }
+
+      if (collected.length > 0) {
+        usedAi = true;
+        if (input.policy?.found && input.businessId && input.policy.ownerId) {
+          void writeServerAiUsageLog({
+            businessId: input.businessId,
+            ownerId: input.policy.ownerId,
+            clientEmail: input.policy.clientEmail,
+            operationType: 'customer_review',
+            provider: AI_PROVIDER,
+            modelName: aiRaw.modelId,
+            inputTokens: aiRaw.inputTokens,
+            outputTokens: aiRaw.outputTokens,
+            totalTokens: aiRaw.totalTokens,
+            estimatedCostUsd: calculateEstimatedCostUsd(
+              aiRaw.modelId,
+              aiRaw.inputTokens,
+              aiRaw.outputTokens,
+            ),
+          });
+        }
+      }
+    } catch {
+      // Fall through cleanly
+    }
+  }
+
+  if (collected.length === 0) {
+    const fallbackBuckets = buildBucketedBackendPoolsForLanguage({
+      businessName: input.businessName,
+      category: input.category,
+      ownerName: input.ownerName,
+      locality: input.locality,
+      city: input.city,
+      address: input.address,
+      servicesOffered: input.servicesOffered,
+      productsOffered: input.productsOffered,
+      seoKeywords: input.seoKeywords,
+      referenceReviews: input.referenceReviews,
+      language: input.language,
+      seed: Math.max(1, input.generationRound * 23 + REVIEW_QUALITY_TIERS.indexOf(tier) * 7),
+    });
+    for (const item of fallbackBuckets[tier] || []) {
+      pushUnique(item);
     }
   }
 
@@ -2586,13 +2872,15 @@ async function processGenerateReviewCore(
 
     if (mode === 'instant_pool_mark_used') {
       const usedText = typeof body.usedReviewText === 'string' ? body.usedReviewText.trim() : '';
+      const originalDraft = typeof body.originalDraftText === 'string' ? body.originalDraftText.trim() : '';
       if (!usedText || usedText.length < 10) {
         return { status: 400, data: { error: 'usedReviewText is required.' } };
       }
       const usedHash = hashReviewPoolText(usedText);
+      const originalHash = originalDraft.length >= 10 ? hashReviewPoolText(originalDraft) : '';
       let pool = await loadReviewPool(poolBusinessId, language);
       if (!pool) {
-        const seededPool = buildBackendPoolReviewsForLanguage({
+        const rawBuckets = buildBucketedBackendPoolsForLanguage({
           businessName,
           category,
           ownerName,
@@ -2606,14 +2894,16 @@ async function processGenerateReviewCore(
           language,
           seed: variationSeed,
         });
+        const buckets = diversifyBucketedPools(rawBuckets, poolBusinessId, variationSeed);
         pool = {
           businessId: poolBusinessId,
           language,
-          available: seededPool,
+          available: flattenReviewBuckets(buckets),
+          buckets,
           usedHashes: [],
           scanCursor: 0,
           generationRound: 1,
-          poolVersion: 1,
+          poolVersion: REVIEW_POOL_ENGINE_VERSION,
           sessionAssignments: {},
           updatedAt: new Date().toISOString(),
         };
@@ -2622,8 +2912,23 @@ async function processGenerateReviewCore(
       if (!pool.usedHashes.includes(usedHash)) {
         pool.usedHashes = [...pool.usedHashes, usedHash].slice(-800);
       }
+      if (originalHash && !pool.usedHashes.includes(originalHash)) {
+        pool.usedHashes = [...pool.usedHashes, originalHash].slice(-800);
+      }
       const usedSet = new Set(pool.usedHashes);
-      pool.available = pool.available.filter((item) => !usedSet.has(hashReviewPoolText(item)));
+      const nextBuckets = emptyReviewBuckets();
+      for (const tier of REVIEW_QUALITY_TIERS) {
+        nextBuckets[tier] = (pool.buckets?.[tier] || []).filter(
+          (item) => !usedSet.has(hashReviewPoolText(item)),
+        );
+      }
+      pool.buckets = nextBuckets;
+      const flat = flattenReviewBuckets(nextBuckets);
+      pool.available =
+        flat.length > 0
+          ? flat
+          : pool.available.filter((item) => !usedSet.has(hashReviewPoolText(item)));
+
       for (const [sid, list] of Object.entries(pool.sessionAssignments)) {
         if (list.some((item) => usedSet.has(hashReviewPoolText(item)))) {
           delete pool.sessionAssignments[sid];
@@ -2637,6 +2942,13 @@ async function processGenerateReviewCore(
           ok: true,
           language,
           poolRemaining: pool.available.length,
+          bucketCounts: {
+            excellent: pool.buckets.excellent.length,
+            very_good: pool.buckets.very_good.length,
+            good: pool.buckets.good.length,
+            average: pool.buckets.average.length,
+            poor: pool.buckets.poor.length,
+          },
           usedCount: pool.usedHashes.length,
           generationRound: pool.generationRound,
         },
@@ -2664,9 +2976,13 @@ async function processGenerateReviewCore(
         }
       }
 
-      let pool = await loadReviewPool(poolBusinessId, language);
-      if (!pool) {
-        const initialSeeded = buildBackendPoolReviewsForLanguage({
+      const geminiKey = getGeminiApiKey();
+      const poolCanUseAi =
+        AI_PROVIDER === 'openai' || (Boolean(geminiKey) && geminiKey !== 'MY_GEMINI_API_KEY');
+      const canUseAi = wantsAiRefresh && poolCanUseAi;
+
+      const buildSeededPoolBuckets = (seedVal: number, skipHashes: Set<string>): BucketedReviewPools => {
+        const rawBuckets = buildBucketedBackendPoolsForLanguage({
           businessName,
           category,
           ownerName,
@@ -2678,12 +2994,24 @@ async function processGenerateReviewCore(
           seoKeywords,
           referenceReviews: rawReferenceReviews,
           language,
-          seed: variationSeed,
+          seed: seedVal,
         });
+        const diversified = diversifyBucketedPools(rawBuckets, poolBusinessId, seedVal);
+        const filtered = emptyReviewBuckets();
+        for (const tier of REVIEW_QUALITY_TIERS) {
+          filtered[tier] = diversified[tier].filter((item) => !skipHashes.has(hashReviewPoolText(item)));
+        }
+        return filtered;
+      };
+
+      let pool = await loadReviewPool(poolBusinessId, language);
+      if (!pool) {
+        const initialBuckets = buildSeededPoolBuckets(variationSeed, new Set<string>());
         pool = {
           businessId: poolBusinessId,
           language,
-          available: initialSeeded,
+          available: flattenReviewBuckets(initialBuckets),
+          buckets: initialBuckets,
           usedHashes: [],
           scanCursor: 0,
           generationRound: 1,
@@ -2691,23 +3019,11 @@ async function processGenerateReviewCore(
           sessionAssignments: {},
           updatedAt: new Date().toISOString(),
         };
-      } else if (!pool.poolVersion || pool.poolVersion < REVIEW_POOL_ENGINE_VERSION) {
+      } else if (!pool.poolVersion || pool.poolVersion < REVIEW_POOL_ENGINE_VERSION || !pool.buckets) {
         const usedHashSetEarly = new Set(pool.usedHashes);
-        const upgradedSeeded = buildBackendPoolReviewsForLanguage({
-          businessName,
-          category,
-          ownerName,
-          locality,
-          city,
-          address: typeof body.address === 'string' ? body.address : '',
-          servicesOffered,
-          productsOffered,
-          seoKeywords,
-          referenceReviews: rawReferenceReviews,
-          language,
-          seed: variationSeed,
-        }).filter((item) => !usedHashSetEarly.has(hashReviewPoolText(item)));
-        pool.available = upgradedSeeded;
+        const upgradedBuckets = buildSeededPoolBuckets(variationSeed, usedHashSetEarly);
+        pool.buckets = upgradedBuckets;
+        pool.available = flattenReviewBuckets(upgradedBuckets);
         pool.scanCursor = 0;
         pool.poolVersion = REVIEW_POOL_ENGINE_VERSION;
         pool.sessionAssignments = {};
@@ -2715,7 +3031,17 @@ async function processGenerateReviewCore(
       }
 
       const usedHashSet = new Set(pool.usedHashes);
-      pool.available = pool.available.filter((item) => !usedHashSet.has(hashReviewPoolText(item)));
+      const syncBucketsWithUsed = () => {
+        const nextB = emptyReviewBuckets();
+        for (const tier of REVIEW_QUALITY_TIERS) {
+          nextB[tier] = (pool!.buckets?.[tier] || []).filter(
+            (item) => !usedHashSet.has(hashReviewPoolText(item)),
+          );
+        }
+        pool!.buckets = nextB;
+        pool!.available = flattenReviewBuckets(nextB);
+      };
+      syncBucketsWithUsed();
 
       const excludeSet = new Set<string>(
         [...previousDrafts, ...rawExcludeDrafts].map((d) => hashReviewPoolText(d)),
@@ -2745,60 +3071,143 @@ async function processGenerateReviewCore(
       }
 
       let refilledWithAi = false;
+
+      // When live AI is configured, independently monitor each tier bucket (`excellent`, `very_good`, `good`, `average`, `poor`).
+      // As soon as all reviews in a single tier are consumed by different customers, call Gemini for THAT tier to replenish it.
+      if (poolCanUseAi) {
+        const existingHashesAll = new Set(pool.available.map((t) => hashReviewPoolText(t)));
+        const exhaustedTiers = REVIEW_QUALITY_TIERS.filter((tier) => pool!.buckets[tier].length === 0);
+        if (exhaustedTiers.length > 0) {
+          const nextRound = pool.generationRound + 1;
+          for (const tier of exhaustedTiers) {
+            const tierGen = await generateFreshReviewsForTierWithAi(tier, {
+              businessId: poolBusinessId,
+              businessName,
+              ownerName,
+              category,
+              subcategoryName,
+              businessDescription,
+              aiInstructions,
+              locationSummary,
+              locality,
+              city,
+              address: typeof body.address === 'string' ? body.address : '',
+              servicesOffered,
+              productsOffered,
+              businessHighlights,
+              seoKeywords: promptSeoKeywords,
+              referenceReviews: rawReferenceReviews,
+              language,
+              generationRound: nextRound,
+              usedHashSet,
+              policy,
+            });
+            const isCleanTier = tier === 'average' || tier === 'poor';
+            tierGen.reviews.forEach((rawItem, idx) => {
+              const finalItem = isCleanTier
+                ? rawItem
+                : diversifyPooledDraftHumanErrors(rawItem, poolBusinessId, nextRound * 31 + idx, false);
+              const h = hashReviewPoolText(finalItem);
+              if (!usedHashSet.has(h) && !existingHashesAll.has(h)) {
+                existingHashesAll.add(h);
+                pool!.buckets[tier].push(finalItem);
+              }
+            });
+            if (tierGen.usedAi) refilledWithAi = true;
+          }
+          pool.generationRound = nextRound;
+          pool.available = flattenReviewBuckets(pool.buckets);
+        }
+      }
+
       let eligiblePool = pool.available.filter(
         (item) =>
           !usedHashSet.has(hashReviewPoolText(item)) &&
           !excludeSet.has(hashReviewPoolText(item)),
       );
 
-      // When all unused reviews in this language finish (fewer than 5 remaining), call the AI API key once to generate fresh reviews for this language!
+      // When overall unused reviews in this language finish (< 5 remaining), advance to the next generation round
       if (pool.available.length < targetCount || eligiblePool.length < targetCount) {
         const nextRound = pool.generationRound + 1;
-        const genBatch = await generateFreshReviewPoolBatchForLanguage({
-          businessId: poolBusinessId,
-          businessName,
-          ownerName,
-          category,
-          subcategoryName,
-          businessDescription,
-          aiInstructions,
-          locationSummary,
-          locality,
-          city,
-          address: typeof body.address === 'string' ? body.address : '',
-          servicesOffered,
-          productsOffered,
-          businessHighlights,
-          seoKeywords: promptSeoKeywords,
-          referenceReviews: rawReferenceReviews,
-          language,
-          generationRound: nextRound,
-          usedHashSet,
-          policy,
-        });
-        const existingPoolHashes = new Set(pool.available.map((t) => hashReviewPoolText(t)));
-        const freshAdditions = genBatch.reviews.filter((t) => {
-          const h = hashReviewPoolText(t);
-          if (usedHashSet.has(h) || existingPoolHashes.has(h)) return false;
-          existingPoolHashes.add(h);
-          return true;
-        });
-        if (freshAdditions.length > 0) {
-          pool.available = [...pool.available, ...freshAdditions];
-          pool.generationRound = nextRound;
-          refilledWithAi = genBatch.usedAi;
-          eligiblePool = pool.available.filter(
-            (item) =>
-              !usedHashSet.has(hashReviewPoolText(item)) &&
-              !excludeSet.has(hashReviewPoolText(item)),
-          );
+        const roundBuckets = buildSeededPoolBuckets(Math.max(1, nextRound * 17 + 3), usedHashSet);
+        const existingHashes = new Set(pool.available.map((t) => hashReviewPoolText(t)));
+
+        if (poolCanUseAi) {
+          const genBatch = await generateFreshReviewPoolBatchForLanguage({
+            businessId: poolBusinessId,
+            businessName,
+            ownerName,
+            category,
+            subcategoryName,
+            businessDescription,
+            aiInstructions,
+            locationSummary,
+            locality,
+            city,
+            address: typeof body.address === 'string' ? body.address : '',
+            servicesOffered,
+            productsOffered,
+            businessHighlights,
+            seoKeywords: promptSeoKeywords,
+            referenceReviews: rawReferenceReviews,
+            language,
+            generationRound: nextRound,
+            usedHashSet,
+            policy,
+          });
+          if (genBatch.usedAi) refilledWithAi = true;
+          const isPoorTxt = (t: string) =>
+            /\b(disappointed|below what i expected|not satisfied|frustrated|would not recommend|rushed overall)\b|नहीं रहा|संतुष्ट नहीं|खराब|कमतरता|निराशाजनक|समाधानी नाही|maza nahi aya|bekaar|kharab hogya/i.test(t);
+          const isAvgTxt = (t: string) =>
+            !isPoorTxt(t) &&
+            /\b(okay|decent|average|fair|satisfactory|acceptable|alright|standard)\b|ठीक-ठाक|सामान्य|मिला-जुला|ठीकठाक|सर्वसाधारण|theek-thaak|mila-jula/i.test(t);
+          genBatch.reviews.forEach((rawTxt, idx) => {
+            const tier: ReviewQualityTier = isPoorTxt(rawTxt)
+              ? 'poor'
+              : isAvgTxt(rawTxt)
+                ? 'average'
+                : idx % 3 === 0
+                  ? 'excellent'
+                  : idx % 3 === 1
+                    ? 'very_good'
+                    : 'good';
+            const clean =
+              tier === 'average' || tier === 'poor'
+                ? rawTxt
+                : diversifyPooledDraftHumanErrors(rawTxt, poolBusinessId, nextRound * 19 + idx, false);
+            const h = hashReviewPoolText(clean);
+            if (!usedHashSet.has(h) && !existingHashes.has(h)) {
+              existingHashes.add(h);
+              pool!.buckets[tier].push(clean);
+            }
+          });
         }
+
+        for (const tier of REVIEW_QUALITY_TIERS) {
+          for (const candidate of roundBuckets[tier]) {
+            const h = hashReviewPoolText(candidate);
+            if (!usedHashSet.has(h) && !existingHashes.has(h)) {
+              existingHashes.add(h);
+              pool.buckets[tier].push(candidate);
+            }
+          }
+        }
+        pool.generationRound = nextRound;
+        pool.available = flattenReviewBuckets(pool.buckets);
+        eligiblePool = pool.available.filter(
+          (item) =>
+            !usedHashSet.has(hashReviewPoolText(item)) &&
+            !excludeSet.has(hashReviewPoolText(item)),
+        );
       }
 
-      const geminiKey = getGeminiApiKey();
-      const canUseAi =
-        wantsAiRefresh &&
-        (AI_PROVIDER === 'openai' || (Boolean(geminiKey) && geminiKey !== 'MY_GEMINI_API_KEY'));
+      const activeOtherSessionsSet = new Set<string>();
+      for (const [sid, list] of Object.entries(pool.sessionAssignments)) {
+        if (sid === sessionId || !Array.isArray(list)) continue;
+        for (const item of list) {
+          activeOtherSessionsSet.add(hashReviewPoolText(item));
+        }
+      }
 
       const pickPoolDrafts = (): string[] => {
         const contextualBackup = selectContextualReadyDrafts({
@@ -2816,84 +3225,69 @@ async function processGenerateReviewCore(
           count: targetCount,
           seed: variationSeed + pool!.generationRound - 1,
         });
-        const sourceList =
-          eligiblePool.length >= targetCount
-            ? eligiblePool
-            : pool!.available.filter((item) => !usedHashSet.has(hashReviewPoolText(item)));
-        if (sourceList.length === 0) {
-          return contextualBackup;
-        }
-
-        const isPoorItem = (t: string) =>
-          /\b(disappointed|below what i expected|not satisfied|frustrated|would not recommend|rushed overall)\b|नहीं रहा|संतुष्ट नहीं|खराब|कमतरता|निराशाजनक|समाधानी नाही|maza nahi aya|bekaar|kharab hogya/i.test(
-            t,
-          );
-        const isAverageItem = (t: string) =>
-          !isPoorItem(t) &&
-          /\b(okay|decent|average|fair|satisfactory|acceptable|alright|standard)\b|ठीक-ठाक|सामान्य|मिला-जुला|ठीकठाक|सर्वसाधारण|theek-thaak|mila-jula/i.test(
-            t,
-          );
-        const wc = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 
         const usedHere = new Set<string>();
-        const startOffset =
-          ((wantsAiRefresh ? pool!.scanCursor + targetCount : pool!.scanCursor) +
-            Math.max(0, variationSeed - 1)) %
-          sourceList.length;
-        const rotated = Array.from(
-          { length: sourceList.length },
-          (_, idx) => sourceList[(startOffset + idx) % sourceList.length],
-        );
+        const shiftAmount =
+          (wantsAiRefresh ? pool!.scanCursor + targetCount : pool!.scanCursor) +
+          Math.max(0, variationSeed - 1);
 
-        const takeMatching = (
-          predicate: (txt: string) => boolean,
-          fallbackSlot: string,
-        ): string => {
-          for (const candidate of rotated) {
-            const h = hashReviewPoolText(candidate);
-            if (usedHere.has(h)) continue;
-            if (predicate(candidate)) {
+        const pickFromBucket = (tier: ReviewQualityTier, fallbackSlot: string): string => {
+          const bucketList = pool!.buckets[tier] || [];
+          const pickFromList = (list: string[], allowExcludeFallback: boolean): string | null => {
+            if (list.length === 0) return null;
+            const offset = shiftAmount % list.length;
+            const rotated = Array.from({ length: list.length }, (_, idx) => list[(offset + idx) % list.length]);
+            // Pass 1: completely fresh for both this user and other active scanners
+            for (const candidate of rotated) {
+              const h = hashReviewPoolText(candidate);
+              if (usedHere.has(h) || usedHashSet.has(h) || excludeSet.has(h) || activeOtherSessionsSet.has(h)) continue;
               usedHere.add(h);
               return candidate;
             }
-          }
-          for (const candidate of rotated) {
-            const h = hashReviewPoolText(candidate);
-            if (!usedHere.has(h)) {
+            // Pass 2: allow concurrent session overlap only if unshown to other passes are exhausted
+            for (const candidate of rotated) {
+              const h = hashReviewPoolText(candidate);
+              if (usedHere.has(h) || usedHashSet.has(h) || excludeSet.has(h)) continue;
               usedHere.add(h);
               return candidate;
             }
-          }
-          const fh = hashReviewPoolText(fallbackSlot);
-          usedHere.add(fh);
+            if (allowExcludeFallback) {
+              for (const candidate of rotated) {
+                const h = hashReviewPoolText(candidate);
+                if (usedHere.has(h) || usedHashSet.has(h)) continue;
+                usedHere.add(h);
+                return candidate;
+              }
+            }
+            return null;
+          };
+
+          const fromTier = pickFromList(bucketList, false);
+          if (fromTier) return fromTier;
+
+          const fromEligible = pickFromList(eligiblePool, true);
+          if (fromEligible) return fromEligible;
+
+          const fromAvail = pickFromList(pool!.available, true);
+          if (fromAvail) return fromAvail;
+
+          usedHere.add(hashReviewPoolText(fallbackSlot));
           return fallbackSlot;
         };
 
-        // Strict 5-card layout:
-        // 1st: Excellent - Balanced (medium ~22-52w positive)
-        // 2nd: Very Good - Detailed (>=44w rich positive)
-        // 3rd: Good - Detailed (>=44w distinct positive)
-        // 4th: Average - Professional (mixed/polite 3-star)
-        // 5th: Poor - Short (short critical 1-2 sentences)
-        const slot1 = takeMatching(
-          (t) => !isPoorItem(t) && !isAverageItem(t) && wc(t) >= 20 && wc(t) <= 52,
-          contextualBackup[0],
-        );
-        const slot2 = takeMatching(
-          (t) => !isPoorItem(t) && !isAverageItem(t) && wc(t) >= 44,
-          contextualBackup[1],
-        );
-        const slot3 = takeMatching(
-          (t) => !isPoorItem(t) && !isAverageItem(t) && wc(t) >= 42,
-          contextualBackup[2],
-        );
-        const slot4 = takeMatching((t) => isAverageItem(t), contextualBackup[3]);
-        const slot5 = takeMatching(
-          (t) => isPoorItem(t) && wc(t) <= 34,
-          contextualBackup[4],
-        );
-
-        return [slot1, slot2, slot3, slot4, slot5];
+        // Strict 5-card bucket order:
+        // 1st: Excellent - Balanced
+        // 2nd: Very Good - Detailed
+        // 3rd: Good - Detailed
+        // 4th: Average - Professional
+        // 5th: Poor - Short
+        return [
+          pickFromBucket('excellent', contextualBackup[0]),
+          pickFromBucket('very_good', contextualBackup[1]),
+          pickFromBucket('good', contextualBackup[2]),
+          pickFromBucket('average', contextualBackup[3]),
+          pickFromBucket('poor', contextualBackup[4]),
+        ];
       };
 
       const instantDrafts = pickPoolDrafts();
@@ -3047,6 +3441,13 @@ async function processGenerateReviewCore(
                 language,
                 packageTier,
                 poolRemaining: pool.available.length,
+                bucketCounts: {
+                  excellent: pool.buckets.excellent.length,
+                  very_good: pool.buckets.very_good.length,
+                  good: pool.buckets.good.length,
+                  average: pool.buckets.average.length,
+                  poor: pool.buckets.poor.length,
+                },
                 generationRound: pool.generationRound,
                 source: 'ai-trained-batch',
               },
@@ -3072,6 +3473,13 @@ async function processGenerateReviewCore(
           language,
           packageTier,
           poolRemaining: pool.available.length,
+          bucketCounts: {
+            excellent: pool.buckets.excellent.length,
+            very_good: pool.buckets.very_good.length,
+            good: pool.buckets.good.length,
+            average: pool.buckets.average.length,
+            poor: pool.buckets.poor.length,
+          },
           generationRound: pool.generationRound,
           source: refilledWithAi ? 'ai-pool-refill' : 'curated-bank-instant',
         },

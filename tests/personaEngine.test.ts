@@ -64,7 +64,12 @@ test('TC-PERSONA-05: collapse retires stretched words and openings are remembere
   assert.deepEqual(getRecentOpenings('b5'), ['Crispy wrap and fast', 'Staff was polite today']);
 });
 
-import { deCorporatizeReview, trimToShort, applyCooledHumanErrors } from '../api/_lib/reviewHumanizer';
+import {
+  deCorporatizeReview,
+  diversifyPooledDraftHumanErrors,
+  trimToShort,
+  applyCooledHumanErrors,
+} from '../api/_lib/reviewHumanizer';
 
 test('TC-PERSONA-06: corporate wording is replaced with plain customer words', () => {
   const out = deCorporatizeReview(
@@ -80,4 +85,28 @@ test('TC-PERSONA-07: short drafts are trimmed, casual typo persona adds human er
   const out = applyPersonaTouches('I really liked it. The food was so good, staff was nice.', { persona: 'casual_typo', businessId: 'b7', seed: 12345, sentiment: 'positive' });
   assert.notEqual(out, 'I really liked it. The food was so good, staff was nice.');
   assert.ok(typeof applyCooledHumanErrors === 'function');
+});
+
+test('TC-PERSONA-08: diversifyPooledDraftHumanErrors varies creative human error shapes and collapses irregular stretches', () => {
+  assert.equal(
+    collapseStretchedWords('reallly reeally realyyy reallyyy taasty freeesh'),
+    'really really really really tasty fresh',
+  );
+  resetHumanMemoryForTesting();
+  const sample = 'Really loved how everything came together at Ilaaqa Cafe, tasty and fresh brew.';
+  const variants: string[] = [];
+  for (let i = 0; i < 10; i += 1) {
+    variants.push(diversifyPooledDraftHumanErrors(sample, 'biz-ilaaqa', i + 1, false));
+  }
+  assert.ok(new Set(variants).size >= 4, `Expected creative varied error variants, got ${new Set(variants).size}`);
+  // Same stretched variant must not repeat back-to-back on every consecutive card
+  const extractStretch = (s: string) =>
+    s.match(/\b(?:[a-z]*([a-z])\1{2,}[a-z]*|reeally|taasty|freeesh|yuummy|suuper|looved)\b/i)?.[0]?.toLowerCase();
+  for (let i = 1; i < variants.length; i += 1) {
+    const mA = extractStretch(variants[i - 1]);
+    const mB = extractStretch(variants[i]);
+    if (mA && mB) {
+      assert.notEqual(mA, mB, `Repeated consecutive stretch shape ${mA} -> ${mB}`);
+    }
+  }
 });

@@ -41,6 +41,7 @@ import { selectContextualReadyDrafts } from '../../api/_lib/reviewTemplateBank';
 import { applyHumanTouches, hashString } from '../../api/_lib/reviewHumanizer';
 import { BusinessCatalogService } from '../services/businessCatalogService';
 import { PlaceholderResolver } from '../services/placeholderResolver';
+import { ReviewTemplateService } from '../services/reviewTemplateService';
 import { DynamicReviewComposer } from './DynamicReviewComposer';
 import { GeneratingOverlay } from './GeneratingOverlay';
 import { StarRatingSelector } from './StarRatingSelector';
@@ -316,6 +317,12 @@ export function CustomerReviewFlow({
   });
   const hasGeneratedOnceRef = useRef(false);
   const [showComposerOverlay, setShowComposerOverlay] = useState(false);
+  const [selectedInstantItems, setSelectedInstantItems] = useState<string[]>([]);
+  const [customInstantItemInput, setCustomInstantItemInput] = useState<string>('');
+  const [selectedInstantExperienceFilter, setSelectedInstantExperienceFilter] = useState<
+    'all' | 'excellent' | 'very_good' | 'good' | 'average' | 'poor'
+  >('all');
+  const [editedInstantOverrides, setEditedInstantOverrides] = useState<Record<number, string>>({});
   const businessCatalog = useMemo(() => BusinessCatalogService.fromProfile(profile), [profile]);
 
   const hasUserInteractedInstantRef = useRef(false);
@@ -1868,6 +1875,7 @@ export function CustomerReviewFlow({
     const nextSeed = (instantSeed % 55) + 1;
     setInstantSeed(nextSeed);
     setEditingInstantIdx(null);
+    setEditedInstantOverrides({});
     setCopiedInstantIdx(null);
 
     const nextRefreshCount = markInstantRefreshUsed(
@@ -1976,6 +1984,7 @@ export function CustomerReviewFlow({
     if (isPreview) return;
     const cleanText = textToCopy.trim();
     if (!cleanText) return;
+    const originalDraftText = (instantDrafts[idx] || '').trim();
     hasUserInteractedInstantRef.current = true;
     setEditingInstantIdx(null);
     try {
@@ -2010,6 +2019,9 @@ export function CustomerReviewFlow({
           mode: 'instant_pool_mark_used',
           language: effectiveInstantLanguage,
           usedReviewText: cleanText,
+          ...(originalDraftText && originalDraftText !== cleanText
+            ? { originalDraftText }
+            : {}),
           responses: [],
           style: selectedStyle,
         }),
@@ -2186,14 +2198,14 @@ export function CustomerReviewFlow({
               {instantUi.instantReadySubtitle}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
             <button
               type="button"
               onClick={() => setShowComposerOverlay(true)}
-              className={refreshBtnClass}
+              className={`${refreshBtnClass} justify-center w-full sm:w-auto`}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Customize Sentence</span>
+              <span className="truncate">Customize Sentence</span>
             </button>
             <button
               type="button"
@@ -2206,12 +2218,12 @@ export function CustomerReviewFlow({
                     : 'Refresh AI drafts (1 per scan)'
               }
               onClick={handleRefreshInstantAiDrafts}
-              className={refreshBtnClass}
+              className={`${refreshBtnClass} justify-center w-full sm:w-auto`}
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${isRefreshingInstantAi ? 'animate-spin' : ''}`}
               />
-              <span>
+              <span className="truncate">
                 {isRefreshingInstantAi
                   ? '...'
                   : hasUsedInstantRefresh
@@ -2264,7 +2276,10 @@ export function CustomerReviewFlow({
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  onClick={() => setSelectedLanguage(lang.id)}
+                  onClick={() => {
+                    setSelectedLanguage(lang.id);
+                    setEditedInstantOverrides({});
+                  }}
                   style={
                     active
                       ? isBrutal3d
@@ -2315,6 +2330,203 @@ export function CustomerReviewFlow({
             })}
           </div>
         </div>
+
+        {/* Mobile-friendly Starter Questions: 1) Items/Dishes tried  2) Overall Experience */}
+        {(() => {
+          const domainKey = ReviewTemplateService.getTemplateForCategory(
+            profile.category,
+            profile.subcategoryName,
+          ).domain;
+          const catalogItemNames = BusinessCatalogService.getSwitchableItemNames(businessCatalog).slice(0, 12);
+          const itemPromptByDomain = {
+            food: {
+              en: '1. What dishes or drinks did you have?',
+              hi: '1. आपने क्या ऑर्डर किया था?',
+              mr: '1. तुम्ही कोणते पदार्थ घेतले?',
+              hinglish: '1. Aapne kya order kiya tha?',
+            },
+            service: {
+              en: '1. Which service did you visit for?',
+              hi: '1. आप किस सेवा के लिए आए थे?',
+              mr: '1. तुम्ही कोणत्या सेवेसाठी आला होतात?',
+              hinglish: '1. Aap kis service ke liye aaye the?',
+            },
+            general: {
+              en: '1. What did you try or pick up?',
+              hi: '1. आपने क्या ट्राई किया?',
+              mr: '1. तुम्ही काय घेतले किंवा अनुभवले?',
+              hinglish: '1. Aapne kya try ya pick kiya?',
+            },
+          };
+          const itemPromptText =
+            domainKey === 'food'
+              ? itemPromptByDomain.food[effectiveInstantLanguage]
+              : domainKey === 'salon' || domainKey === 'fitness' || domainKey === 'healthcare'
+                ? itemPromptByDomain.service[effectiveInstantLanguage]
+                : itemPromptByDomain.general[effectiveInstantLanguage];
+
+          const expPromptText =
+            effectiveInstantLanguage === 'hi'
+              ? '2. आपका अनुभव कैसा रहा?'
+              : effectiveInstantLanguage === 'mr'
+                ? '2. तुमचा अनुभव कसा होता?'
+                : effectiveInstantLanguage === 'hinglish'
+                  ? '2. Aapka experience kaisa raha?'
+                  : '2. How was your experience?';
+
+          const expPills: Array<{
+            id: 'all' | 'excellent' | 'very_good' | 'good' | 'average' | 'poor';
+            label: string;
+          }> = [
+            { id: 'all', label: 'All (5)' },
+            { id: 'excellent', label: 'Excellent' },
+            { id: 'very_good', label: 'Very Good' },
+            { id: 'good', label: 'Good' },
+            { id: 'average', label: 'Average' },
+            { id: 'poor', label: 'Poor' },
+          ];
+
+          const boxClass = isDarkTemplate || isSplitExec
+            ? 'rounded-xl border border-slate-700/80 bg-slate-900/50 p-3 sm:p-3.5 space-y-3'
+            : isBrutal3d
+              ? 'rounded-xl border-2 border-slate-900 bg-amber-50/70 p-3 sm:p-3.5 space-y-3'
+              : 'rounded-xl border border-slate-200/90 bg-slate-50/80 p-3 sm:p-3.5 space-y-3';
+
+          return (
+            <div className={boxClass}>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`text-xs font-semibold ${
+                      isDarkTemplate || isSplitExec ? 'text-slate-200' : 'text-slate-700'
+                    }`}
+                  >
+                    {itemPromptText}{' '}
+                    <span className="font-normal opacity-75">(updates drafts automatically)</span>
+                  </span>
+                  {(selectedInstantItems.length > 0 || customInstantItemInput.trim()) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedInstantItems([]);
+                        setCustomInstantItemInput('');
+                        setEditedInstantOverrides({});
+                      }}
+                      className={`text-[11px] font-semibold underline cursor-pointer shrink-0 ${
+                        isDarkTemplate || isSplitExec ? 'text-cyan-300' : 'text-indigo-600'
+                      }`}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                {catalogItemNames.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {catalogItemNames.map((itemName) => {
+                      const active = selectedInstantItems.includes(itemName);
+                      return (
+                        <button
+                          key={itemName}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            hasUserInteractedInstantRef.current = true;
+                            setSelectedInstantItems((prev) =>
+                              prev.includes(itemName)
+                                ? prev.filter((x) => x !== itemName)
+                                : [...prev, itemName],
+                            );
+                            setEditedInstantOverrides({});
+                          }}
+                          style={
+                            active
+                              ? {
+                                  backgroundColor: isBrutal3d ? '#0F172A' : templateAccentColor,
+                                  borderColor: isBrutal3d ? '#0F172A' : templateAccentColor,
+                                  color: '#FFFFFF',
+                                }
+                              : undefined
+                          }
+                          className={`px-2.5 py-1.5 rounded-full border text-xs font-medium transition-colors cursor-pointer ${
+                            active
+                              ? 'shadow-xs'
+                              : isDarkTemplate || isSplitExec
+                                ? 'border-slate-700 bg-slate-800/90 text-slate-200 hover:border-slate-500'
+                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          {active ? `✓ ${itemName}` : itemName}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <input
+                  type="text"
+                  value={customInstantItemInput}
+                  onChange={(e) => {
+                    hasUserInteractedInstantRef.current = true;
+                    setCustomInstantItemInput(e.target.value);
+                    setEditedInstantOverrides({});
+                  }}
+                  placeholder={
+                    domainKey === 'food'
+                      ? 'Or type another dish / drink (optional)...'
+                      : 'Or type another item / service (optional)...'
+                  }
+                  className={`w-full rounded-lg border px-3 py-1.5 text-xs focus:outline-none ${
+                    isDarkTemplate || isSplitExec
+                      ? 'border-slate-700 bg-[#0F172A] text-white placeholder:text-slate-400'
+                      : 'border-slate-200 bg-white text-slate-800 placeholder:text-slate-400'
+                  }`}
+                />
+              </div>
+
+              <div className="space-y-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-700/70">
+                <span
+                  className={`text-xs font-semibold block ${
+                    isDarkTemplate || isSplitExec ? 'text-slate-200' : 'text-slate-700'
+                  }`}
+                >
+                  {expPromptText}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {expPills.map((pill) => {
+                    const active = selectedInstantExperienceFilter === pill.id;
+                    return (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSelectedInstantExperienceFilter(pill.id)}
+                        style={
+                          active
+                            ? {
+                                backgroundColor: isBrutal3d ? '#FF3D8B' : templateAccentColor,
+                                borderColor: isBrutal3d ? '#0F172A' : templateAccentColor,
+                                color: '#FFFFFF',
+                              }
+                            : undefined
+                        }
+                        className={`px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? ''
+                            : isDarkTemplate || isSplitExec
+                              ? 'border-slate-700 bg-slate-800/90 text-slate-200 hover:border-slate-500'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        {pill.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     );
 
@@ -2359,241 +2571,253 @@ export function CustomerReviewFlow({
             </div>
           ))
         ) : (
-          instantDrafts.map((draft, idx) => {
-            const isEditingThis = editingInstantIdx === idx;
-            const isCopiedThis = copiedInstantIdx === idx;
+          (() => {
+            const effectiveSelectedItems = [
+              ...selectedInstantItems,
+              ...(customInstantItemInput.trim() ? [customInstantItemInput.trim()] : []),
+            ];
+            const SLOT_TIERS: Array<{
+              key: 'excellent' | 'very_good' | 'good' | 'average' | 'poor';
+              badge: string;
+            }> = [
+              { key: 'excellent', badge: 'Excellent' },
+              { key: 'very_good', badge: 'Very Good' },
+              { key: 'good', badge: 'Good' },
+              { key: 'average', badge: 'Average' },
+              { key: 'poor', badge: 'Poor' },
+            ];
+            const visibleIndices = instantDrafts
+              .map((_, idx) => idx)
+              .filter((idx) => {
+                if (selectedInstantExperienceFilter === 'all') return true;
+                const slotTier = SLOT_TIERS[idx]?.key || 'excellent';
+                return slotTier === selectedInstantExperienceFilter;
+              });
+
             return (
-              <div
-                key={`${effectiveInstantLanguage}-${instantSeed}-${idx}`}
-                className={draftCardClass}
-                style={isClay3d ? { boxShadow: clayBoxShadow } : undefined}
-              >
-                <div
-                  className={`flex items-center justify-between gap-2 ${
-                    isSplitExec ? 'pb-2 border-b border-slate-100' : ''
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    {isBrutal3d && (
-                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#FB923C] border-2 border-slate-900 text-xs font-black text-slate-950 shrink-0">
-                        {idx + 1}
-                      </span>
-                    )}
-                    {isPulseLight && (
-                      <span
-                        className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-bold text-white shrink-0"
-                        style={{ backgroundColor: templateAccentColor }}
-                      >
-                        {idx + 1}
-                      </span>
-                    )}
-                    {isWarmEditorial && (
-                      <span className="font-mono text-xs text-amber-700 font-bold shrink-0">
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
-                    )}
-                    {isCyber3d && (
-                      <span className="font-mono text-xs text-cyan-400 shrink-0">
-                        [{String(idx + 1).padStart(2, '0')}]
-                      </span>
-                    )}
+              <>
+                {selectedInstantExperienceFilter !== 'all' && (
+                  <div className="flex items-center justify-between gap-2 px-1">
                     <span
-                      lang={effectiveInstantLanguage}
-                      className={`text-[11px] font-semibold uppercase tracking-wider truncate ${
-                        isBrutal3d
-                          ? 'text-slate-900 font-black'
-                          : isCyber3d
-                            ? 'text-cyan-200'
-                            : isDarkTemplate
-                              ? 'text-slate-400'
-                              : isWarmEditorial
-                                ? 'text-stone-600'
-                                : 'text-slate-500'
+                      className={`text-xs font-medium ${
+                        isDarkTemplate || isSplitExec ? 'text-slate-300' : 'text-slate-600'
                       }`}
                     >
-                      {instantUi.instantReviewCardLabel(idx + 1)}
+                      Showing{' '}
+                      <strong>
+                        {SLOT_TIERS.find((t) => t.key === selectedInstantExperienceFilter)?.badge}
+                      </strong>{' '}
+                      draft
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedInstantExperienceFilter('all')}
+                      className={`text-xs font-semibold underline cursor-pointer ${
+                        isDarkTemplate || isSplitExec ? 'text-cyan-300' : 'text-indigo-600'
+                      }`}
+                    >
+                      Show all 5 drafts
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setEditingInstantIdx(isEditingThis ? null : idx)}
-                    className={`px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
-                      isClay3d ? 'rounded-xl' : 'rounded-lg'
-                    } ${
-                      isBrutal3d
-                        ? isEditingThis
-                          ? 'border-2 border-slate-900 bg-slate-900 text-white'
-                          : 'border-2 border-slate-900 bg-white text-slate-900 font-bold hover:bg-slate-50'
-                        : isEditingThis
-                          ? 'border bg-slate-900 text-white border-slate-900'
-                          : isDarkTemplate
-                            ? 'border border-slate-700 text-slate-300 hover:bg-slate-800'
-                            : 'border border-slate-200 text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Pencil className="w-3 h-3" />
-                    <span>{isEditingThis ? 'Done' : 'Edit'}</span>
-                  </button>
-                </div>
-
-                {isEditingThis ? (
-                  <textarea
-                    rows={4}
-                    lang={effectiveInstantLanguage}
-                    value={draft}
-                    onChange={(e) => {
-                      const nextVal = e.target.value;
-                      setInstantDrafts((prev) =>
-                        prev.map((item, itemIdx) => (itemIdx === idx ? nextVal : item)),
-                      );
-                      if (copiedInstantIdx === idx) setCopiedInstantIdx(null);
-                    }}
-                    className={`w-full rounded-xl p-3 text-sm sm:text-base review-text-multilingual resize-y ${
-                      isDarkTemplate
-                        ? 'bg-[#0F172A] text-white border border-blue-400'
-                        : 'bg-white text-slate-900 border-2 border-slate-900'
-                    }`}
-                  />
-                ) : (
-                  <p
-                    lang={effectiveInstantLanguage}
-                    className={`text-sm sm:text-[15px] leading-relaxed review-text-multilingual ${
-                      isDarkTemplate
-                        ? 'text-slate-100'
-                        : isWarmEditorial
-                          ? 'text-stone-800'
-                          : 'text-slate-800'
-                    }`}
-                  >
-                    {(() => {
-                      const segments = PlaceholderResolver.tokenizeReviewWithCatalogueDropdowns(
-                        draft,
-                        businessCatalog,
-                      );
-                      const switchableNames = BusinessCatalogService.getSwitchableItemNames(
-                        businessCatalog,
-                      );
-                      if (
-                        switchableNames.length <= 1 ||
-                        !segments.some((seg) => seg.type === 'dropdown')
-                      ) {
-                        return draft;
-                      }
-                      return segments.map((seg, segIdx) => {
-                        if (seg.type !== 'dropdown') {
-                          return <span key={`seg-${idx}-${segIdx}`}>{seg.value}</span>;
-                        }
-                        const kindNames = BusinessCatalogService.getSwitchableItemNames(
-                          businessCatalog,
-                          seg.kind,
-                        );
-                        const options = kindNames.length > 1 ? kindNames : switchableNames;
-                        const currentSelected = seg.matchedItemName || seg.value;
-                        return (
-                          <select
-                            key={`seg-dd-${idx}-${segIdx}`}
-                            aria-label={`Change ${seg.kind || 'item'}`}
-                            value={currentSelected}
-                            onChange={(e) => {
-                              const nextItem = e.target.value;
-                              hasUserInteractedInstantRef.current = true;
-                              setInstantDrafts((prev) =>
-                                prev.map((item, itemIdx) =>
-                                  itemIdx === idx
-                                    ? PlaceholderResolver.replaceDraftSegmentItem(
-                                        item,
-                                        businessCatalog,
-                                        seg.slotIndex,
-                                        nextItem,
-                                      )
-                                    : item,
-                                ),
-                              );
-                              if (copiedInstantIdx === idx) setCopiedInstantIdx(null);
-                            }}
-                            style={{ borderColor: templateAccentColor }}
-                            className={`inline-block mx-0.5 px-2 py-0.5 rounded-lg border text-xs sm:text-sm font-semibold align-baseline cursor-pointer focus:outline-none ${
-                              isDarkTemplate
-                                ? 'bg-[#0F172A] text-white'
-                                : 'bg-slate-50 text-slate-900 hover:bg-white'
-                            }`}
-                          >
-                            {!options.some(
-                              (n) => n.toLowerCase() === currentSelected.toLowerCase(),
-                            ) && (
-                              <option value={currentSelected}>{currentSelected}</option>
-                            )}
-                            {options.map((itemName) => (
-                              <option key={itemName} value={itemName}>
-                                {itemName}
-                              </option>
-                            ))}
-                          </select>
-                        );
-                      });
-                    })()}
-                  </p>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    disabled={isPreview || !draft.trim()}
-                    title={
-                      isPreview
-                        ? 'Copy & Post on Google is disabled in Preview Mode'
-                        : 'Copy review and open Google Review'
-                    }
-                    onClick={() => handleCopyAndOpenInstantReview(idx, draft)}
-                    style={{
-                      backgroundColor: isCopiedThis
-                        ? '#0F766E'
-                        : isBrutal3d
-                          ? '#FF3D8B'
-                          : templateAccentColor,
-                      boxShadow: isBrutal3d ? '4px 4px 0px #0F172A' : undefined,
-                    }}
-                    className={`flex-1 min-w-[200px] min-h-[44px] px-4 py-2.5 text-white font-semibold text-sm hover:opacity-95 transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
-                      isClay3d
-                        ? 'rounded-2xl'
-                        : isBrutal3d
-                          ? 'rounded-xl border-2 border-slate-900 font-extrabold active:translate-x-[1px] active:translate-y-[1px]'
-                          : 'rounded-xl'
-                    }`}
-                  >
-                    {isCopiedThis ? (
-                      <>
-                        <Check className="w-4 h-4" />
-                        <span>{instantUi.copiedButton}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-4 h-4" />
-                        <span>{instantUi.instantCopyAndOpenButton}</span>
-                        <ExternalLink className="w-3.5 h-3.5 opacity-90" />
-                      </>
-                    )}
-                  </button>
+                {visibleIndices.map((idx) => {
+                  const rawDraft = instantDrafts[idx] || '';
+                  const personalizedDraft =
+                    effectiveSelectedItems.length > 0
+                      ? PlaceholderResolver.applySelectedItemsToDraft(
+                          rawDraft,
+                          businessCatalog,
+                          effectiveSelectedItems,
+                          effectiveInstantLanguage,
+                        )
+                      : rawDraft;
+                  const draft =
+                    editedInstantOverrides[idx] !== undefined
+                      ? editedInstantOverrides[idx]
+                      : personalizedDraft;
+                  const tierBadge = SLOT_TIERS[idx]?.badge || 'Experience';
+                  const isEditingThis = editingInstantIdx === idx;
+                  const isCopiedThis = copiedInstantIdx === idx;
 
-                  {isCopiedThis && !isPreview && (
-                    <a
-                      href={googleUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`min-h-[44px] px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
-                        isDarkTemplate
-                          ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-300'
-                          : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                      }`}
+                  return (
+                    <div
+                      key={`${effectiveInstantLanguage}-${instantSeed}-${idx}`}
+                      className={draftCardClass}
+                      style={isClay3d ? { boxShadow: clayBoxShadow } : undefined}
                     >
-                      <span>{instantUi.instantOpenGoogleAgainButton}</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                </div>
-              </div>
+                      <div
+                        className={`flex flex-wrap items-center justify-between gap-2 ${
+                          isSplitExec ? 'pb-2 border-b border-slate-100' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {isBrutal3d && (
+                            <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#FB923C] border-2 border-slate-900 text-xs font-black text-slate-950 shrink-0">
+                              {idx + 1}
+                            </span>
+                          )}
+                          {isPulseLight && (
+                            <span
+                              className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-bold text-white shrink-0"
+                              style={{ backgroundColor: templateAccentColor }}
+                            >
+                              {idx + 1}
+                            </span>
+                          )}
+                          {isWarmEditorial && (
+                            <span className="font-mono text-xs text-amber-700 font-bold shrink-0">
+                              {String(idx + 1).padStart(2, '0')}
+                            </span>
+                          )}
+                          {isCyber3d && (
+                            <span className="font-mono text-xs text-cyan-400 shrink-0">
+                              [{String(idx + 1).padStart(2, '0')}]
+                            </span>
+                          )}
+                          <span
+                            lang={effectiveInstantLanguage}
+                            className={`text-[11px] font-semibold uppercase tracking-wider truncate ${
+                              isBrutal3d
+                                ? 'text-slate-900 font-black'
+                                : isCyber3d
+                                  ? 'text-cyan-200'
+                                  : isDarkTemplate
+                                    ? 'text-slate-400'
+                                    : isWarmEditorial
+                                      ? 'text-stone-600'
+                                      : 'text-slate-500'
+                            }`}
+                          >
+                            {instantUi.instantReviewCardLabel(idx + 1)}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
+                              isDarkTemplate
+                                ? 'bg-slate-800 text-slate-300 border border-slate-700'
+                                : isBrutal3d
+                                  ? 'bg-[#FDE047] text-slate-900 border border-slate-900'
+                                  : 'bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            {tierBadge}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setEditingInstantIdx(isEditingThis ? null : idx)}
+                          className={`px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 ${
+                            isClay3d ? 'rounded-xl' : 'rounded-lg'
+                          } ${
+                            isBrutal3d
+                              ? isEditingThis
+                                ? 'border-2 border-slate-900 bg-slate-900 text-white'
+                                : 'border-2 border-slate-900 bg-white text-slate-900 font-bold hover:bg-slate-50'
+                              : isEditingThis
+                                ? 'border bg-slate-900 text-white border-slate-900'
+                                : isDarkTemplate
+                                  ? 'border border-slate-700 text-slate-300 hover:bg-slate-800'
+                                  : 'border border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>{isEditingThis ? 'Done' : 'Edit'}</span>
+                        </button>
+                      </div>
+
+                      {isEditingThis ? (
+                        <textarea
+                          rows={4}
+                          lang={effectiveInstantLanguage}
+                          value={draft}
+                          onChange={(e) => {
+                            const nextVal = e.target.value;
+                            setEditedInstantOverrides((prev) => ({ ...prev, [idx]: nextVal }));
+                            if (copiedInstantIdx === idx) setCopiedInstantIdx(null);
+                          }}
+                          className={`w-full rounded-xl p-3 text-sm sm:text-base review-text-multilingual resize-y ${
+                            isDarkTemplate
+                              ? 'bg-[#0F172A] text-white border border-blue-400'
+                              : 'bg-white text-slate-900 border-2 border-slate-900'
+                          }`}
+                        />
+                      ) : (
+                        <p
+                          lang={effectiveInstantLanguage}
+                          className={`text-sm sm:text-[15px] leading-relaxed review-text-multilingual break-words ${
+                            isDarkTemplate
+                              ? 'text-slate-100'
+                              : isWarmEditorial
+                                ? 'text-stone-800'
+                                : 'text-slate-800'
+                          }`}
+                        >
+                          {draft}
+                        </p>
+                      )}
+
+                      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={isPreview || !draft.trim()}
+                          title={
+                            isPreview
+                              ? 'Copy & Post on Google is disabled in Preview Mode'
+                              : 'Copy review and open Google Review'
+                          }
+                          onClick={() => handleCopyAndOpenInstantReview(idx, draft)}
+                          style={{
+                            backgroundColor: isCopiedThis
+                              ? '#0F766E'
+                              : isBrutal3d
+                                ? '#FF3D8B'
+                                : templateAccentColor,
+                            boxShadow: isBrutal3d ? '4px 4px 0px #0F172A' : undefined,
+                          }}
+                          className={`w-full sm:w-auto sm:flex-1 sm:min-w-[180px] min-h-[44px] px-4 py-2.5 text-white font-semibold text-sm hover:opacity-95 transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
+                            isClay3d
+                              ? 'rounded-2xl'
+                              : isBrutal3d
+                                ? 'rounded-xl border-2 border-slate-900 font-extrabold active:translate-x-[1px] active:translate-y-[1px]'
+                                : 'rounded-xl'
+                          }`}
+                        >
+                          {isCopiedThis ? (
+                            <>
+                              <Check className="w-4 h-4" />
+                              <span>{instantUi.copiedButton}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-4 h-4" />
+                              <span>{instantUi.instantCopyAndOpenButton}</span>
+                              <ExternalLink className="w-3.5 h-3.5 opacity-90" />
+                            </>
+                          )}
+                        </button>
+
+                        {isCopiedThis && !isPreview && (
+                          <a
+                            href={googleUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 ${
+                              isDarkTemplate
+                                ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-300'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                            }`}
+                          >
+                            <span>{instantUi.instantOpenGoogleAgainButton}</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </>
             );
-          })
+          })()
         )}
       </div>
     );
