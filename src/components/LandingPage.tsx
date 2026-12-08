@@ -537,7 +537,7 @@ export function LandingPage({
       onOpenAdmin();
       return;
     }
-    if (user && hasClientAccess && onOpenPortal) {
+    if (user && onOpenPortal) {
       onOpenPortal();
       return;
     }
@@ -547,8 +547,10 @@ export function LandingPage({
   const primaryCtaText =
     user && isAdmin && onOpenAdmin
       ? 'Business Management'
-      : user && hasClientAccess && onOpenPortal
-      ? 'Client Portal'
+      : user && onOpenPortal
+      ? hasClientAccess
+        ? 'Client Portal'
+        : 'Open Portal'
       : 'Get started';
 
   return (

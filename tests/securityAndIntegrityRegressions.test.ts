@@ -192,3 +192,22 @@ test('RF-create-business: firestore.rules uses getAfter for batched publicProfil
   );
 });
 
+test('TC-CLIENT-PORTAL-LOGIN: assigned client email stream, rules, onboarding, and landing CTA work cleanly', () => {
+  const rules = fs.readFileSync(path.join(ROOT, 'firestore.rules'), 'utf-8');
+  assert.match(rules, /data\.clientEmail == userEmailLower\(\)/);
+
+  const bizSvc = fs.readFileSync(path.join(ROOT, 'src', 'services', 'businessService.ts'), 'utf-8');
+  assert.match(bizSvc, /if \(byOwner\.size === 0 && byEmail\.size === 0\)/);
+  assert.match(bizSvc, /let ownerError: Error \| null = null;/);
+
+  const onboarding = fs.readFileSync(path.join(ROOT, 'src', 'components', 'OnboardingModal.tsx'), 'utf-8');
+  assert.match(onboarding, /useState\(isAdmin\)/);
+  assert.match(onboarding, /const resolvedClientEmail = \(isAdmin \? clientEmail : clientEmail \|\| userEmail \|\| ''\)/);
+
+  const appSrc = fs.readFileSync(path.join(ROOT, 'src', 'App.tsx'), 'utf-8');
+  assert.match(appSrc, /setBusinessesLoaded\(false\);\s*\n\s*setLoadError\(null\);/);
+
+  const landingSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'LandingPage.tsx'), 'utf-8');
+  assert.match(landingSrc, /if \(user && onOpenPortal\)/);
+});
+

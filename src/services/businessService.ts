@@ -782,9 +782,21 @@ export function subscribeToClientBusinesses(
   const byEmail = new Map<string, Business>();
   let ownerReady = false;
   let emailReady = !normalizedEmail;
+  let ownerError: Error | null = null;
+  let emailError: Error | null = null;
 
   const emitMerged = () => {
     if (!ownerReady || !emailReady) return;
+    if (byOwner.size === 0 && byEmail.size === 0) {
+      if (normalizedEmail && emailError) {
+        if (onError) onError(emailError);
+        return;
+      }
+      if (!normalizedEmail && ownerError) {
+        if (onError) onError(ownerError);
+        return;
+      }
+    }
     const combined = new Map<string, Business>();
     byOwner.forEach((v, k) => combined.set(k, v));
     byEmail.forEach((v, k) => combined.set(k, v));
@@ -795,6 +807,7 @@ export function subscribeToClientBusinesses(
   const unsubOwner = onSnapshot(
     qOwner,
     (snapshot) => {
+      ownerError = null;
       byOwner.clear();
       snapshot.docs.forEach((d) => {
         const biz = hydrateBusiness(d.id, d.data() as Record<string, unknown>);
@@ -806,13 +819,18 @@ export function subscribeToClientBusinesses(
       emitMerged();
     },
     (error) => {
+      // Non-admin assigned clients only have list permission via clientEmail; qOwner fails
+      // Firestore static rule checks when businesses has clientEmail != ''. Treat as non-fatal
+      // whenever qEmail is active and succeeds.
+      ownerError = error;
       ownerReady = true;
       emitMerged();
-      if (onError) onError(error);
-      try {
-        handleFirestoreError(error, OperationType.LIST, 'businesses');
-      } catch {
-        // logged
+      if (!normalizedEmail) {
+        try {
+          handleFirestoreError(error, OperationType.LIST, 'businesses');
+        } catch {
+          // logged
+        }
       }
     },
   );
@@ -826,6 +844,7 @@ export function subscribeToClientBusinesses(
     unsubEmail = onSnapshot(
       qEmail,
       (snapshot) => {
+        emailError = null;
         byEmail.clear();
         snapshot.docs.forEach((d) => {
           byEmail.set(d.id, hydrateBusiness(d.id, d.data() as Record<string, unknown>));
@@ -834,9 +853,9 @@ export function subscribeToClientBusinesses(
         emitMerged();
       },
       (error) => {
+        emailError = error;
         emailReady = true;
         emitMerged();
-        if (onError) onError(error);
         try {
           handleFirestoreError(error, OperationType.LIST, 'businesses');
         } catch {

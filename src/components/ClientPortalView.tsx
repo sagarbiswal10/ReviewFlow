@@ -1490,16 +1490,38 @@ export function ClientPortalView({
                     <span>Register Business</span>
                   </SaasButton>
                 ) : (
-                  <SaasButton
-                    type="button"
-                    variant="primary"
-                    size="md"
-                    isDark={isDark}
-                    onClick={onViewLanding}
-                  >
-                    <Home className="w-4 h-4" />
-                    <span>Go to Landing Page</span>
-                  </SaasButton>
+                  <>
+                    <SaasButton
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      isDark={isDark}
+                      onClick={onOpenNewBusiness}
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Register Business</span>
+                    </SaasButton>
+                    <SaasButton
+                      type="button"
+                      variant="secondary"
+                      size="md"
+                      isDark={isDark}
+                      onClick={onSignOut}
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Switch Account</span>
+                    </SaasButton>
+                    <SaasButton
+                      type="button"
+                      variant="ghost"
+                      size="md"
+                      isDark={isDark}
+                      onClick={onViewLanding}
+                    >
+                      <Home className="w-4 h-4" />
+                      <span>Landing Page</span>
+                    </SaasButton>
+                  </>
                 )}
               </div>
             </SaasCard>

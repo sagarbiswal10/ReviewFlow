@@ -296,6 +296,9 @@ export default function App() {
         displayName: nextDisplayName,
         providerSig: nextProviderSig,
       };
+      setBusinesses([]);
+      setBusinessesLoaded(false);
+      setLoadError(null);
       setUser(nextUser);
       setAuthReady(true);
 
