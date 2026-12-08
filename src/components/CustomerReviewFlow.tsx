@@ -39,6 +39,9 @@ import { apiFetch, formatApiError } from '../utils/apiClient';
 import { composeGroundedFallbackReview, validateReviewQuality } from '../utils/reviewQuality';
 import { selectContextualReadyDrafts } from '../../api/_lib/reviewTemplateBank';
 import { applyHumanTouches, hashString } from '../../api/_lib/reviewHumanizer';
+import { BusinessCatalogService } from '../services/businessCatalogService';
+import { PlaceholderResolver } from '../services/placeholderResolver';
+import { DynamicReviewComposer } from './DynamicReviewComposer';
 import { GeneratingOverlay } from './GeneratingOverlay';
 import { StarRatingSelector } from './StarRatingSelector';
 import { getDraftSkin } from '../utils/draftSkin';
@@ -312,6 +315,8 @@ export function CustomerReviewFlow({
     return rotatingStyles[Math.floor(Math.random() * rotatingStyles.length)] || 'detailed';
   });
   const hasGeneratedOnceRef = useRef(false);
+  const [showComposerOverlay, setShowComposerOverlay] = useState(false);
+  const businessCatalog = useMemo(() => BusinessCatalogService.fromProfile(profile), [profile]);
 
   const hasUserInteractedInstantRef = useRef(false);
   const poolBatchCacheRef = useRef<Record<string, string[]>>({});
@@ -2181,30 +2186,40 @@ export function CustomerReviewFlow({
               {instantUi.instantReadySubtitle}
             </p>
           </div>
-          <button
-            type="button"
-            disabled={isPreview || isLoadingInstantPool || isRefreshingInstantAi || hasUsedInstantRefresh}
-            title={
-              isPreview
-                ? 'Refresh is disabled in Preview Mode'
-                : hasUsedInstantRefresh
-                  ? '1 refresh used for this scan. Scan the QR code again for fresh reviews.'
-                  : 'Refresh AI drafts (1 per scan)'
-            }
-            onClick={handleRefreshInstantAiDrafts}
-            className={refreshBtnClass}
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${isRefreshingInstantAi ? 'animate-spin' : ''}`}
-            />
-            <span>
-              {isRefreshingInstantAi
-                ? '...'
-                : hasUsedInstantRefresh
-                  ? 'Refresh Used'
-                  : instantUi.instantRefreshButton}
-            </span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowComposerOverlay(true)}
+              className={refreshBtnClass}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Customize Sentence</span>
+            </button>
+            <button
+              type="button"
+              disabled={isPreview || isLoadingInstantPool || isRefreshingInstantAi || hasUsedInstantRefresh}
+              title={
+                isPreview
+                  ? 'Refresh is disabled in Preview Mode'
+                  : hasUsedInstantRefresh
+                    ? '1 refresh used for this scan. Scan the QR code again for fresh reviews.'
+                    : 'Refresh AI drafts (1 per scan)'
+              }
+              onClick={handleRefreshInstantAiDrafts}
+              className={refreshBtnClass}
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${isRefreshingInstantAi ? 'animate-spin' : ''}`}
+              />
+              <span>
+                {isRefreshingInstantAi
+                  ? '...'
+                  : hasUsedInstantRefresh
+                    ? 'Refresh Used'
+                    : instantUi.instantRefreshButton}
+              </span>
+            </button>
+          </div>
         </div>
 
         {hasUsedInstantRefresh && !isPreview && (
@@ -2450,7 +2465,73 @@ export function CustomerReviewFlow({
                           : 'text-slate-800'
                     }`}
                   >
-                    {draft}
+                    {(() => {
+                      const segments = PlaceholderResolver.tokenizeReviewWithCatalogueDropdowns(
+                        draft,
+                        businessCatalog,
+                      );
+                      const switchableNames = BusinessCatalogService.getSwitchableItemNames(
+                        businessCatalog,
+                      );
+                      if (
+                        switchableNames.length <= 1 ||
+                        !segments.some((seg) => seg.type === 'dropdown')
+                      ) {
+                        return draft;
+                      }
+                      return segments.map((seg, segIdx) => {
+                        if (seg.type !== 'dropdown') {
+                          return <span key={`seg-${idx}-${segIdx}`}>{seg.value}</span>;
+                        }
+                        const kindNames = BusinessCatalogService.getSwitchableItemNames(
+                          businessCatalog,
+                          seg.kind,
+                        );
+                        const options = kindNames.length > 1 ? kindNames : switchableNames;
+                        const currentSelected = seg.matchedItemName || seg.value;
+                        return (
+                          <select
+                            key={`seg-dd-${idx}-${segIdx}`}
+                            aria-label={`Change ${seg.kind || 'item'}`}
+                            value={currentSelected}
+                            onChange={(e) => {
+                              const nextItem = e.target.value;
+                              hasUserInteractedInstantRef.current = true;
+                              setInstantDrafts((prev) =>
+                                prev.map((item, itemIdx) =>
+                                  itemIdx === idx
+                                    ? PlaceholderResolver.replaceDraftSegmentItem(
+                                        item,
+                                        businessCatalog,
+                                        seg.slotIndex,
+                                        nextItem,
+                                      )
+                                    : item,
+                                ),
+                              );
+                              if (copiedInstantIdx === idx) setCopiedInstantIdx(null);
+                            }}
+                            style={{ borderColor: templateAccentColor }}
+                            className={`inline-block mx-0.5 px-2 py-0.5 rounded-lg border text-xs sm:text-sm font-semibold align-baseline cursor-pointer focus:outline-none ${
+                              isDarkTemplate
+                                ? 'bg-[#0F172A] text-white'
+                                : 'bg-slate-50 text-slate-900 hover:bg-white'
+                            }`}
+                          >
+                            {!options.some(
+                              (n) => n.toLowerCase() === currentSelected.toLowerCase(),
+                            ) && (
+                              <option value={currentSelected}>{currentSelected}</option>
+                            )}
+                            {options.map((itemName) => (
+                              <option key={itemName} value={itemName}>
+                                {itemName}
+                              </option>
+                            ))}
+                          </select>
+                        );
+                      });
+                    })()}
                   </p>
                 )}
 
@@ -4470,29 +4551,31 @@ export function CustomerReviewFlow({
               </span>
             )}
             <span className="tabular-nums whitespace-nowrap font-medium">
-              {reviewFlowMode === 'ai_drafted_instant'
-                ? effectiveInstantLanguage === 'mr'
-                  ? 'झटपट पोस्ट'
-                  : effectiveInstantLanguage === 'hi'
+              {reviewFlowMode === 'dynamic_composer' || showComposerOverlay
+                ? 'Quick Composer'
+                : reviewFlowMode === 'ai_drafted_instant'
+                  ? effectiveInstantLanguage === 'mr'
                     ? 'झटपट पोस्ट'
-                    : effectiveInstantLanguage === 'hinglish'
-                      ? 'Jhatpat Post'
-                      : 'Quick Post'
-                : step === 'feedback'
-                  ? selectedLanguage === 'mr'
-                    ? 'पायरी १ / २'
-                    : selectedLanguage === 'hi'
-                      ? 'चरण 1 / 2'
-                      : selectedLanguage === 'hinglish'
-                        ? 'Step 1 / 2'
-                        : 'Step 1 of 2'
-                  : selectedLanguage === 'mr'
-                    ? 'पायरी २ / २'
-                    : selectedLanguage === 'hi'
-                      ? 'चरण 2 / 2'
-                      : selectedLanguage === 'hinglish'
-                        ? 'Step 2 / 2'
-                        : 'Step 2 of 2'}
+                    : effectiveInstantLanguage === 'hi'
+                      ? 'झटपट पोस्ट'
+                      : effectiveInstantLanguage === 'hinglish'
+                        ? 'Jhatpat Post'
+                        : 'Quick Post'
+                  : step === 'feedback'
+                    ? selectedLanguage === 'mr'
+                      ? 'पायरी १ / २'
+                      : selectedLanguage === 'hi'
+                        ? 'चरण 1 / 2'
+                        : selectedLanguage === 'hinglish'
+                          ? 'Step 1 / 2'
+                          : 'Step 1 of 2'
+                    : selectedLanguage === 'mr'
+                      ? 'पायरी २ / २'
+                      : selectedLanguage === 'hi'
+                        ? 'चरण 2 / 2'
+                        : selectedLanguage === 'hinglish'
+                          ? 'Step 2 / 2'
+                          : 'Step 2 of 2'}
             </span>
           </div>
         </div>
@@ -4532,6 +4615,51 @@ export function CustomerReviewFlow({
               This in-store QR stand has been paused by {profile.name}. Please ask a staff member or try another stand in the store.
             </p>
           </div>
+        ) : reviewFlowMode === 'dynamic_composer' ||
+          (reviewFlowMode === 'ai_drafted_instant' && showComposerOverlay) ? (
+          <DynamicReviewComposer
+            profile={profile}
+            language={selectedLanguage}
+            onLanguageChange={(nextLang) => setSelectedLanguage(nextLang)}
+            activeTemplate={activeTemplate}
+            isDarkTemplate={isDarkTemplate}
+            isPreview={isPreview}
+            visitorId={visitorId}
+            onSwitchToPresetDrafts={
+              reviewFlowMode === 'ai_drafted_instant'
+                ? () => setShowComposerOverlay(false)
+                : undefined
+            }
+            onReviewGenerated={() => {
+              if (!shouldSkipAnalytics) {
+                recordReviewEvent(profile, 'generate', {
+                  reviewStyle: selectedStyle,
+                  language: selectedLanguage,
+                  selectedHighlights: ['dynamic-review-composer'],
+                  standId: standContext.standId,
+                  standCode: standContext.standCode,
+                  standName: standContext.standName,
+                  sessionId: standContext.sessionId,
+                });
+              }
+            }}
+            onCopyAndOpenGoogle={() => {
+              if (!shouldSkipAnalytics) {
+                recordReviewEvent(profile, 'copy_redirect', {
+                  reviewStyle: selectedStyle,
+                  language: selectedLanguage,
+                  selectedHighlights: ['dynamic-review-composer'],
+                  standId: standContext.standId,
+                  standCode: standContext.standCode,
+                  standName: standContext.standName,
+                  sessionId: standContext.sessionId,
+                });
+              }
+              if (typeof window !== 'undefined') {
+                window.open(googleUrl, '_blank', 'noopener,noreferrer');
+              }
+            }}
+          />
         ) : reviewFlowMode === 'ai_drafted_instant' ? (
           renderInstantReadyReviewsView()
         ) : (

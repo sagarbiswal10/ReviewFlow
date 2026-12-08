@@ -761,31 +761,31 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
     ],
     average: [
       (s, f) =>
-        `Pretty decent overall${f.useBiz ? ` at ${s.biz}` : ''}. The ${s.service} turned out fine.`,
+        `Overall a decent experience${f.useBiz ? ` at ${s.biz}` : ''}. The ${s.service} turned out fine and the staff were polite, though wait times could be slightly more streamlined.`,
       (s, f) =>
-        `It was okay overall... the ${s.service} turned out alright, nothing too special.`,
+        `It was okay overall${f.useBiz ? ` at ${s.biz}` : ''}. The ${s.service} was satisfactory and billing was straightforward, even if nothing stood out as special.`,
       (s, f) =>
-        `${s.service.charAt(0).toUpperCase() + s.service.slice(1)} was average${f.useBiz ? ` at ${s.biz}` : ''}. Basics were fine, though it could be smoother.`,
+        `${s.service.charAt(0).toUpperCase() + s.service.slice(1)} was average${f.useBiz ? ` at ${s.biz}` : ''}. Cleanliness and basic service were fine, though coordination could be a little smoother.`,
       (s, f) =>
-        `Fair visit overall${f.useBiz ? ` at ${s.biz}` : ''}. Things were okay, though nothing stood out.`,
+        `Fair visit overall${f.useBiz ? ` at ${s.biz}` : ''}. The team was courteous and things were okay, though there is mild room to improve pacing.`,
       (s, f) =>
-        `Things went fine for ${s.service}... not bad at all, pretty standard.`,
+        `Things went fine for ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}. Everything was acceptable and orderly, just fairly standard compared to expectations.`,
       (s, f) =>
-        `Decent enough${f.useArea ? ` around ${s.area}` : ''}. Result was alright, with small room to improve.`,
+        `Decent enough${f.useBiz ? ` at ${s.biz}` : ''}${f.useArea ? ` around ${s.area}` : ''}. The ${s.service} result was alright, with small room to improve overall consistency.`,
     ],
     poor: [
       (s, f) =>
-        `Honestly disappointed with my ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}. Didn't turn out as well as I hoped.`,
+        `Honestly disappointed with my ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}. Didn't turn out as hoped.`,
       (s, f) =>
-        `Not satisfied with how my ${s.service} went${f.useBiz ? ` at ${s.biz}` : ''}. Felt a bit rushed overall.`,
+        `Not satisfied with my ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}. Felt rushed overall.`,
       (s, f) =>
-        `Left pretty frustrated after my ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}. Just wasn't happy with the finish.`,
+        `Left frustrated after my ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}. Wasn't happy with the finish.`,
       (s, f) =>
-        `Below what I expected today${f.useBiz ? ` at ${s.biz}` : ''}. The ${s.service} felt uneven... hope it improves next time.`,
+        `Below what I expected today${f.useBiz ? ` at ${s.biz}` : ''}. Hope the ${s.service} improves next time.`,
       (s, f) =>
-        `Would not recommend based on today's ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}. Didn't match what I asked for.`,
+        `Would not recommend based on today's ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}.`,
       (s, f) =>
-        `Disappointed overall${f.useBiz ? ` with ${s.biz}` : ''}. The ${s.service} didn't work out well for me today.`,
+        `Disappointed overall${f.useBiz ? ` with ${s.biz}` : ''}. The ${s.service} didn't work out well today.`,
     ],
   },
 
@@ -1009,7 +1009,7 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
   },
 };
 
-const SLOT_ORDER: PatternKey[] = ['short', 'professional', 'detailed', 'average', 'poor'];
+const SLOT_ORDER: PatternKey[] = ['professional', 'detailed', 'detailed', 'average', 'poor'];
 
 export const BACKEND_REVIEW_TEMPLATE_COUNTS: Record<QualityReviewLanguage, number> = {
   en: EN_REVIEW_BANK.length,
@@ -1482,9 +1482,9 @@ export function selectContextualReadyDrafts(
 
     if (slotKey) {
       const slotList = patternBank[slotKey];
-      const slotIdx = (seed - 1 + i) % slotList.length;
+      const slotIdx = (seed - 1 + (i === 2 ? 4 : i)) % slotList.length;
       builder = slotList[slotIdx];
-      // Enforce clean SEO keywords on Short, Professional, and Detailed slots when configured
+      // Enforce clean SEO keywords on Balanced, Very Good Detailed, and Good Detailed slots when configured
       allowSeoThisCard = Boolean(seo) && (slotKey === 'short' || slotKey === 'professional' || slotKey === 'detailed');
     } else {
       const fallbackIdx = ((seed - 1) * 7 + i * 5) % bank.length;
@@ -1516,8 +1516,8 @@ export function selectContextualReadyDrafts(
       (i === 0 || i === 2 || i === 3);
     if (allowAreaThisCard) areaMentionsUsed += 1;
 
-    // Include business name naturally in ~75% of drafts (not every single card)
-    const allowBizThisCard = (i + seed) % 4 !== 3;
+    // Automatically populate business name on drafted reviews (always on cards 1..4)
+    const allowBizThisCard = i < 4 ? true : (i + seed) % 2 === 0;
     const allowProductThisCard =
       Boolean(prod) &&
       (!allowSeoThisCard || prod.toLowerCase() !== seo.toLowerCase());
@@ -1758,15 +1758,14 @@ export function buildBackendPoolReviewsForLanguage(
     pushUnique(rendered);
   }
 
-  // 3. Positive contextual drafts from PATTERN_BANKS across seeds 1..6 (short, professional, detailed + products + SEO)
+  // 3. All 5 slot tiers from PATTERN_BANKS across seeds 1..6 (Balanced, 2x Detailed, Average Professional, Poor Short)
   for (let roundOffset = 0; roundOffset < 6; roundOffset += 1) {
     const roundDrafts = selectContextualReadyDrafts({
       ...input,
       count: 5,
       seed: baseSeed + roundOffset,
     });
-    // Include the 3 positive slots + 1 average across rounds so Ready AI Drafts stay helpful & varied
-    for (const txt of roundDrafts.slice(0, roundOffset % 2 === 0 ? 4 : 3)) {
+    for (const txt of roundDrafts) {
       pushUnique(txt);
     }
   }

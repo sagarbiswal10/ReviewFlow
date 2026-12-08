@@ -473,7 +473,9 @@ export function ManagementConsoleView({
     setReviewFlowModeInput(
       selectedBiz.reviewFlowMode === 'ai_drafted_instant'
         ? 'ai_drafted_instant'
-        : 'guided_questions',
+        : selectedBiz.reviewFlowMode === 'dynamic_composer'
+          ? 'dynamic_composer'
+          : 'guided_questions',
     );
     setAllowClientFlowModeSwitchInput(selectedBiz.allowClientFlowModeSwitch !== false);
     setQrStandLimitInput(selectedBiz.qrStandLimit ?? 4);
@@ -867,7 +869,13 @@ export function ManagementConsoleView({
       );
       setClientEmailInput(cleanedEmail);
       setGovernanceNotice(
-        `Saved! ${packageTierInput === 'standard' ? '₹3,000 Standard (English Only)' : '₹4,000 Standard Plus (All 4 Languages)'} & ${reviewFlowModeInput === 'ai_drafted_instant' ? '5+ Ready AI Reviews' : 'Guided Questions'} permissions updated.`,
+        `Saved! ${packageTierInput === 'standard' ? '₹3,000 Standard (English Only)' : '₹4,000 Standard Plus (All 4 Languages)'} & ${
+          reviewFlowModeInput === 'ai_drafted_instant'
+            ? '5 Ready AI Reviews'
+            : reviewFlowModeInput === 'dynamic_composer'
+              ? 'Dynamic Review Composer'
+              : 'Guided Questions'
+        } permissions updated.`,
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to update permissions.';
@@ -1755,7 +1763,7 @@ export function ManagementConsoleView({
                       <label className={`block text-xs font-medium ${ui.textPrimary}`}>
                         Active Customer QR Experience Mode
                       </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <button
                           type="button"
                           onClick={() => setReviewFlowModeInput('ai_drafted_instant')}
@@ -1766,12 +1774,29 @@ export function ManagementConsoleView({
                           }`}
                         >
                           <p className={`text-xs font-semibold ${ui.textPrimary}`}>
-                            1. Ready AI-Drafted Reviews (5+ Options → Google)
+                            1. Ready AI-Drafted Reviews (5 Options → Google)
                           </p>
                           <p className={`mt-1 text-xs ${ui.textSecondary}`}>
                             {packageTierInput === 'standard'
-                              ? 'Customers scan QR → pick/edit from 5+ English AI drafts → directly post to Google.'
-                              : 'Customers scan QR → pick English / Hindi / Marathi / Hinglish → 5+ AI drafts → post to Google.'}
+                              ? 'Customers see 5 English drafts with inline item dropdowns → directly post to Google.'
+                              : 'Customers see 5 EN/HI/MR/Hinglish drafts with inline item dropdowns or fill-in-the-blank composer.'}
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setReviewFlowModeInput('dynamic_composer')}
+                          className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                            reviewFlowModeInput === 'dynamic_composer'
+                              ? 'border-[#5146E5] bg-[#5146E5]/[0.06] ring-1 ring-[#5146E5]'
+                              : `${ui.border} ${isDark ? 'bg-[#14171F] hover:bg-[#1A1E29]' : 'bg-white hover:bg-[#F8F9FB]'}`
+                          }`}
+                        >
+                          <p className={`text-xs font-semibold ${ui.textPrimary}`}>
+                            2. Dynamic Review Composer (Fill-in-the-Blank)
+                          </p>
+                          <p className={`mt-1 text-xs ${ui.textSecondary}`}>
+                            Customers complete interactive sentences using dropdowns populated from the live business catalogue.
                           </p>
                         </button>
 
@@ -1786,7 +1811,7 @@ export function ManagementConsoleView({
                           }`}
                         >
                           <p className={`text-xs font-semibold ${ui.textPrimary}`}>
-                            2. Guided Questions Mode (Questions → AI Draft)
+                            3. Guided Questions Mode (Questions → AI Draft)
                           </p>
                           <p className={`mt-1 text-xs ${ui.textSecondary}`}>
                             {packageTierInput === 'standard'

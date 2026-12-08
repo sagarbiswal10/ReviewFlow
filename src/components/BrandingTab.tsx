@@ -1189,7 +1189,7 @@ export function BrandingTab({
         </div>
 
         {canSwitchFlowMode ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <button
               type="button"
               onClick={() => {
@@ -1203,12 +1203,32 @@ export function BrandingTab({
               }`}
             >
               <p className="text-sm font-bold text-slate-900">
-                Instant AI-Drafted Reviews (5+ Options → Google)
+                Instant AI-Drafted Reviews (5 Options → Google)
               </p>
               <p className="mt-1 text-xs text-slate-600 leading-relaxed">
                 {packageTier === 'standard'
-                  ? 'Guests see at least 5 tailored English drafts right away, can edit if they like, copy, and post directly on Google.'
-                  : 'Guests pick any language (English, Hindi, Marathi, Hinglish), choose from 5+ tailored drafts, and post directly on Google.'}
+                  ? 'Guests see 5 English drafts with inline item dropdowns right away, edit if needed, and post on Google.'
+                  : 'Guests see 5 drafts in EN/HI/MR/Hinglish with inline item dropdowns, or switch to the Fill-in-the-Blank Composer.'}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                isDirtyRef.current = true;
+                setReviewFlowMode('dynamic_composer');
+              }}
+              className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+                reviewFlowMode === 'dynamic_composer'
+                  ? 'border-emerald-700 bg-emerald-50/70 ring-1 ring-emerald-700'
+                  : 'border-slate-200 bg-white hover:bg-slate-50'
+              }`}
+            >
+              <p className="text-sm font-bold text-slate-900">
+                Dynamic Review Composer (Fill-in-the-Blank)
+              </p>
+              <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                Guests complete short interactive sentences using dropdowns loaded from your live business catalogue.
               </p>
             </button>
 
@@ -1228,7 +1248,7 @@ export function BrandingTab({
                 Guided Questions Mode (Questions → AI Draft)
               </p>
               <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                Guests tap answers to quick feedback questions first, then AI generates a personalized review from their experience.
+                Guests rate stars and answer quick feedback questions first, then AI generates a personalized review.
               </p>
             </button>
           </div>
@@ -1239,8 +1259,10 @@ export function BrandingTab({
               Active mode:{' '}
               <strong className="text-slate-900">
                 {reviewFlowMode === 'ai_drafted_instant'
-                  ? 'Instant AI-Drafted Reviews (5+ Options → Google)'
-                  : 'Guided Questions Mode (Questions → AI Draft)'}
+                  ? 'Instant AI-Drafted Reviews (5 Options → Google)'
+                  : reviewFlowMode === 'dynamic_composer'
+                    ? 'Dynamic Review Composer (Fill-in-the-Blank)'
+                    : 'Guided Questions Mode (Questions → AI Draft)'}
               </strong>{' '}
               — switching is locked for your plan/permissions.
             </span>
