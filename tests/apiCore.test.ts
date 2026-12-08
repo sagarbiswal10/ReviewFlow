@@ -614,9 +614,109 @@ test('TC-API-15: Review pool serves different drafts per QR scan, never repeats 
       sessionId: 'qr_scan_hi_001',
       variationSeed: 3,
     });
-    assert.equal(hiFetch.status, 200);
+    assert.ok(hiFetch.status === 200);
     assert.equal(hiFetch.data.generationRound, 1);
     assert.match((hiFetch.data.drafts as string[])[0], /[\u0900-\u097F]/);
+  } finally {
+    clearMemoryReviewPoolsForTest();
+    if (prevSa === undefined) delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    else process.env.FIREBASE_SERVICE_ACCOUNT_JSON = prevSa;
+    if (prevGoogleSa === undefined) delete process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+    else process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON = prevGoogleSa;
+    if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prevGemini;
+    if (prevApiKey === undefined) delete process.env.API_KEY;
+    else process.env.API_KEY = prevApiKey;
+  }
+});
+
+test('TC-API-16: Backend pool splits 5 tier buckets, retires originalDraftText cleanly, serves distinct batches to different users, and fixes location phrasing', async () => {
+  const prevSa = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  const prevGoogleSa = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+  const prevGemini = process.env.GEMINI_API_KEY;
+  const prevApiKey = process.env.API_KEY;
+  delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  delete process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+  process.env.GEMINI_API_KEY = '';
+  process.env.API_KEY = '';
+  clearMemoryReviewPoolsForTest();
+
+  try {
+    const cafePayload = {
+      businessId: 'ilaaqa-kamothe-test',
+      businessName: 'Ilaaqa Cafe',
+      category: 'Cafe',
+      locality: 'Kamothe',
+      city: 'Navi Mumbai',
+      address: 'Shop 4, Kamothe, Navi Mumbai',
+      servicesOffered: ['Dine-In', 'Takeaway'],
+      productsOffered: ['Salt and Caramel Cold Coffee', 'Hazelnut Frappe'],
+      seoKeywords: ['cold coffee in Kamothe'],
+      language: 'en' as const,
+      responses: [],
+      style: 'short' as const,
+    };
+
+    const userAFetch = await processGenerateReview({
+      ...cafePayload,
+      mode: 'instant_pool_fetch',
+      sessionId: 'customer_alpha',
+      variationSeed: 1,
+    });
+    assert.equal(userAFetch.status, 200);
+    const counts = userAFetch.data.bucketCounts as Record<string, number>;
+    assert.ok(counts, 'Response exposes per-tier bucketCounts');
+    assert.ok(counts.excellent > 0 && counts.very_good > 0 && counts.good > 0 && counts.average > 0 && counts.poor > 0);
+
+    const userADrafts = userAFetch.data.drafts as string[];
+    const userBFetch = await processGenerateReview({
+      ...cafePayload,
+      mode: 'instant_pool_fetch',
+      sessionId: 'customer_beta',
+      variationSeed: 1,
+    });
+    assert.equal(userBFetch.status, 200);
+    const userBDrafts = userBFetch.data.drafts as string[];
+
+    // No active overlap between simultaneous distinct customers when buckets have supply
+    for (let slot = 0; slot < 5; slot += 1) {
+      assert.notEqual(
+        userADrafts[slot],
+        userBDrafts[slot],
+        `Slot ${slot} must differ between simultaneous customers`,
+      );
+    }
+
+    // Ensure any draft mentioning the neighborhood grounds the business name cleanly (never orphaned "[item] in Kamothe" alone)
+    for (const draft of [...userADrafts, ...userBDrafts]) {
+      if (/\bin\s+kamothe\b/i.test(draft)) {
+        assert.ok(
+          draft.includes('Ilaaqa Cafe'),
+          `Neighborhood mention must pair with business name: ${draft}`,
+        );
+      }
+    }
+
+    // Customized dish replacement still retires the underlying original bucket draft
+    const initialPoorCount = counts.poor;
+    const poorOriginal = userADrafts[4];
+    const customizedCopy = poorOriginal.includes('Salt and Caramel Cold Coffee')
+      ? poorOriginal.replace('Salt and Caramel Cold Coffee', 'Hazelnut Frappe')
+      : `Had the Hazelnut Frappe. ${poorOriginal}`;
+
+    const markCustomized = await processGenerateReview({
+      ...cafePayload,
+      mode: 'instant_pool_mark_used',
+      usedReviewText: customizedCopy,
+      originalDraftText: poorOriginal,
+    });
+    assert.equal(markCustomized.status, 200);
+    const afterCounts = markCustomized.data.bucketCounts as Record<string, number>;
+    assert.equal(
+      afterCounts.poor,
+      initialPoorCount - 1,
+      'originalDraftText should retire the exact poor bucket entry cleanly',
+    );
   } finally {
     clearMemoryReviewPoolsForTest();
     if (prevSa === undefined) delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;

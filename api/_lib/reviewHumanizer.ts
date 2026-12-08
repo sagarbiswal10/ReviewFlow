@@ -190,7 +190,7 @@ interface BusinessHumanMemory {
 }
 
 const humanMemory = new Map<string, BusinessHumanMemory>();
-const MEMORY_LIMITS = { personas: 2, errorIds: 6, emojis: 4, openings: 8 };
+const MEMORY_LIMITS = { personas: 2, errorIds: 14, emojis: 4, openings: 8 };
 
 function memoryFor(businessId: string): BusinessHumanMemory {
   const key = businessId || '__anonymous__';
@@ -278,11 +278,34 @@ const KNOWN_STRETCH_BASES = [
   'too', 'yummy', 'best', 'amazing', 'happy', 'soft', 'fresh', 'tasted', 'honestly', 'sure',
 ];
 
+const IRREGULAR_STRETCH_MAP: Record<string, string> = {
+  reeally: 'really',
+  realyyy: 'really',
+  reallly: 'really',
+  taasty: 'tasty',
+  haappy: 'happy',
+  freeesh: 'fresh',
+  suuper: 'super',
+  greeat: 'great',
+  looved: 'loved',
+  veery: 'very',
+  yuummy: 'yummy',
+  beest: 'best',
+  niice: 'nice',
+  nicee: 'nice',
+  goodd: 'good',
+};
+
 /** Collapses an over-used stretched word ("reallyyyy" -> "really") so it cools down. */
 export function collapseStretchedWords(text: string, onlyTokens?: Set<string>): string {
-  return text.replace(/\b[\p{L}]*([\p{L}])\1{2,}[\p{L}]*\b/gu, (word) => {
+  return text.replace(/\b[\p{L}]+\b/gu, (word) => {
     const lower = word.toLowerCase();
     if (onlyTokens && !onlyTokens.has(lower)) return word;
+    if (IRREGULAR_STRETCH_MAP[lower]) {
+      const base = IRREGULAR_STRETCH_MAP[lower];
+      return word[0] === word[0].toUpperCase() ? base[0].toUpperCase() + base.slice(1) : base;
+    }
+    if (!/([\p{L}])\1{2,}/u.test(lower)) return word;
     for (const keep of [1, 2]) {
       const candidate = lower.replace(/([a-z])\1{2,}/g, (_m, c: string) => c.repeat(keep));
       if (KNOWN_STRETCH_BASES.includes(candidate)) {
@@ -300,27 +323,27 @@ function stretchTokens(text: string): string[] {
 interface ErrorRule {
   id: string;
   pattern: RegExp;
-  replace: string | ((m: string) => string);
+  replace: string | string[] | ((m: string) => string);
   group: 'stretch' | 'typo' | 'apostrophe' | 'case' | 'pause';
 }
 
 const ERROR_BANK: ErrorRule[] = [
-  { id: 'str_really', pattern: /\breally\b/i, replace: 'reallyy', group: 'stretch' },
-  { id: 'str_good', pattern: /\bgood\b/i, replace: 'goood', group: 'stretch' },
-  { id: 'str_nice', pattern: /\bnice\b/i, replace: 'niiice', group: 'stretch' },
-  { id: 'str_so', pattern: /\bso\b/i, replace: 'soo', group: 'stretch' },
-  { id: 'str_very', pattern: /\bvery\b/i, replace: 'veryy', group: 'stretch' },
-  { id: 'str_tasty', pattern: /\btasty\b/i, replace: 'tastyy', group: 'stretch' },
-  { id: 'str_great', pattern: /\bgreat\b/i, replace: 'greatt', group: 'stretch' },
-  { id: 'str_love', pattern: /\bloved\b/i, replace: 'loveed', group: 'stretch' },
-  { id: 'str_too', pattern: /\btoo\b/i, replace: 'tooo', group: 'stretch' },
-  { id: 'str_yummy', pattern: /\byummy\b/i, replace: 'yummmy', group: 'stretch' },
-  { id: 'str_happy', pattern: /\bhappy\b/i, replace: 'happyy', group: 'stretch' },
-  { id: 'str_fresh', pattern: /\bfresh\b/i, replace: 'freshh', group: 'stretch' },
-  { id: 'str_best', pattern: /\bbest\b/i, replace: 'bestt', group: 'stretch' },
-  { id: 'str_amazing', pattern: /\bamazing\b/i, replace: 'amazingg', group: 'stretch' },
-  { id: 'str_super', pattern: /\bsuper\b/i, replace: 'superr', group: 'stretch' },
-  { id: 'str_honestly', pattern: /\bhonestly\b/i, replace: 'honestlyy', group: 'stretch' },
+  { id: 'str_really', pattern: /\breally\b/i, replace: ['reallyy', 'reallly', 'reeally', 'realyyy', 'reallyyy'], group: 'stretch' },
+  { id: 'str_good', pattern: /\bgood\b/i, replace: ['goood', 'gooood', 'goodd', 'gooodd'], group: 'stretch' },
+  { id: 'str_nice', pattern: /\bnice\b/i, replace: ['niice', 'niiice', 'nicee', 'niiiice'], group: 'stretch' },
+  { id: 'str_so', pattern: /\bso\b/i, replace: ['soo', 'sooo', 'soooo'], group: 'stretch' },
+  { id: 'str_very', pattern: /\bvery\b/i, replace: ['veryy', 'verry', 'veryyy', 'veery'], group: 'stretch' },
+  { id: 'str_tasty', pattern: /\btasty\b/i, replace: ['tastyy', 'taasty', 'tastyyy'], group: 'stretch' },
+  { id: 'str_great', pattern: /\bgreat\b/i, replace: ['greatt', 'greeat', 'greattt'], group: 'stretch' },
+  { id: 'str_love', pattern: /\bloved\b/i, replace: ['loveed', 'looved', 'lovedd'], group: 'stretch' },
+  { id: 'str_too', pattern: /\btoo\b/i, replace: ['tooo', 'toooo'], group: 'stretch' },
+  { id: 'str_yummy', pattern: /\byummy\b/i, replace: ['yummmy', 'yummyy', 'yuummy'], group: 'stretch' },
+  { id: 'str_happy', pattern: /\bhappy\b/i, replace: ['happyy', 'haappy', 'happyyy'], group: 'stretch' },
+  { id: 'str_fresh', pattern: /\bfresh\b/i, replace: ['freshh', 'freeesh', 'freshhh'], group: 'stretch' },
+  { id: 'str_best', pattern: /\bbest\b/i, replace: ['bestt', 'beest'], group: 'stretch' },
+  { id: 'str_amazing', pattern: /\bamazing\b/i, replace: ['amazingg', 'amaziiing'], group: 'stretch' },
+  { id: 'str_super', pattern: /\bsuper\b/i, replace: ['superr', 'suuper', 'superrr'], group: 'stretch' },
+  { id: 'str_honestly', pattern: /\bhonestly\b/i, replace: ['honestlyy', 'honestlly', 'honestlyyy'], group: 'stretch' },
   {
     id: 'pause_dots',
     pattern: /^([^.!?]{12,}?)\.\s+(?=\S)/,
@@ -349,6 +372,28 @@ const ERROR_BANK: ErrorRule[] = [
   },
 ];
 
+function pickRuleVariant(rule: ErrorRule, match: string, mem: BusinessHumanMemory, seed: number): { value: string; variantKey: string } {
+  if (typeof rule.replace === 'function') {
+    const val = rule.replace(match);
+    return { value: val, variantKey: rule.id };
+  }
+  if (Array.isArray(rule.replace)) {
+    const freshVariants = rule.replace.filter((v) => !mem.errorIds.includes(`tok:${v.toLowerCase()}`));
+    const source = freshVariants.length > 0 ? freshVariants : rule.replace;
+    const chosen = source[seed % source.length];
+    const shaped =
+      match[0] === match[0].toUpperCase() && rule.group !== 'case'
+        ? chosen[0].toUpperCase() + chosen.slice(1)
+        : chosen;
+    return { value: shaped, variantKey: `tok:${chosen.toLowerCase()}` };
+  }
+  const shaped =
+    match[0] === match[0].toUpperCase() && rule.group !== 'case'
+      ? rule.replace[0].toUpperCase() + rule.replace.slice(1)
+      : rule.replace;
+  return { value: shaped, variantKey: rule.id };
+}
+
 /** Applies 1-2 human errors the business has NOT used in its last few reviews. */
 export function applyCooledHumanErrors(
   text: string,
@@ -371,17 +416,60 @@ export function applyCooledHumanErrors(
   for (let i = 0; i < available.length && applied < count; i += 1) {
     const rule = available[(seed + i * 3) % available.length];
     if (usedGroups.has(rule.group)) continue;
+    let appliedVariantKey = rule.id;
     const next = out.replace(rule.pattern, (m) => {
-      const r = typeof rule.replace === 'function' ? rule.replace(m) : rule.replace;
-      return m[0] === m[0].toUpperCase() && rule.group !== 'case' ? r[0].toUpperCase() + r.slice(1) : r;
+      const picked = pickRuleVariant(rule, m, mem, seed + i * 5);
+      appliedVariantKey = picked.variantKey;
+      return picked.value;
     });
     if (next === out) continue;
     out = next;
     usedGroups.add(rule.group);
     pushBounded(mem.errorIds, rule.id, MEMORY_LIMITS.errorIds);
+    if (appliedVariantKey !== rule.id) {
+      pushBounded(mem.errorIds, appliedVariantKey, MEMORY_LIMITS.errorIds);
+    }
     applied += 1;
   }
   return out;
+}
+
+/**
+ * Ensures pooled instant reviews do not repeat the same stretched word spelling
+ * across users for a business, swapping repeated stretches with fresh unseen
+ * human-typing variants on casual positive slots.
+ */
+export function diversifyPooledDraftHumanErrors(
+  text: string,
+  businessId: string,
+  seed: number,
+  isCleanSlot = false,
+): string {
+  if (!text) return text;
+  const mem = memoryFor(businessId);
+  const recentStretches = new Set<string>();
+  for (const id of mem.errorIds) {
+    if (id.startsWith('tok:')) recentStretches.add(id.slice(4));
+  }
+
+  let out = text;
+  if (isCleanSlot) {
+    return collapseStretchedWords(out);
+  }
+
+  const incomingStretches = stretchTokens(out);
+  const hasRepeatedStretch = incomingStretches.some((tok) => recentStretches.has(tok));
+  if (hasRepeatedStretch) {
+    out = collapseStretchedWords(out, recentStretches);
+    out = applyCooledHumanErrors(out, businessId, seed, 1, ['stretch', 'typo', 'apostrophe']);
+  } else if (incomingStretches.length === 0 && (seed >>> 2) % 100 < 55) {
+    out = applyCooledHumanErrors(out, businessId, seed, 1, ['stretch', 'apostrophe', 'pause']);
+  }
+
+  for (const tok of stretchTokens(out)) {
+    pushBounded(mem.errorIds, `tok:${tok}`, MEMORY_LIMITS.errorIds);
+  }
+  return out.replace(/\s{2,}/g, ' ').trim();
 }
 
 const EMOJI_POOL = ['😋', '🔥', '👌', '😍', '🤤', '🙌', '❤️', '👍', '✨', '💯', '😊', '🥰'];

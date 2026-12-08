@@ -689,74 +689,89 @@ const HINGLISH_REVIEW_BANK: TemplateBuilder[] = [
 // =============================================================================
 type PatternKey = 'short' | 'professional' | 'detailed' | 'average' | 'poor';
 
+function formatSeoWithPlace(seo: string, biz: string, _useBiz: boolean, seoIsPlace?: boolean): string {
+  const clean = seo.trim();
+  if (!clean || seoIsPlace) return clean;
+  const m = clean.match(/^(.*?)\s+\b(in|at|near|around|across)\b\s+(.+)$/i);
+  if (!m) return clean;
+  const head = m[1].trim();
+  const prep = m[2].toLowerCase();
+  const loc = m[3].trim();
+  if (!head || !loc) return clean;
+  if (biz && biz !== 'this business' && !head.toLowerCase().includes(biz.toLowerCase())) {
+    return `${head} at ${biz} ${prep} ${loc}`;
+  }
+  return `${head} ${prep} ${loc}`;
+}
+
 const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBuilder[]>> = {
   en: {
     short: [
       (s, f) =>
-        `${f.useBiz ? `Reallyy happy with ${s.biz}.` : 'Sooo happy with how it turned out.'} ${f.useProduct && s.product ? `You must try their ${s.product} if you're coming for the first time...` : `They did a nice job on my ${s.service}.`} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Solid ${s.seo}.` : `Glad I came for ${s.seo}.`) : ''}`,
+        `${f.useBiz ? `Reallyy happy with ${s.biz}.` : 'Sooo happy with how it turned out.'} ${f.useProduct && s.product ? `You must try their ${s.product} if you're coming for the first time...` : `They did a nice job on my ${s.service}.`} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Solid ${s.seo}.` : `Great spot for ${s.seo}.`) : ''}`,
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `${f.useProduct && s.product ? `Tried the ${s.product}` : svcEarly ? `My ${s.service} turned out reallyy nice` : 'Turned out niiiice'}...${f.useBiz ? ` at ${s.biz}` : ''} and honestlyyy it made my day. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Great ${s.seo} to count on.` : `Came for ${s.seo} and loved how fresh it felt.`) : `${f.useArea ? `Handy spot in ${s.area}.` : 'Definitely coming back.'}`}`;
+        return `${f.useProduct && s.product ? `Tried the ${s.product}` : svcEarly ? `My ${s.service} turned out reallyy nice` : 'Turned out niiiice'}...${f.useBiz ? ` at ${s.biz}` : ''} and honestlyyy it made my day. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Great ${s.seo} to count on.` : `Glad I found a spot for ${formatSeoWithPlace(s.seo, s.biz, false, s.seoIsPlace)}.`) : `${f.useArea ? `Handy spot in ${s.area}.` : 'Definitely coming back.'}`}`;
       },
       (s, f) =>
-        `Pretty pleased${f.useBiz ? ` with ${s.biz}` : ''}. ${f.useProduct && s.product ? `If it's your first visit, go for ${s.product}... ` : ''}${f.useSeo && s.seo ? (s.seoIsPlace ? `Solid ${s.seo} for ${s.service}.` : `Happy with how ${s.seo} turned out.`) : 'Will probably go back.'}`,
+        `Pretty pleased${f.useBiz ? ` with ${s.biz}` : ''}. ${f.useProduct && s.product ? `If it's your first visit, go for ${s.product}... ` : ''}${f.useSeo && s.seo ? (s.seoIsPlace ? `Solid ${s.seo} for ${s.service}.` : `Great choice for ${s.seo}.`) : 'Will probably go back.'}`,
       (s, f) =>
-        `They reallyy cared about getting it right${f.useBiz ? ` at ${s.biz}` : ''}. ${f.useProduct && s.product ? `Loved the ${s.product}` : `Turned out just how I wanted`}${f.useSeo && s.seo ? (s.seoIsPlace ? ` — a reliable ${s.seo}.` : ` — glad we tried ${s.seo} here.`) : '.'}`,
+        `They reallyy cared about getting it right${f.useBiz ? ` at ${s.biz}` : ''}. ${f.useProduct && s.product ? `Loved the ${s.product}` : `Turned out just how I wanted`}${f.useSeo && s.seo ? (s.seoIsPlace ? ` — a reliable ${s.seo}.` : ` — reliable place for ${s.seo}.`) : '.'}`,
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Honestly lifted my mood${f.useBiz ? ` visiting ${s.biz}` : ''}. ${f.useProduct && s.product ? `Must say the ${s.product} was superr good.` : svcEarly ? `My ${s.service} went smoothly.` : 'Everything went smoothly.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Glad I checked out this ${s.seo}.` : `Tried ${s.seo} and was happy with it.`) : ''}`;
+        return `Honestly lifted my mood${f.useBiz ? ` visiting ${s.biz}` : ''}. ${f.useProduct && s.product ? `Must say the ${s.product} was superr good.` : svcEarly ? `My ${s.service} went smoothly.` : 'Everything went smoothly.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Glad I checked out this ${s.seo}.` : `Good place for ${s.seo}.`) : ''}`;
       },
       (s, f) =>
-        `${f.useBiz ? `${s.biz} did a superr job.` : 'Did a superr job.'} ${f.useProduct && s.product ? `Do try ${s.product} if you're visiting for the first time. ` : ''}${f.useSeo && s.seo ? (s.seoIsPlace ? `Helpful ${s.seo} for ${s.service}.` : `Really happy with ${s.seo}.`) : 'Would visit again.'}`,
+        `${f.useBiz ? `${s.biz} did a superr job.` : 'Did a superr job.'} ${f.useProduct && s.product ? `Do try ${s.product} if you're visiting for the first time. ` : ''}${f.useSeo && s.seo ? (s.seoIsPlace ? `Helpful ${s.seo} for ${s.service}.` : `Really happy with ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : 'Would visit again.'}`,
     ],
     professional: [
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `${f.useBiz ? `${s.biz} handled things warmly and properly.` : 'Everything felt welcoming and well cared for.'} ${f.useOwner ? `${s.owner} listened patiently before starting.` : `They actually listened to what I wanted${svcEarly ? ` for my ${s.service}` : ''}.`} ${f.useProduct && s.product ? `If you are visiting for the first time, definitely try ${s.product}.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `A dependable ${s.seo} to keep in mind.` : `Happy with how ${s.seo} came out.`) : 'Will visit again.'}`;
+        return `${f.useBiz ? `${s.biz} handled things warmly and properly.` : 'Everything felt welcoming and well cared for.'} ${f.useOwner ? `${s.owner} listened patiently before starting.` : `They actually listened to what I wanted${svcEarly ? ` for my ${s.service}` : ''}.`} ${f.useProduct && s.product ? `If you are visiting for the first time, definitely try ${s.product}.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `A dependable ${s.seo} to keep in mind.` : `A dependable spot for ${s.seo}.`) : 'Will visit again.'}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `They walked me through things clearly before starting${svcEarly ? ` my ${s.service}` : ''}${f.useBiz ? ` at ${s.biz}` : ''}, which instantly put me at ease. ${f.useProduct && s.product ? `The ${s.product} stood out right away.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} around here.` : `Tried ${s.seo} and liked the result.`) : `${f.useArea ? `Easy spot in ${s.area}.` : 'Worked out fine.'}`}`;
+        return `They walked me through things clearly before starting${svcEarly ? ` my ${s.service}` : ''}${f.useBiz ? ` at ${s.biz}` : ''}, which instantly put me at ease. ${f.useProduct && s.product ? `The ${s.product} stood out right away.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} around here.` : `Great place for ${s.seo}.`) : `${f.useArea ? `Easy spot in ${s.area}.` : 'Worked out fine.'}`}`;
       },
       (s, f) =>
-        `${f.useBiz ? `${s.biz} genuinely takes pride in their work.` : 'You can tell they care about what they do here.'} ${f.useOwner ? `${s.owner} made sure we were comfortable...` : `Staff answered all my questions without rushing.`} ${f.useProduct && s.product ? `Try ${s.product} on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Reliable ${s.seo} for ${s.service}.` : `Liked how my ${s.seo} turned out.`) : 'Happy with the result.'}`,
+        `${f.useBiz ? `${s.biz} genuinely takes pride in their work.` : 'You can tell they care about what they do here.'} ${f.useOwner ? `${s.owner} made sure we were comfortable...` : `Staff answered all my questions without rushing.`} ${f.useProduct && s.product ? `Try ${s.product} on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Reliable ${s.seo} for ${s.service}.` : `Reliable place for ${s.seo}.`) : 'Happy with the result.'}`,
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `No guesswork or pushy attitude${f.useBiz ? ` at ${s.biz}` : ''}, just honest care. ${f.useProduct && s.product ? `You must try ${s.product} if you're coming for the first time.` : svcEarly ? `My ${s.service} turned out nicely.` : 'It turned out well.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} overall.` : `Tried ${s.seo} and had no issues.`) : 'Would go back.'}`;
+        return `No guesswork or pushy attitude${f.useBiz ? ` at ${s.biz}` : ''}, just honest care. ${f.useProduct && s.product ? `You must try ${s.product} if you're coming for the first time.` : svcEarly ? `My ${s.service} turned out nicely.` : 'It turned out well.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} overall.` : `Good choice for ${s.seo}.`) : 'Would go back.'}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Really smooth and comforting visit${f.useBiz ? ` at ${s.biz}` : ''}. ${svcEarly ? `They paid proper attention to my ${s.service}.` : 'They listened well and got it right.'} ${f.useProduct && s.product ? `Loved their ${s.product} too.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Worth keeping in mind as a ${s.seo}.` : `Happy with my ${s.seo}.`) : 'All good overall.'}`;
+        return `Really smooth and comforting visit${f.useBiz ? ` at ${s.biz}` : ''}. ${svcEarly ? `They paid proper attention to my ${s.service}.` : 'They listened well and got it right.'} ${f.useProduct && s.product ? `Loved their ${s.product} too.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Worth keeping in mind as a ${s.seo}.` : `Nice spot for ${s.seo}.`) : 'All good overall.'}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Honestlyyy satisfied${f.useBiz ? ` with ${s.biz}` : ''}. ${f.useOwner ? `${s.owner} made sure I got what I asked for.` : `Left feeling taken care of${svcEarly ? ` with my ${s.service}` : ''}.`} ${f.useProduct && s.product ? `Go for ${s.product} if it's your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} overall.` : `Needed ${s.seo} and it worked out well.`) : `${f.useArea ? `Handy around ${s.area}.` : 'Turned out well.'}`}`;
+        return `Honestlyyy satisfied${f.useBiz ? ` with ${s.biz}` : ''}. ${f.useOwner ? `${s.owner} made sure I got what I asked for.` : `Left feeling taken care of${svcEarly ? ` with my ${s.service}` : ''}.`} ${f.useProduct && s.product ? `Go for ${s.product} if it's your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} overall.` : `Solid option for ${s.seo}.`) : `${f.useArea ? `Handy around ${s.area}.` : 'Turned out well.'}`}`;
       },
     ],
     detailed: [
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Honestly so glad I picked${f.useBiz ? ` ${s.biz}` : ' this place'} today. I walked in after a long day, and they actually took a minute to listen to what I wanted${svcEarly ? ` for my ${s.service}` : ''} instead of rushing through. ${f.useProduct && s.product ? `If you are coming for the first time, you must try their ${s.product}... easily the highlight for me.` : 'Everything felt warm and unhurried from start to end.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} if you care about thoughtful work.` : `Happy with how ${s.seo} came out.`) : `${f.useArea ? `Easy to find in ${s.area} too.` : 'Would go back.'}`}`;
+        return `Honestly so glad I picked${f.useBiz ? ` ${s.biz}` : ' this place'} today. I walked in after a long day, and they actually took a minute to listen to what I wanted${svcEarly ? ` for my ${s.service}` : ''} instead of rushing through. ${f.useProduct && s.product ? `If you are coming for the first time, you must try their ${s.product}... easily the highlight for me.` : 'Everything felt warm and unhurried from start to end.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} if you care about thoughtful work.` : `Happy I tried ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : `${f.useArea ? `Easy to find in ${s.area} too.` : 'Would go back.'}`}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Reallyyy loved how everything came together${f.useBiz ? ` at ${s.biz}` : ''}${svcEarly ? ` for my ${s.service}` : ''}. ${f.useOwner ? `${s.owner} listened patiently and explained the options before starting.` : 'You don’t often find folks who pause and explain things kindly first, which meant a lot.'} Didn't take too long either, and I walked out smiling. ${f.useProduct && s.product ? `Definitely try ${s.product} on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Great ${s.seo} to keep in mind.` : `Would go back again for ${s.seo}.`) : `${f.useArea ? `Handy place in ${s.area}.` : 'Happy overall.'}`}`;
+        return `Reallyyy loved how everything came together${f.useBiz ? ` at ${s.biz}` : ''}${svcEarly ? ` for my ${s.service}` : ''}. ${f.useOwner ? `${s.owner} listened patiently and explained the options before starting.` : 'You don’t often find folks who pause and explain things kindly first, which meant a lot.'} Didn't take too long either, and I walked out smiling. ${f.useProduct && s.product ? `Definitely try ${s.product} on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Great ${s.seo} to keep in mind.` : `Would go back again for ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : `${f.useArea ? `Handy place in ${s.area}.` : 'Happy overall.'}`}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `${svcEarly ? `My ${s.service}` : 'The whole experience'}${f.useBiz ? ` at ${s.biz}` : ''} turned out way better than I expected. I wasn't quite sure what to pick at first, so getting plain honest suggestions without pressure genuinely helped. ${f.useProduct && s.product ? `Tried ${s.product} and honestly... if it's your first time here, start with that.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} for dependable work.` : `Came for ${s.seo} and left reallyy satisfied.`) : 'Everything felt easygoing and thoughtful.'}`;
+        return `${svcEarly ? `My ${s.service}` : 'The whole experience'}${f.useBiz ? ` at ${s.biz}` : ''} turned out way better than I expected. I wasn't quite sure what to pick at first, so getting plain honest suggestions without pressure genuinely helped. ${f.useProduct && s.product ? `Tried ${s.product} and honestly... if it's your first time here, start with that.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} for dependable work.` : `Reallyy glad with ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : 'Everything felt easygoing and thoughtful.'}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `${f.useBiz ? `${s.biz} made ${svcEarly ? `my ${s.service}` : 'things'} niiiice and comforting.` : `Everything felt relaxed and warm${svcEarly ? ` for my ${s.service}` : ''}.`} Nobody pushed extra stuff I didn't ask for, and they checked if I was happy before wrapping up. ${f.useProduct && s.product ? `Special shoutout to ${s.product} — worth trying right on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Steady ${s.seo} for regular visits.` : `Tried ${s.seo} and was happy with it.`) : 'Left pretty happy.'}`;
+        return `${f.useBiz ? `${s.biz} made ${svcEarly ? `my ${s.service}` : 'things'} niiiice and comforting.` : `Everything felt relaxed and warm${svcEarly ? ` for my ${s.service}` : ''}.`} Nobody pushed extra stuff I didn't ask for, and they checked if I was happy before wrapping up. ${f.useProduct && s.product ? `Special shoutout to ${s.product} — worth trying right on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Steady ${s.seo} for regular visits.` : `Enjoyed ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : 'Left pretty happy.'}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `I've been${f.useBiz ? ` to ${s.biz}` : ' here'} before${svcEarly ? ` for ${s.service}` : ''}... and that warm consistency is why I keep coming back. They hear you out, keep things superr clean, and genuinely care that you leave happy. ${f.useProduct && s.product ? `If you're bringing someone new, get the ${s.product} first.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Glad to have a good ${s.seo} nearby.` : `Needed ${s.seo} and it went smoothly.`) : `${f.useArea ? `Convenient around ${s.area}.` : 'Decent every time.'}`}`;
+        return `I've been${f.useBiz ? ` to ${s.biz}` : ' here'} before${svcEarly ? ` for ${s.service}` : ''}... and that warm consistency is why I keep coming back. They hear you out, keep things superr clean, and genuinely care that you leave happy. ${f.useProduct && s.product ? `If you're bringing someone new, get the ${s.product} first.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Glad to have a good ${s.seo} nearby.` : `Great spot for ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : `${f.useArea ? `Convenient around ${s.area}.` : 'Decent every time.'}`}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Liked how personal and calm it felt${f.useBiz ? ` at ${s.biz}` : ''}... nobody made me feel like just another token in line. They answered my questions kindly${svcEarly ? ` about ${s.service}` : ''} and got the details spot on. ${f.useProduct && s.product ? `And seriously, you must try their ${s.product} on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} overall.` : `Happy with how ${s.seo} went.`) : `${f.useArea ? `Nice spot in ${s.area}.` : 'Worth coming back.'}`}`;
+        return `Liked how personal and calm it felt${f.useBiz ? ` at ${s.biz}` : ''}... nobody made me feel like just another token in line. They answered my questions kindly${svcEarly ? ` about ${s.service}` : ''} and got the details spot on. ${f.useProduct && s.product ? `And seriously, you must try their ${s.product} on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} overall.` : `Happy with ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : `${f.useArea ? `Nice spot in ${s.area}.` : 'Worth coming back.'}`}`;
       },
     ],
     average: [
@@ -1738,6 +1753,12 @@ export function buildBackendPoolReviewsForLanguage(
       (/\bin\b|\bat\b|\bnear\b|\baround\b/i.test(seo) ||
         areaPool.some((a) => seo.toLowerCase().includes(a.toLowerCase())) ||
         seo.trim().split(/\s+/).length >= 3);
+    const seoIsPlace =
+      input.language === 'en' &&
+      Boolean(seo) &&
+      /\b(?:salon|parlour|parlor|spa|clinic|hospital|hotel|residency|resort|restaurant|cafe|bistro|bakery|dhaba|kitchen|eatery|shop|store|mart|emporium|showroom|center|centre|studio|gym|academy|institute|school|garage|workshop|dealership|agency|consultancy|stay|spot|corner)$/i.test(
+        seo.replace(/\s+\b(?:in|at|near|around|across)\b\s+.+$/i, '').trim(),
+      );
     const rendered = domainBank[(dIdx + baseSeed - 1) % domainBank.length](
       {
         biz: cleanBiz,
@@ -1746,11 +1767,12 @@ export function buildBackendPoolReviewsForLanguage(
         area: areaChoice,
         owner: cleanOwner,
         seo,
+        seoIsPlace,
       },
       {
-        useBiz: dIdx % 3 !== 2,
-        useArea: !seoAlreadyHasPlace && Boolean(areaChoice) && dIdx % 2 === 0,
-        useOwner: Boolean(cleanOwner) && dIdx % 5 === 0,
+        useBiz: dIdx % 4 !== 3,
+        useArea: !seoAlreadyHasPlace && Boolean(areaChoice) && dIdx % 5 === 0,
+        useOwner: Boolean(cleanOwner) && dIdx % 6 === 0,
         useSeo: Boolean(seo) && dIdx % 4 !== 3,
         useProduct: Boolean(prod),
       },
@@ -1811,7 +1833,7 @@ export function buildBackendPoolReviewsForLanguage(
       },
       {
         useBiz: (i + baseSeed) % 4 !== 3,
-        useArea: !seoAlreadyHasPlace && Boolean(areaChoice) && i % 3 === 0,
+        useArea: !seoAlreadyHasPlace && Boolean(areaChoice) && i % 5 === 0,
         useOwner: Boolean(cleanOwner) && i % 9 === 1,
         useSeo: Boolean(seo) && i % 5 !== 4,
         useProduct: Boolean(prod),
@@ -1821,4 +1843,189 @@ export function buildBackendPoolReviewsForLanguage(
   }
 
   return pool;
+}
+
+export type ReviewQualityTier = 'excellent' | 'very_good' | 'good' | 'average' | 'poor';
+export type BucketedReviewPools = Record<ReviewQualityTier, string[]>;
+
+/**
+ * Builds 5 disjoint, experience-tiered review buckets for backend storage so each
+ * tier (`excellent`, `very_good`, `good`, `average`, `poor`) tracks usage and triggers
+ * targeted AI refills independently once exhausted.
+ */
+export function buildBucketedBackendPoolsForLanguage(
+  input: ContextualReadyDraftInput,
+): BucketedReviewPools {
+  const buckets: BucketedReviewPools = {
+    excellent: [],
+    very_good: [],
+    good: [],
+    average: [],
+    poor: [],
+  };
+
+  const bank = getBankForLanguage(input.language);
+  const patternBank = PATTERN_BANKS[input.language] || PATTERN_BANKS.en;
+  const domain = detectBusinessDomain(
+    input.category,
+    input.businessName,
+    input.servicesOffered,
+    input.productsOffered,
+  );
+  const domainBank =
+    domain !== 'general' ? DOMAIN_SPECIALIZED_BANKS[domain][input.language] || [] : [];
+
+  const cleanBiz = (input.businessName || '').trim() || 'this business';
+  const cleanOwner = (input.ownerName || '').trim();
+  const areaPool = extractLocationCandidates(input.locality, input.city, input.address);
+  const distinguishingArea = getDistinguishingArea(input.locality, input.city, input.address);
+  const servicePool = [
+    ...(Array.isArray(input.productsOffered) ? input.productsOffered : []),
+    ...(Array.isArray(input.servicesOffered) ? input.servicesOffered : []),
+  ]
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const productPool = (Array.isArray(input.productsOffered) ? input.productsOffered : [])
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const seoPool = (Array.isArray(input.seoKeywords) ? input.seoKeywords : [])
+    .map((k) =>
+      input.language === 'en'
+        ? normalizeEnglishSeoKeyword(k, areaPool, servicePool, distinguishingArea)
+        : stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(k)),
+    )
+    .filter((k) => k.length >= 3 && k.toLowerCase() !== cleanBiz.toLowerCase());
+
+  const seen = new Set<string>();
+  const pushToBucket = (tier: ReviewQualityTier, rawText: string) => {
+    const cleaned = stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(rawText))
+      .replace(/\s+/g, ' ')
+      .replace(/\s+([.,!?])/g, '$1')
+      .trim();
+    if (cleaned.length < 18) return;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    buckets[tier].push(cleaned);
+  };
+
+  const makeCtx = (step: number) => {
+    const rawSvc =
+      servicePool.length > 0
+        ? servicePool[step % servicePool.length]
+        : defaultServiceNoun(
+            input.category,
+            input.language,
+            input.businessName,
+            input.servicesOffered,
+            input.productsOffered,
+          );
+    const svc = input.language === 'en' ? formatEnglishPhraseLower(rawSvc) : rawSvc;
+    const rawProd =
+      productPool.length > 0 ? productPool[(step + 1) % productPool.length] : '';
+    const prod = rawProd
+      ? input.language === 'en'
+        ? formatEnglishPhraseLower(rawProd)
+        : rawProd
+      : '';
+    const seo = seoPool.length > 0 ? seoPool[step % seoPool.length] : '';
+    const areaChoice = areaPool.length > 0 ? areaPool[step % areaPool.length] : '';
+    const seoHeadBeforeLocation = seo
+      .replace(/\s+\b(?:in|at|near|around|across)\b\s+.+$/i, '')
+      .trim();
+    const seoIsPlace =
+      input.language === 'en' &&
+      Boolean(seo) &&
+      /\b(?:salon|parlour|parlor|spa|clinic|hospital|hotel|residency|resort|restaurant|cafe|bistro|bakery|dhaba|kitchen|eatery|shop|store|mart|emporium|showroom|center|centre|studio|gym|academy|institute|school|garage|workshop|dealership|agency|consultancy|stay|spot|corner)$/i.test(
+        seoHeadBeforeLocation,
+      );
+    const seoAlreadyHasPlace =
+      Boolean(seo) &&
+      (/\bin\b|\bat\b|\bnear\b|\baround\b/i.test(seo) ||
+        areaPool.some((a) => seo.toLowerCase().includes(a.toLowerCase())) ||
+        seo.trim().split(/\s+/).length >= 3);
+
+    return {
+      ctx: {
+        biz: cleanBiz,
+        service: svc,
+        product: prod || svc,
+        area: areaChoice,
+        owner: cleanOwner,
+        seo,
+        seoIsPlace,
+      },
+      opts: {
+        useBiz: step % 5 !== 4,
+        useArea: !seoAlreadyHasPlace && Boolean(areaChoice) && step % 5 === 0,
+        useOwner: Boolean(cleanOwner) && step % 7 === 1,
+        useSeo: Boolean(seo) && step % 3 !== 2,
+        useProduct: Boolean(prod),
+      },
+    };
+  };
+
+  const baseSeed = Math.max(1, Math.round(input.seed ?? 1));
+
+  // Reference reviews feed the positive excellent / very_good buckets
+  if (Array.isArray(input.referenceReviews)) {
+    input.referenceReviews.forEach((ref, idx) => {
+      if (!ref || typeof ref.text !== 'string') return;
+      if (ref.language && ref.language !== input.language) return;
+      pushToBucket(idx % 2 === 0 ? 'excellent' : 'very_good', ref.text);
+    });
+  }
+
+  // Excellent tier: balanced / glowing natural highlights
+  const excRuns = Math.max(12, patternBank.professional.length * 2);
+  for (let i = 0; i < excRuns; i += 1) {
+    const builder = patternBank.professional[(i + baseSeed) % patternBank.professional.length];
+    const { ctx, opts } = makeCtx(i + baseSeed);
+    pushToBucket('excellent', builder(ctx, { ...opts, useBiz: true }));
+  }
+
+  // Very Good & Good tiers: detailed varied reviews split cleanly across templates/seeds
+  const detRuns = Math.max(24, patternBank.detailed.length * 4);
+  for (let i = 0; i < detRuns; i += 1) {
+    const builder = patternBank.detailed[(i + baseSeed) % patternBank.detailed.length];
+    const { ctx, opts } = makeCtx(i + baseSeed * 3);
+    pushToBucket(i % 2 === 0 ? 'very_good' : 'good', builder(ctx, opts));
+  }
+
+  // Domain-specialized templates distributed evenly across excellent / very_good / good
+  const domainRuns = productPool.length > 1 ? domainBank.length * 2 : domainBank.length;
+  for (let d = 0; d < domainRuns; d += 1) {
+    const builder = domainBank[(d + baseSeed) % domainBank.length];
+    const { ctx, opts } = makeCtx(d + baseSeed * 5);
+    const tier: ReviewQualityTier =
+      d % 3 === 0 ? 'excellent' : d % 3 === 1 ? 'very_good' : 'good';
+    pushToBucket(tier, builder(ctx, opts));
+  }
+
+  // Average & Poor tiers: dedicated honest mixed / critical reviews (12+ variations each)
+  const avgRuns = Math.max(12, patternBank.average.length * 3);
+  for (let i = 0; i < avgRuns; i += 1) {
+    const builder = patternBank.average[(i + baseSeed) % patternBank.average.length];
+    const { ctx, opts } = makeCtx(i + baseSeed * 2);
+    pushToBucket('average', builder(ctx, { ...opts, useBiz: i % 3 !== 2 }));
+  }
+
+  const poorRuns = Math.max(12, patternBank.poor.length * 3);
+  for (let i = 0; i < poorRuns; i += 1) {
+    const builder = patternBank.poor[(i + baseSeed) % patternBank.poor.length];
+    const { ctx, opts } = makeCtx(i + baseSeed * 4);
+    pushToBucket('poor', builder(ctx, { ...opts, useBiz: i % 2 === 0 }));
+  }
+
+  // Language bank overflow for extra depth across excellent / very_good / good
+  for (let i = 0; i < bank.length; i += 1) {
+    const idx = (i * 7 + baseSeed) % bank.length;
+    const { ctx, opts } = makeCtx(i + baseSeed * 7);
+    const rendered = bank[idx](ctx, opts);
+    const tier: ReviewQualityTier =
+      rendered.length < 95 ? 'excellent' : i % 2 === 0 ? 'very_good' : 'good';
+    pushToBucket(tier, rendered);
+  }
+
+  return buckets;
 }

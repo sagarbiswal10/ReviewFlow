@@ -343,6 +343,78 @@ export const PlaceholderResolver = {
     return replaced ? rebuilt : draftText;
   },
 
+  /**
+   * Applies customer-selected catalogue items (or custom dish/service entries) into a
+   * drafted review as clean, natural text — replacing existing catalogue item mentions
+   * and cleanly weaving selections in if the draft used generic wording.
+   */
+  applySelectedItemsToDraft(
+    draftText: string,
+    catalog: BusinessCatalog,
+    selectedItems: string[],
+    language: ReviewLanguage = 'en',
+  ): string {
+    const cleanSelected = selectedItems.map((s) => s.trim()).filter(Boolean);
+    if (cleanSelected.length === 0 || !draftText.trim()) return draftText;
+
+    const joiner =
+      language === 'hi'
+        ? ' और '
+        : language === 'mr'
+          ? ' आणि '
+          : language === 'hinglish'
+            ? ' aur '
+            : ' and ';
+
+    const formatList = (items: string[]): string => {
+      if (items.length === 1) return items[0];
+      if (items.length === 2) return `${items[0]}${joiner}${items[1]}`;
+      return `${items.slice(0, -1).join(', ')}${joiner}${items[items.length - 1]}`;
+    };
+
+    const formatted = formatList(cleanSelected);
+    const segments = this.tokenizeReviewWithCatalogueDropdowns(draftText, catalog);
+    const dropdownIndices = segments
+      .filter((s) => s.type === 'dropdown')
+      .map((s) => s.slotIndex);
+
+    if (dropdownIndices.length > 0) {
+      let dropdownOrder = 0;
+      return segments
+        .map((seg) => {
+          if (seg.type !== 'dropdown') return seg.value;
+          const replacement =
+            dropdownOrder === 0
+              ? formatted
+              : cleanSelected[dropdownOrder % cleanSelected.length];
+          dropdownOrder += 1;
+          const startsSentence =
+            seg.value[0] === seg.value[0].toUpperCase() &&
+            seg.value[0] !== seg.value[0].toLowerCase();
+          return startsSentence
+            ? replacement.charAt(0).toUpperCase() + replacement.slice(1)
+            : replacement;
+        })
+        .join('');
+    }
+
+    const lowerDraft = draftText.toLowerCase();
+    if (cleanSelected.every((item) => lowerDraft.includes(item.toLowerCase()))) {
+      return draftText;
+    }
+
+    // Fall back to weaving a crisp, natural mention when the draft used generic wording
+    const leadNote =
+      language === 'hi'
+        ? `हमने ${formatted} ट्राई किया।`
+        : language === 'mr'
+          ? `आम्ही ${formatted} घेतलं.`
+          : language === 'hinglish'
+            ? `Humne ${formatted} try kiya.`
+            : `Had the ${formatted}.`;
+    return `${leadNote} ${draftText}`.trim();
+  },
+
   inferOverallSentiment(
     template: ComposerTemplateConfig,
     selections: ComposerSelections,
