@@ -78,7 +78,10 @@ export interface GenerateReviewBody {
     | 'instant_batch'
     | 'instant_pool_fetch'
     | 'instant_pool_mark_used'
-    | 'translate_questions';
+    | 'translate_questions'
+    | 'composer_polish';
+  composerTemplateDraft?: string;
+  composerFacts?: string[];
   count?: number;
   refreshWithAi?: boolean;
   usedReviewText?: string;
@@ -1711,7 +1714,7 @@ export async function processGenerateSeoKeywords(
   }
 }
 
-const REVIEW_POOL_ENGINE_VERSION = 6;
+const REVIEW_POOL_ENGINE_VERSION = 7;
 
 interface ReviewPoolState {
   businessId: string;
@@ -2061,8 +2064,8 @@ async function generateFreshReviewPoolBatchForLanguage(input: {
         }),
         input.aiInstructions ? `SUBCATEGORY AI VOICE GUIDANCE: ${input.aiInstructions}` : '',
         input.language === 'hi' || input.language === 'hinglish'
-          ? 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 Short 20-35w reviews, ~5 Medium 35-60w conversational reviews, ~4 Detailed 60-90w emotionally relatable reviews with specific product/menu items, ~1 balanced average review, ~1 calm constructive poor review). Vary customer perspectives cleanly — zero emojis and never repeatedly start with "पहली बार आया था".'
-          : 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 crisp 1-2 sentence positive, ~5 warm 2-3 sentence positive, ~4 rich detailed 45-90 word positive reviews, ~1 balanced average, ~1 honest mild critical).',
+          ? 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 Balanced 30-50w positive reviews, ~6 Detailed 55-90w emotionally relatable positive reviews with specific product/menu items, ~3 Average polite professional reviews, ~2 Short 1-2 sentence constructive poor reviews). Vary customer perspectives cleanly — zero emojis and never repeatedly start with "पहली बार आया था".'
+          : 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 Balanced 28-48w positive reviews, ~6 Detailed 55-90w rich positive reviews, ~3 Average polite professional 25-42w reviews, ~2 Short 12-24w honest constructive poor reviews).',
         'ANTI-AI DETECTION, PRODUCT & SEO RULES:',
         '1. Sound like genuine Mumbai/Maharashtra/Indian customers sharing a real relatable moment (e.g., after work craving, hangout with friends, first-time discovery). Include subtle natural phone-typing quirks ("...", contractions, occasional light stretched word) without hurting readability.',
         '2. NEVER use stiff PR or AI clichés ("nothing felt rushed", "warm without being pushy", "walked out feeling pleased", "from start to finish", "exceptional", "seamless", "highly recommended", "must visit", "must-visit").',
@@ -2456,13 +2459,15 @@ async function processGenerateReviewCore(
     const mode =
       body.mode === 'translate_questions'
         ? 'translate_questions'
-        : body.mode === 'instant_pool_mark_used'
-          ? 'instant_pool_mark_used'
-          : body.mode === 'instant_pool_fetch'
-            ? 'instant_pool_fetch'
-            : body.mode === 'instant_batch'
-              ? 'instant_batch'
-              : 'guided';
+        : body.mode === 'composer_polish'
+          ? 'composer_polish'
+          : body.mode === 'instant_pool_mark_used'
+            ? 'instant_pool_mark_used'
+            : body.mode === 'instant_pool_fetch'
+              ? 'instant_pool_fetch'
+              : body.mode === 'instant_batch'
+                ? 'instant_batch'
+                : 'guided';
 
     const poolBusinessId = businessId || 'default';
     const rawExcludeDrafts = Array.isArray(body.excludeDrafts)
@@ -2470,6 +2475,87 @@ async function processGenerateReviewCore(
           .filter((d): d is string => typeof d === 'string' && d.trim().length > 0)
           .slice(0, 20)
       : [];
+
+    if (mode === 'composer_polish') {
+      const templateDraft = sanitizePromptInput(body.composerTemplateDraft, 1200);
+      const facts = Array.isArray(body.composerFacts)
+        ? body.composerFacts.map((f) => sanitizePromptInput(f, 180)).filter(Boolean).slice(0, 12)
+        : [];
+      if (!templateDraft || facts.length === 0) {
+        return { status: 400, data: { error: 'composerTemplateDraft and composerFacts are required.' } };
+      }
+
+      const geminiKey = getGeminiApiKey();
+      const canUseAi =
+        AI_PROVIDER === 'openai' || (Boolean(geminiKey) && geminiKey !== 'MY_GEMINI_API_KEY');
+      if (!canUseAi) {
+        return {
+          status: 200,
+          data: { review: templateDraft, source: 'template', language },
+        };
+      }
+
+      try {
+        const langLabel =
+          language === 'hi'
+            ? 'Hindi (Devanagari script only)'
+            : language === 'mr'
+              ? 'Marathi (Devanagari script only)'
+              : language === 'hinglish'
+                ? 'Hinglish (Roman Hindi mix, zero Devanagari)'
+                : 'English';
+        const polishSystem = [
+          `You refine a customer's fill-in-the-blank review draft in ${langLabel} so sentences flow smoothly and naturally like a real customer.`,
+          'STRICT GROUNDING RULES:',
+          '- ONLY use the facts explicitly provided in the list. NEVER invent new items, freshness, speed, staff names, SEO keywords, or opinions.',
+          '- NEVER turn a negative or neutral selection into a positive claim.',
+          '- NEVER use promotional hype ("best", "#1", "top-rated", "exceptional", "must visit").',
+          '- Keep it concise, conversational, and faithful to the customer selections.',
+          'Return ONLY valid JSON: {"review": string}.',
+        ].join('\n');
+        const polishPrompt = [
+          `Business: ${businessName}`,
+          `Selected Customer Facts:\n${facts.map((f) => `- ${f}`).join('\n')}`,
+          `Base Draft:\n"${templateDraft}"`,
+          `Variation Seed: ${variationSeed}`,
+        ].join('\n\n');
+
+        const aiRaw =
+          AI_PROVIDER === 'openai'
+            ? await callOpenAIJson(polishSystem, polishPrompt)
+            : await generateGeminiContentWithFallback(
+                polishPrompt,
+                {
+                  systemInstruction: polishSystem,
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: { review: { type: Type.STRING } },
+                    required: ['review'],
+                  },
+                  temperature: 0.75,
+                  maxOutputTokens: 320,
+                },
+                1,
+                7500,
+              );
+        const parsed = JSON.parse(aiRaw.text || '{}') as { review?: unknown };
+        const refined = typeof parsed.review === 'string' ? parsed.review.trim() : '';
+        return {
+          status: 200,
+          data: {
+            review: refined || templateDraft,
+            source: refined ? 'hybrid_ai' : 'template',
+            language,
+          },
+        };
+      } catch {
+        return {
+          status: 200,
+          data: { review: templateDraft, source: 'template', language },
+        };
+      }
+    }
 
     if (mode === 'translate_questions') {
       if (language === 'en') {
@@ -2822,67 +2908,99 @@ async function processGenerateReviewCore(
         (AI_PROVIDER === 'openai' || (Boolean(geminiKey) && geminiKey !== 'MY_GEMINI_API_KEY'));
 
       const pickPoolDrafts = (): string[] => {
+        const contextualBackup = selectContextualReadyDrafts({
+          businessName,
+          category,
+          ownerName,
+          locality,
+          city,
+          address: typeof body.address === 'string' ? body.address : '',
+          servicesOffered,
+          productsOffered,
+          seoKeywords,
+          referenceReviews: rawReferenceReviews,
+          language,
+          count: targetCount,
+          seed: variationSeed + pool!.generationRound - 1,
+        });
         const sourceList =
           eligiblePool.length >= targetCount
             ? eligiblePool
             : pool!.available.filter((item) => !usedHashSet.has(hashReviewPoolText(item)));
         if (sourceList.length === 0) {
-          return selectContextualReadyDrafts({
-            businessName,
-            category,
-            ownerName,
-            locality,
-            city,
-            address: typeof body.address === 'string' ? body.address : '',
-            servicesOffered,
-            productsOffered,
-            seoKeywords,
-            referenceReviews: rawReferenceReviews,
-            language,
-            count: targetCount,
-            seed: variationSeed,
-          });
+          return contextualBackup;
         }
-        const picked: string[] = [];
-        const pickedHashes = new Set<string>();
+
+        const isPoorItem = (t: string) =>
+          /\b(disappointed|below what i expected|not satisfied|frustrated|would not recommend|rushed overall)\b|नहीं रहा|संतुष्ट नहीं|खराब|कमतरता|निराशाजनक|समाधानी नाही|maza nahi aya|bekaar|kharab hogya/i.test(
+            t,
+          );
+        const isAverageItem = (t: string) =>
+          !isPoorItem(t) &&
+          /\b(okay|decent|average|fair|satisfactory|acceptable|alright|standard)\b|ठीक-ठाक|सामान्य|मिला-जुला|ठीकठाक|सर्वसाधारण|theek-thaak|mila-jula/i.test(
+            t,
+          );
+        const wc = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
+
+        const usedHere = new Set<string>();
         const startOffset =
           ((wantsAiRefresh ? pool!.scanCursor + targetCount : pool!.scanCursor) +
             Math.max(0, variationSeed - 1)) %
           sourceList.length;
-        for (let step = 0; step < sourceList.length && picked.length < targetCount; step += 1) {
-          const item = sourceList[(startOffset + step) % sourceList.length];
-          const h = hashReviewPoolText(item);
-          if (!pickedHashes.has(h)) {
-            pickedHashes.add(h);
-            picked.push(item);
-          }
-        }
-        if (picked.length < targetCount) {
-          const backup = selectContextualReadyDrafts({
-            businessName,
-            category,
-            ownerName,
-            locality,
-            city,
-            address: typeof body.address === 'string' ? body.address : '',
-            servicesOffered,
-            productsOffered,
-            seoKeywords,
-            referenceReviews: rawReferenceReviews,
-            language,
-            count: targetCount,
-            seed: variationSeed + pool!.generationRound,
-          });
-          for (const b of backup) {
-            if (picked.length >= targetCount) break;
-            const h = hashReviewPoolText(b);
-            if (!pickedHashes.has(h) && !usedHashSet.has(h)) {
-              pickedHashes.add(h);
-              picked.push(b);
+        const rotated = Array.from(
+          { length: sourceList.length },
+          (_, idx) => sourceList[(startOffset + idx) % sourceList.length],
+        );
+
+        const takeMatching = (
+          predicate: (txt: string) => boolean,
+          fallbackSlot: string,
+        ): string => {
+          for (const candidate of rotated) {
+            const h = hashReviewPoolText(candidate);
+            if (usedHere.has(h)) continue;
+            if (predicate(candidate)) {
+              usedHere.add(h);
+              return candidate;
             }
           }
-        }
-        return picked.slice(0, targetCount);
+          for (const candidate of rotated) {
+            const h = hashReviewPoolText(candidate);
+            if (!usedHere.has(h)) {
+              usedHere.add(h);
+              return candidate;
+            }
+          }
+          const fh = hashReviewPoolText(fallbackSlot);
+          usedHere.add(fh);
+          return fallbackSlot;
+        };
+
+        // Strict 5-card layout:
+        // 1st: Excellent - Balanced (medium ~22-52w positive)
+        // 2nd: Very Good - Detailed (>=44w rich positive)
+        // 3rd: Good - Detailed (>=44w distinct positive)
+        // 4th: Average - Professional (mixed/polite 3-star)
+        // 5th: Poor - Short (short critical 1-2 sentences)
+        const slot1 = takeMatching(
+          (t) => !isPoorItem(t) && !isAverageItem(t) && wc(t) >= 20 && wc(t) <= 52,
+          contextualBackup[0],
+        );
+        const slot2 = takeMatching(
+          (t) => !isPoorItem(t) && !isAverageItem(t) && wc(t) >= 44,
+          contextualBackup[1],
+        );
+        const slot3 = takeMatching(
+          (t) => !isPoorItem(t) && !isAverageItem(t) && wc(t) >= 42,
+          contextualBackup[2],
+        );
+        const slot4 = takeMatching((t) => isAverageItem(t), contextualBackup[3]);
+        const slot5 = takeMatching(
+          (t) => isPoorItem(t) && wc(t) <= 34,
+          contextualBackup[4],
+        );
+
+        return [slot1, slot2, slot3, slot4, slot5];
       };
 
       const instantDrafts = pickPoolDrafts();
@@ -2916,16 +3034,16 @@ async function processGenerateReviewCore(
             }),
             'Return ONLY valid JSON: {"drafts": [string, string, string, string, string]} with EXACTLY 5 drafts in this EXACT order:',
             language === 'hi' || language === 'hinglish'
-              ? `- Slot 1 (index 0): SHORT positive review (22-38 words, crisp casual everyday ${language === 'hi' ? 'Hindi' : 'Mumbai Hinglish'}) naming a bestselling Product/Service and weaving 1 relevant SEO keyword naturally.`
-              : '- Slot 1 (index 0): SHORT positive review (1-2 warm everyday sentences) naming a bestselling Product/Service and weaving 1 relevant SEO keyword naturally.',
+              ? `- Slot 1 (index 0): EXCELLENT BALANCED review (28-48 words, warm balanced ${language === 'hi' ? 'Hindi' : 'Mumbai Hinglish'}) naming a bestselling Product/Service, "${businessName}", and weaving 1 relevant SEO keyword naturally.`
+              : `- Slot 1 (index 0): EXCELLENT BALANCED review (28-48 words, warm 2-3 sentence balanced tone) naming a bestselling Product/Service, "${businessName}", and weaving 1 relevant SEO keyword naturally.`,
             language === 'hi' || language === 'hinglish'
-              ? `- Slot 2 (index 1): WARM MEDIUM positive review (40-65 words, emotionally relatable phone-typed ${language === 'hi' ? 'Hindi' : 'Mumbai Hinglish'}, natural pause/expression) recommending a top Product/Service ("pehli baar aao toh ... zaroor try karna" / "पहली बार आ रहे हो तो ... जरूर ट्राई करना") + 1 SEO keyword.`
-              : '- Slot 2 (index 1): WARM MEDIUM positive review (2-3 emotionally warm conversational sentences) recommending a top Product/Service ("if you\'re coming for the first time, you must try...") + 1 SEO keyword.',
+              ? `- Slot 2 (index 1): VERY GOOD DETAILED review (55-85 words, emotionally relatable phone-typed ${language === 'hi' ? 'Hindi' : 'Mumbai Hinglish'}) mentioning "${businessName}", recommending a top Product/Service ("pehli baar aao toh ... zaroor try karna" / "पहली बार आ रहे हो तो ... जरूर ट्राई करना") + 1 SEO keyword.`
+              : `- Slot 2 (index 1): VERY GOOD DETAILED review (55-85 words, emotionally warm detailed experience) mentioning "${businessName}", recommending a top Product/Service + 1 SEO keyword.`,
             language === 'hi' || language === 'hinglish'
-              ? `- Slot 3 (index 2): DETAILED RICH positive review (65-95 words, genuine customer story & feelings matching category/products, natural spoken ${language === 'hi' ? 'Hindi' : 'Mumbai Hinglish'} flow) recommending a top Product/Service + 1 relevant SEO keyword naturally.`
-              : '- Slot 3 (index 2): DETAILED RICH positive review (55-95 words, emotionally relatable customer experience + subtle phone-typing quirks) recommending a top Product/Service + 1 relevant SEO keyword naturally.',
-            '- Slot 4 (index 3): AVERAGE 3-star balanced review (pretty decent overall with mild room to improve — no invented drama).',
-            '- Slot 5 (index 4): POOR 1-2 star honest constructive critical review (simple disappointment with hope it improves next time — no invented queues/cleanliness accusations).',
+              ? `- Slot 3 (index 2): GOOD DETAILED review (55-85 words, distinct angle & different opening from Slot 2, natural spoken ${language === 'hi' ? 'Hindi' : 'Mumbai Hinglish'}) mentioning "${businessName}", a top Product/Service + 1 relevant SEO keyword naturally.`
+              : `- Slot 3 (index 2): GOOD DETAILED review (55-85 words, distinct angle & different opening from Slot 2, conversational + subtle phone-typing quirk) mentioning "${businessName}", a top Product/Service + 1 relevant SEO keyword naturally.`,
+            '- Slot 4 (index 3): AVERAGE PROFESSIONAL 3-star review (25-42 words, polite balanced professional tone — decent overall with mild room to improve, no invented drama).',
+            '- Slot 5 (index 4): POOR SHORT 1-2 star review (12-24 words, short direct honest constructive disappointment with hope it improves next time).',
             `Target Language: ${langLabel}.`,
             'HUMAN-LIKE WRITING & NATURALNESS REFINEMENT RULES (FOLLOW STRICTLY):',
             `1. Every draft MUST strictly be in ${langLabel}. Sound like real customers — relatable emotion, conversational warmth, subtle human typing quirks ("...", contractions, occasional light stretched word), NEVER bookish or corporate PR.`,

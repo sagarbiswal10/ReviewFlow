@@ -2083,7 +2083,10 @@ export function OnboardingModal({
                               className="w-full rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs bg-white"
                             >
                               <option value="ai_drafted_instant">
-                                Instant Ready AI Drafts + Guided Switch
+                                Instant Ready AI Drafts + Inline Item Dropdowns
+                              </option>
+                              <option value="dynamic_composer">
+                                Dynamic Review Composer (Fill-in-the-Blank)
                               </option>
                               <option value="guided_questions">
                                 Dynamic Guided Feedback Questions First
