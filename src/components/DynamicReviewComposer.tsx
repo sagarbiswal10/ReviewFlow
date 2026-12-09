@@ -19,7 +19,7 @@ import { getAllowedLanguagesForTier, sanitizePackageTier } from '../utils/domain
 import { copyToClipboard } from '../utils/clipboard';
 import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import { BusinessCatalogService } from '../services/businessCatalogService';
-import type { ComposerSelections } from '../services/placeholderResolver';
+import { PlaceholderResolver, type ComposerSelections } from '../services/placeholderResolver';
 import { ReviewComposerService } from '../services/reviewComposerService';
 import {
   ReviewTemplateService,
@@ -38,8 +38,15 @@ export interface DynamicReviewComposerProps {
   isPreview?: boolean;
   visitorId?: string;
   showBusinessHeader?: boolean;
-  onReviewGenerated?: (reviewText: string, source: 'template' | 'hybrid_ai') => void;
-  onCopyAndOpenGoogle?: (reviewText: string) => void;
+  onReviewGenerated?: (
+    reviewText: string,
+    source: 'template' | 'hybrid_ai',
+    meta?: { selectedItem?: string; sentiment?: 'positive' | 'neutral' | 'negative'; starRating?: number },
+  ) => void;
+  onCopyAndOpenGoogle?: (
+    reviewText: string,
+    meta?: { selectedItem?: string; sentiment?: 'positive' | 'neutral' | 'negative'; starRating?: number },
+  ) => void;
   onSwitchToPresetDrafts?: () => void;
 }
 
@@ -164,7 +171,14 @@ export function DynamicReviewComposer({
       }
       setGeneratedText(res.reviewText);
       setGenerationSource(res.source);
-      onReviewGenerated?.(res.reviewText, res.source);
+      const selectedItem = (effectiveSelections.item || '').trim() || undefined;
+      const sentiment = PlaceholderResolver.inferOverallSentiment(template, effectiveSelections);
+      const starRating = sentiment === 'positive' ? 5 : sentiment === 'negative' ? 2 : 3;
+      onReviewGenerated?.(res.reviewText, res.source, {
+        selectedItem,
+        sentiment,
+        starRating,
+      });
     } finally {
       setIsGenerating(false);
     }
@@ -196,7 +210,14 @@ export function DynamicReviewComposer({
     if (isPreview || !generatedText.trim()) return;
     await copyToClipboard(generatedText.trim());
     setCopied(true);
-    onCopyAndOpenGoogle?.(generatedText.trim());
+    const selectedItem = (effectiveSelections.item || '').trim() || undefined;
+    const sentiment = PlaceholderResolver.inferOverallSentiment(template, effectiveSelections);
+    const starRating = sentiment === 'positive' ? 5 : sentiment === 'negative' ? 2 : 3;
+    onCopyAndOpenGoogle?.(generatedText.trim(), {
+      selectedItem,
+      sentiment,
+      starRating,
+    });
     if (typeof window !== 'undefined' && !onCopyAndOpenGoogle) {
       window.open(googleUrl, '_blank', 'noopener,noreferrer');
     }

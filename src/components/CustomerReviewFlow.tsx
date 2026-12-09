@@ -42,6 +42,7 @@ import { applyHumanTouches, hashString } from '../../api/_lib/reviewHumanizer';
 import { BusinessCatalogService } from '../services/businessCatalogService';
 import { PlaceholderResolver } from '../services/placeholderResolver';
 import { ReviewTemplateService } from '../services/reviewTemplateService';
+import { mergeStaffOptionsIntoQuestions } from '../utils/knowledgeProfilePure';
 import { DynamicReviewComposer } from './DynamicReviewComposer';
 import { GeneratingOverlay } from './GeneratingOverlay';
 import { StarRatingSelector } from './StarRatingSelector';
@@ -482,10 +483,20 @@ export function CustomerReviewFlow({
       : primaryColor || '#2563EB'
     : primaryColor;
 
-  const activeQuestions = useMemo(
-    () => profile.questions.filter((q) => q.enabled !== false),
-    [profile.questions],
-  );
+  const activeQuestions = useMemo(() => {
+    const staffExplicitlyDisabled = profile.questions.some(
+      (q) => q.id === 'q-staff-assisted' && q.enabled === false,
+    );
+    const synced =
+      !staffExplicitlyDisabled &&
+      Array.isArray(profile.publicStaffOptions) &&
+      profile.publicStaffOptions.length > 0
+        ? mergeStaffOptionsIntoQuestions(profile.questions, profile.publicStaffOptions, {
+            autoIncludeStaff: true,
+          })
+        : profile.questions;
+    return synced.filter((q) => q.enabled !== false);
+  }, [profile.questions, profile.publicStaffOptions]);
 
   const personalizedQuestions = useMemo(
     () => personalizeQuestionsForStarRating(activeQuestions, selectedStarRating, selectedLanguage),
@@ -803,6 +814,27 @@ export function CustomerReviewFlow({
     return list.slice(0, 15);
   }, [answers, activeQuestions]);
 
+  const analyticsHighlights = useMemo(() => {
+    const out: string[] = [];
+    if (selectedStarRating !== null) {
+      out.push(`Rating: ${selectedStarRating}★`);
+    }
+    const staffQ = activeQuestions.find(
+      (q) =>
+        q.id === 'q-staff-assisted' ||
+        (q.type === 'single' && /\b(?:who helped|who assisted|staff member|team member)\b/i.test(q.prompt)),
+    );
+    const staffPick = staffQ ? answers[staffQ.id]?.[0]?.trim() : '';
+    if (staffPick && !/whole team|not sure|पूरी टीम|संपूर्ण टीम|poori team/i.test(staffPick)) {
+      const cleanStaff = staffPick.split(/\s+(?:—|·|-)\s+/)[0].trim();
+      if (cleanStaff) out.push(`Staff: ${cleanStaff}`);
+    }
+    for (const h of selectedHighlights) {
+      if (!out.includes(h)) out.push(h);
+    }
+    return out.slice(0, 15);
+  }, [activeQuestions, answers, selectedHighlights, selectedStarRating]);
+
   const buildStructuredPayload = (): {
     responses: FeedbackSubmissionResponse[];
     additionalComments: string;
@@ -1046,7 +1078,7 @@ export function CustomerReviewFlow({
             reviewStyle: activeStyle,
             sentiment: sentimentValue,
             language: languageToUse,
-            selectedHighlights,
+            selectedHighlights: analyticsHighlights,
             standId: standContext.standId,
             standCode: standContext.standCode,
             standName: standContext.standName,
@@ -1578,7 +1610,7 @@ export function CustomerReviewFlow({
               reviewStyle: nextStyle,
               sentiment: sentimentValue,
               language: selectedLanguage,
-              selectedHighlights,
+              selectedHighlights: analyticsHighlights,
               standId: standContext.standId,
               standCode: standContext.standCode,
               standName: standContext.standName,
@@ -1813,7 +1845,7 @@ export function CustomerReviewFlow({
         reviewStyle: selectedStyle,
         sentiment: sentimentValue,
         language: selectedLanguage,
-        selectedHighlights: [...selectedHighlights, 'Mode: Guided Questions'],
+        selectedHighlights: [...analyticsHighlights, 'Mode: Guided Questions'].slice(0, 15),
         standId: standContext.standId,
         standCode: standContext.standCode,
         standName: standContext.standName,
@@ -2029,15 +2061,25 @@ export function CustomerReviewFlow({
     }
 
     if (!shouldSkipAnalytics) {
+      const slotStars = idx <= 1 ? 5 : idx === 2 ? 4 : idx === 3 ? 3 : 1;
+      const slotSentiment = idx <= 2 ? 'positive' : idx === 3 ? 'neutral' : 'negative';
+      const chosenDishes = [
+        ...selectedInstantItems,
+        ...(customInstantItemInput.trim() ? [customInstantItemInput.trim()] : []),
+      ]
+        .map((s) => s.trim())
+        .filter(Boolean);
       const instantHighlights = [
         'instant-ai-draft',
         'Mode: Ready AI Drafts',
         `Draft Option #${idx + 1}`,
+        `Rating: ${slotStars}★`,
+        ...chosenDishes,
         ...(standContext.standName ? [`Stand: ${standContext.standName}`] : []),
-      ];
+      ].slice(0, 15);
       recordReviewEvent(profile, 'generate', {
         reviewStyle: selectedStyle,
-        sentiment: 'positive',
+        sentiment: slotSentiment,
         language: effectiveInstantLanguage,
         selectedHighlights: instantHighlights,
         standId: standContext.standId,
@@ -2047,7 +2089,7 @@ export function CustomerReviewFlow({
       });
       recordReviewEvent(profile, 'copy_redirect', {
         reviewStyle: selectedStyle,
-        sentiment: 'positive',
+        sentiment: slotSentiment,
         language: effectiveInstantLanguage,
         selectedHighlights: instantHighlights,
         standId: standContext.standId,
@@ -4854,12 +4896,18 @@ export function CustomerReviewFlow({
                 ? () => setShowComposerOverlay(false)
                 : undefined
             }
-            onReviewGenerated={() => {
+            onReviewGenerated={(_txt, _src, meta) => {
               if (!shouldSkipAnalytics) {
+                const composerHighlights = [
+                  'dynamic-review-composer',
+                  ...(meta?.starRating ? [`Rating: ${meta.starRating}★`] : []),
+                  ...(meta?.selectedItem ? [meta.selectedItem] : []),
+                ].slice(0, 15);
                 recordReviewEvent(profile, 'generate', {
                   reviewStyle: selectedStyle,
+                  sentiment: meta?.sentiment || 'positive',
                   language: selectedLanguage,
-                  selectedHighlights: ['dynamic-review-composer'],
+                  selectedHighlights: composerHighlights,
                   standId: standContext.standId,
                   standCode: standContext.standCode,
                   standName: standContext.standName,
@@ -4867,12 +4915,18 @@ export function CustomerReviewFlow({
                 });
               }
             }}
-            onCopyAndOpenGoogle={() => {
+            onCopyAndOpenGoogle={(_txt, meta) => {
               if (!shouldSkipAnalytics) {
+                const composerHighlights = [
+                  'dynamic-review-composer',
+                  ...(meta?.starRating ? [`Rating: ${meta.starRating}★`] : []),
+                  ...(meta?.selectedItem ? [meta.selectedItem] : []),
+                ].slice(0, 15);
                 recordReviewEvent(profile, 'copy_redirect', {
                   reviewStyle: selectedStyle,
+                  sentiment: meta?.sentiment || 'positive',
                   language: selectedLanguage,
-                  selectedHighlights: ['dynamic-review-composer'],
+                  selectedHighlights: composerHighlights,
                   standId: standContext.standId,
                   standCode: standContext.standCode,
                   standName: standContext.standName,

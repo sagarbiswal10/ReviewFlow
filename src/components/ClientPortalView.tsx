@@ -73,6 +73,7 @@ import {
   BusinessIntelligenceWorkspace,
   type IntelligenceSubTab,
 } from './BusinessIntelligenceWorkspace';
+import { BusinessInsightsPanel } from './BusinessInsightsPanel';
 import { QrStudioTab } from './QrStudioTab';
 import { QuestionBuilderTab } from './QuestionBuilderTab';
 import { BrandingTab } from './BrandingTab';
@@ -1118,11 +1119,11 @@ export function ClientPortalView({
           </div>
         )}
 
-        {/* Adaptive Business Intelligence Modules (ReviewFlow 2.0) */}
+        {/* Simplified Business Setup for Clients (Full BI resides in Business Management Portal) */}
         {activeBusiness && (
           <div className={`pt-4 border-t ${borderHairline} space-y-1`}>
             <p className={`px-2.5 text-[11px] font-medium mb-1 ${surfaceMuted}`}>
-              Business Intelligence
+              {isAdmin ? 'Business Intelligence' : 'Menu & Staff Setup'}
             </p>
             <nav className="space-y-0.5">
               {(
@@ -1130,7 +1131,9 @@ export function ClientPortalView({
                   { id: 'bi_overview' as PortalTab, label: 'Knowledge Profile', icon: Sparkles },
                   {
                     id: 'bi_products' as PortalTab,
-                    label: knowledgeProfile?.uiConfiguration.productsSectionTitle || 'Products Offered',
+                    label: isAdmin
+                      ? knowledgeProfile?.uiConfiguration.productsSectionTitle || 'Products Offered'
+                      : 'Products & Services',
                     icon: Package,
                   },
                   {
@@ -1154,9 +1157,13 @@ export function ClientPortalView({
                     icon: Tag,
                   },
                 ] as const
-              ).map((item) => {
+              )
+                .filter((item) => isAdmin || item.id === 'bi_products' || item.id === 'bi_staff')
+                .map((item) => {
                 const Icon = item.icon;
-                const active = activeTab === item.id;
+                const active =
+                  activeTab === item.id ||
+                  (!isAdmin && item.id === 'bi_products' && activeTab === 'bi_services');
                 return (
                   <button
                     key={item.id}
@@ -2104,6 +2111,14 @@ export function ClientPortalView({
                     </SaasCard>
                   ) : (
                     <>
+                      <BusinessInsightsPanel
+                        business={activeBusiness}
+                        allEvents={events}
+                        periodEvents={periodEvents}
+                        isDark={isDark}
+                        canEditGoal={canEditBranding || isAdmin}
+                      />
+
                       <SaasCard isDark={isDark} padding="none" className="overflow-hidden">
                         <div className={`p-5 sm:p-6 border-b ${borderHairline} flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
                           <div>
@@ -2312,6 +2327,8 @@ export function ClientPortalView({
                       (activeTab.replace('bi_', '') as IntelligenceSubTab) || 'overview'
                     }
                     readOnly={!canEditBranding && !isAdmin}
+                    simpleMode={!isAdmin}
+                    events={events}
                   />
                 )}
 
