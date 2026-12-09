@@ -25,6 +25,7 @@ import { updateBusiness } from '../services/businessService';
 import { useBusinessKnowledgeProfile } from '../services/knowledgeProfileService';
 import { getAllowedLanguagesForTier } from '../utils/domainHelpers';
 import { generateDynamicQuestionsFromProfile } from '../utils/dynamicQuestionEngine';
+import { mergeStaffOptionsIntoQuestions } from '../utils/knowledgeProfilePure';
 import { apiFetch } from '../utils/apiClient';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 
@@ -98,11 +99,22 @@ export function QuestionBuilderTab({
   }, []);
 
   useEffect(() => {
-    const incomingSig = JSON.stringify(business.questions);
+    const staffExplicitlyDisabled = business.questions.some(
+      (q) => q.id === 'q-staff-assisted' && q.enabled === false,
+    );
+    const mergedQuestions =
+      !staffExplicitlyDisabled &&
+      Array.isArray(business.publicStaffOptions) &&
+      business.publicStaffOptions.length > 0
+        ? mergeStaffOptionsIntoQuestions(business.questions, business.publicStaffOptions, {
+            autoIncludeStaff: true,
+          })
+        : business.questions;
+    const incomingSig = JSON.stringify(mergedQuestions);
     if (lastSyncedRef.current.id !== business.id) {
       isDirtyRef.current = false;
       lastSyncedRef.current = { id: business.id, sig: incomingSig };
-      setQuestions(business.questions);
+      setQuestions(mergedQuestions);
       setNewOptionDrafts({});
       setError(null);
       setSavedNotice(null);
@@ -110,9 +122,9 @@ export function QuestionBuilderTab({
     }
     if (!isDirtyRef.current && incomingSig !== lastSyncedRef.current.sig) {
       lastSyncedRef.current = { id: business.id, sig: incomingSig };
-      setQuestions(business.questions);
+      setQuestions(mergedQuestions);
     }
-  }, [business.id, business.questions]);
+  }, [business.id, business.questions, business.publicStaffOptions]);
 
   const moveQuestion = (index: number, direction: -1 | 1) => {
     const target = index + direction;

@@ -3470,6 +3470,7 @@ export function ManagementConsoleView({
             <AdminBusinessIntelligenceTab
               businesses={businesses}
               aiUsageLogs={globalAiLogs}
+              events={events}
             />
           ) : section === 'activity' ? (
             <FullActivityPage

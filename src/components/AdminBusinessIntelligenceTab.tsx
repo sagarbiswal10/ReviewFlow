@@ -19,6 +19,7 @@ import type {
   Business,
   BusinessKnowledgeProfile,
   BusinessKnowledgeProfileVersion,
+  ReviewEvent,
   ReviewEvaluation,
 } from '../types';
 import {
@@ -28,17 +29,20 @@ import {
 } from '../services/knowledgeProfileService';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { BusinessIntelligenceWorkspace } from './BusinessIntelligenceWorkspace';
+import { BusinessInsightsPanel } from './BusinessInsightsPanel';
 
 interface AdminBusinessIntelligenceTabProps {
   businesses: Business[];
   aiUsageLogs: AiUsageLog[];
   reviewEvaluations?: ReviewEvaluation[];
+  events?: ReviewEvent[];
 }
 
 export function AdminBusinessIntelligenceTab({
   businesses,
   aiUsageLogs,
   reviewEvaluations = [],
+  events = [],
 }: AdminBusinessIntelligenceTabProps) {
   const [profiles, setProfiles] = useState<BusinessKnowledgeProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -466,6 +470,25 @@ export function AdminBusinessIntelligenceTab({
         </div>
       )}
 
+      {/* Full Business Intelligence Analytics Snapshot (All BI Metrics in Admin Portal) */}
+      {businesses.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <h3 className="text-sm font-semibold text-[#171923]">
+              Live Business Intelligence Scorecard ({(inspectingBusiness || businesses[0]).name})
+            </h3>
+            <span className="text-[11px] text-[#737887]">
+              Full Dish, Staff, Language, Peak Hours &amp; Monthly Goal Insights
+            </span>
+          </div>
+          <BusinessInsightsPanel
+            business={inspectingBusiness || businesses[0]}
+            allEvents={events.filter((e) => e.businessId === (inspectingBusiness || businesses[0]).id)}
+            canEditGoal
+          />
+        </div>
+      )}
+
       {/* Full Business Intelligence Inspector Modal */}
       {inspectingBusiness && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 overflow-y-auto">
@@ -488,7 +511,10 @@ export function AdminBusinessIntelligenceTab({
               </button>
             </div>
 
-            <BusinessIntelligenceWorkspace business={inspectingBusiness} />
+            <BusinessIntelligenceWorkspace
+              business={inspectingBusiness}
+              events={events.filter((e) => e.businessId === inspectingBusiness.id)}
+            />
           </div>
         </div>
       )}

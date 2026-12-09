@@ -5,6 +5,7 @@ import { getPublicAppUrl } from '../utils/apiClient';
 import { copyToClipboard } from '../utils/clipboard';
 import { formatReviewEventActionLabel, getTimestampMs } from '../utils/domainHelpers';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
+import { BusinessInsightsPanel } from './BusinessInsightsPanel';
 import {
   getSaasSurfaceClasses,
   SaasButton,
@@ -307,6 +308,12 @@ export function OverviewTab({ business, events, onNavigateTab }: OverviewTabProp
           </SaasCard>
         </div>
       )}
+
+      <BusinessInsightsPanel
+        business={business}
+        allEvents={businessEvents}
+        canEditGoal
+      />
     </div>
   );
 }

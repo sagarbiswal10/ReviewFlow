@@ -1,6 +1,7 @@
 import type {
   Business,
   BusinessKnowledgeProfile,
+  FeedbackQuestion,
   InformationSourceType,
   KnowledgeAttributeItem,
   KnowledgeProductItem,
@@ -331,4 +332,119 @@ export function setVerificationOnAllSuggestedItems(
       amenities: mapStatus(profile.amenities),
     }),
   };
+}
+
+/**
+ * Keeps Question Builder staff options (`q-staff-assisted`) automatically synced
+ * with `publicStaffOptions` (`Name · Role`) without requiring a manual question rebuild.
+ */
+export function mergeStaffOptionsIntoQuestions(
+  existingQuestions: FeedbackQuestion[] | undefined,
+  publicStaff: PublicStaffOption[] | undefined,
+  options: {
+    autoIncludeStaff?: boolean;
+    staffPrompt?: string;
+  } = {},
+): FeedbackQuestion[] {
+  const base = Array.isArray(existingQuestions) ? existingQuestions.map((q) => ({ ...q })) : [];
+  const cleanStaff = (publicStaff || [])
+    .map((s) => ({
+      fullName: (s.fullName || '').trim(),
+      designation: (s.designation || '').trim(),
+    }))
+    .filter((s) => s.fullName.length > 0);
+  const formattedStaffOptions = cleanStaff
+    .slice(0, 15)
+    .map((s) => (s.designation ? `${s.fullName} · ${s.designation}` : s.fullName));
+  const includeStaff = options.autoIncludeStaff !== false;
+  const fullOptions =
+    formattedStaffOptions.length > 0
+      ? [...formattedStaffOptions, 'Whole team / Not sure']
+      : [];
+
+  const staffQuestionIdx = base.findIndex(
+    (q) =>
+      q.id === 'q-staff-assisted' ||
+      (q.type === 'single' && /\b(?:who helped|who assisted|staff member|team member)\b/i.test(q.prompt)),
+  );
+
+  if (staffQuestionIdx >= 0) {
+    const existingQ = base[staffQuestionIdx];
+    if (!includeStaff || fullOptions.length === 0) {
+      if (existingQ.id === 'q-staff-assisted') {
+        base[staffQuestionIdx] = { ...existingQ, enabled: false };
+      }
+      return base;
+    }
+
+    const updatedTranslations = existingQ.translations
+      ? {
+          ...existingQ.translations,
+          ...(existingQ.translations.hi
+            ? {
+                hi: {
+                  ...existingQ.translations.hi,
+                  options: [...formattedStaffOptions, 'पूरी टीम'],
+                },
+              }
+            : {}),
+          ...(existingQ.translations.mr
+            ? {
+                mr: {
+                  ...existingQ.translations.mr,
+                  options: [...formattedStaffOptions, 'संपूर्ण टीम'],
+                },
+              }
+            : {}),
+          ...(existingQ.translations.hinglish
+            ? {
+                hinglish: {
+                  ...existingQ.translations.hinglish,
+                  options: [...formattedStaffOptions, 'Poori team / Sabhi'],
+                },
+              }
+            : {}),
+        }
+      : {
+          hi: { prompt: 'आज आपकी मदद किसने की?', options: [...formattedStaffOptions, 'पूरी टीम'] },
+          mr: { prompt: 'आज तुम्हाला कोणी मदत केली?', options: [...formattedStaffOptions, 'संपूर्ण टीम'] },
+          hinglish: { prompt: 'Aaj aapki help kisne ki?', options: [...formattedStaffOptions, 'Poori team / Sabhi'] },
+        };
+
+    base[staffQuestionIdx] = {
+      ...existingQ,
+      options: fullOptions,
+      enabled: true,
+      translations: updatedTranslations,
+    };
+    return base;
+  }
+
+  if (!includeStaff || fullOptions.length === 0) {
+    return base;
+  }
+
+  const prompt = (options.staffPrompt || '').trim() || 'Who helped you today?';
+  const newStaffQuestion: FeedbackQuestion = {
+    id: 'q-staff-assisted',
+    prompt,
+    type: 'single',
+    options: fullOptions,
+    required: false,
+    enabled: true,
+    translations: {
+      hi: { prompt: 'आज आपकी मदद किसने की?', options: [...formattedStaffOptions, 'पूरी टीम'] },
+      mr: { prompt: 'आज तुम्हाला कोणी मदत केली?', options: [...formattedStaffOptions, 'संपूर्ण टीम'] },
+      hinglish: { prompt: 'Aaj aapki help kisne ki?', options: [...formattedStaffOptions, 'Poori team / Sabhi'] },
+    },
+  };
+
+  // Insert right before open-ended text feedback if present so survey flow stays natural
+  const textIdx = base.findIndex((q) => q.type === 'text' || q.id === 'q-open-feedback');
+  if (textIdx >= 0) {
+    base.splice(textIdx, 0, newStaffQuestion);
+  } else {
+    base.push(newStaffQuestion);
+  }
+  return base;
 }

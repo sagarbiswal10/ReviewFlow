@@ -22,6 +22,7 @@ import { buildDynamicDashboardConfig } from '../utils/dynamicUiEngine';
 import {
   computeOverallVerificationStatus,
   extractVerifiedSummariesForBusinessSync,
+  mergeStaffOptionsIntoQuestions,
   sanitizePublicStaffOptions,
   setVerificationOnAllSuggestedItems,
   synthesizeFallbackKnowledgeProfile,
@@ -30,6 +31,7 @@ import {
 export {
   computeOverallVerificationStatus,
   extractVerifiedSummariesForBusinessSync,
+  mergeStaffOptionsIntoQuestions,
   sanitizePublicStaffOptions,
   setVerificationOnAllSuggestedItems,
   synthesizeFallbackKnowledgeProfile,
@@ -252,6 +254,19 @@ export async function saveBusinessKnowledgeProfile(
     const summary = extractVerifiedSummariesForBusinessSync({
       ...cleanSnapshot,
     });
+    const bizRef = doc(db, 'businesses', business.id);
+    const bizSnap = await getDoc(bizRef).catch(() => null);
+    const existingQuestions =
+      bizSnap && bizSnap.exists()
+        ? (bizSnap.data()?.questions as Business['questions'] | undefined)
+        : undefined;
+    const syncedQuestions = Array.isArray(existingQuestions)
+      ? mergeStaffOptionsIntoQuestions(existingQuestions, summary.publicStaffOptions, {
+          autoIncludeStaff: cleanSnapshot.feedbackConfiguration?.autoIncludeStaffQuestion !== false,
+          staffPrompt: cleanSnapshot.uiConfiguration?.staffQuestionPrompt,
+        })
+      : undefined;
+
     const syncPatch = stripUndefinedDeep({
       productsOffered: summary.productsOffered,
       servicesOffered: summary.servicesOffered,
@@ -262,10 +277,11 @@ export async function saveBusinessKnowledgeProfile(
       secondaryActivities: summary.secondaryActivities,
       businessDescription: summary.businessDescription,
       knowledgeProfileVersion: summary.knowledgeProfileVersion,
+      ...(syncedQuestions ? { questions: syncedQuestions } : {}),
       updatedAt: now,
     });
 
-    batch.update(doc(db, 'businesses', business.id), syncPatch);
+    batch.update(bizRef, syncPatch);
     if (business.slug) {
       const pubSnap = await getDoc(doc(db, 'publicProfiles', business.slug)).catch(() => null);
       if (pubSnap && pubSnap.exists()) {

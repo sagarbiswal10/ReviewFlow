@@ -32,6 +32,7 @@ import type {
   KnowledgeAttributeItem,
   KnowledgeProductItem,
   KnowledgeServiceItem,
+  ReviewEvent,
   ReviewLanguage,
   SeoBucketKey,
   SeoIntelligenceItem,
@@ -39,6 +40,7 @@ import type {
   StaffMemberProfile,
   VerificationStatus,
 } from '../types';
+import { BusinessInsightsPanel } from './BusinessInsightsPanel';
 import { updateBusiness } from '../services/businessService';
 import {
   analyzeBusinessDescriptionApi,
@@ -73,6 +75,8 @@ interface BusinessIntelligenceWorkspaceProps {
   business: Business;
   initialSubTab?: IntelligenceSubTab;
   readOnly?: boolean;
+  simpleMode?: boolean;
+  events?: ReviewEvent[];
 }
 
 const SEO_BUCKET_LABELS: Record<SeoBucketKey, string> = {
@@ -125,13 +129,17 @@ export function BusinessIntelligenceWorkspace({
   business,
   initialSubTab = 'overview',
   readOnly = false,
+  simpleMode = false,
+  events,
 }: BusinessIntelligenceWorkspaceProps) {
   const { profile: liveProfile, loading } = useBusinessKnowledgeProfile(business);
-  const [subTab, setSubTab] = useState<IntelligenceSubTab>(initialSubTab);
+  const normalizeSubTab = (t: IntelligenceSubTab): IntelligenceSubTab =>
+    simpleMode && (t === 'overview' || t === 'attributes' || t === 'seo') ? 'products' : t;
+  const [subTab, setSubTab] = useState<IntelligenceSubTab>(() => normalizeSubTab(initialSubTab));
 
   useEffect(() => {
-    setSubTab(initialSubTab);
-  }, [initialSubTab]);
+    setSubTab(normalizeSubTab(initialSubTab));
+  }, [initialSubTab, simpleMode]);
 
   const [saving, setSaving] = useState(false);
   const [extracting, setExtracting] = useState(false);
@@ -622,37 +630,43 @@ export function BusinessIntelligenceWorkspace({
       <div className="rounded-2xl border border-[#E9EBF0] bg-white p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#5146E5]/10 px-2.5 py-0.5 text-xs font-semibold text-[#5146E5]">
-                <Sparkles className="w-3.5 h-3.5" />
-                {ui.archetypeLabel}
-              </span>
-              <span className="rounded-full border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-0.5 text-[11px] font-medium text-[#737887]">
-                Knowledge Profile v{liveProfile.profileVersion || 1}
-              </span>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                  liveProfile.verificationStatus === 'verified'
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : 'bg-amber-50 text-amber-700 border border-amber-200'
-                }`}
-              >
-                {liveProfile.verificationStatus === 'verified'
-                  ? 'Owner Verified'
-                  : liveProfile.verificationStatus === 'partially_verified'
-                    ? 'Partially Verified'
-                    : 'Setup Draft'}
-              </span>
-            </div>
+            {!simpleMode && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#5146E5]/10 px-2.5 py-0.5 text-xs font-semibold text-[#5146E5]">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {ui.archetypeLabel}
+                </span>
+                <span className="rounded-full border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-0.5 text-[11px] font-medium text-[#737887]">
+                  Knowledge Profile v{liveProfile.profileVersion || 1}
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    liveProfile.verificationStatus === 'verified'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                  }`}
+                >
+                  {liveProfile.verificationStatus === 'verified'
+                    ? 'Owner Verified'
+                    : liveProfile.verificationStatus === 'partially_verified'
+                      ? 'Partially Verified'
+                      : 'Setup Draft'}
+                </span>
+              </div>
+            )}
             <h2 className="text-lg font-semibold text-[#171923]">
-              {liveProfile.businessIdentity.customBusinessType || business.name} — Dynamic Workspace
+              {simpleMode
+                ? `${business.name} — Menu, Services & Staff`
+                : `${liveProfile.businessIdentity.customBusinessType || business.name} — Dynamic Workspace`}
             </h2>
             <p className="text-xs text-[#737887]">
-              Configure Products, Services, Staff & Team Members, Specialties, Amenities, and 7-Bucket Local SEO. Only owner-confirmed items power live customer forms and AI review drafts.
+              {simpleMode
+                ? 'Manage your items and team here — updates flow automatically into Question Builder and Analytics.'
+                : 'Configure Products, Services, Staff & Team Members, Specialties, Amenities, and 7-Bucket Local SEO. Only owner-confirmed items power live customer forms and AI review drafts.'}
             </p>
           </div>
 
-          {!readOnly && (
+          {!readOnly && !simpleMode && (
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
@@ -854,7 +868,9 @@ export function BusinessIntelligenceWorkspace({
               ],
               ['seo', `7-Bucket SEO (${currentSeoItems.length})`, Tag],
             ] as const
-          ).map(([id, label, Icon]) => (
+          )
+            .filter(([id]) => !simpleMode || id === 'products' || id === 'services' || id === 'staff')
+            .map(([id, label, Icon]) => (
             <button
               key={id}
               type="button"
@@ -887,7 +903,15 @@ export function BusinessIntelligenceWorkspace({
           SUB-TAB 1: INTELLIGENCE SUMMARY & HYBRID BUSINESS TYPE
          ==================================================================== */}
       {subTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="space-y-5">
+          {events && (
+            <BusinessInsightsPanel
+              business={business}
+              allEvents={events}
+              canEditGoal={!readOnly}
+            />
+          )}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2 rounded-2xl border border-[#E9EBF0] bg-white p-5 space-y-4">
             <h3 className="text-sm font-semibold text-[#171923]">
               Business Type & Multi-Activity Identity
@@ -1039,6 +1063,7 @@ export function BusinessIntelligenceWorkspace({
               Google Business Profile Status:{' '}
               <strong className="text-[#171923]">Optional · Coming Soon</strong>
             </div>
+          </div>
           </div>
         </div>
       )}
@@ -1613,10 +1638,15 @@ export function BusinessIntelligenceWorkspace({
 
           {!readOnly && (
             <div className="rounded-2xl border border-[#E9EBF0] bg-white p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-[#171923]">
-                  {editingStaffId ? 'Edit Staff Member' : `Add ${ui.staffRoleLabel} / Team Member`}
-                </h3>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#171923]">
+                    {editingStaffId ? 'Edit Staff Member' : 'Add Staff Member (Name & Role Only)'}
+                  </h3>
+                  <p className="text-[11px] text-[#737887] mt-0.5">
+                    Active staff automatically appear in Question Builder so customers can rate their experience with them.
+                  </p>
+                </div>
                 {editingStaffId && (
                   <button
                     type="button"
@@ -1628,156 +1658,46 @@ export function BusinessIntelligenceWorkspace({
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-medium text-[#737887] mb-1">
-                    Full Name *
+                    Staff Name *
                   </label>
                   <input
                     type="text"
                     value={stFullName}
                     onChange={(e) => setStFullName(e.target.value)}
-                    placeholder="e.g. Rahul Verma"
+                    placeholder="e.g. Rahul"
                     className="w-full rounded-xl border border-[#E9EBF0] px-3 py-2 text-xs"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium text-[#737887] mb-1">
-                    Designation / Role
+                    Role / What they do
                   </label>
                   <input
                     type="text"
                     value={stDesignation}
                     onChange={(e) => setStDesignation(e.target.value)}
-                    placeholder={`e.g. Senior ${ui.staffRoleLabel}`}
-                    className="w-full rounded-xl border border-[#E9EBF0] px-3 py-2 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-[#737887] mb-1">
-                    Department
-                  </label>
-                  <input
-                    type="text"
-                    value={stDepartment}
-                    onChange={(e) => setStDepartment(e.target.value)}
-                    placeholder="e.g. Hair Coloring, Chip Repair, Dental"
+                    placeholder={`e.g. Barista, ${ui.staffRoleLabel}, Counter Team`}
                     className="w-full rounded-xl border border-[#E9EBF0] px-3 py-2 text-xs"
                   />
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input
-                  type="text"
-                  value={stSpecializations}
-                  onChange={(e) => setStSpecializations(e.target.value)}
-                  placeholder="Specializations (comma-separated, e.g. Balayage, Painless RCT)"
-                  className="rounded-xl border border-[#E9EBF0] px-3 py-2 text-xs"
-                />
-                <input
-                  type="text"
-                  value={stExperience}
-                  onChange={(e) => setStExperience(e.target.value)}
-                  placeholder="Work Experience (optional, e.g. 6+ Years)"
-                  className="rounded-xl border border-[#E9EBF0] px-3 py-2 text-xs"
-                />
-                <input
-                  type="text"
-                  value={stQualifications}
-                  onChange={(e) => setStQualifications(e.target.value)}
-                  placeholder="Verified Qualifications (optional, e.g. BDS, Certified Trainer)"
-                  className="rounded-xl border border-[#E9EBF0] px-3 py-2 text-xs"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input
-                  type="text"
-                  value={stBio}
-                  onChange={(e) => setStBio(e.target.value)}
-                  placeholder="Short Bio (optional)"
-                  className="sm:col-span-2 rounded-xl border border-[#E9EBF0] px-3 py-2 text-xs"
-                />
-                <div>
-                  <input
-                    type="text"
-                    value={stEmployeeId}
-                    onChange={(e) => setStEmployeeId(e.target.value)}
-                    placeholder="Internal Employee ID (Private — never public)"
-                    className="w-full rounded-xl border border-[#E9EBF0] px-3 py-2 text-xs"
-                  />
-                </div>
-              </div>
-
-              {liveProfile.services.length > 0 && (
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-medium text-[#737887]">
-                    Services Handled by This Staff Member:
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {liveProfile.services.map((svc) => (
-                      <label
-                        key={svc.id}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1 text-xs cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={stServiceIds.includes(svc.id)}
-                          onChange={(e) =>
-                            setStServiceIds((prev) =>
-                              e.target.checked
-                                ? [...prev, svc.id]
-                                : prev.filter((id) => id !== svc.id),
-                            )
-                          }
-                        />
-                        {svc.name}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E9EBF0]">
-                <div className="flex flex-wrap items-center gap-4">
-                  <label className="inline-flex items-center gap-1.5 text-xs text-[#171923] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={stActive}
-                      onChange={(e) => setStActive(e.target.checked)}
-                    />
-                    Active Status
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 text-xs text-[#171923] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={stCustomerFacing}
-                      onChange={(e) => setStCustomerFacing(e.target.checked)}
-                    />
-                    Customer-Facing Role
-                  </label>
+                <label className="inline-flex items-center gap-1.5 text-xs text-[#171923] cursor-pointer">
                   <input
-                    ref={staffImgRef}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
-                      const dataUrl = await compressLogoFile(f);
-                      setStAvatarUrl(dataUrl);
+                    type="checkbox"
+                    checked={stActive && stCustomerFacing}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setStActive(next);
+                      setStCustomerFacing(next);
                     }}
-                    className="hidden"
                   />
-                  <button
-                    type="button"
-                    onClick={() => staffImgRef.current?.click()}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E9EBF0] bg-[#F8F9FB] px-2.5 py-1.5 text-xs font-medium text-[#171923]"
-                  >
-                    <ImageIcon className="w-3.5 h-3.5" />
-                    {stAvatarUrl ? 'Photo Attached' : 'Profile Photo'}
-                  </button>
-                </div>
+                  Show in Question Builder
+                </label>
 
                 <button
                   type="button"
@@ -1786,13 +1706,13 @@ export function BusinessIntelligenceWorkspace({
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#5146E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  {editingStaffId ? 'Update Staff Member' : 'Add Staff Member'}
+                  {editingStaffId ? 'Update Staff' : 'Add Staff'}
                 </button>
               </div>
             </div>
           )}
 
-          {/* Staff Directory with Search & Role/Department Filters */}
+          {/* Staff Directory */}
           <div className="rounded-2xl border border-[#E9EBF0] bg-white p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <h3 className="text-sm font-semibold text-[#171923]">
@@ -1805,93 +1725,64 @@ export function BusinessIntelligenceWorkspace({
                     type="text"
                     value={staffSearch}
                     onChange={(e) => setStaffSearch(e.target.value)}
-                    placeholder="Search staff by name..."
+                    placeholder="Search staff by name or role..."
                     className="rounded-xl border border-[#E9EBF0] pl-8 pr-3 py-1.5 text-xs"
                   />
                 </div>
-                <select
-                  value={staffRoleFilter}
-                  onChange={(e) => setStaffRoleFilter(e.target.value)}
-                  className="rounded-xl border border-[#E9EBF0] px-2.5 py-1.5 text-xs bg-white"
-                >
-                  <option value="all">All Designations</option>
-                  {uniqueDesignations.map((role) => (
-                    <option key={role} value={role}>
-                      {role}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={staffDeptFilter}
-                  onChange={(e) => setStaffDeptFilter(e.target.value)}
-                  className="rounded-xl border border-[#E9EBF0] px-2.5 py-1.5 text-xs bg-white"
-                >
-                  <option value="all">All Departments</option>
-                  {uniqueDepartments.map((dept) => (
-                    <option key={dept} value={dept}>
-                      {dept}
-                    </option>
-                  ))}
-                </select>
+                {uniqueDesignations.length > 1 && (
+                  <select
+                    value={staffRoleFilter}
+                    onChange={(e) => setStaffRoleFilter(e.target.value)}
+                    className="rounded-xl border border-[#E9EBF0] px-2.5 py-1.5 text-xs bg-white"
+                  >
+                    <option value="all">All Roles</option>
+                    {uniqueDesignations.map((role) => (
+                      <option key={role} value={role}>
+                        {role}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             </div>
 
             {filteredStaff.length === 0 ? (
               <p className="text-xs text-[#737887] py-4">
-                No staff members added yet. Staff is completely optional — businesses without individual customer-facing staff operate normally.
+                No staff members added yet. Add Name &amp; Role above and they will appear in Question Builder automatically.
               </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {filteredStaff.map((st) => (
                   <div
                     key={st.id}
-                    className={`rounded-xl border p-3.5 flex items-start justify-between gap-3 ${
+                    className={`rounded-xl border p-3.5 flex items-center justify-between gap-3 ${
                       st.active === false
                         ? 'border-slate-200 bg-slate-50 opacity-65'
                         : 'border-[#E9EBF0] bg-[#F8F9FB]'
                     }`}
                   >
-                    <div className="flex items-start gap-3 min-w-0">
-                      {st.avatarUrl ? (
-                        <img
-                          src={st.avatarUrl}
-                          alt={st.fullName}
-                          className="h-10 w-10 rounded-full object-cover border border-[#E9EBF0] shrink-0"
-                        />
-                      ) : (
-                        <div className="h-10 w-10 rounded-full bg-[#5146E5]/10 text-[#5146E5] flex items-center justify-center text-xs font-bold shrink-0">
-                          {st.fullName.charAt(0).toUpperCase()}
-                        </div>
-                      )}
-                      <div className="space-y-1 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="h-9 w-9 rounded-full bg-[#5146E5]/10 text-[#5146E5] flex items-center justify-center text-xs font-bold shrink-0">
+                        {st.fullName.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-xs font-semibold text-[#171923]">{st.fullName}</span>
-                          <span className="text-xs text-[#737887]">· {st.designation}</span>
-                          {st.department && (
-                            <span className="rounded-md bg-white border border-[#E9EBF0] px-2 py-0.5 text-[10px] text-[#737887]">
-                              {st.department}
-                            </span>
+                          <span className="text-xs font-semibold text-[#171923] truncate">{st.fullName}</span>
+                          {st.designation && (
+                            <span className="text-xs text-[#737887]">· {st.designation}</span>
                           )}
-                          <ItemVerificationPill
-                            status={st.verificationStatus}
-                            confidence={st.confidenceScore}
-                          />
-                        </div>
-                        {st.specializations && st.specializations.length > 0 && (
-                          <div className="text-[11px] text-[#737887]">
-                            Specializations: {st.specializations.join(', ')}
-                          </div>
-                        )}
-                        <div className="flex flex-wrap items-center gap-2 text-[10px] text-[#737887]">
-                          <span>
-                            {st.customerFacing !== false ? 'Customer-Facing' : 'Internal Only'}
-                          </span>
-                          {st.employeeId && (
-                            <span className="inline-flex items-center gap-1 rounded bg-slate-200/70 px-1.5 py-0.5 text-slate-700">
-                              <Lock className="w-2.5 h-2.5" /> ID: {st.employeeId} (Private)
-                            </span>
+                          {!simpleMode && (
+                            <ItemVerificationPill
+                              status={st.verificationStatus}
+                              confidence={st.confidenceScore}
+                            />
                           )}
                         </div>
+                        <p className="text-[11px] text-[#737887] mt-0.5">
+                          {st.active !== false && st.customerFacing !== false
+                            ? 'Shown in Question Builder'
+                            : 'Hidden from customer form'}
+                        </p>
                       </div>
                     </div>
 
