@@ -613,6 +613,17 @@ export function LandingPage({
               </button>
             )}
 
+            {user && isAdmin && hasClientAccess && onOpenPortal && (
+              <button
+                type="button"
+                onClick={onOpenPortal}
+                disabled={isSigningIn}
+                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full border border-black/15 bg-white/85 hover:bg-white text-xs sm:text-sm font-semibold text-[#111114] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+              >
+                <span>Client Portal</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handlePrimaryAction}
@@ -829,13 +840,43 @@ export function LandingPage({
                 </button>
               </motion.div>
 
-              {user && !isAdmin && (
-                <p className="mt-4 text-xs text-[#111114]/65">
-                  Signed in as <span className="font-mono text-[#111114]">{user.email}</span>
-                  {hasClientAccess
-                    ? ' · Client Portal access is active.'
-                    : ' · No Client Portal business assigned yet.'}
-                </p>
+              {user && (
+                <div className="mt-5 flex flex-col items-center gap-2.5">
+                  {isAdmin && (onOpenAdmin || (hasClientAccess && onOpenPortal)) && (
+                    <div className="flex flex-wrap items-center justify-center gap-2.5">
+                      {onOpenAdmin && (
+                        <button
+                          type="button"
+                          onClick={onOpenAdmin}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#111114] hover:bg-[#232329] text-white text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          <span>Open Business Management</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {hasClientAccess && onOpenPortal && (
+                        <button
+                          type="button"
+                          onClick={onOpenPortal}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-black/15 bg-white hover:bg-white/90 text-[#111114] text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          <span>Open Client Portal</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  <p className="text-xs text-[#111114]/65">
+                    Signed in as <span className="font-mono text-[#111114]">{user.email}</span>
+                    {isAdmin
+                      ? hasClientAccess
+                        ? ' · Business Management & Client Portal access are active.'
+                        : ' · Business Management access is active.'
+                      : hasClientAccess
+                      ? ' · Client Portal access is active.'
+                      : ' · No Client Portal business assigned yet.'}
+                  </p>
+                </div>
               )}
 
               <motion.p
@@ -1520,22 +1561,36 @@ export function LandingPage({
                     </p>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                    <button
-                      type="button"
-                      onClick={handlePrimaryAction}
-                      disabled={isSigningIn}
-                      className="inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-full bg-[#111114] hover:bg-[#232329] text-white text-xs sm:text-sm font-bold transition-all hover:-translate-y-0.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
-                    >
-                      <span>
-                        {user && isAdmin && onOpenAdmin
-                          ? 'Open Business Management'
-                          : user && hasClientAccess && onOpenPortal
-                          ? 'Open Client Portal'
-                          : 'Create your workspace'}
-                      </span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
+                  <div className="flex flex-col gap-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={handlePrimaryAction}
+                        disabled={isSigningIn}
+                        className="inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-full bg-[#111114] hover:bg-[#232329] text-white text-xs sm:text-sm font-bold transition-all hover:-translate-y-0.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                      >
+                        <span>
+                          {user && isAdmin && onOpenAdmin
+                            ? 'Open Business Management'
+                            : user && hasClientAccess && onOpenPortal
+                            ? 'Open Client Portal'
+                            : 'Create your workspace'}
+                        </span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+
+                      {user && isAdmin && hasClientAccess && onOpenPortal && (
+                        <button
+                          type="button"
+                          onClick={onOpenPortal}
+                          disabled={isSigningIn}
+                          className="inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-full border border-black/20 bg-white hover:bg-white/90 text-[#111114] text-xs sm:text-sm font-bold transition-all hover:-translate-y-0.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                        >
+                          <span>Open Client Portal</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
 
                     <p className="font-mono text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.16em] text-[#111114]/70 leading-relaxed">
                       4 QR STANDS · WEEKLY A4 PDF REPORTS · 6 FORM TEMPLATES

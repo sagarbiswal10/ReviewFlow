@@ -30,6 +30,9 @@ import {
   resolveScanSessionAndRefreshState,
   markInstantRefreshUsed,
   parseAndValidateRecipientEmails,
+  doesBusinessMatchUserEmail,
+  getOwnEmailClientBusinesses,
+  resolveClientPortalScope,
 } from '../src/utils/domainHelpers.ts';
 import {
   buildContextualSeoSuggestions,
@@ -1194,3 +1197,78 @@ test('TC-DOM-CAT-01: Fast Food & Street Food and Cafes & Bakeries sync across ty
   assert.ok(brandingSrc.includes('getCategoryFieldConfig'));
   assert.ok(brandingSrc.includes('syncSeoWithOfferings'));
 });
+
+test('TC-DUAL-ROLE-01: Admin with same-email business gets scoped Client Portal buttons while Client Portal strictly enforces client restrictions', () => {
+  const sampleBusinesses = [
+    { id: 'b1', clientEmail: 'client.one@example.com' },
+    { id: 'b2', clientEmail: '  OwnerAdmin@Example.com  ' },
+  ];
+
+  assert.equal(doesBusinessMatchUserEmail(sampleBusinesses[1], 'owneradmin@example.com'), true);
+  assert.equal(doesBusinessMatchUserEmail(sampleBusinesses[0], 'owneradmin@example.com'), false);
+  assert.equal(doesBusinessMatchUserEmail(sampleBusinesses[1], ''), false);
+
+  const own = getOwnEmailClientBusinesses(sampleBusinesses, 'owneradmin@example.com');
+  assert.deepEqual(
+    own.map((b) => b.id),
+    ['b2'],
+  );
+
+  // Admin WITH a business matching their own email: scoped to their own business in /portal + hasClientBusinessForEmail=true
+  const dualRoleScope = resolveClientPortalScope({
+    isAdmin: true,
+    businesses: sampleBusinesses,
+    userEmail: 'owneradmin@example.com',
+  });
+  assert.equal(dualRoleScope.hasClientBusinessForEmail, true);
+  assert.deepEqual(
+    dualRoleScope.portalBusinesses.map((b) => b.id),
+    ['b2'],
+  );
+
+  // Admin WITHOUT any matching own-email business: hasClientBusinessForEmail=false
+  const adminOnlyScope = resolveClientPortalScope({
+    isAdmin: true,
+    businesses: [sampleBusinesses[0]],
+    userEmail: 'owneradmin@example.com',
+  });
+  assert.equal(adminOnlyScope.hasClientBusinessForEmail, false);
+
+  // Non-admin client keeps all assigned businesses
+  const clientScope = resolveClientPortalScope({
+    isAdmin: false,
+    businesses: [sampleBusinesses[0]],
+    userEmail: 'client.one@example.com',
+  });
+  assert.equal(clientScope.hasClientBusinessForEmail, true);
+  assert.deepEqual(
+    clientScope.portalBusinesses.map((b) => b.id),
+    ['b1'],
+  );
+
+  // ClientPortalView always enforces client-facing permissions (portalIsAdmin = false) while keeping Business Management switch
+  const clientPortalSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/ClientPortalView.tsx'),
+    'utf8',
+  );
+  assert.ok(clientPortalSrc.includes('const portalIsAdmin = false;'));
+  assert.ok(clientPortalSrc.includes('<QrStudioTab business={activeBusiness} isAdmin={portalIsAdmin} />'));
+  assert.ok(clientPortalSrc.includes('isAdmin={portalIsAdmin}'));
+  assert.ok(clientPortalSrc.includes('allowAdminRead={isAdmin}'));
+  assert.ok(clientPortalSrc.includes('{isAdmin && onSwitchToAdmin &&'));
+
+  // LandingPage & ManagementConsoleView show Client Portal button for admins with same-email business
+  const landingSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/LandingPage.tsx'),
+    'utf8',
+  );
+  const adminSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/ManagementConsoleView.tsx'),
+    'utf8',
+  );
+  assert.ok(landingSrc.includes('user && isAdmin && hasClientAccess && onOpenPortal'));
+  assert.ok(landingSrc.includes('Open Client Portal'));
+  assert.ok(adminSrc.includes('hasClientBusinessForEmail'));
+  assert.ok(adminSrc.includes('{detailTab === \'qr\' && <QrStudioTab business={selectedBiz} isAdmin />}'));
+});
+

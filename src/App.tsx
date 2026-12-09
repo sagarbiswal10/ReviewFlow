@@ -29,6 +29,7 @@ import {
   type AuthActionableError,
 } from './utils/urlAndAuth';
 import { useAutoDismiss } from './hooks/useAutoDismiss';
+import { resolveClientPortalScope } from './utils/domainHelpers';
 
 const LandingPage = lazy(() =>
   import('./components/LandingPage').then((m) => ({ default: m.LandingPage })),
@@ -448,6 +449,20 @@ export default function App() {
     };
   }, [authReady, roleReady, userUid, userEmail, streamScope, reloadSeq]);
 
+  const {
+    ownEmailBusinesses,
+    hasClientBusinessForEmail,
+    portalBusinesses,
+  } = useMemo(
+    () =>
+      resolveClientPortalScope({
+        isAdmin,
+        businesses,
+        userEmail,
+      }),
+    [isAdmin, businesses, userEmail],
+  );
+
   const activeBusiness = useMemo(() => {
     if (businesses.length === 0) return null;
     if (selectedBusinessId) {
@@ -457,6 +472,15 @@ export default function App() {
     return businesses[0];
   }, [businesses, selectedBusinessId]);
 
+  const activePortalBusiness = useMemo(() => {
+    if (portalBusinesses.length === 0) return null;
+    if (selectedBusinessId) {
+      const match = portalBusinesses.find((b) => b.id === selectedBusinessId);
+      if (match) return match;
+    }
+    return portalBusinesses[0];
+  }, [portalBusinesses, selectedBusinessId]);
+
   const handleSelectBusiness = (businessId: string) => {
     setSelectedBusinessId(businessId);
     try {
@@ -464,6 +488,16 @@ export default function App() {
     } catch {
       // ignore
     }
+  };
+
+  const openClientPortal = () => {
+    if (
+      ownEmailBusinesses.length > 0 &&
+      (!selectedBusinessId || !ownEmailBusinesses.some((b) => b.id === selectedBusinessId))
+    ) {
+      handleSelectBusiness(ownEmailBusinesses[0].id);
+    }
+    navigateTo('/portal');
   };
 
   const handleGoogleSignIn = async () => {
@@ -783,7 +817,7 @@ export default function App() {
   }
 
   // 5. Landing Page ('/' for signed-in Client Portal or unassigned accounts), Business Management (/admin), vs Client Portal (/portal)
-  const hasClientAccess = businesses.length > 0;
+  const hasClientAccess = hasClientBusinessForEmail;
   const showingAdminConsole = isAdmin && route.kind === 'admin';
   const showingLandingPage = route.kind === 'home';
 
@@ -802,8 +836,9 @@ export default function App() {
           businesses={businesses}
           statsMap={statsMap}
           events={events}
+          hasClientBusinessForEmail={hasClientBusinessForEmail}
           onOpenNewBusiness={() => setShowOnboarding(true)}
-          onSwitchToPortal={() => navigateTo('/portal')}
+          onSwitchToPortal={openClientPortal}
           onLinkEmailPassword={handleLinkEmailPassword}
           onSignOut={handleSignOut}
         />
@@ -817,7 +852,7 @@ export default function App() {
           onEmailSignUp={handleEmailSignUp}
           onResetPassword={handleResetPassword}
           onTryDemo={() => navigateTo(`/review/${BUILTIN_DEMO_PROFILE.slug}`)}
-          onOpenPortal={() => navigateTo('/portal')}
+          onOpenPortal={openClientPortal}
           onOpenAdmin={() => navigateTo('/admin')}
           onSignOut={handleSignOut}
           isSigningIn={isSigningIn}
@@ -828,8 +863,8 @@ export default function App() {
         <ClientPortalView
           user={user}
           isAdmin={isAdmin}
-          businesses={businesses}
-          activeBusiness={activeBusiness}
+          businesses={portalBusinesses}
+          activeBusiness={activePortalBusiness}
           onSelectBusiness={handleSelectBusiness}
           onOpenNewBusiness={() => setShowOnboarding(true)}
           onViewLanding={() => navigateTo('/')}

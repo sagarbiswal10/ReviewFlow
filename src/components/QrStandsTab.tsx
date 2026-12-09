@@ -41,6 +41,7 @@ interface QrStandsTabProps {
   userUid: string;
   userEmail: string;
   isAdmin?: boolean;
+  allowAdminRead?: boolean;
   events: ReviewEvent[];
   canEdit: boolean;
 }
@@ -89,9 +90,11 @@ export function QrStandsTab({
   userUid,
   userEmail,
   isAdmin = false,
+  allowAdminRead = isAdmin,
   events,
   canEdit,
 }: QrStandsTabProps) {
+  const canReadAllStands = Boolean(allowAdminRead || isAdmin);
   const [stands, setStands] = useState<QrStand[]>([]);
   const [requests, setRequests] = useState<QrStandRequest[]>([]);
   const [newName, setNewName] = useState('');
@@ -129,7 +132,7 @@ export function QrStandsTab({
       business.id,
       userUid,
       userEmail,
-      isAdmin,
+      canReadAllStands,
       (list) => setStands(list),
       (err) => setStandError(err?.message || 'Unable to load QR stands.'),
     );
@@ -137,7 +140,7 @@ export function QrStandsTab({
       business.id,
       userUid,
       userEmail,
-      isAdmin,
+      canReadAllStands,
       (list) => setRequests(list),
       (err) => setReqError(err?.message || 'Unable to load stand expansion requests.'),
     );
@@ -145,7 +148,7 @@ export function QrStandsTab({
       unsubStands();
       unsubReqs();
     };
-  }, [business.id, userUid, userEmail, isAdmin]);
+  }, [business.id, userUid, userEmail, canReadAllStands]);
 
   const standLimit = Math.max(1, business.qrStandLimit ?? 4);
   const remainingSlots = Math.max(0, standLimit - stands.length);

@@ -43,6 +43,7 @@ interface WeeklyReportsTabProps {
   userUid: string;
   userEmail: string;
   isAdmin?: boolean;
+  allowAdminRead?: boolean;
   showTokenUsage?: boolean;
   events: ReviewEvent[];
   canEdit: boolean;
@@ -53,10 +54,12 @@ export function WeeklyReportsTab({
   userUid,
   userEmail,
   isAdmin = false,
+  allowAdminRead = isAdmin,
   showTokenUsage = false,
   events,
   canEdit,
 }: WeeklyReportsTabProps) {
+  const canReadAllReportData = Boolean(allowAdminRead || isAdmin);
   const [reports, setReports] = useState<WeeklyReport[]>([]);
   const [selectedReportId, setSelectedReportId] = useState<string>('');
   const [qrStands, setQrStands] = useState<QrStand[]>([]);
@@ -118,7 +121,7 @@ export function WeeklyReportsTab({
       business.id,
       userUid,
       userEmail,
-      isAdmin,
+      canReadAllReportData,
       (items) => {
         setReports(items);
         setSelectedReportId((prev) =>
@@ -131,7 +134,7 @@ export function WeeklyReportsTab({
       business.id,
       userUid,
       userEmail,
-      isAdmin,
+      canReadAllReportData,
       setQrStands,
       handleSubError,
     );
@@ -139,7 +142,7 @@ export function WeeklyReportsTab({
       business.id,
       userUid,
       userEmail,
-      isAdmin,
+      canReadAllReportData,
       setGbpReviews,
       handleSubError,
     );
@@ -147,7 +150,7 @@ export function WeeklyReportsTab({
       business.id,
       userUid,
       userEmail,
-      isAdmin,
+      canReadAllReportData,
       setAiLogs,
       handleSubError,
     );
@@ -157,7 +160,7 @@ export function WeeklyReportsTab({
       u3();
       u4();
     };
-  }, [business.id, userUid, userEmail, isAdmin]);
+  }, [business.id, userUid, userEmail, canReadAllReportData]);
 
   const activeReport = useMemo(
     () => reports.find((r) => r.id === selectedReportId) ?? reports[0] ?? null,

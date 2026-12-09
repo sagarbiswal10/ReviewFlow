@@ -145,6 +145,7 @@ interface ManagementConsoleViewProps {
   businesses: Business[];
   statsMap: Record<string, BusinessStats>;
   events: ReviewEvent[];
+  hasClientBusinessForEmail?: boolean;
   onOpenNewBusiness: () => void;
   onSwitchToPortal: () => void;
   onLinkEmailPassword?: (password: string) => Promise<void>;
@@ -202,6 +203,7 @@ export function ManagementConsoleView({
   businesses,
   statsMap,
   events,
+  hasClientBusinessForEmail = false,
   onOpenNewBusiness,
   onSwitchToPortal,
   onLinkEmailPassword,
@@ -1242,11 +1244,23 @@ export function ManagementConsoleView({
             onClick={onSwitchToPortal}
             className={`w-full px-3 py-2 rounded-[10px] text-xs font-medium flex items-center justify-between gap-2 cursor-pointer transition-colors ${sidebarIdleClass}`}
           >
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-2 min-w-0">
               <Eye className="w-3.5 h-3.5 shrink-0" />
-              <span>Open Client Portal</span>
+              <span className="truncate">Open Client Portal</span>
             </span>
-            <ArrowRight className="w-3.5 h-3.5 shrink-0 opacity-60" />
+            {hasClientBusinessForEmail ? (
+              <span
+                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${
+                  isDark
+                    ? 'bg-[#5146E5]/20 text-[#A5B4FC]'
+                    : 'bg-[#EEF2FF] text-[#4338CA]'
+                }`}
+              >
+                My Biz
+              </span>
+            ) : (
+              <ArrowRight className="w-3.5 h-3.5 shrink-0 opacity-60" />
+            )}
           </button>
 
           {onLinkEmailPassword && (
@@ -1449,6 +1463,20 @@ export function ManagementConsoleView({
                 </span>
               )}
             </button>
+
+            {hasClientBusinessForEmail && (
+              <SaasButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                isDark={isDark}
+                onClick={onSwitchToPortal}
+                title="Open your Client Portal (matching email business)"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Client Portal</span>
+              </SaasButton>
+            )}
 
             <SaasButton
               type="button"

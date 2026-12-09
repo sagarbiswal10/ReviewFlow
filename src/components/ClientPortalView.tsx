@@ -408,12 +408,13 @@ export function ClientPortalView({
     activeBusiness?.reviewFlowMode,
     effectivePackageTier,
   );
+  const portalIsAdmin = false;
   const isStandardPlan = effectivePackageTier === 'standard';
   const isGuidedQuestionsAllowed =
     !isStandardPlan &&
     (effectiveFlowMode === 'guided_questions' ||
       activeBusiness?.allowClientFlowModeSwitch !== false ||
-      isAdmin);
+      portalIsAdmin);
 
   useEffect(() => {
     if (!activeBusiness) return;
@@ -433,7 +434,7 @@ export function ClientPortalView({
       return;
     }
 
-    if (isAdmin) return;
+    if (portalIsAdmin) return;
     const allowedReadOnly: PortalTab[] = [
       'qr_features',
       'analytics',
@@ -460,7 +461,7 @@ export function ClientPortalView({
     activeBusiness?.enabledFeatures,
     isGuidedQuestionsAllowed,
     activeTab,
-    isAdmin,
+    portalIsAdmin,
   ]);
 
   const publicBaseUrl = getPublicAppUrl();
@@ -498,8 +499,8 @@ export function ClientPortalView({
 
   const accessLevel = activeBusiness?.clientAccessLevel ?? 'read_only';
   const canEditQrOrQuestions =
-    isAdmin || accessLevel === 'qr_and_questions' || accessLevel === 'full';
-  const canEditBranding = isAdmin || accessLevel === 'full';
+    portalIsAdmin || accessLevel === 'qr_and_questions' || accessLevel === 'full';
+  const canEditBranding = portalIsAdmin || accessLevel === 'full';
 
   const handleCopyLink = async () => {
     if (!reviewUrl) return;
@@ -1123,7 +1124,7 @@ export function ClientPortalView({
         {activeBusiness && (
           <div className={`pt-4 border-t ${borderHairline} space-y-1`}>
             <p className={`px-2.5 text-[11px] font-medium mb-1 ${surfaceMuted}`}>
-              {isAdmin ? 'Business Intelligence' : 'Menu & Staff Setup'}
+              {portalIsAdmin ? 'Business Intelligence' : 'Menu & Staff Setup'}
             </p>
             <nav className="space-y-0.5">
               {(
@@ -1131,7 +1132,7 @@ export function ClientPortalView({
                   { id: 'bi_overview' as PortalTab, label: 'Knowledge Profile', icon: Sparkles },
                   {
                     id: 'bi_products' as PortalTab,
-                    label: isAdmin
+                    label: portalIsAdmin
                       ? knowledgeProfile?.uiConfiguration.productsSectionTitle || 'Products Offered'
                       : 'Products & Services',
                     icon: Package,
@@ -1158,12 +1159,12 @@ export function ClientPortalView({
                   },
                 ] as const
               )
-                .filter((item) => isAdmin || item.id === 'bi_products' || item.id === 'bi_staff')
+                .filter((item) => portalIsAdmin || item.id === 'bi_products' || item.id === 'bi_staff')
                 .map((item) => {
                 const Icon = item.icon;
                 const active =
                   activeTab === item.id ||
-                  (!isAdmin && item.id === 'bi_products' && activeTab === 'bi_services');
+                  (!portalIsAdmin && item.id === 'bi_products' && activeTab === 'bi_services');
                 return (
                   <button
                     key={item.id}
@@ -2116,7 +2117,7 @@ export function ClientPortalView({
                         allEvents={events}
                         periodEvents={periodEvents}
                         isDark={isDark}
-                        canEditGoal={canEditBranding || isAdmin}
+                        canEditGoal={canEditBranding}
                       />
 
                       <SaasCard isDark={isDark} padding="none" className="overflow-hidden">
@@ -2326,8 +2327,8 @@ export function ClientPortalView({
                     initialSubTab={
                       (activeTab.replace('bi_', '') as IntelligenceSubTab) || 'overview'
                     }
-                    readOnly={!canEditBranding && !isAdmin}
-                    simpleMode={!isAdmin}
+                    readOnly={!canEditBranding}
+                    simpleMode={!portalIsAdmin}
                     events={events}
                   />
                 )}
@@ -2338,7 +2339,8 @@ export function ClientPortalView({
                       business={activeBusiness}
                       userUid={user.uid}
                       userEmail={user.email || ''}
-                      isAdmin={isAdmin}
+                      isAdmin={portalIsAdmin}
+                      allowAdminRead={isAdmin}
                       events={events}
                       canEdit={canEditQrOrQuestions}
                     />
@@ -2350,9 +2352,10 @@ export function ClientPortalView({
                       business={activeBusiness}
                       userUid={user.uid}
                       userEmail={user.email || ''}
-                      isAdmin={isAdmin}
+                      isAdmin={portalIsAdmin}
+                      allowAdminRead={isAdmin}
                       events={events}
-                      canEdit={canEditBranding || isAdmin}
+                      canEdit={canEditBranding}
                     />
                   )}
 
@@ -2360,7 +2363,7 @@ export function ClientPortalView({
                   activeBusiness.enabledFeatures.formTemplates !== false && (
                     <TemplatesTab
                       business={activeBusiness}
-                      isAdmin={isAdmin}
+                      isAdmin={portalIsAdmin}
                       canEdit={canEditQrOrQuestions}
                       onOpenPreview={() => selectTab('preview')}
                     />
@@ -2369,7 +2372,7 @@ export function ClientPortalView({
                 {activeTab === 'qr_editor' &&
                   canEditQrOrQuestions &&
                   activeBusiness.enabledFeatures.qrStudio !== false && (
-                    <QrStudioTab business={activeBusiness} isAdmin={isAdmin} />
+                    <QrStudioTab business={activeBusiness} isAdmin={portalIsAdmin} />
                   )}
 
                 {activeTab === 'questions' &&
@@ -2378,7 +2381,7 @@ export function ClientPortalView({
                   isGuidedQuestionsAllowed && (
                     <QuestionBuilderTab
                       business={activeBusiness}
-                      isAdmin={isAdmin}
+                      isAdmin={portalIsAdmin}
                       canEdit={canEditQrOrQuestions && activeBusiness.enabledFeatures.customQuestions}
                       onOpenPreview={() => selectTab('preview')}
                     />
@@ -2389,7 +2392,7 @@ export function ClientPortalView({
                   activeBusiness.enabledFeatures.brandingSettings !== false && (
                     <BrandingTab
                       business={activeBusiness}
-                      isAdmin={isAdmin}
+                      isAdmin={portalIsAdmin}
                       allowGoogleLinkEdit={false}
                       onDeleted={() => selectTab('qr_features')}
                     />
