@@ -281,7 +281,8 @@ test('TC-BI-03: Client Portal uses simplified BI & Staff UI while Business Manag
   );
 
   assert.ok(clientSrc.includes('BusinessInsightsPanel'));
-  assert.ok(clientSrc.includes('simpleMode={!isAdmin}'));
+  assert.ok(clientSrc.includes('const portalIsAdmin = false;'));
+  assert.ok(clientSrc.includes('simpleMode={!portalIsAdmin}'));
   assert.ok(biWorkspaceSrc.includes('Add Staff Member (Name & Role Only)'));
   assert.ok(biWorkspaceSrc.includes('Staff Name *'));
   assert.ok(biWorkspaceSrc.includes('Role / What they do'));

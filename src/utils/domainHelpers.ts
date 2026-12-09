@@ -557,3 +557,49 @@ export function parseAndValidateRecipientEmails(
 
   return { ok: true, emails: cleanList.slice(0, 15) };
 }
+
+export interface EmailScopedBusinessLike {
+  id: string;
+  clientEmail?: string | null;
+}
+
+export function doesBusinessMatchUserEmail(
+  business: EmailScopedBusinessLike | null | undefined,
+  userEmail?: string | null,
+): boolean {
+  const normalizedUser = normalizeEmail(userEmail || '');
+  if (!normalizedUser || !business) return false;
+  return normalizeEmail(business.clientEmail || '') === normalizedUser;
+}
+
+export function getOwnEmailClientBusinesses<T extends EmailScopedBusinessLike>(
+  businesses: T[],
+  userEmail?: string | null,
+): T[] {
+  return businesses.filter((b) => doesBusinessMatchUserEmail(b, userEmail));
+}
+
+export function resolveClientPortalScope<T extends EmailScopedBusinessLike>(params: {
+  isAdmin: boolean;
+  businesses: T[];
+  userEmail?: string | null;
+}): {
+  ownEmailBusinesses: T[];
+  hasClientBusinessForEmail: boolean;
+  portalBusinesses: T[];
+} {
+  const ownEmailBusinesses = getOwnEmailClientBusinesses(params.businesses, params.userEmail);
+  if (!params.isAdmin) {
+    return {
+      ownEmailBusinesses,
+      hasClientBusinessForEmail: params.businesses.length > 0,
+      portalBusinesses: params.businesses,
+    };
+  }
+  return {
+    ownEmailBusinesses,
+    hasClientBusinessForEmail: ownEmailBusinesses.length > 0,
+    portalBusinesses: ownEmailBusinesses.length > 0 ? ownEmailBusinesses : params.businesses,
+  };
+}
+
