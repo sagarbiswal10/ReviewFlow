@@ -28,6 +28,7 @@ import {
   subscribeToProfileVersions,
 } from '../services/knowledgeProfileService';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
+import { getOfferingTerminology } from '../utils/analyticsInsights';
 import { BusinessIntelligenceWorkspace } from './BusinessIntelligenceWorkspace';
 import { BusinessInsightsPanel } from './BusinessInsightsPanel';
 
@@ -478,7 +479,12 @@ export function AdminBusinessIntelligenceTab({
               Live Business Intelligence Scorecard ({(inspectingBusiness || businesses[0]).name})
             </h3>
             <span className="text-[11px] text-[#737887]">
-              Full Dish, Staff, Language, Peak Hours &amp; Monthly Goal Insights
+              {
+                getOfferingTerminology(
+                  (inspectingBusiness || businesses[0]).category,
+                  (inspectingBusiness || businesses[0]).subcategoryName,
+                ).adminScorecardSubtitle
+              }
             </span>
           </div>
           <BusinessInsightsPanel

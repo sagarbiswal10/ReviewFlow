@@ -1,11 +1,12 @@
 import type { ReviewLanguage } from '../types';
 import type { BusinessCatalog } from './businessCatalogService';
-import type {
-  BlankSentiment,
-  ComposerChoiceOption,
-  ComposerDomainKey,
-  ComposerFieldId,
-  ComposerTemplateConfig,
+import {
+  mapCategoryToComposerDomain,
+  type BlankSentiment,
+  type ComposerChoiceOption,
+  type ComposerDomainKey,
+  type ComposerFieldId,
+  type ComposerTemplateConfig,
 } from './reviewTemplateService';
 
 export type ComposerSelections = Partial<Record<ComposerFieldId, string>>;
@@ -403,15 +404,32 @@ export const PlaceholderResolver = {
       return draftText;
     }
 
-    // Fall back to weaving a crisp, natural mention when the draft used generic wording
+    // Fall back to weaving a crisp, category-appropriate mention when the draft used generic wording
+    const domain = mapCategoryToComposerDomain(catalog.category, catalog.subcategoryName);
     const leadNote =
-      language === 'hi'
-        ? `हमने ${formatted} ट्राई किया।`
-        : language === 'mr'
-          ? `आम्ही ${formatted} घेतलं.`
-          : language === 'hinglish'
-            ? `Humne ${formatted} try kiya.`
-            : `Had the ${formatted}.`;
+      domain === 'food'
+        ? language === 'hi'
+          ? `हमने ${formatted} ट्राई किया।`
+          : language === 'mr'
+            ? `आम्ही ${formatted} घेतलं.`
+            : language === 'hinglish'
+              ? `Humne ${formatted} try kiya.`
+              : `Had the ${formatted}.`
+        : domain === 'retail'
+          ? language === 'hi'
+            ? `यहाँ से ${formatted} लिया।`
+            : language === 'mr'
+              ? `येथून ${formatted} घेतले.`
+              : language === 'hinglish'
+                ? `Yahan se ${formatted} liya.`
+                : `Picked up ${formatted}.`
+          : language === 'hi'
+            ? `${formatted} के लिए विजिट किया।`
+            : language === 'mr'
+              ? `${formatted} साठी भेट दिली.`
+              : language === 'hinglish'
+                ? `${formatted} ke liye visit kiya.`
+                : `Visited for ${formatted}.`;
     return `${leadNote} ${draftText}`.trim();
   },
 

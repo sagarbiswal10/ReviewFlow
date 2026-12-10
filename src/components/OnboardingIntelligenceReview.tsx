@@ -323,7 +323,7 @@ export function OnboardingIntelligenceReview({
               type="text"
               value={newProductName}
               onChange={(e) => setNewProductName(e.target.value)}
-              placeholder="Add product / dish..."
+              placeholder="Add product / offering..."
               className="flex-1 rounded-lg border border-[#E9EBF0] px-2.5 py-1.5 text-xs focus:border-[#5146E5] focus:outline-none"
             />
             <input

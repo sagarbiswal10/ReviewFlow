@@ -62,6 +62,60 @@ export interface BusinessAnalyticsInsights {
   loveAndFix: LoveAndFixSummary;
 }
 
+export interface OfferingTerminology {
+  topSectionTitle: string;
+  emptyMentionsTitle: string;
+  pluralNoun: string;
+  singularNoun: string;
+  summaryScopeLabel: string;
+  adminScorecardSubtitle: string;
+}
+
+export function getOfferingTerminology(
+  category?: string,
+  subcategoryName?: string,
+): OfferingTerminology {
+  const hay = `${category || ''} ${subcategoryName || ''}`.toLowerCase();
+  if (/restaurant|fast food|street food|cafe|café|bakery|shawarma|pizza|burger|food|sweet|dhaba/.test(hay)) {
+    return {
+      topSectionTitle: 'Top Dishes & Drinks',
+      emptyMentionsTitle: 'No dish or drink mentions yet',
+      pluralNoun: 'dishes',
+      singularNoun: 'dish',
+      summaryScopeLabel: 'ratings, dishes, staff & scans',
+      adminScorecardSubtitle: 'Full Dish, Staff, Language, Peak Hours & Monthly Goal Insights',
+    };
+  }
+  if (/hair salon|beauty salon|salon|parlour|parlor|barber|spa|wellness/.test(hay)) {
+    return {
+      topSectionTitle: 'Top Treatments & Services',
+      emptyMentionsTitle: 'No treatment or service mentions yet',
+      pluralNoun: 'treatments',
+      singularNoun: 'treatment',
+      summaryScopeLabel: 'ratings, treatments, staff & scans',
+      adminScorecardSubtitle: 'Full Treatment, Staff, Language, Peak Hours & Monthly Goal Insights',
+    };
+  }
+  if (/gym|fitness|yoga|crossfit|pilates/.test(hay)) {
+    return {
+      topSectionTitle: 'Top Programs & Services',
+      emptyMentionsTitle: 'No program or service mentions yet',
+      pluralNoun: 'programs',
+      singularNoun: 'program',
+      summaryScopeLabel: 'ratings, programs, staff & scans',
+      adminScorecardSubtitle: 'Full Program, Staff, Language, Peak Hours & Monthly Goal Insights',
+    };
+  }
+  return {
+    topSectionTitle: 'Top Products & Services',
+    emptyMentionsTitle: 'No product or service mentions yet',
+    pluralNoun: 'products',
+    singularNoun: 'product',
+    summaryScopeLabel: 'ratings, products, staff & scans',
+    adminScorecardSubtitle: 'Full Product, Staff, Language, Peak Hours & Monthly Goal Insights',
+  };
+}
+
 const DEFAULT_MONTHLY_REDIRECT_GOAL = 50;
 
 export function getMonthlyRedirectGoal(
@@ -171,7 +225,7 @@ export function computeBusinessAnalyticsInsights(
   business: Pick<
     Business,
     'id' | 'packageTier' | 'productsOffered' | 'servicesOffered' | 'publicStaffOptions' | 'customAttributes'
-  >,
+  > & Partial<Pick<Business, 'category' | 'subcategoryName'>>,
   periodEvents: ReviewEvent[] = allBusinessEvents,
   options: { nowMs?: number } = {},
 ): BusinessAnalyticsInsights {
@@ -556,10 +610,11 @@ export function computeBusinessAnalyticsInsights(
     loveParts.push(`${topLovedAspect.label} (${topLovedAspect.positive} positive mentions)`);
   }
 
+  const terminology = getOfferingTerminology(business.category, business.subcategoryName);
   const lovedBullet =
     loveParts.length > 0
       ? `Loved: Customers highlight ${loveParts.join(' and ')}.`
-      : 'Loved: Share your QR stand with customers to start surfacing top-loved dishes and staff.';
+      : `Loved: Share your QR stand with customers to start surfacing top-loved ${terminology.pluralNoun} and staff.`;
 
   const flaggedItem = topItems.find((i) => i.negativeCount > 0);
   const flaggedStaff = staffScorecard.find(

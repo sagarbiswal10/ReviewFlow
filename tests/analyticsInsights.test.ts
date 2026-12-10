@@ -7,6 +7,7 @@ import {
   buildMonthlyGoalCustomAttributesPatch,
   computeBusinessAnalyticsInsights,
   getMonthlyRedirectGoal,
+  getOfferingTerminology,
 } from '../src/utils/analyticsInsights';
 import { mergeStaffOptionsIntoQuestions } from '../src/utils/knowledgeProfilePure';
 
@@ -288,4 +289,40 @@ test('TC-BI-03: Client Portal uses simplified BI & Staff UI while Business Manag
   assert.ok(biWorkspaceSrc.includes('Role / What they do'));
   assert.ok(adminBiSrc.includes('BusinessInsightsPanel'));
   assert.ok(overviewSrc.includes('BusinessInsightsPanel'));
+});
+
+test('TC-BI-04: Category-aware BI terminology renders Top Products & Services for Clothing & Apparel instead of Top Dishes', () => {
+  const clothingTerms = getOfferingTerminology('Clothing & Apparel', 'Clothing Store');
+  assert.equal(clothingTerms.topSectionTitle, 'Top Products & Services');
+  assert.equal(clothingTerms.emptyMentionsTitle, 'No product or service mentions yet');
+  assert.equal(clothingTerms.pluralNoun, 'products');
+
+  const foodTerms = getOfferingTerminology('Cafes & Bakeries', 'Coffee Shop');
+  assert.equal(foodTerms.topSectionTitle, 'Top Dishes & Drinks');
+  assert.equal(foodTerms.pluralNoun, 'dishes');
+
+  const salonTerms = getOfferingTerminology('Hair Salons', 'Unisex Salon');
+  assert.equal(salonTerms.topSectionTitle, 'Top Treatments & Services');
+
+  const emptyClothingInsights = computeBusinessAnalyticsInsights(
+    [],
+    {
+      ...SAMPLE_BIZ,
+      id: 'biz-martand',
+      category: 'Clothing & Apparel',
+      productsOffered: ['Baggy Jeans', 'Straight Fit Jeans', 'T-Shirt'],
+      servicesOffered: [],
+    },
+    [],
+  );
+  assert.match(emptyClothingInsights.loveAndFix.lovedBullet, /top-loved products and staff/i);
+  assert.equal(/dish/i.test(emptyClothingInsights.loveAndFix.lovedBullet), false);
+
+  const insightsPanelSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/BusinessInsightsPanel.tsx'),
+    'utf8',
+  );
+  assert.ok(insightsPanelSrc.includes('terminology.topSectionTitle'));
+  assert.ok(insightsPanelSrc.includes('terminology.emptyMentionsTitle'));
+  assert.equal(insightsPanelSrc.includes('Top Dishes &amp; Services'), false);
 });

@@ -2331,16 +2331,40 @@ async function generateFreshReviewsForTierWithAi(
               ? 'Hinglish (Natural Mumbai/Maharashtra Hinglish WhatsApp-style Roman mix, ZERO emojis)'
               : 'English (Natural conversational Indian-English)';
 
+      const isFoodCategory =
+        /restaurant|fast food|street food|cafe|café|bakery|shawarma|pizza|burger|food|sweet|dhaba/i.test(
+          `${input.category || ''} ${input.subcategoryName || ''}`,
+        );
+      const isRetailCategory =
+        /clothing|apparel|fashion|retail|jewelry|jewellery|gold|shop|store|boutique/i.test(
+          `${input.category || ''} ${input.subcategoryName || ''}`,
+        );
+      const offeringPairLabel = isFoodCategory
+        ? 'dishes/drinks'
+        : isRetailCategory
+          ? 'products/collections'
+          : 'services/products';
+      const singleOfferingLabel = isFoodCategory
+        ? 'dish/drink'
+        : isRetailCategory
+          ? 'product/outfit'
+          : 'service/product';
+      const catalogHeadingLabel = isFoodCategory
+        ? 'Menu / Dishes'
+        : isRetailCategory
+          ? 'Products / Collections'
+          : 'Products / Offerings';
+
       const tierSpec =
         tier === 'excellent'
-          ? '10 DISTINCT EXCELLENT BALANCED 5-star reviews (25-48 words each, enthusiastic natural emotion + creative varied phone-typing quirks like different letter stretches "reallly"/"reeally"/"soo"/"freeesh"/"taasty", missing apostrophes, casual "..." pauses — never repeat the same quirk!). Mention signature dishes/services and business name naturally.'
+          ? `10 DISTINCT EXCELLENT BALANCED 5-star reviews (25-48 words each, enthusiastic natural emotion + creative varied phone-typing quirks like different letter stretches "reallly"/"reeally"/"soo"/"freeesh"/"taasty", missing apostrophes, casual "..." pauses — never repeat the same quirk!). Mention featured ${offeringPairLabel} and business name naturally.`
           : tier === 'very_good'
-            ? '10 DISTINCT VERY GOOD DETAILED 4.5-5 star reviews (55-85 words each, storytelling from a real moment + creative varied human typing quirks & different openings on every single review). Recommend a signature dish/service for first-timers.'
+            ? `10 DISTINCT VERY GOOD DETAILED 4.5-5 star reviews (55-85 words each, storytelling from a real moment + creative varied human typing quirks & different openings on every single review). Recommend a standout ${singleOfferingLabel} for first-timers.`
             : tier === 'good'
               ? '10 DISTINCT GOOD DETAILED 4 star positive reviews (52-80 words each, grounded warm feedback highlighting a specific item & staff vibe, subtle everyday texting quirks — distinct angles & different sentence starters on all 10).'
               : tier === 'average'
                 ? '10 DISTINCT AVERAGE 3-star mixed/balanced polite reviews (24-44 words each — decent overall with mild practical room to improve, honest everyday wording without sounding harsh or promotional).'
-                : '10 DISTINCT POOR 1-2 star short honest reviews (12-26 words each — direct practical disappointment about taste, wait time, or value, polite & believable with zero abuse).';
+                : `10 DISTINCT POOR 1-2 star short honest reviews (12-26 words each — direct practical disappointment about ${isFoodCategory ? 'taste, wait time, or value' : isRetailCategory ? 'fitting, quality, wait time, or pricing' : 'service quality, wait time, or value'}, polite & believable with zero abuse).`;
 
       const tierSystem = [
         `You are refilling ONLY the "${tier.toUpperCase()}" bucket for a business strictly in ${langLabel}.`,
@@ -2357,7 +2381,7 @@ async function generateFreshReviewsForTierWithAi(
         input.aiInstructions ? `SUBCATEGORY AI VOICE GUIDANCE: ${input.aiInstructions}` : '',
         'STRICT ANTI-AI & UNIQUENESS RULES:',
         '1. Invent fresh sentence structures — zero repetitive openings ("Came here", "Visited", "I really liked" repeated). Vary creative typing quirks across reviews (never use the exact same stretched spelling twice in the batch!).',
-        '2. When mentioning a neighborhood/city with a product/dish, ALWAYS pair it with the business ("at [business] in [area]"), NEVER write "[product] in [area]" awkwardly. Only mention the neighborhood in 2-3 out of 10 reviews.',
+        `2. When mentioning a neighborhood/city with a ${singleOfferingLabel}, ALWAYS pair it with the business ("at [business] in [area]"), NEVER write "[item] in [area]" awkwardly. Only mention the neighborhood in 2-3 out of 10 reviews.`,
         '3. Zero emojis, hashtags, bullet points, or sector/phase/block numbers. Never use "best", "top-rated", "number one", "#1", "must-visit", or corporate AI clichés.',
       ]
         .filter(Boolean)
@@ -2368,7 +2392,7 @@ async function generateFreshReviewsForTierWithAi(
         `Target Exhausted Bucket: ${tier} (Refill Round #${input.generationRound})`,
         input.locationSummary ? `Neighborhood/City (mention sparingly): ${input.locationSummary}` : '',
         input.ownerName ? `Owner/Staff (optional, max 1-2 reviews): ${input.ownerName}` : '',
-        input.productsOffered.length > 0 ? `Menu / Products: ${input.productsOffered.join(', ')}` : '',
+        input.productsOffered.length > 0 ? `${catalogHeadingLabel}: ${input.productsOffered.join(', ')}` : '',
         input.servicesOffered.length > 0 ? `Services: ${input.servicesOffered.join(', ')}` : '',
         input.seoKeywords.length > 0 ? `SEO Keywords (for positive tiers): ${input.seoKeywords.slice(0, 8).join(', ')}` : '',
         input.businessDescription ? `About: ${input.businessDescription}` : '',

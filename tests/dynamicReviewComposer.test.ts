@@ -220,3 +220,45 @@ test('TC-DRC-06: PlaceholderResolver.applySelectedItemsToDraft weaves customer-p
   assert.ok(updatedGeneric.includes('Salt and Caramel Cold Coffee'));
   assert.ok(updatedGeneric.includes(genericDraft));
 });
+
+test('TC-DRC-07: Clothing & Retail reviews avoid food phrasing ("Had the", "dishes") and previews support Mobile View', () => {
+  const clothingCatalog = BusinessCatalogService.fromProfile({
+    ...SAMPLE_FOOD_PROFILE,
+    businessId: 'martand-apparel',
+    name: 'Martand',
+    category: 'Clothing & Apparel',
+    subcategoryName: 'Clothing Store',
+    productsOffered: ['Baggy Jeans', 'Straight Fit Jeans', 'T-Shirt'],
+    servicesOffered: ['Custom Alterations'],
+  });
+
+  const genericClothingDraft = 'Good fabric quality and helpful sizing advice at Martand.';
+  const updatedClothing = PlaceholderResolver.applySelectedItemsToDraft(
+    genericClothingDraft,
+    clothingCatalog,
+    ['Baggy Jeans'],
+    'en',
+  );
+  assert.ok(updatedClothing.includes('Picked up Baggy Jeans.'));
+  assert.equal(updatedClothing.includes('Had the Baggy Jeans.'), false);
+
+  const flowSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/CustomerReviewFlow.tsx'),
+    'utf8',
+  );
+  assert.ok(flowSrc.includes('Which outfits or clothing items did you shop for?'));
+  assert.ok(flowSrc.includes('Or type another outfit / clothing item (optional)...'));
+
+  const clientPortalSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/ClientPortalView.tsx'),
+    'utf8',
+  );
+  const adminSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/ManagementConsoleView.tsx'),
+    'utf8',
+  );
+  assert.ok(clientPortalSrc.includes('Mobile View'));
+  assert.ok(clientPortalSrc.includes('max-w-[390px]'));
+  assert.ok(adminSrc.includes('Mobile View'));
+  assert.ok(adminSrc.includes('max-w-[390px]'));
+});
