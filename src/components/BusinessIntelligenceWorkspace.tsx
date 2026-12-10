@@ -362,7 +362,12 @@ export function BusinessIntelligenceWorkspace({
       variations: splitCsv(prodVariations),
       packages: splitCsv(prodPackages),
       addOns: splitCsv(prodAddOns),
-      priceLabel: prodPrice.trim() || undefined,
+      priceLabel: (() => {
+        const clean = prodPrice.trim();
+        if (!clean) return undefined;
+        if (/^[₹$€£]/.test(clean) || /^rs\.?\s*/i.test(clean)) return clean;
+        return /^\d/.test(clean) ? `₹${clean}` : clean;
+      })(),
       imageUrl: prodImageUrl || undefined,
       active: true,
       source: 'manual',
@@ -418,7 +423,12 @@ export function BusinessIntelligenceWorkspace({
       serviceKind: svcKind,
       description: svcDescription.trim() || undefined,
       durationLabel: svcDuration.trim() || undefined,
-      priceLabel: svcPrice.trim() || undefined,
+      priceLabel: (() => {
+        const clean = svcPrice.trim();
+        if (!clean) return undefined;
+        if (/^[₹$€£]/.test(clean) || /^rs\.?\s*/i.test(clean)) return clean;
+        return /^\d/.test(clean) ? `₹${clean}` : clean;
+      })(),
       assignedStaffIds: svcStaffIds,
       active: true,
       source: 'manual',
@@ -1125,13 +1135,18 @@ export function BusinessIntelligenceWorkspace({
                   <label className="block text-[11px] font-medium text-[#737887] mb-1">
                     Price (Optional)
                   </label>
-                  <input
-                    type="text"
-                    value={prodPrice}
-                    onChange={(e) => setProdPrice(e.target.value)}
-                    placeholder="e.g. ₹160 or ₹45,000"
-                    className="w-full rounded-xl border border-[#E9EBF0] px-3 py-2 text-xs"
-                  />
+                  <div className="flex items-center rounded-xl border border-[#E9EBF0] bg-white overflow-hidden focus-within:border-[#5146E5]">
+                    <span className="px-2.5 py-2 bg-[#F8F9FB] border-r border-[#E9EBF0] text-xs font-semibold text-[#5146E5] select-none">
+                      ₹
+                    </span>
+                    <input
+                      type="text"
+                      value={prodPrice.replace(/^₹\s*/, '')}
+                      onChange={(e) => setProdPrice(e.target.value)}
+                      placeholder="160 or 45,000"
+                      className="w-full px-3 py-2 text-xs focus:outline-none"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1231,7 +1246,7 @@ export function BusinessIntelligenceWorkspace({
                           </span>
                           {prod.priceLabel && (
                             <span className="text-xs font-medium text-[#5146E5]">
-                              {prod.priceLabel}
+                              {/^\d/.test(prod.priceLabel.trim()) ? `₹${prod.priceLabel.trim()}` : prod.priceLabel}
                             </span>
                           )}
                           <ItemVerificationPill
@@ -1417,13 +1432,18 @@ export function BusinessIntelligenceWorkspace({
                   placeholder="Duration (optional, e.g. 45 mins)"
                   className="rounded-xl border border-[#E9EBF0] px-3 py-2 text-xs"
                 />
-                <input
-                  type="text"
-                  value={svcPrice}
-                  onChange={(e) => setSvcPrice(e.target.value)}
-                  placeholder="Optional Price (e.g. ₹999)"
-                  className="rounded-xl border border-[#E9EBF0] px-3 py-2 text-xs"
-                />
+                <div className="flex items-center rounded-xl border border-[#E9EBF0] bg-white overflow-hidden focus-within:border-[#5146E5]">
+                  <span className="px-2.5 py-2 bg-[#F8F9FB] border-r border-[#E9EBF0] text-xs font-semibold text-[#5146E5] select-none">
+                    ₹
+                  </span>
+                  <input
+                    type="text"
+                    value={svcPrice.replace(/^₹\s*/, '')}
+                    onChange={(e) => setSvcPrice(e.target.value)}
+                    placeholder="Optional Price (e.g. 999)"
+                    className="w-full px-3 py-2 text-xs focus:outline-none"
+                  />
+                </div>
               </div>
 
               {liveProfile.staffMembers.length > 0 && (
