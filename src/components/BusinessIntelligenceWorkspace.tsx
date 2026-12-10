@@ -708,7 +708,7 @@ export function BusinessIntelligenceWorkspace({
                   rows={3}
                   value={aiDescText}
                   onChange={(e) => setAiDescText(e.target.value)}
-                  placeholder="Describe new dishes, products, repair/treatment services, staff roles, or specialties..."
+                  placeholder="Describe new products, collections, repair/treatment services, staff roles, or specialties..."
                   className="w-full rounded-xl border border-[#E9EBF0] bg-white px-3 py-2 text-xs"
                 />
                 <div className="flex justify-end gap-2">

@@ -2063,7 +2063,7 @@ export function CustomerReviewFlow({
     if (!shouldSkipAnalytics) {
       const slotStars = idx <= 1 ? 5 : idx === 2 ? 4 : idx === 3 ? 3 : 1;
       const slotSentiment = idx <= 2 ? 'positive' : idx === 3 ? 'neutral' : 'negative';
-      const chosenDishes = [
+      const chosenItems = [
         ...selectedInstantItems,
         ...(customInstantItemInput.trim() ? [customInstantItemInput.trim()] : []),
       ]
@@ -2074,7 +2074,7 @@ export function CustomerReviewFlow({
         'Mode: Ready AI Drafts',
         `Draft Option #${idx + 1}`,
         `Rating: ${slotStars}★`,
-        ...chosenDishes,
+        ...chosenItems,
         ...(standContext.standName ? [`Stand: ${standContext.standName}`] : []),
       ].slice(0, 15);
       recordReviewEvent(profile, 'generate', {
@@ -2373,12 +2373,15 @@ export function CustomerReviewFlow({
           </div>
         </div>
 
-        {/* Mobile-friendly Starter Questions: 1) Items/Dishes tried  2) Overall Experience */}
+        {/* Mobile-friendly Starter Questions: 1) Items tried / shopped  2) Overall Experience */}
         {(() => {
           const domainKey = ReviewTemplateService.getTemplateForCategory(
             profile.category,
             profile.subcategoryName,
           ).domain;
+          const isClothingBrand = /clothing|apparel|fashion|boutique|ethnic|menswear|womenswear|kidswear|tailor|garment/i.test(
+            `${profile.category || ''} ${profile.subcategoryName || ''}`,
+          );
           const catalogItemNames = BusinessCatalogService.getSwitchableItemNames(businessCatalog).slice(0, 12);
           const itemPromptByDomain = {
             food: {
@@ -2387,6 +2390,19 @@ export function CustomerReviewFlow({
               mr: '1. तुम्ही कोणते पदार्थ घेतले?',
               hinglish: '1. Aapne kya order kiya tha?',
             },
+            retail: isClothingBrand
+              ? {
+                  en: '1. Which outfits or clothing items did you shop for?',
+                  hi: '1. आज आपने कौन-से कपड़े या आउटफिट लिए?',
+                  mr: '1. आज तुम्ही कोणते कपडे किंवा आउटफिट्स घेतले?',
+                  hinglish: '1. Aaj aapne kaunse kapde ya outfits liye?',
+                }
+              : {
+                  en: '1. Which products or items did you shop for?',
+                  hi: '1. आज आपने कौन-से प्रोडक्ट्स या आइटम लिए?',
+                  mr: '1. आज तुम्ही कोणत्या वस्तू किंवा प्रोडक्ट्स घेतल्या?',
+                  hinglish: '1. Aaj aapne kaunse products ya items liye?',
+                },
             service: {
               en: '1. Which service did you visit for?',
               hi: '1. आप किस सेवा के लिए आए थे?',
@@ -2394,18 +2410,20 @@ export function CustomerReviewFlow({
               hinglish: '1. Aap kis service ke liye aaye the?',
             },
             general: {
-              en: '1. What did you try or pick up?',
-              hi: '1. आपने क्या ट्राई किया?',
+              en: '1. What did you visit or pick up for?',
+              hi: '1. आपने क्या लिया या अनुभव किया?',
               mr: '1. तुम्ही काय घेतले किंवा अनुभवले?',
-              hinglish: '1. Aapne kya try ya pick kiya?',
+              hinglish: '1. Aaj aapne kya liya ya experience kiya?',
             },
           };
           const itemPromptText =
             domainKey === 'food'
               ? itemPromptByDomain.food[effectiveInstantLanguage]
-              : domainKey === 'salon' || domainKey === 'fitness' || domainKey === 'healthcare'
-                ? itemPromptByDomain.service[effectiveInstantLanguage]
-                : itemPromptByDomain.general[effectiveInstantLanguage];
+              : domainKey === 'retail'
+                ? itemPromptByDomain.retail[effectiveInstantLanguage]
+                : domainKey === 'salon' || domainKey === 'fitness' || domainKey === 'healthcare'
+                  ? itemPromptByDomain.service[effectiveInstantLanguage]
+                  : itemPromptByDomain.general[effectiveInstantLanguage];
 
           const expPromptText =
             effectiveInstantLanguage === 'hi'
@@ -2516,7 +2534,11 @@ export function CustomerReviewFlow({
                   placeholder={
                     domainKey === 'food'
                       ? 'Or type another dish / drink (optional)...'
-                      : 'Or type another item / service (optional)...'
+                      : domainKey === 'retail'
+                        ? isClothingBrand
+                          ? 'Or type another outfit / clothing item (optional)...'
+                          : 'Or type another product / item (optional)...'
+                        : 'Or type another item / service (optional)...'
                   }
                   className={`w-full rounded-lg border px-3 py-1.5 text-xs focus:outline-none ${
                     isDarkTemplate || isSplitExec

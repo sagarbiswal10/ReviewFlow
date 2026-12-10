@@ -27,6 +27,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  Monitor,
   Moon,
   MoreVertical,
   Palette,
@@ -37,6 +38,7 @@ import {
   Search,
   Shield,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Sun,
   Trash2,
@@ -224,6 +226,7 @@ export function ManagementConsoleView({
   const [activeVelocityIdx, setActiveVelocityIdx] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountSecurityOpen, setAccountSecurityOpen] = useState(false);
+  const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.localStorage.getItem('reviewflow_admin_theme') === 'dark';
@@ -2059,7 +2062,7 @@ export function ManagementConsoleView({
               )}
               {detailTab === 'preview' && previewProfile && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <button
                       type="button"
                       onClick={() => setDetailTab('access')}
@@ -2068,17 +2071,70 @@ export function ManagementConsoleView({
                       <ArrowLeft className="w-3.5 h-3.5" />
                       <span>Back to Manage</span>
                     </button>
-                    <span className="text-xs font-medium text-slate-500">
-                      Customer Form Preview · {selectedBiz.name}
-                    </span>
+
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <div
+                        role="group"
+                        aria-label="Preview viewport mode"
+                        className="inline-flex items-center p-0.5 rounded-xl border border-slate-200 bg-slate-100"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setPreviewViewport('desktop')}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                            previewViewport === 'desktop'
+                              ? 'bg-white text-slate-900 shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <Monitor className="w-3.5 h-3.5" />
+                          <span>Desktop</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewViewport('mobile')}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                            previewViewport === 'mobile'
+                              ? 'bg-white text-slate-900 shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <Smartphone className="w-3.5 h-3.5" />
+                          <span>Mobile View</span>
+                        </button>
+                      </div>
+
+                      <span className="text-xs font-medium text-slate-500">
+                        Customer Form Preview · {selectedBiz.name}
+                      </span>
+                    </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-200 overflow-hidden bg-slate-50">
-                    <CustomerReviewFlow
-                      profile={previewProfile}
-                      isPreview
-                      onExit={() => setDetailTab('access')}
-                    />
-                  </div>
+                  {previewViewport === 'mobile' ? (
+                    <div className="py-4 px-2 rounded-2xl border border-slate-200 bg-slate-100/80 flex flex-col items-center">
+                      <div className="w-full max-w-[390px] rounded-[2.25rem] border-[6px] border-slate-900 bg-white shadow-2xl overflow-hidden">
+                        <div className="bg-slate-900 text-slate-300 px-4 py-1.5 flex items-center justify-between text-[10px] font-mono">
+                          <span>Mobile View · 390px</span>
+                          <span className="w-12 h-1.5 rounded-full bg-slate-700" />
+                          <span>QR Scan</span>
+                        </div>
+                        <div className="max-h-[78vh] overflow-y-auto bg-white">
+                          <CustomerReviewFlow
+                            profile={previewProfile}
+                            isPreview
+                            onExit={() => setDetailTab('access')}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-slate-200 overflow-hidden bg-slate-50">
+                      <CustomerReviewFlow
+                        profile={previewProfile}
+                        isPreview
+                        onExit={() => setDetailTab('access')}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </div>

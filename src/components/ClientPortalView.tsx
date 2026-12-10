@@ -25,6 +25,7 @@ import {
   Lock,
   LogOut,
   Menu,
+  Monitor,
   Moon,
   Package,
   Palette,
@@ -34,6 +35,7 @@ import {
   Search,
   Shield,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Store,
   Sun,
@@ -255,6 +257,7 @@ export function ClientPortalView({
     }
   }, [businesses, activeBusiness?.id, onSelectBusiness]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [hoveredBucketIdx, setHoveredBucketIdx] = useState<number | null>(null);
   const [stats, setStats] = useState<BusinessStats | null>(null);
   const [events, setEvents] = useState<ReviewEvent[]>([]);
@@ -2421,7 +2424,7 @@ export function ClientPortalView({
 
               {activeTab === 'preview' && previewProfile && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <button
                       type="button"
                       onClick={() => selectTab('qr_features')}
@@ -2434,17 +2437,84 @@ export function ClientPortalView({
                       <ArrowRight className="w-3.5 h-3.5 rotate-180" />
                       <span>Back to Portal</span>
                     </button>
-                    <span className={`text-xs font-medium ${surfaceMuted}`}>
-                      Live Customer Form Preview
-                    </span>
+
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <div
+                        role="group"
+                        aria-label="Preview viewport mode"
+                        className={`inline-flex items-center p-0.5 rounded-xl border ${borderHairline} ${
+                          isDark ? 'bg-[#14171F]' : 'bg-[#F8F9FB]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setPreviewViewport('desktop')}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                            previewViewport === 'desktop'
+                              ? isDark
+                                ? 'bg-[#222736] text-[#F3F4F6]'
+                                : 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                              : isDark
+                                ? 'text-[#8B92A5] hover:text-[#F3F4F6]'
+                                : 'text-[#737887] hover:text-[#171923]'
+                          }`}
+                        >
+                          <Monitor className="w-3.5 h-3.5" />
+                          <span>Desktop</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewViewport('mobile')}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                            previewViewport === 'mobile'
+                              ? isDark
+                                ? 'bg-[#222736] text-[#F3F4F6]'
+                                : 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                              : isDark
+                                ? 'text-[#8B92A5] hover:text-[#F3F4F6]'
+                                : 'text-[#737887] hover:text-[#171923]'
+                          }`}
+                        >
+                          <Smartphone className="w-3.5 h-3.5" />
+                          <span>Mobile View</span>
+                        </button>
+                      </div>
+
+                      <span className={`text-xs font-medium ${surfaceMuted}`}>
+                        Live Customer Form Preview
+                      </span>
+                    </div>
                   </div>
-                  <div className={`rounded-2xl border ${borderHairline} overflow-hidden bg-white`}>
-                    <CustomerReviewFlow
-                      profile={previewProfile}
-                      isPreview
-                      onExit={() => selectTab('qr_features')}
-                    />
-                  </div>
+                  {previewViewport === 'mobile' ? (
+                    <div
+                      className={`py-4 px-2 rounded-2xl border ${borderHairline} ${
+                        isDark ? 'bg-[#0F1219]' : 'bg-slate-100/80'
+                      } flex flex-col items-center`}
+                    >
+                      <div className="w-full max-w-[390px] rounded-[2.25rem] border-[6px] border-slate-900 bg-white shadow-2xl overflow-hidden">
+                        <div className="bg-slate-900 text-slate-300 px-4 py-1.5 flex items-center justify-between text-[10px] font-mono">
+                          <span>Mobile View · 390px</span>
+                          <span className="w-12 h-1.5 rounded-full bg-slate-700" />
+                          <span>QR Scan</span>
+                        </div>
+                        <div className="max-h-[78vh] overflow-y-auto bg-white">
+                          <CustomerReviewFlow
+                            profile={previewProfile}
+                            isPreview
+                            onExit={() => selectTab('qr_features')}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className={`rounded-2xl border ${borderHairline} overflow-hidden bg-white`}>
+                      <CustomerReviewFlow
+                        profile={previewProfile}
+                        isPreview
+                        onExit={() => selectTab('qr_features')}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </>

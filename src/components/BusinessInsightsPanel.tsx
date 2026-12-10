@@ -16,6 +16,7 @@ import { updateBusiness } from '../services/businessService';
 import {
   buildMonthlyGoalCustomAttributesPatch,
   computeBusinessAnalyticsInsights,
+  getOfferingTerminology,
 } from '../utils/analyticsInsights';
 import { getSaasSurfaceClasses, SaasCard } from './ui/saas-primitives';
 
@@ -37,6 +38,10 @@ export function BusinessInsightsPanel({
   onGoalUpdated,
 }: BusinessInsightsPanelProps) {
   const ui = getSaasSurfaceClasses(isDark);
+  const terminology = useMemo(
+    () => getOfferingTerminology(business.category, business.subcategoryName),
+    [business.category, business.subcategoryName],
+  );
   const insights = useMemo(
     () =>
       computeBusinessAnalyticsInsights(
@@ -172,7 +177,7 @@ export function BusinessInsightsPanel({
                 What Customers Love &amp; What to Fix
               </h3>
               <p className={`text-[11px] ${ui.textSecondary}`}>
-                Instant 3-bullet summary from recent ratings, dishes, staff &amp; scans
+                Instant 3-bullet summary from recent {terminology.summaryScopeLabel}
               </p>
             </div>
           </div>
@@ -194,7 +199,7 @@ export function BusinessInsightsPanel({
         </SaasCard>
       </div>
 
-      {/* Row 2: Top Dishes / Services + Simple Staff Scorecard */}
+      {/* Row 2: Top Products / Offerings & Services + Simple Staff Scorecard */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <SaasCard isDark={isDark} padding="none" className="overflow-hidden">
           <div className={`px-5 py-4 border-b ${ui.border} flex items-center justify-between gap-2`}>
@@ -202,7 +207,7 @@ export function BusinessInsightsPanel({
               <Award className="w-4 h-4 text-[#5146E5]" />
               <div>
                 <h3 className={`text-sm font-semibold ${ui.textPrimary}`}>
-                  Top Dishes &amp; Services
+                  {terminology.topSectionTitle}
                 </h3>
                 <p className={`text-[11px] ${ui.textSecondary}`}>
                   Ranked by Google redirects &amp; customer ratings
@@ -216,7 +221,7 @@ export function BusinessInsightsPanel({
 
           {insights.topItems.length === 0 ? (
             <div className="p-6 text-center space-y-1">
-              <p className={`text-xs font-medium ${ui.textPrimary}`}>No dish or service mentions yet</p>
+              <p className={`text-xs font-medium ${ui.textPrimary}`}>{terminology.emptyMentionsTitle}</p>
               <p className={`text-[11px] ${ui.textSecondary}`}>
                 When customers pick items in Ready Drafts or Question Builder, top items rank here automatically.
               </p>
