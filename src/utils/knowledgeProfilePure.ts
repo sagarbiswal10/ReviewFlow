@@ -184,8 +184,17 @@ export function synthesizeFallbackKnowledgeProfile(
 
   const highlightParts = (business.businessHighlights || '')
     .split(/[,;\n]+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 3)
+    .map((s) => s.replace(/\s+/g, ' ').trim())
+    .filter((s) => {
+      if (s.length < 3 || s.length > 48) return false;
+      const words = s.split(/\s+/).filter(Boolean);
+      if (words.length > 6) return false;
+      if (/\.\s+\S|[.…]$/.test(s)) return false;
+      if (/\b(is a|are a|offering|provides?|we offer|with experienced|modern salon|located in)\b/i.test(s)) {
+        return false;
+      }
+      return true;
+    })
     .slice(0, 10);
 
   const specialties: KnowledgeAttributeItem[] = highlightParts.map((name, idx) => ({

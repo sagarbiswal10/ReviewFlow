@@ -358,16 +358,43 @@ export function generateDynamicQuestionsFromProfile(
   const includeStaffQuestion =
     profile.feedbackConfiguration?.autoIncludeStaffQuestion !== false && publicStaff.length > 0;
 
+  const knownOfferingKeys = new Set(
+    [...confirmedProducts, ...confirmedServices].map((item) => item.toLowerCase()),
+  );
+  const cleanBizLower = (profile.businessIdentity.businessName || '').trim().toLowerCase();
+
+  const sanitizeHighlightOption = (raw: string): string | null => {
+    const text = raw.replace(/\s+/g, ' ').trim();
+    if (text.length < 3 || text.length > 44) return null;
+    const words = text.split(/\s+/).filter(Boolean);
+    if (words.length > 6) return null;
+    if (/\.\s+\S|[.…]$/.test(text)) return null;
+    if (
+      /\b(is a|are a|offering|provides?|we offer|with experienced|modern salon|located in|dedicated to|committed to)\b/i.test(
+        text,
+      )
+    ) {
+      return null;
+    }
+    if (cleanBizLower && text.toLowerCase().includes(cleanBizLower) && words.length > 2) {
+      return null;
+    }
+    if (knownOfferingKeys.has(text.toLowerCase())) {
+      return null;
+    }
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  };
+
   const confirmedSpecialties = (profile.specialties || [])
     .filter((sp) => sp.active && sp.verificationStatus === 'owner_confirmed')
-    .map((sp) => sp.name.trim())
-    .filter(Boolean)
+    .map((sp) => sanitizeHighlightOption(sp.name))
+    .filter((v): v is string => Boolean(v))
     .slice(0, 4);
 
   const confirmedAmenities = (profile.amenities || [])
     .filter((am) => am.active && am.verificationStatus === 'owner_confirmed')
-    .map((am) => am.name.trim())
-    .filter(Boolean)
+    .map((am) => sanitizeHighlightOption(am.name))
+    .filter((v): v is string => Boolean(v))
     .slice(0, 3);
 
   const questions: FeedbackQuestion[] = [];
