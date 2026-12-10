@@ -33,6 +33,7 @@ import {
   doesBusinessMatchUserEmail,
   getOwnEmailClientBusinesses,
   resolveClientPortalScope,
+  shouldUseAdminPrivilegesInClientPortal,
 } from '../src/utils/domainHelpers.ts';
 import {
   buildContextualSeoSuggestions,
@@ -1198,7 +1199,7 @@ test('TC-DOM-CAT-01: Fast Food & Street Food and Cafes & Bakeries sync across ty
   assert.ok(brandingSrc.includes('syncSeoWithOfferings'));
 });
 
-test('TC-DUAL-ROLE-01: Admin with same-email business gets scoped Client Portal buttons while Client Portal strictly enforces client restrictions', () => {
+test('TC-DUAL-ROLE-01: Admin accesses all businesses in Client Portal with higher access for others and client restrictions on their own same-email business', () => {
   const sampleBusinesses = [
     { id: 'b1', clientEmail: 'client.one@example.com' },
     { id: 'b2', clientEmail: '  OwnerAdmin@Example.com  ' },
@@ -1214,7 +1215,7 @@ test('TC-DUAL-ROLE-01: Admin with same-email business gets scoped Client Portal 
     ['b2'],
   );
 
-  // Admin WITH a business matching their own email: scoped to their own business in /portal + hasClientBusinessForEmail=true
+  // Admin WITH a business matching their own email: can access ALL businesses in /portal AND gets hasClientBusinessForEmail=true
   const dualRoleScope = resolveClientPortalScope({
     isAdmin: true,
     businesses: sampleBusinesses,
@@ -1223,18 +1224,42 @@ test('TC-DUAL-ROLE-01: Admin with same-email business gets scoped Client Portal 
   assert.equal(dualRoleScope.hasClientBusinessForEmail, true);
   assert.deepEqual(
     dualRoleScope.portalBusinesses.map((b) => b.id),
-    ['b2'],
+    ['b1', 'b2'],
   );
 
-  // Admin WITHOUT any matching own-email business: hasClientBusinessForEmail=false
+  // Per-business privilege inside Client Portal:
+  // - Selecting own same-email business (b2) -> restricted client mode (false)
+  // - Selecting another client's business (b1) -> higher admin privileges (true)
+  assert.equal(
+    shouldUseAdminPrivilegesInClientPortal({
+      isAdmin: true,
+      business: sampleBusinesses[1],
+      userEmail: 'owneradmin@example.com',
+    }),
+    false,
+  );
+  assert.equal(
+    shouldUseAdminPrivilegesInClientPortal({
+      isAdmin: true,
+      business: sampleBusinesses[0],
+      userEmail: 'owneradmin@example.com',
+    }),
+    true,
+  );
+
+  // Admin WITHOUT any matching own-email business: hasClientBusinessForEmail=false, higher access on client businesses
   const adminOnlyScope = resolveClientPortalScope({
     isAdmin: true,
     businesses: [sampleBusinesses[0]],
     userEmail: 'owneradmin@example.com',
   });
   assert.equal(adminOnlyScope.hasClientBusinessForEmail, false);
+  assert.deepEqual(
+    adminOnlyScope.portalBusinesses.map((b) => b.id),
+    ['b1'],
+  );
 
-  // Non-admin client keeps all assigned businesses
+  // Non-admin client keeps all assigned businesses and always stays restricted
   const clientScope = resolveClientPortalScope({
     isAdmin: false,
     businesses: [sampleBusinesses[0]],
@@ -1245,13 +1270,21 @@ test('TC-DUAL-ROLE-01: Admin with same-email business gets scoped Client Portal 
     clientScope.portalBusinesses.map((b) => b.id),
     ['b1'],
   );
+  assert.equal(
+    shouldUseAdminPrivilegesInClientPortal({
+      isAdmin: false,
+      business: sampleBusinesses[0],
+      userEmail: 'client.one@example.com',
+    }),
+    false,
+  );
 
-  // ClientPortalView always enforces client-facing permissions (portalIsAdmin = false) while keeping Business Management switch
+  // ClientPortalView computes portalIsAdmin per business while keeping Business Management switch
   const clientPortalSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/ClientPortalView.tsx'),
     'utf8',
   );
-  assert.ok(clientPortalSrc.includes('const portalIsAdmin = false;'));
+  assert.ok(clientPortalSrc.includes('shouldUseAdminPrivilegesInClientPortal'));
   assert.ok(clientPortalSrc.includes('<QrStudioTab business={activeBusiness} isAdmin={portalIsAdmin} />'));
   assert.ok(clientPortalSrc.includes('isAdmin={portalIsAdmin}'));
   assert.ok(clientPortalSrc.includes('allowAdminRead={isAdmin}'));

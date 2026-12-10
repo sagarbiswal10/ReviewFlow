@@ -589,17 +589,22 @@ export function resolveClientPortalScope<T extends EmailScopedBusinessLike>(para
   portalBusinesses: T[];
 } {
   const ownEmailBusinesses = getOwnEmailClientBusinesses(params.businesses, params.userEmail);
-  if (!params.isAdmin) {
-    return {
-      ownEmailBusinesses,
-      hasClientBusinessForEmail: params.businesses.length > 0,
-      portalBusinesses: params.businesses,
-    };
-  }
   return {
     ownEmailBusinesses,
-    hasClientBusinessForEmail: ownEmailBusinesses.length > 0,
-    portalBusinesses: ownEmailBusinesses.length > 0 ? ownEmailBusinesses : params.businesses,
+    hasClientBusinessForEmail: params.isAdmin
+      ? ownEmailBusinesses.length > 0
+      : params.businesses.length > 0,
+    portalBusinesses: params.businesses,
   };
 }
+
+export function shouldUseAdminPrivilegesInClientPortal(params: {
+  isAdmin: boolean;
+  business: EmailScopedBusinessLike | null | undefined;
+  userEmail?: string | null;
+}): boolean {
+  if (!params.isAdmin) return false;
+  return !doesBusinessMatchUserEmail(params.business, params.userEmail);
+}
+
 
