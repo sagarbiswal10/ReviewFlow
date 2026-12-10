@@ -60,9 +60,11 @@ import { copyToClipboard } from '../utils/clipboard';
 import { getPublicAppUrl } from '../utils/apiClient';
 import { downloadQrPdf, downloadQrPng, renderQrToCanvas } from '../utils/qrAndPdf';
 import {
+  doesBusinessMatchUserEmail,
   getPortalTimeGreeting,
   sanitizePackageTier,
   sanitizeReviewFlowModeForTier,
+  shouldUseAdminPrivilegesInClientPortal,
 } from '../utils/domainHelpers';
 import { hasPasswordProvider, sanitizeExternalUrl } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
@@ -408,7 +410,11 @@ export function ClientPortalView({
     activeBusiness?.reviewFlowMode,
     effectivePackageTier,
   );
-  const portalIsAdmin = false;
+  const portalIsAdmin = shouldUseAdminPrivilegesInClientPortal({
+    isAdmin,
+    business: activeBusiness,
+    userEmail: user.email,
+  });
   const isStandardPlan = effectivePackageTier === 'standard';
   const isGuidedQuestionsAllowed =
     !isStandardPlan &&
@@ -1061,30 +1067,44 @@ export function ClientPortalView({
                   isDark ? 'bg-[#1A1E29] border-[#2B3042]' : 'bg-[#FFFFFF] border-[#E9EBF0]'
                 }`}
               >
-                {businesses.map((biz) => (
-                  <button
-                    key={biz.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectBusiness(biz.id);
-                      setSwitcherOpen(false);
-                    }}
-                    className={`w-full px-2.5 py-2 rounded-lg flex items-center gap-2 text-left text-xs transition-colors cursor-pointer ${
-                      biz.id === activeBusiness.id
-                        ? navActiveClass
-                        : navIdleClass
-                    }`}
-                  >
-                    <BusinessLogo
-                      src={biz.logoDataUrl}
-                      name={biz.name}
-                      primaryColor={biz.branding.primaryColor}
-                      sizeClass="w-6 h-6"
-                    />
-                    <span className="truncate flex-1">{biz.name}</span>
-                    {biz.id === activeBusiness.id && <Check className="w-3.5 h-3.5 shrink-0" />}
-                  </button>
-                ))}
+                {businesses.map((biz) => {
+                  const isOwnEmailBiz = isAdmin && doesBusinessMatchUserEmail(biz, user.email);
+                  return (
+                    <button
+                      key={biz.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectBusiness(biz.id);
+                        setSwitcherOpen(false);
+                      }}
+                      className={`w-full px-2.5 py-2 rounded-lg flex items-center gap-2 text-left text-xs transition-colors cursor-pointer ${
+                        biz.id === activeBusiness.id
+                          ? navActiveClass
+                          : navIdleClass
+                      }`}
+                    >
+                      <BusinessLogo
+                        src={biz.logoDataUrl}
+                        name={biz.name}
+                        primaryColor={biz.branding.primaryColor}
+                        sizeClass="w-6 h-6"
+                      />
+                      <span className="truncate flex-1">{biz.name}</span>
+                      {isOwnEmailBiz && (
+                        <span
+                          className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
+                            isDark
+                              ? 'bg-[#5146E5]/20 text-[#A5B4FC]'
+                              : 'bg-[#EEF2FF] text-[#4338CA]'
+                          }`}
+                        >
+                          My Biz
+                        </span>
+                      )}
+                      {biz.id === activeBusiness.id && <Check className="w-3.5 h-3.5 shrink-0" />}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>

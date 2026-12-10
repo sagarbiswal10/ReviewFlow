@@ -491,10 +491,7 @@ export default function App() {
   };
 
   const openClientPortal = () => {
-    if (
-      ownEmailBusinesses.length > 0 &&
-      (!selectedBusinessId || !ownEmailBusinesses.some((b) => b.id === selectedBusinessId))
-    ) {
+    if (!selectedBusinessId && ownEmailBusinesses.length > 0) {
       handleSelectBusiness(ownEmailBusinesses[0].id);
     }
     navigateTo('/portal');
