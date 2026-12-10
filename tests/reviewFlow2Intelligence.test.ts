@@ -777,4 +777,57 @@ describe('ReviewFlow 2.0 — AI Business Understanding, Dynamic UI, Staff Privac
     assert.match(rulesSrc, /match \/businessKnowledgeProfileVersions\/\{versionId\}/);
     assert.match(rulesSrc, /'publicStaffOptions'/);
   });
+
+  it('TC-SYNC-HIGHLIGHTS-01: Sync from Verified Profile excludes long bio sentences and duplicate services from Q4 highlights', () => {
+    const salonProfile = synthesizeFallbackKnowledgeProfile({
+      id: 'looks_salon_1',
+      ownerId: 'u_1',
+      clientEmail: 'owner@looks.in',
+      name: 'Looks Hair Salon',
+      category: 'Hair Salons',
+      locality: 'Baner',
+      city: 'Pune',
+      address: 'Baner, Pune',
+      productsOffered: ['Hair Care Serum'],
+      servicesOffered: ['Haircut and Styling', 'Styling', 'Hair Coloring'],
+      businessHighlights:
+        'Looks Hair Salon is a modern salon offering professional haircuts, Styling, Hair Coloring, advanced hair treatments and skincare services. With experienced staff and quality produ, Hygienic studio',
+      seoKeywords: ['hair salon in Baner'],
+    });
+
+    // Even if legacy/corrupted profile has narrative specialties stored directly, Sync filters them cleanly
+    salonProfile.specialties.push(
+      {
+        id: 'sp_bio',
+        name: 'Looks Hair Salon is a modern salon offering professional haircuts',
+        kind: 'specialty',
+        active: true,
+        source: 'manual',
+        confidenceScore: 1,
+        verificationStatus: 'owner_confirmed',
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: 'sp_trunc',
+        name: 'advanced hair treatments and skincare services. With experienced staff and quality produ',
+        kind: 'specialty',
+        active: true,
+        source: 'manual',
+        confidenceScore: 1,
+        verificationStatus: 'owner_confirmed',
+        updatedAt: new Date().toISOString(),
+      },
+    );
+
+    const dynamicQuestions = generateDynamicQuestionsFromProfile(salonProfile);
+    const highlightsQ = dynamicQuestions.find((q) => q.id === 'q-experience-highlights');
+    assert.ok(highlightsQ, 'Expected Q4 experience highlights question');
+    assert.equal(
+      highlightsQ.options.some((opt) => /is a modern salon|with experienced/i.test(opt)),
+      false,
+    );
+    assert.equal(highlightsQ.options.includes('Styling'), false);
+    assert.ok(highlightsQ.options.includes('Hygienic studio'));
+    assert.ok(highlightsQ.options.includes('Attentive consultation'));
+  });
 });
