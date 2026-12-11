@@ -11,7 +11,13 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import type { Business, FeedbackQuestion, QuestionType, ReviewLanguage } from '../types';
+import type {
+  Business,
+  DynamicComposerCustomization,
+  FeedbackQuestion,
+  QuestionType,
+  ReviewLanguage,
+} from '../types';
 import { createCategoryQuestions } from '../data/categoryPresets';
 import { getResolvedSubcategoryTemplate } from '../data/businessTaxonomy';
 import { useCategoryCatalog } from '../services/categoryCatalogService';
@@ -24,10 +30,16 @@ import {
 import { updateBusiness } from '../services/businessService';
 import { useBusinessKnowledgeProfile } from '../services/knowledgeProfileService';
 import { getAllowedLanguagesForTier } from '../utils/domainHelpers';
+import {
+  extractDynamicComposerConfig,
+  extractGuidedQuestions,
+  mergeDynamicComposerIntoQuestions,
+} from '../utils/dynamicComposerConfig';
 import { generateDynamicQuestionsFromProfile } from '../utils/dynamicQuestionEngine';
 import { mergeStaffOptionsIntoQuestions } from '../utils/knowledgeProfilePure';
 import { apiFetch } from '../utils/apiClient';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
+import { DynamicComposerEditorSection } from './DynamicComposerEditorSection';
 
 interface QuestionBuilderTabProps {
   business: Business;
@@ -63,7 +75,15 @@ export function QuestionBuilderTab({
     () => QUESTION_LANGUAGE_TABS.filter((tab) => allowedLanguages.includes(tab.id)),
     [allowedLanguages],
   );
-  const [questions, setQuestions] = useState<FeedbackQuestion[]>(business.questions);
+  const [builderSection, setBuilderSection] = useState<'guided' | 'composer'>(() =>
+    business.reviewFlowMode === 'dynamic_composer' ? 'composer' : 'guided',
+  );
+  const [questions, setQuestions] = useState<FeedbackQuestion[]>(() =>
+    extractGuidedQuestions(business.questions),
+  );
+  const [composerConfig, setComposerConfig] = useState<DynamicComposerCustomization | undefined>(() =>
+    extractDynamicComposerConfig(business.questions),
+  );
   const [newOptionDrafts, setNewOptionDrafts] = useState<Record<string, string>>({});
   const [editingLanguage, setEditingLanguage] = useState<ReviewLanguage>('en');
   const [phoneticInput, setPhoneticInput] = useState('');
@@ -99,22 +119,26 @@ export function QuestionBuilderTab({
   }, []);
 
   useEffect(() => {
-    const staffExplicitlyDisabled = business.questions.some(
+    const rawGuided = extractGuidedQuestions(business.questions);
+    const incomingComposer = extractDynamicComposerConfig(business.questions);
+    const staffExplicitlyDisabled = rawGuided.some(
       (q) => q.id === 'q-staff-assisted' && q.enabled === false,
     );
     const mergedQuestions =
       !staffExplicitlyDisabled &&
       Array.isArray(business.publicStaffOptions) &&
       business.publicStaffOptions.length > 0
-        ? mergeStaffOptionsIntoQuestions(business.questions, business.publicStaffOptions, {
+        ? mergeStaffOptionsIntoQuestions(rawGuided, business.publicStaffOptions, {
             autoIncludeStaff: true,
           })
-        : business.questions;
-    const incomingSig = JSON.stringify(mergedQuestions);
+        : rawGuided;
+    const incomingSig = JSON.stringify(mergeDynamicComposerIntoQuestions(mergedQuestions, incomingComposer));
     if (lastSyncedRef.current.id !== business.id) {
       isDirtyRef.current = false;
       lastSyncedRef.current = { id: business.id, sig: incomingSig };
       setQuestions(mergedQuestions);
+      setComposerConfig(incomingComposer);
+      setBuilderSection(business.reviewFlowMode === 'dynamic_composer' ? 'composer' : 'guided');
       setNewOptionDrafts({});
       setError(null);
       setSavedNotice(null);
@@ -123,8 +147,9 @@ export function QuestionBuilderTab({
     if (!isDirtyRef.current && incomingSig !== lastSyncedRef.current.sig) {
       lastSyncedRef.current = { id: business.id, sig: incomingSig };
       setQuestions(mergedQuestions);
+      setComposerConfig(incomingComposer);
     }
-  }, [business.id, business.questions, business.publicStaffOptions]);
+  }, [business.id, business.questions, business.publicStaffOptions, business.reviewFlowMode]);
 
   const moveQuestion = (index: number, direction: -1 | 1) => {
     const target = index + direction;
@@ -522,17 +547,20 @@ export function QuestionBuilderTab({
       }
     }
 
+    const mergedPayload = mergeDynamicComposerIntoQuestions(sanitized, composerConfig);
+
     setIsSaving(true);
     try {
-      await updateBusiness(business, { questions: sanitized }, { isAdmin });
+      await updateBusiness(business, { questions: mergedPayload }, { isAdmin });
       isDirtyRef.current = false;
       lastSyncedRef.current = {
         id: business.id,
-        sig: JSON.stringify(sanitized),
+        sig: JSON.stringify(mergedPayload),
       };
       setQuestions(sanitized);
+      setComposerConfig(extractDynamicComposerConfig(mergedPayload));
       setNewOptionDrafts({});
-      setSavedNotice('Customer feedback form & translations saved.');
+      setSavedNotice('Customer feedback form, Dynamic Composer & translations saved.');
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save questions.');
@@ -561,12 +589,12 @@ export function QuestionBuilderTab({
               Custom Question Builder
             </h2>
             <p className="text-sm text-slate-600 mt-0.5">
-              Tailor prompts, options, and Marathi / Hindi / Hinglish translations customers see after scanning.
+              Tailor guided Q&amp;A prompts, Dynamic Composer fill-in-the-blank sentences, and Marathi / Hindi / Hinglish options.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {canEdit && (
+            {canEdit && builderSection === 'guided' && (
               <>
                 <button
                   type="button"
@@ -615,6 +643,33 @@ export function QuestionBuilderTab({
           </div>
         </div>
 
+        {/* Builder Section Switcher: Guided Questions vs Dynamic Composer */}
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setBuilderSection('guided')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-2 ${
+              builderSection === 'guided'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <span>Guided Questions ({questions.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setBuilderSection('composer')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+              builderSection === 'composer'
+                ? 'bg-[#5146E5] text-white shadow-sm'
+                : 'bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Dynamic Composer Questions &amp; Options</span>
+          </button>
+        </div>
+
         {/* Language Editing Tabs */}
         <div className="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -641,7 +696,7 @@ export function QuestionBuilderTab({
             })}
           </div>
 
-          {editingLanguage !== 'en' && canEdit && (
+          {builderSection === 'guided' && editingLanguage !== 'en' && canEdit && (
             <button
               type="button"
               disabled={isAutoTranslating}
@@ -738,8 +793,21 @@ export function QuestionBuilderTab({
         </div>
       )}
 
-      <div className="space-y-4">
-        {questions.map((q, index) => {
+      {builderSection === 'composer' ? (
+        <DynamicComposerEditorSection
+          business={business}
+          canEdit={canEdit}
+          editingLanguage={editingLanguage}
+          composerConfig={composerConfig}
+          onChangeComposerConfig={(nextConfig) => {
+            isDirtyRef.current = true;
+            setComposerConfig(nextConfig);
+          }}
+        />
+      ) : (
+        <>
+          <div className="space-y-4">
+            {questions.map((q, index) => {
           const isLocalizedMode = editingLanguage !== 'en';
           const autoSuggestion =
             isLocalizedMode ? buildAutoTranslatedQuestionContent(q, editingLanguage, true) : null;
@@ -1091,6 +1159,8 @@ export function QuestionBuilderTab({
           <Plus className="w-4 h-4" />
           <span>Add Custom Question</span>
         </button>
+      )}
+        </>
       )}
     </div>
   );

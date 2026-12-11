@@ -21,6 +21,10 @@ import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { apiFetch, parseApiJson } from '../utils/apiClient';
 import { sanitizeExternalUrl, sanitizeLogoDataUrl } from '../utils/urlAndAuth';
 import {
+  DYNAMIC_COMPOSER_CONFIG_ID,
+  sanitizeDynamicComposerConfig,
+} from '../utils/dynamicComposerConfig';
+import {
   DEFAULT_ENABLED_FEATURES,
   DEFAULT_SEO_KEYWORDS_BY_CATEGORY,
 } from '../data/categoryPresets';
@@ -159,7 +163,14 @@ function sanitizeQuestionTranslations(
 }
 
 function sanitizeQuestions(questions: FeedbackQuestion[]): FeedbackQuestion[] {
-  return questions.slice(0, 25).map((q, idx) => {
+  const regular = questions.filter((q) => q && q.id !== DYNAMIC_COMPOSER_CONFIG_ID);
+  const configEntry = questions.find((q) => q && q.id === DYNAMIC_COMPOSER_CONFIG_ID);
+  const cleanComposer = configEntry
+    ? sanitizeDynamicComposerConfig(configEntry.composerConfig)
+    : undefined;
+
+  const maxRegular = cleanComposer ? 24 : 25;
+  const sanitizedRegular = regular.slice(0, maxRegular).map((q, idx) => {
     const options = Array.isArray(q.options)
       ? q.options
           .map((opt) => clampString(opt, 80))
@@ -186,6 +197,21 @@ function sanitizeQuestions(questions: FeedbackQuestion[]): FeedbackQuestion[] {
       ...(translations ? { translations } : {}),
     };
   });
+
+  if (!cleanComposer) return sanitizedRegular;
+
+  return [
+    ...sanitizedRegular,
+    {
+      id: DYNAMIC_COMPOSER_CONFIG_ID,
+      prompt: 'Dynamic Composer Configuration',
+      type: 'text',
+      options: [],
+      required: false,
+      enabled: false,
+      composerConfig: cleanComposer,
+    },
+  ];
 }
 
 function sanitizeSeoKeywords(keywords?: unknown): string[] {

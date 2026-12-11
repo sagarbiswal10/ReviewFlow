@@ -29,7 +29,7 @@ export const ReviewComposerService = {
    * phrasing via Gemini when requested while validating sentiment preservation.
    */
   async composeReview(req: ComposeReviewRequest): Promise<ComposeReviewResult> {
-    const check = ReviewValidationService.validateSelections(req.selections, req.language);
+    const check = ReviewValidationService.validateSelections(req.selections, req.language, req.template);
     if (!check.valid) {
       return {
         ok: false,

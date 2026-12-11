@@ -3,6 +3,7 @@ import { Check, Eye, Loader2, Lock } from 'lucide-react';
 import type { Business, FormTemplateId } from '../types';
 import { updateBusiness } from '../services/businessService';
 import { sanitizeFormTemplate } from '../utils/domainHelpers';
+import { extractGuidedQuestions } from '../utils/dynamicComposerConfig';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import {
   classifyQuestionsForTemplate,
@@ -57,7 +58,7 @@ export function TemplatesTab({
   }, [persistedTemplate, optimisticTemplate]);
 
   const classified = useMemo(
-    () => classifyQuestionsForTemplate(business.questions),
+    () => classifyQuestionsForTemplate(extractGuidedQuestions(business.questions)),
     [business.questions],
   );
 
@@ -545,7 +546,7 @@ export function TemplatesTab({
             Customer Form &amp; AI Draft Templates
           </h2>
           <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
-            Pick any UI layout for <span className="font-semibold text-slate-900">{business.name}</span>. Switching templates automatically styles both <span className="font-semibold text-slate-800">Ready AI Drafts</span> and your {business.questions.length} guided questions with zero data loss.
+            Pick any UI layout for <span className="font-semibold text-slate-900">{business.name}</span>. Switching templates automatically styles both <span className="font-semibold text-slate-800">Ready AI Drafts</span> and your {extractGuidedQuestions(business.questions).length} guided questions with zero data loss.
           </p>
         </div>
 

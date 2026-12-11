@@ -101,6 +101,32 @@ export interface LocalizedQuestionContent {
   placeholder?: string;
 }
 
+export interface DynamicComposerOptionOverride {
+  id: string;
+  sentiment: 'positive' | 'neutral' | 'negative';
+  labels: Partial<Record<ReviewLanguage, string>>;
+  clauses?: Partial<Record<ReviewLanguage, string>>;
+}
+
+export interface DynamicComposerStepOverride {
+  id: string;
+  enabled?: boolean;
+  sentenceTemplate?: Partial<Record<ReviewLanguage, string>>;
+}
+
+export interface DynamicComposerFieldOverride {
+  placeholder?: Partial<Record<ReviewLanguage, string>>;
+  options?: DynamicComposerOptionOverride[];
+}
+
+export interface DynamicComposerCustomization {
+  version?: number;
+  heading?: Partial<Record<ReviewLanguage, string>>;
+  subtitle?: Partial<Record<ReviewLanguage, string>>;
+  steps?: DynamicComposerStepOverride[];
+  fields?: Partial<Record<string, DynamicComposerFieldOverride>>;
+}
+
 export interface FeedbackQuestion {
   id: string;
   prompt: string;
@@ -110,6 +136,7 @@ export interface FeedbackQuestion {
   enabled?: boolean;
   placeholder?: string;
   translations?: Partial<Record<ReviewLanguage, LocalizedQuestionContent>>;
+  composerConfig?: DynamicComposerCustomization;
 }
 
 export interface BusinessCustomFieldSchema {
