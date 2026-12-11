@@ -301,7 +301,11 @@ export const FORM_TEMPLATE_IDS = [
 
 export type FormTemplateId = (typeof FORM_TEMPLATE_IDS)[number];
 
-export type ReviewFlowMode = 'ai_drafted_instant' | 'guided_questions' | 'dynamic_composer';
+export type ReviewFlowMode =
+  | 'ai_drafted_instant'
+  | 'guided_questions'
+  | 'dynamic_composer'
+  | 'voice_review';
 
 export interface Business {
   id: string;

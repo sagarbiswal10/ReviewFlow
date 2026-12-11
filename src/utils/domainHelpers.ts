@@ -274,17 +274,19 @@ export function sanitizePackageTier(tier?: unknown): PackageTier {
 
 export function sanitizeReviewFlowMode(
   mode?: unknown,
-): 'ai_drafted_instant' | 'guided_questions' | 'dynamic_composer' {
+): 'ai_drafted_instant' | 'guided_questions' | 'dynamic_composer' | 'voice_review' {
   if (mode === 'ai_drafted_instant') return 'ai_drafted_instant';
   if (mode === 'dynamic_composer') return 'dynamic_composer';
+  if (mode === 'voice_review') return 'voice_review';
   return 'guided_questions';
 }
 
 export function sanitizeReviewFlowModeForTier(
   mode?: unknown,
   tier?: unknown,
-): 'ai_drafted_instant' | 'guided_questions' | 'dynamic_composer' {
+): 'ai_drafted_instant' | 'guided_questions' | 'dynamic_composer' | 'voice_review' {
   if (mode === 'dynamic_composer') return 'dynamic_composer';
+  if (mode === 'voice_review') return 'voice_review';
   if (sanitizePackageTier(tier) === 'standard') {
     return 'ai_drafted_instant';
   }

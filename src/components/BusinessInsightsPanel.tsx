@@ -4,6 +4,7 @@ import {
   Check,
   Clock,
   Globe,
+  Mic,
   Pencil,
   Sparkles,
   Star,
@@ -448,6 +449,69 @@ export function BusinessInsightsPanel({
           </div>
         </SaasCard>
       </div>
+
+      {/* Row 4: Voice-to-Review Performance & Latency Telemetry */}
+      <SaasCard isDark={isDark} padding="md" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0">
+              <Mic className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className={`text-sm font-semibold ${ui.textPrimary}`}>
+                AI Voice-to-Review Performance
+              </h3>
+              <p className={`text-[11px] ${ui.textSecondary}`}>
+                Voice sessions, recordings, speech transcriptions, generation speed &amp; Google clicks
+              </p>
+            </div>
+          </div>
+          {insights.voiceMetrics.aiFailures > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
+              {insights.voiceMetrics.aiFailures} fallback{insights.voiceMetrics.aiFailures > 1 ? 's' : ''}
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+          {[
+            { label: 'Voice Sessions', val: insights.voiceMetrics.totalSessions },
+            { label: 'Recordings', val: insights.voiceMetrics.successfulRecordings },
+            { label: 'Transcriptions', val: insights.voiceMetrics.successfulTranscriptions },
+            { label: 'Reviews Ready', val: insights.voiceMetrics.reviewsGenerated },
+            { label: 'Copied / Clicked', val: insights.voiceMetrics.reviewsCopiedAndLinksClicked },
+            { label: 'Avg Rec Time', val: `${insights.voiceMetrics.avgRecordingSec}s` },
+            {
+              label: 'Avg Gen Speed',
+              val:
+                insights.voiceMetrics.avgGenerationMs > 0
+                  ? `${(insights.voiceMetrics.avgGenerationMs / 1000).toFixed(1)}s`
+                  : '—',
+            },
+            {
+              label: 'P95 Gen Speed',
+              val:
+                insights.voiceMetrics.p95GenerationMs > 0
+                  ? `${(insights.voiceMetrics.p95GenerationMs / 1000).toFixed(1)}s`
+                  : '—',
+            },
+          ].map((stat) => (
+            <div
+              key={stat.label}
+              className={`rounded-xl border px-3 py-2.5 ${ui.subtleSurface}`}
+            >
+              <p className={`text-[10px] font-medium truncate ${ui.textSecondary}`}>{stat.label}</p>
+              <p className={`font-mono text-sm font-bold tabular-nums mt-0.5 ${ui.textPrimary}`}>
+                {stat.val}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <p className={`text-[11px] ${ui.textSecondary}`}>
+          Note: Copied reviews and Google review link clicks indicate customer handoff only and do not confirm that a review was published on Google.
+        </p>
+      </SaasCard>
     </div>
   );
 }

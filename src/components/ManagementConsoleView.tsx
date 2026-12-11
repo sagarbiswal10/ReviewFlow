@@ -1794,7 +1794,7 @@ export function ManagementConsoleView({
                       <label className={`block text-xs font-medium ${ui.textPrimary}`}>
                         Active Customer QR Experience Mode
                       </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <button
                           type="button"
                           onClick={() => setReviewFlowModeInput('ai_drafted_instant')}
@@ -1810,7 +1810,24 @@ export function ManagementConsoleView({
                           <p className={`mt-1 text-xs ${ui.textSecondary}`}>
                             {packageTierInput === 'standard'
                               ? 'Customers see 5 English drafts with inline item dropdowns → directly post to Google.'
-                              : 'Customers see 5 EN/HI/MR/Hinglish drafts with inline item dropdowns or fill-in-the-blank composer.'}
+                              : 'Customers see 5 EN/HI/MR/Hinglish drafts, Dynamic Composer, or Voice Review.'}
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setReviewFlowModeInput('voice_review')}
+                          className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                            reviewFlowModeInput === 'voice_review'
+                              ? 'border-[#5146E5] bg-[#5146E5]/[0.06] ring-1 ring-[#5146E5]'
+                              : `${ui.border} ${isDark ? 'bg-[#14171F] hover:bg-[#1A1E29]' : 'bg-white hover:bg-[#F8F9FB]'}`
+                          }`}
+                        >
+                          <p className={`text-xs font-semibold ${ui.textPrimary}`}>
+                            2. AI Voice-to-Review (Speak → AI Review)
+                          </p>
+                          <p className={`mt-1 text-xs ${ui.textSecondary}`}>
+                            Customers speak naturally in EN/HI/MR/Hinglish and get one polished SEO-aware review in seconds.
                           </p>
                         </button>
 
@@ -1824,7 +1841,7 @@ export function ManagementConsoleView({
                           }`}
                         >
                           <p className={`text-xs font-semibold ${ui.textPrimary}`}>
-                            2. Dynamic Review Composer (Fill-in-the-Blank)
+                            3. Dynamic Review Composer (Fill-in-the-Blank)
                           </p>
                           <p className={`mt-1 text-xs ${ui.textSecondary}`}>
                             Customers complete interactive sentences using dropdowns populated from the live business catalogue.
@@ -1842,7 +1859,7 @@ export function ManagementConsoleView({
                           }`}
                         >
                           <p className={`text-xs font-semibold ${ui.textPrimary}`}>
-                            3. Guided Questions Mode (Questions → AI Draft)
+                            4. Guided Questions Mode (Questions → AI Draft)
                           </p>
                           <p className={`mt-1 text-xs ${ui.textSecondary}`}>
                             {packageTierInput === 'standard'

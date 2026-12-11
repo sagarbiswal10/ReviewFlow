@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   Loader2,
+  Mic,
   Pencil,
   RefreshCw,
   Sparkles,
@@ -49,6 +50,7 @@ import { PlaceholderResolver } from '../services/placeholderResolver';
 import { ReviewTemplateService } from '../services/reviewTemplateService';
 import { mergeStaffOptionsIntoQuestions } from '../utils/knowledgeProfilePure';
 import { DynamicReviewComposer } from './DynamicReviewComposer';
+import { VoiceReviewPage } from './VoiceReviewPage';
 import { GeneratingOverlay } from './GeneratingOverlay';
 import { StarRatingSelector } from './StarRatingSelector';
 import { getDraftSkin } from '../utils/draftSkin';
@@ -323,6 +325,14 @@ export function CustomerReviewFlow({
   });
   const hasGeneratedOnceRef = useRef(false);
   const [showComposerOverlay, setShowComposerOverlay] = useState(false);
+  const [showVoiceOverlay, setShowVoiceOverlay] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return new URLSearchParams(window.location.search).get('mode') === 'voice';
+    } catch {
+      return false;
+    }
+  });
   const [selectedInstantItems, setSelectedInstantItems] = useState<string[]>([]);
   const [customInstantItemInput, setCustomInstantItemInput] = useState<string>('');
   const [selectedInstantExperienceFilter, setSelectedInstantExperienceFilter] = useState<
@@ -5055,6 +5065,50 @@ export function CustomerReviewFlow({
               This in-store QR stand has been paused by {profile.name}. Please ask a staff member or try another stand in the store.
             </p>
           </div>
+        ) : reviewFlowMode === 'voice_review' || (showVoiceOverlay && reviewFlowMode !== 'ai_drafted_instant') ? (
+          <div className="space-y-4">
+            {showVoiceOverlay && reviewFlowMode !== 'voice_review' && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowVoiceOverlay(false)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
+                    isDarkTemplate
+                      ? 'border-slate-700 bg-[#131C31] text-slate-200 hover:bg-slate-800'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Back to Standard Form</span>
+                </button>
+              </div>
+            )}
+            <VoiceReviewPage
+              profile={profile}
+              language={selectedLanguage}
+              onLanguageChange={(nextLang) => setSelectedLanguage(nextLang)}
+              activeTemplate={activeTemplate}
+              isDarkTemplate={isDarkTemplate}
+              isPreview={isPreview}
+              showBusinessHeader={false}
+              visitorId={visitorId}
+              standId={standContext.standId}
+              sessionId={standContext.sessionId}
+              onAnalyticsEvent={(payload) => {
+                if (shouldSkipAnalytics) return;
+                recordReviewEvent(profile, payload.eventType, {
+                  reviewStyle: 'voice_review',
+                  sentiment: payload.sentiment,
+                  language: payload.language,
+                  selectedHighlights: payload.selectedHighlights,
+                  standId: standContext.standId,
+                  standCode: standContext.standCode,
+                  standName: standContext.standName,
+                  sessionId: standContext.sessionId,
+                });
+              }}
+            />
+          </div>
         ) : reviewFlowMode === 'dynamic_composer' ? (
           <DynamicReviewComposer
             profile={profile}
@@ -5111,7 +5165,7 @@ export function CustomerReviewFlow({
             <div
               role="tablist"
               aria-label="Instant Review Mode Switcher"
-              className={`grid grid-cols-2 gap-2 p-1.5 rounded-2xl border ${
+              className={`grid grid-cols-3 gap-1.5 sm:gap-2 p-1.5 rounded-2xl border ${
                 isDarkTemplate
                   ? 'bg-[#131C31]/90 border-slate-800'
                   : activeTemplate === 'neo_brutal_3d'
@@ -5122,10 +5176,13 @@ export function CustomerReviewFlow({
               <button
                 type="button"
                 role="tab"
-                aria-selected={!showComposerOverlay}
-                onClick={() => setShowComposerOverlay(false)}
-                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-                  !showComposerOverlay
+                aria-selected={!showComposerOverlay && !showVoiceOverlay}
+                onClick={() => {
+                  setShowComposerOverlay(false);
+                  setShowVoiceOverlay(false);
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-2.5 rounded-xl text-[11px] sm:text-sm font-semibold transition-all cursor-pointer ${
+                  !showComposerOverlay && !showVoiceOverlay
                     ? isDarkTemplate
                       ? 'bg-blue-600 text-white shadow-sm'
                       : activeTemplate === 'neo_brutal_3d'
@@ -5136,7 +5193,7 @@ export function CustomerReviewFlow({
                       : 'text-slate-600 hover:bg-slate-100'
                 }`}
                 style={
-                  !showComposerOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
+                  !showComposerOverlay && !showVoiceOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
                     ? { backgroundColor: templateAccentColor }
                     : undefined
                 }
@@ -5147,10 +5204,13 @@ export function CustomerReviewFlow({
               <button
                 type="button"
                 role="tab"
-                aria-selected={showComposerOverlay}
-                onClick={() => setShowComposerOverlay(true)}
-                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-                  showComposerOverlay
+                aria-selected={showComposerOverlay && !showVoiceOverlay}
+                onClick={() => {
+                  setShowComposerOverlay(true);
+                  setShowVoiceOverlay(false);
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-2.5 rounded-xl text-[11px] sm:text-sm font-semibold transition-all cursor-pointer ${
+                  showComposerOverlay && !showVoiceOverlay
                     ? isDarkTemplate
                       ? 'bg-blue-600 text-white shadow-sm'
                       : activeTemplate === 'neo_brutal_3d'
@@ -5161,7 +5221,7 @@ export function CustomerReviewFlow({
                       : 'text-slate-600 hover:bg-slate-100'
                 }`}
                 style={
-                  showComposerOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
+                  showComposerOverlay && !showVoiceOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
                     ? { backgroundColor: templateAccentColor }
                     : undefined
                 }
@@ -5169,8 +5229,62 @@ export function CustomerReviewFlow({
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">Dynamic Composer</span>
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={showVoiceOverlay}
+                onClick={() => {
+                  setShowVoiceOverlay(true);
+                  setShowComposerOverlay(false);
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-2.5 rounded-xl text-[11px] sm:text-sm font-semibold transition-all cursor-pointer ${
+                  showVoiceOverlay
+                    ? isDarkTemplate
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : activeTemplate === 'neo_brutal_3d'
+                        ? 'bg-slate-900 text-yellow-300 border-2 border-slate-900'
+                        : 'text-white shadow-sm'
+                    : isDarkTemplate
+                      ? 'text-slate-300 hover:bg-slate-800/70'
+                      : 'text-slate-600 hover:bg-slate-100'
+                }`}
+                style={
+                  showVoiceOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
+                    ? { backgroundColor: templateAccentColor }
+                    : undefined
+                }
+              >
+                <Mic className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Voice Review</span>
+              </button>
             </div>
-            {showComposerOverlay ? (
+            {showVoiceOverlay ? (
+              <VoiceReviewPage
+                profile={profile}
+                language={selectedLanguage}
+                onLanguageChange={(nextLang) => setSelectedLanguage(nextLang)}
+                activeTemplate={activeTemplate}
+                isDarkTemplate={isDarkTemplate}
+                isPreview={isPreview}
+                showBusinessHeader={false}
+                visitorId={visitorId}
+                standId={standContext.standId}
+                sessionId={standContext.sessionId}
+                onAnalyticsEvent={(payload) => {
+                  if (shouldSkipAnalytics) return;
+                  recordReviewEvent(profile, payload.eventType, {
+                    reviewStyle: 'voice_review',
+                    sentiment: payload.sentiment,
+                    language: payload.language,
+                    selectedHighlights: payload.selectedHighlights,
+                    standId: standContext.standId,
+                    standCode: standContext.standCode,
+                    standName: standContext.standName,
+                    sessionId: standContext.sessionId,
+                  });
+                }}
+              />
+            ) : showComposerOverlay ? (
               <DynamicReviewComposer
                 profile={profile}
                 language={selectedLanguage}
@@ -5227,7 +5341,25 @@ export function CustomerReviewFlow({
           </div>
         ) : (
           <>
-            {step === 'feedback' && renderFeedbackFormBody()}
+            {step === 'feedback' && (
+              <div className="space-y-4">
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowVoiceOverlay(true)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                      isDarkTemplate
+                        ? 'border-slate-700 bg-[#131C31] text-slate-200 hover:bg-slate-800'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shadow-xs'
+                    }`}
+                  >
+                    <Mic className="w-3.5 h-3.5" style={{ color: templateAccentColor }} />
+                    <span>Prefer speaking? Try Voice Review</span>
+                  </button>
+                </div>
+                {renderFeedbackFormBody()}
+              </div>
+            )}
 
             {step === 'draft' && (
           <div className="space-y-5">

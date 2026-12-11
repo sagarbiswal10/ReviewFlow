@@ -53,6 +53,19 @@ export interface LoveAndFixSummary {
   bullets: string[];
 }
 
+export interface VoiceAnalyticsMetrics {
+  totalSessions: number;
+  successfulRecordings: number;
+  successfulTranscriptions: number;
+  reviewsGenerated: number;
+  reviewsCopiedAndLinksClicked: number;
+  aiFailures: number;
+  avgRecordingSec: number;
+  avgGenerationMs: number;
+  p95GenerationMs: number;
+  languages: Array<{ code: ReviewLanguage; label: string; count: number }>;
+}
+
 export interface BusinessAnalyticsInsights {
   monthlyGoal: MonthlyVelocityGoalStats;
   topItems: DishOrServiceStat[];
@@ -60,6 +73,7 @@ export interface BusinessAnalyticsInsights {
   languageBreakdown: LanguageBreakdownStat[];
   peakHeatmap: PeakHeatmapSummary;
   loveAndFix: LoveAndFixSummary;
+  voiceMetrics: VoiceAnalyticsMetrics;
 }
 
 export interface OfferingTerminology {
@@ -141,6 +155,7 @@ export function buildMonthlyGoalCustomAttributesPatch(
 const SYSTEM_HIGHLIGHT_PATTERNS = [
   /^instant-ai-draft$/i,
   /^dynamic-review-composer$/i,
+  /^voice-/i,
   /^mode:\s*/i,
   /^draft option\s*#?\d*$/i,
   /^stand:\s*/i,
@@ -657,6 +672,104 @@ export function computeBusinessAnalyticsInsights(
       ? `Timing & Language: ${tipParts.join('; ')} — keep QR stands visible during this window.`
       : `Goal Focus: Aiming for ${monthlyGoal.target} Google redirects this month (${monthlyGoal.achievedThisMonth} completed so far).`;
 
+  // 7. Voice-to-Review Analytics & Performance Telemetry
+  let voiceSessions = 0;
+  let successfulRecordings = 0;
+  let successfulTranscriptions = 0;
+  let voiceReviewsGenerated = 0;
+  let voiceCopiedAndClicks = 0;
+  let voiceAiFailures = 0;
+  const recordingMsSamples: number[] = [];
+  const generationMsSamples: number[] = [];
+  const voiceLangCounts = new Map<ReviewLanguage, number>([
+    ['en', 0],
+    ['hi', 0],
+    ['mr', 0],
+    ['hinglish', 0],
+  ]);
+
+  for (const ev of periodEvents) {
+    const highlights = Array.isArray(ev.selectedHighlights) ? ev.selectedHighlights : [];
+    const isVoiceEv =
+      ev.reviewStyle === 'voice_review' ||
+      highlights.some((h) => /^voice-/i.test(h));
+    if (!isVoiceEv) continue;
+
+    const sentimentLower = (ev.sentiment || '').toLowerCase();
+    if (ev.eventType === 'form_start') {
+      if (sentimentLower === 'voice_recorded' || highlights.includes('voice-recorded')) {
+        successfulRecordings += 1;
+      } else if (sentimentLower === 'voice_transcribed' || highlights.includes('voice-transcribed')) {
+        successfulTranscriptions += 1;
+      } else {
+        voiceSessions += 1;
+      }
+    } else if (ev.eventType === 'generate') {
+      voiceReviewsGenerated += 1;
+      const evLang: ReviewLanguage =
+        ev.language === 'hi' || ev.language === 'mr' || ev.language === 'hinglish'
+          ? ev.language
+          : 'en';
+      voiceLangCounts.set(evLang, (voiceLangCounts.get(evLang) || 0) + 1);
+      if (highlights.includes('voice-ai-fallback')) {
+        voiceAiFailures += 1;
+      }
+    } else if (ev.eventType === 'copy_redirect') {
+      voiceCopiedAndClicks += 1;
+    }
+
+    for (const h of highlights) {
+      const recMatch = h.match(/^voice-rec-ms:(\d+)$/);
+      if (recMatch) {
+        const ms = Number.parseInt(recMatch[1], 10);
+        if (Number.isFinite(ms) && ms > 0) recordingMsSamples.push(ms);
+      }
+      const genMatch = h.match(/^voice-gen-ms:(\d+)$/);
+      if (genMatch) {
+        const ms = Number.parseInt(genMatch[1], 10);
+        if (Number.isFinite(ms) && ms >= 0) generationMsSamples.push(ms);
+      }
+    }
+  }
+
+  const avgRecordingSec =
+    recordingMsSamples.length > 0
+      ? Math.round(
+          recordingMsSamples.reduce((sum, v) => sum + v, 0) /
+            recordingMsSamples.length /
+            1000,
+        )
+      : 0;
+  const avgGenerationMs =
+    generationMsSamples.length > 0
+      ? Math.round(
+          generationMsSamples.reduce((sum, v) => sum + v, 0) /
+            generationMsSamples.length,
+        )
+      : 0;
+  const sortedGenMs = [...generationMsSamples].sort((a, b) => a - b);
+  const p95GenerationMs =
+    sortedGenMs.length > 0
+      ? sortedGenMs[Math.min(sortedGenMs.length - 1, Math.floor(0.95 * (sortedGenMs.length - 1)))]
+      : 0;
+
+  const voiceMetrics: VoiceAnalyticsMetrics = {
+    totalSessions: voiceSessions,
+    successfulRecordings,
+    successfulTranscriptions,
+    reviewsGenerated: voiceReviewsGenerated,
+    reviewsCopiedAndLinksClicked: voiceCopiedAndClicks,
+    aiFailures: voiceAiFailures,
+    avgRecordingSec,
+    avgGenerationMs,
+    p95GenerationMs,
+    languages: (['en', 'hi', 'mr', 'hinglish'] as ReviewLanguage[]).map((code) => ({
+      code,
+      label: LANG_DISPLAY_LABELS[code],
+      count: voiceLangCounts.get(code) || 0,
+    })),
+  };
+
   return {
     monthlyGoal,
     topItems,
@@ -674,5 +787,6 @@ export function computeBusinessAnalyticsInsights(
       tipBullet,
       bullets: [lovedBullet, fixBullet, tipBullet],
     },
+    voiceMetrics,
   };
 }

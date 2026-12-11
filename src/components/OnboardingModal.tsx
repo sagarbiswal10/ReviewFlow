@@ -2085,6 +2085,9 @@ export function OnboardingModal({
                               <option value="ai_drafted_instant">
                                 Instant Ready AI Drafts + Inline Item Dropdowns
                               </option>
+                              <option value="voice_review">
+                                AI Voice-to-Review (Speak → AI Review)
+                              </option>
                               <option value="dynamic_composer">
                                 Dynamic Review Composer (Fill-in-the-Blank)
                               </option>
