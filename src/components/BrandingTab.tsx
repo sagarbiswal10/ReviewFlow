@@ -1189,7 +1189,7 @@ export function BrandingTab({
         </div>
 
         {canSwitchFlowMode ? (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <button
               type="button"
               onClick={() => {
@@ -1208,7 +1208,27 @@ export function BrandingTab({
               <p className="mt-1 text-xs text-slate-600 leading-relaxed">
                 {packageTier === 'standard'
                   ? 'Guests see 5 English drafts with inline item dropdowns right away, edit if needed, and post on Google.'
-                  : 'Guests see 5 drafts in EN/HI/MR/Hinglish with inline item dropdowns, or switch to the Fill-in-the-Blank Composer.'}
+                  : 'Guests see 5 drafts in EN/HI/MR/Hinglish with inline item dropdowns, Dynamic Composer, or Voice Review.'}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                isDirtyRef.current = true;
+                setReviewFlowMode('voice_review');
+              }}
+              className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+                reviewFlowMode === 'voice_review'
+                  ? 'border-rose-600 bg-rose-50/70 ring-1 ring-rose-600'
+                  : 'border-slate-200 bg-white hover:bg-slate-50'
+              }`}
+            >
+              <p className="text-sm font-bold text-slate-900">
+                AI Voice-to-Review (Speak → AI Review)
+              </p>
+              <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                Guests simply speak naturally about their visit and get one polished, SEO-aware review in seconds.
               </p>
             </button>
 
@@ -1260,9 +1280,11 @@ export function BrandingTab({
               <strong className="text-slate-900">
                 {reviewFlowMode === 'ai_drafted_instant'
                   ? 'Instant AI-Drafted Reviews (5 Options → Google)'
-                  : reviewFlowMode === 'dynamic_composer'
-                    ? 'Dynamic Review Composer (Fill-in-the-Blank)'
-                    : 'Guided Questions Mode (Questions → AI Draft)'}
+                  : reviewFlowMode === 'voice_review'
+                    ? 'AI Voice-to-Review (Speak → AI Review)'
+                    : reviewFlowMode === 'dynamic_composer'
+                      ? 'Dynamic Review Composer (Fill-in-the-Blank)'
+                      : 'Guided Questions Mode (Questions → AI Draft)'}
               </strong>{' '}
               — switching is locked for your plan/permissions.
             </span>

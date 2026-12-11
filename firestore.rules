@@ -276,7 +276,7 @@ service cloud.firestore {
         isValidQuestions(data.questions) &&
         (!('formTemplate' in data) || data.formTemplate == null || isValidFormTemplate(data.formTemplate)) &&
         (!('packageTier' in data) || data.packageTier == null || data.packageTier in ['standard', 'standard_plus']) &&
-        (!('reviewFlowMode' in data) || data.reviewFlowMode == null || data.reviewFlowMode in ['ai_drafted_instant', 'guided_questions', 'dynamic_composer']) &&
+        (!('reviewFlowMode' in data) || data.reviewFlowMode == null || data.reviewFlowMode in ['ai_drafted_instant', 'guided_questions', 'dynamic_composer', 'voice_review']) &&
         (!('qrStandLimit' in data) || data.qrStandLimit == null || (data.qrStandLimit is int && data.qrStandLimit >= 1 && data.qrStandLimit <= 100)) &&
         (!('gbpSettings' in data) || data.gbpSettings == null || isValidGbpSettings(data.gbpSettings)) &&
         (!('weeklyReportConfig' in data) || data.weeklyReportConfig == null || isValidWeeklyReportConfig(data.weeklyReportConfig)) &&
@@ -814,7 +814,7 @@ service cloud.firestore {
               'lifecycleStatus', 'tenantFirebase', 'updatedAt'
             ]) &&
             (!('packageTier' in incoming()) || incoming().packageTier == null || incoming().packageTier in ['standard', 'standard_plus']) &&
-            (!('reviewFlowMode' in incoming()) || incoming().reviewFlowMode == null || incoming().reviewFlowMode in ['ai_drafted_instant', 'guided_questions', 'dynamic_composer']) &&
+            (!('reviewFlowMode' in incoming()) || incoming().reviewFlowMode == null || incoming().reviewFlowMode in ['ai_drafted_instant', 'guided_questions', 'dynamic_composer', 'voice_review']) &&
             (!('qrStandLimit' in incoming()) || incoming().qrStandLimit == null || (incoming().qrStandLimit is int && incoming().qrStandLimit >= 1 && incoming().qrStandLimit <= 100)) &&
             incoming().clientAccessLevel in ['read_only', 'qr_and_questions', 'full'] &&
             isValidEnabledFeatures(incoming().enabledFeatures)
@@ -932,7 +932,7 @@ service cloud.firestore {
               'lifecycleStatus', 'tenantFirebase', 'updatedAt'
             ]) &&
             (!('packageTier' in incoming()) || incoming().packageTier == null || incoming().packageTier in ['standard', 'standard_plus']) &&
-            (!('reviewFlowMode' in incoming()) || incoming().reviewFlowMode == null || incoming().reviewFlowMode in ['ai_drafted_instant', 'guided_questions', 'dynamic_composer'])
+            (!('reviewFlowMode' in incoming()) || incoming().reviewFlowMode == null || incoming().reviewFlowMode in ['ai_drafted_instant', 'guided_questions', 'dynamic_composer', 'voice_review'])
           ) ||
           (
             incoming().createdAt == existing().createdAt &&

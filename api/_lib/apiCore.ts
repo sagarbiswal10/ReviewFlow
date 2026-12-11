@@ -51,6 +51,14 @@ import {
   type BucketedReviewPools,
   type ReviewQualityTier,
 } from './reviewTemplateBank.js';
+import {
+  BusinessContextService,
+  CORE_VOICE_SYSTEM_PROMPT,
+  ExperienceAnalysisService,
+  SEOKeywordMatcher,
+  SpeechToTextService,
+  VoiceReviewGenerator,
+} from './voiceReviewService.js';
 
 export type ReviewStyle = 'short' | 'detailed' | 'professional';
 
@@ -84,9 +92,17 @@ export interface GenerateReviewBody {
     | 'instant_pool_fetch'
     | 'instant_pool_mark_used'
     | 'translate_questions'
-    | 'composer_polish';
+    | 'composer_polish'
+    | 'voice_transcribe'
+    | 'voice_review';
   composerTemplateDraft?: string;
   composerFacts?: string[];
+  voiceTranscript?: string;
+  voiceAudioBase64?: string;
+  voiceAudioMimeType?: string;
+  voiceDurationSec?: number;
+  speechDurationMs?: number;
+  googleReviewUrl?: string;
   count?: number;
   refreshWithAi?: boolean;
   usedReviewText?: string;
@@ -1058,7 +1074,9 @@ async function withPromiseTimeout<T>(
 }
 
 async function generateGeminiContentWithFallback(
-  contents: string,
+  contents:
+    | string
+    | Array<{ text: string } | { inlineData: { mimeType: string; data: string } }>,
   config: Record<string, unknown>,
   maxTransientAttempts = 1,
   timeoutMs = 7500,
@@ -2776,13 +2794,17 @@ async function processGenerateReviewCore(
         ? 'translate_questions'
         : body.mode === 'composer_polish'
           ? 'composer_polish'
-          : body.mode === 'instant_pool_mark_used'
-            ? 'instant_pool_mark_used'
-            : body.mode === 'instant_pool_fetch'
-              ? 'instant_pool_fetch'
-              : body.mode === 'instant_batch'
-                ? 'instant_batch'
-                : 'guided';
+          : body.mode === 'voice_transcribe'
+            ? 'voice_transcribe'
+            : body.mode === 'voice_review'
+              ? 'voice_review'
+              : body.mode === 'instant_pool_mark_used'
+                ? 'instant_pool_mark_used'
+                : body.mode === 'instant_pool_fetch'
+                  ? 'instant_pool_fetch'
+                  : body.mode === 'instant_batch'
+                    ? 'instant_batch'
+                    : 'guided';
 
     const poolBusinessId = businessId || 'default';
     const rawExcludeDrafts = Array.isArray(body.excludeDrafts)
@@ -2790,6 +2812,317 @@ async function processGenerateReviewCore(
           .filter((d): d is string => typeof d === 'string' && d.trim().length > 0)
           .slice(0, 20)
       : [];
+
+    if (mode === 'voice_transcribe') {
+      const sttStartedAt = Date.now();
+      if (businessId && visitorId) {
+        const sttSlot = await consumePersistentRateLimitSlot(
+          `voice_stt:${businessId}:${visitorId}`,
+          10,
+          10 * 60 * 1000,
+        );
+        if (!sttSlot.allowed) {
+          return {
+            status: 429,
+            data: { error: 'Voice transcription rate limit reached. Please wait a minute or edit your text directly.' },
+          };
+        }
+      }
+
+      const audioCheck = SpeechToTextService.validateAudioInput(
+        body.voiceAudioBase64,
+        body.voiceAudioMimeType,
+        body.voiceDurationSec,
+      );
+      if (!audioCheck.ok || !audioCheck.base64Data || !audioCheck.mimeType) {
+        return {
+          status: 400,
+          data: { error: audioCheck.error || 'Invalid audio input.' },
+        };
+      }
+
+      const { context } = BusinessContextService.resolveAndCache({
+        businessId,
+        businessName,
+        category,
+        subcategoryName,
+        address: typeof body.address === 'string' ? body.address : '',
+        locality,
+        city,
+        productsOffered,
+        servicesOffered,
+        seoKeywords: promptSeoKeywords,
+        googleReviewUrl: typeof body.googleReviewUrl === 'string' ? body.googleReviewUrl : '',
+        language,
+      });
+
+      const geminiKey = getGeminiApiKey();
+      if (!geminiKey || geminiKey === 'MY_GEMINI_API_KEY') {
+        return {
+          status: 503,
+          data: {
+            error: 'Server audio transcription is not configured yet. Please speak in Chrome/Edge or type your experience.',
+            speechDurationMs: Date.now() - sttStartedAt,
+          },
+        };
+      }
+
+      try {
+        const instruction = SpeechToTextService.buildTranscriptionInstruction(language, context);
+        const aiRaw = await generateGeminiContentWithFallback(
+          [
+            { text: 'Transcribe this customer voice note into text following the instructions.' },
+            {
+              inlineData: {
+                mimeType: audioCheck.mimeType,
+                data: audioCheck.base64Data,
+              },
+            },
+          ],
+          {
+            systemInstruction: instruction,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: { transcript: { type: Type.STRING } },
+              required: ['transcript'],
+            },
+            temperature: 0.1,
+            maxOutputTokens: 320,
+          },
+          1,
+          6500,
+        );
+        const parsed = JSON.parse(aiRaw.text || '{}') as { transcript?: unknown };
+        const transcript = sanitizePromptInput(
+          typeof parsed.transcript === 'string' ? parsed.transcript : '',
+          2000,
+        );
+        const speechDurationMs = Date.now() - sttStartedAt;
+
+        if (policy?.found && businessId && policy.ownerId) {
+          const estCost = calculateEstimatedCostUsd(
+            aiRaw.modelId,
+            aiRaw.inputTokens,
+            aiRaw.outputTokens,
+          );
+          void writeServerAiUsageLog({
+            businessId,
+            ownerId: policy.ownerId,
+            clientEmail: policy.clientEmail,
+            operationType: 'customer_review',
+            provider: 'gemini',
+            modelName: aiRaw.modelId,
+            inputTokens: aiRaw.inputTokens,
+            outputTokens: aiRaw.outputTokens,
+            totalTokens: aiRaw.totalTokens,
+            estimatedCostUsd: estCost,
+          });
+        }
+
+        if (!transcript) {
+          return {
+            status: 422,
+            data: {
+              error: 'No clear speech was detected in your recording. Please try speaking closer to the mic.',
+              noSpeechDetected: true,
+              speechDurationMs,
+            },
+          };
+        }
+
+        return {
+          status: 200,
+          data: {
+            transcript,
+            language,
+            speechDurationMs,
+            modelId: aiRaw.modelId,
+            source: 'gemini-stt',
+          },
+        };
+      } catch {
+        return {
+          status: 503,
+          data: {
+            error: 'Could not transcribe audio right now. Please record again or type a quick note.',
+            speechDurationMs: Date.now() - sttStartedAt,
+          },
+        };
+      }
+    }
+
+    if (mode === 'voice_review') {
+      const genStartedAt = Date.now();
+      const speechDurationMs = Math.max(
+        0,
+        Math.round(Number(body.speechDurationMs || 0)) || 0,
+      );
+
+      if (businessId && visitorId) {
+        const voiceSlot = await consumePersistentRateLimitSlot(
+          `voice_rev:${businessId}:${visitorId}`,
+          10,
+          10 * 60 * 1000,
+        );
+        if (!voiceSlot.allowed) {
+          return {
+            status: 429,
+            data: { error: 'Rate limit reached for this session. Please wait a minute before trying again.' },
+          };
+        }
+      }
+
+      const confirmedTranscript = sanitizePromptInput(body.voiceTranscript, 2200);
+      const { context, cacheHit } = BusinessContextService.resolveAndCache({
+        businessId,
+        businessName,
+        category,
+        subcategoryName,
+        address: typeof body.address === 'string' ? body.address : '',
+        locality,
+        city,
+        productsOffered,
+        servicesOffered,
+        seoKeywords: promptSeoKeywords,
+        googleReviewUrl: typeof body.googleReviewUrl === 'string' ? body.googleReviewUrl : '',
+        language,
+      });
+
+      const analysis = ExperienceAnalysisService.analyzeTranscript({
+        transcript: confirmedTranscript,
+        context,
+        language,
+      });
+      if (!analysis.sufficient) {
+        return {
+          status: 422,
+          data: {
+            error: analysis.insufficientReason || 'Please add a little more detail about your visit.',
+            insufficientDetails: true,
+          },
+        };
+      }
+
+      const matchedKeywords = SEOKeywordMatcher.matchRelevantKeywords({
+        transcript: confirmedTranscript,
+        context,
+        maxResults: 2,
+      });
+
+      const geminiKey = getGeminiApiKey();
+      const canUseAi =
+        AI_PROVIDER === 'openai' || (Boolean(geminiKey) && geminiKey !== 'MY_GEMINI_API_KEY');
+
+      let finalReview = '';
+      let source: 'ai-voice' | 'template-fallback' = 'template-fallback';
+      let modelId = 'deterministic-voice-fallback';
+      let estimatedCostUsd = 0;
+      let aiFailed = false;
+
+      if (canUseAi) {
+        try {
+          const singlePrompt = VoiceReviewGenerator.buildSingleRequestPrompt({
+            transcript: confirmedTranscript,
+            language,
+            context,
+            matchedKeywords,
+            analysis,
+            variationSeed,
+          });
+          const aiRaw =
+            AI_PROVIDER === 'openai'
+              ? await callOpenAIJson(CORE_VOICE_SYSTEM_PROMPT, singlePrompt)
+              : await generateGeminiContentWithFallback(
+                  singlePrompt,
+                  {
+                    systemInstruction: CORE_VOICE_SYSTEM_PROMPT,
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                      type: Type.OBJECT,
+                      properties: { review: { type: Type.STRING } },
+                      required: ['review'],
+                    },
+                    temperature: variationSeed > 1 ? 0.68 : 0.48,
+                    maxOutputTokens: 260,
+                  },
+                  1,
+                  5500,
+                );
+          const parsed = JSON.parse(aiRaw.text || '{}') as { review?: unknown };
+          const candidate = typeof parsed.review === 'string' ? parsed.review.trim() : '';
+          const validation = VoiceReviewGenerator.validateGeneratedReview({
+            reviewText: candidate,
+            language,
+            analysis,
+            context,
+            transcript: confirmedTranscript,
+          });
+
+          if (validation.valid && validation.cleaned) {
+            finalReview = validation.cleaned;
+            source = 'ai-voice';
+            modelId = aiRaw.modelId;
+            estimatedCostUsd = calculateEstimatedCostUsd(
+              aiRaw.modelId,
+              aiRaw.inputTokens,
+              aiRaw.outputTokens,
+            );
+            if (policy?.found && businessId && policy.ownerId) {
+              void writeServerAiUsageLog({
+                businessId,
+                ownerId: policy.ownerId,
+                clientEmail: policy.clientEmail,
+                operationType: 'customer_review',
+                provider: AI_PROVIDER,
+                modelName: aiRaw.modelId,
+                inputTokens: aiRaw.inputTokens,
+                outputTokens: aiRaw.outputTokens,
+                totalTokens: aiRaw.totalTokens,
+                estimatedCostUsd,
+              });
+            }
+          } else {
+            aiFailed = true;
+          }
+        } catch {
+          aiFailed = true;
+        }
+      }
+
+      if (!finalReview) {
+        finalReview = VoiceReviewGenerator.buildDeterministicFallback({
+          transcript: confirmedTranscript,
+          language,
+          context,
+          matchedKeywords,
+          analysis,
+        });
+      }
+
+      const generationDurationMs = Date.now() - genStartedAt;
+      const totalDurationMs = speechDurationMs + generationDurationMs;
+
+      return {
+        status: 200,
+        data: {
+          review: finalReview,
+          language,
+          sentiment: analysis.sentiment,
+          starRating: analysis.starRating,
+          mentionedItems: analysis.mentionedItems,
+          matchedKeywords,
+          source,
+          modelId,
+          estimatedCostUsd,
+          generationDurationMs,
+          speechDurationMs,
+          totalDurationMs,
+          cacheHit,
+          aiFailed,
+        },
+      };
+    }
 
     if (mode === 'composer_polish') {
       const templateDraft = sanitizePromptInput(body.composerTemplateDraft, 1200);
