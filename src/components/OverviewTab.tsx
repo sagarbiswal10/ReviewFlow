@@ -4,6 +4,7 @@ import type { Business, ReviewEvent } from '../types';
 import { getPublicAppUrl } from '../utils/apiClient';
 import { copyToClipboard } from '../utils/clipboard';
 import { formatReviewEventActionLabel, getTimestampMs } from '../utils/domainHelpers';
+import { extractGuidedQuestions } from '../utils/dynamicComposerConfig';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { BusinessInsightsPanel } from './BusinessInsightsPanel';
 import {
@@ -107,7 +108,7 @@ export function OverviewTab({ business, events, onNavigateTab }: OverviewTabProp
             <span aria-hidden="true">·</span>
             <span>{business.category}</span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono">{business.questions.length} questions</span>
+            <span className="font-mono">{extractGuidedQuestions(business.questions).length} questions</span>
           </div>
           <p className={`font-mono text-xs sm:text-sm truncate ${ui.textPrimary}`}>{liveUrl}</p>
         </div>

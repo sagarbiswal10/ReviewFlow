@@ -276,3 +276,99 @@ test('TC-DRC-08: Dynamic Composer has its own standalone button outside Instant 
   assert.ok(flowSrc.includes('applyInstantDraftEmojis'));
 });
 
+test('TC-DRC-09: Question Builder edits Dynamic Composer sentences & options cleanly and UI renders bigger interactive chip controls', async () => {
+  const {
+    DYNAMIC_COMPOSER_CONFIG_ID,
+    extractDynamicComposerConfig,
+    extractGuidedQuestions,
+    mergeDynamicComposerIntoQuestions,
+  } = await import('../src/utils/dynamicComposerConfig');
+
+  const baseGuided = [
+    {
+      id: 'q-1',
+      prompt: 'What did you order?',
+      type: 'multiple' as const,
+      options: ['Paneer Focaccia', 'Cold Coffee'],
+      required: false,
+      enabled: true,
+    },
+  ];
+
+  const mergedQuestions = mergeDynamicComposerIntoQuestions(baseGuided, {
+    heading: { en: 'Tell us how your bite was' },
+    steps: [
+      {
+        id: 'step_lead',
+        sentenceTemplate: { en: 'Tried {{item}} from {{biz}} and {{itemExperience}}.' },
+      },
+      { id: 'step_pricing', enabled: false },
+    ],
+    fields: {
+      itemExperience: {
+        placeholder: { en: 'Pick taste vibe' },
+        options: [
+          {
+            id: 'custom_crispy',
+            sentiment: 'positive',
+            labels: { en: 'Super crispy & flavorful' },
+          },
+        ],
+      },
+    },
+  });
+
+  assert.equal(mergedQuestions.length, 2);
+  assert.equal(mergedQuestions[1].id, DYNAMIC_COMPOSER_CONFIG_ID);
+  assert.equal(extractGuidedQuestions(mergedQuestions).length, 1);
+  assert.ok(extractDynamicComposerConfig(mergedQuestions)?.fields?.itemExperience);
+
+  const customizedProfile: PublicProfile = {
+    ...SAMPLE_FOOD_PROFILE,
+    questions: mergedQuestions,
+  };
+  const customTemplate = ReviewTemplateService.getTemplateForBusiness(customizedProfile);
+  assert.equal(customTemplate.heading.en, 'Tell us how your bite was');
+  assert.equal(
+    customTemplate.steps.some((s) => s.id === 'step_pricing'),
+    false,
+    'Disabled step_pricing must be hidden',
+  );
+  assert.equal(customTemplate.fieldsById.itemExperience.placeholder.en, 'Pick taste vibe');
+  assert.equal(
+    customTemplate.fieldsById.itemExperience.options?.[0].labels.en,
+    'Super crispy & flavorful',
+  );
+
+  const catalog = BusinessCatalogService.fromProfile(customizedProfile);
+  const res = await ReviewComposerService.composeReview({
+    catalog,
+    template: customTemplate,
+    language: 'en',
+    selections: {
+      item: 'Paneer Focaccia',
+      itemExperience: 'custom_crispy',
+    },
+    useAiPolish: false,
+  });
+  assert.equal(res.ok, true);
+  assert.ok(res.reviewText.includes('Paneer Focaccia'));
+  assert.ok(res.reviewText.toLowerCase().includes('super crispy & flavorful'));
+
+  const qbSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/QuestionBuilderTab.tsx'),
+    'utf8',
+  );
+  assert.ok(qbSrc.includes('DynamicComposerEditorSection'));
+  assert.ok(qbSrc.includes('Dynamic Composer Questions &amp; Options'));
+
+  const drcSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/DynamicReviewComposer.tsx'),
+    'utf8',
+  );
+  assert.ok(drcSrc.includes('getTemplateForBusiness'));
+  assert.ok(drcSrc.includes('text-[17px] sm:text-[19px]'));
+  assert.ok(drcSrc.includes('renderFieldPickerTray'));
+});
+
+

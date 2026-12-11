@@ -36,6 +36,7 @@ import {
   saveReviewEvaluation,
 } from '../services/platformFeaturesService';
 import { apiFetch, formatApiError } from '../utils/apiClient';
+import { extractGuidedQuestions } from '../utils/dynamicComposerConfig';
 import { composeGroundedFallbackReview, validateReviewQuality } from '../utils/reviewQuality';
 import { selectContextualReadyDrafts } from '../../api/_lib/reviewTemplateBank';
 import {
@@ -511,17 +512,18 @@ export function CustomerReviewFlow({
     : primaryColor;
 
   const activeQuestions = useMemo(() => {
-    const staffExplicitlyDisabled = profile.questions.some(
+    const guidedOnly = extractGuidedQuestions(profile.questions);
+    const staffExplicitlyDisabled = guidedOnly.some(
       (q) => q.id === 'q-staff-assisted' && q.enabled === false,
     );
     const synced =
       !staffExplicitlyDisabled &&
       Array.isArray(profile.publicStaffOptions) &&
       profile.publicStaffOptions.length > 0
-        ? mergeStaffOptionsIntoQuestions(profile.questions, profile.publicStaffOptions, {
+        ? mergeStaffOptionsIntoQuestions(guidedOnly, profile.publicStaffOptions, {
             autoIncludeStaff: true,
           })
-        : profile.questions;
+        : guidedOnly;
     return synced.filter((q) => q.enabled !== false);
   }, [profile.questions, profile.publicStaffOptions]);
 

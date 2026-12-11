@@ -42,9 +42,21 @@ export const ReviewValidationService = {
   validateSelections(
     selections: ComposerSelections,
     language: ReviewLanguage,
+    template?: ComposerTemplateConfig,
   ): ComposerSelectionValidation {
-    const completedCount = ALL_FIELDS.filter((f) => Boolean((selections[f] || '').trim())).length;
-    const meaningfulCount = EXPERIENCE_FIELDS.filter((f) => Boolean((selections[f] || '').trim())).length;
+    const activeFields = template
+      ? Array.from(
+          new Set(
+            template.steps.flatMap((step) => step.fields).filter((f) => Boolean(template.fieldsById[f])),
+          ),
+        )
+      : ALL_FIELDS;
+    const totalFieldsList = activeFields.length > 0 ? activeFields : ALL_FIELDS;
+    const activeExperienceFields = totalFieldsList.filter((f) => f !== 'item');
+    const completedCount = totalFieldsList.filter((f) => Boolean((selections[f] || '').trim())).length;
+    const meaningfulCount = (activeExperienceFields.length > 0 ? activeExperienceFields : EXPERIENCE_FIELDS)
+      .filter((f) => Boolean((selections[f] || '').trim()))
+      .length;
 
     if (meaningfulCount === 0) {
       const msg =
@@ -58,7 +70,7 @@ export const ReviewValidationService = {
       return {
         valid: false,
         completedCount,
-        totalFields: ALL_FIELDS.length,
+        totalFields: totalFieldsList.length,
         meaningfulCount,
         errorMessage: msg,
       };
@@ -67,7 +79,7 @@ export const ReviewValidationService = {
     return {
       valid: true,
       completedCount,
-      totalFields: ALL_FIELDS.length,
+      totalFields: totalFieldsList.length,
       meaningfulCount,
     };
   },
