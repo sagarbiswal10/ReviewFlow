@@ -472,7 +472,7 @@ export function diversifyPooledDraftHumanErrors(
   return out.replace(/\s{2,}/g, ' ').trim();
 }
 
-const EMOJI_POOL = ['😋', '🔥', '👌', '😍', '🤤', '🙌', '❤️', '👍', '✨', '💯', '😊', '🥰'];
+const EMOJI_POOL = ['🔥', '👌', '😍', '🙌', '❤️', '👍', '✨', '💯', '😊', '🥰', '👏', '🤩'];
 const FOOD_EMOJI_POOL = ['😋', '🔥', '👌', '😍', '🤤', '🙌', '❤️', '👍', '💯', '🍽️'];
 
 /** Builds an emoji tail: same emoji repeated 1-5x, or 2-3 different emojis. Avoids recently used emojis. */
@@ -503,6 +503,31 @@ export function buildEmojiTail(businessId: string, seed: number, category?: stri
   }
   for (const e of used) pushBounded(mem.emojis, e, MEMORY_LIMITS.emojis);
   return tail;
+}
+
+/**
+ * Adds authentic single/repeated/combo emojis to positive cards in a 5-card Instant AI Drafts pack
+ * ([0]=Excellent, [1]=Very Good, [2]=Good), while keeping Average ([3]) and Poor ([4]) strictly emoji-free.
+ */
+export function applyInstantDraftEmojis(
+  drafts: string[],
+  businessId: string,
+  seed: number,
+  category?: string,
+): string[] {
+  const positiveSecondSlot = Math.abs(seed) % 2 === 0 ? 1 : 2;
+  return drafts.map((raw, idx) => {
+    const cleaned = String(raw || '')
+      .replace(/\p{Extended_Pictographic}\uFE0F?/gu, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    if (!cleaned) return cleaned;
+    if (idx === 0 || idx === positiveSecondSlot) {
+      const tail = buildEmojiTail(businessId || 'default', Math.abs(seed) + idx * 17, category);
+      return `${cleaned} ${tail}`.trim();
+    }
+    return cleaned;
+  });
 }
 
 export interface PersonaTouchOptions {

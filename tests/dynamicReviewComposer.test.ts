@@ -262,3 +262,17 @@ test('TC-DRC-07: Clothing & Retail reviews avoid food phrasing ("Had the", "dish
   assert.ok(adminSrc.includes('Mobile View'));
   assert.ok(adminSrc.includes('max-w-[390px]'));
 });
+
+test('TC-DRC-08: Dynamic Composer has its own standalone button outside Instant AI Drafts and guided drafts cache per language until Regenerate', () => {
+  const flowSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/CustomerReviewFlow.tsx'),
+    'utf8',
+  );
+  assert.equal(flowSrc.includes('Customize Sentence'), false);
+  assert.ok(flowSrc.includes('aria-label="Instant Review Mode Switcher"'));
+  assert.ok(flowSrc.includes('5 Ready AI Drafts'));
+  assert.ok(flowSrc.includes('Dynamic Composer'));
+  assert.ok(flowSrc.includes('generatedDraftByLangRef'));
+  assert.ok(flowSrc.includes('applyInstantDraftEmojis'));
+});
+

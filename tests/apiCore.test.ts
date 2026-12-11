@@ -730,5 +730,102 @@ test('TC-API-16: Backend pool splits 5 tier buckets, retires originalDraftText c
   }
 });
 
+test('TC-API-17: Instant AI drafts include authentic emojis on positive slots, none on average/poor, non-food emojis for apparel, and retire cleanly via stripped base hash', async () => {
+  const prevSa = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  const prevGoogleSa = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+  const prevGemini = process.env.GEMINI_API_KEY;
+  const prevApiKey = process.env.API_KEY;
+  delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  delete process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+  process.env.GEMINI_API_KEY = '';
+  process.env.API_KEY = '';
+  clearMemoryReviewPoolsForTest();
+
+  try {
+    const apparelPayload = {
+      businessId: 'martand-emoji-test',
+      businessName: 'Martand Menswear',
+      category: 'Clothing & Apparel',
+      locality: 'Kamothe',
+      city: 'Navi Mumbai',
+      address: 'Shop 7, Kamothe, Navi Mumbai',
+      servicesOffered: ['Custom Alterations'],
+      productsOffered: ['Baggy Jeans', 'Linen Shirt'],
+      seoKeywords: ['menswear store in Kamothe'],
+      language: 'en' as const,
+      responses: [],
+      style: 'short' as const,
+    };
+
+    const fetched = await processGenerateReview({
+      ...apparelPayload,
+      mode: 'instant_pool_fetch',
+      sessionId: 'emoji_session_01',
+      variationSeed: 7,
+    });
+    assert.equal(fetched.status, 200);
+    const drafts = fetched.data.drafts as string[];
+    assert.equal(drafts.length, 5);
+
+    const hasEmoji = (text: string) => /\p{Extended_Pictographic}/u.test(text);
+    const positiveWithEmoji = [drafts[0], drafts[1], drafts[2]].filter(hasEmoji);
+    assert.ok(hasEmoji(drafts[0]), 'Excellent slot [0] should carry authentic emoji');
+    assert.equal(positiveWithEmoji.length, 2, 'Two positive slots should include emojis');
+    assert.equal(hasEmoji(drafts[3]), false, 'Average slot [3] must remain emoji-free');
+    assert.equal(hasEmoji(drafts[4]), false, 'Poor slot [4] must remain emoji-free');
+
+    for (const d of drafts) {
+      for (const foodEmoji of ['😋', '🤤', '🍽️']) {
+        assert.equal(
+          d.includes(foodEmoji),
+          false,
+          `Non-food clothing business must not receive food emoji ${foodEmoji}: ${d}`,
+        );
+      }
+    }
+
+    const countsBefore = fetched.data.bucketCounts as Record<string, number>;
+    const markUsed = await processGenerateReview({
+      ...apparelPayload,
+      mode: 'instant_pool_mark_used',
+      usedReviewText: drafts[0],
+      originalDraftText: drafts[0],
+    });
+    assert.equal(markUsed.status, 200);
+    assert.equal(markUsed.data.usedCount, 1);
+    const countsAfter = markUsed.data.bucketCounts as Record<string, number>;
+    assert.equal(
+      countsAfter.excellent,
+      Math.min(35, countsBefore.excellent) - 1,
+      'Emoji-decorated draft should still retire its underlying excellent bucket entry via stripped hash',
+    );
+
+    const fetchedSecondUser = await processGenerateReview({
+      ...apparelPayload,
+      mode: 'instant_pool_fetch',
+      sessionId: 'emoji_session_02',
+      variationSeed: 7,
+    });
+    assert.equal(fetchedSecondUser.status, 200);
+    const stripEmojis = (s: string) =>
+      s.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s+/g, ' ').trim();
+    assert.notEqual(
+      stripEmojis((fetchedSecondUser.data.drafts as string[])[0]),
+      stripEmojis(drafts[0]),
+      'Retired excellent review must not be served to subsequent customers',
+    );
+  } finally {
+    clearMemoryReviewPoolsForTest();
+    if (prevSa === undefined) delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    else process.env.FIREBASE_SERVICE_ACCOUNT_JSON = prevSa;
+    if (prevGoogleSa === undefined) delete process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+    else process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON = prevGoogleSa;
+    if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prevGemini;
+    if (prevApiKey === undefined) delete process.env.API_KEY;
+    else process.env.API_KEY = prevApiKey;
+  }
+});
+
 
 
