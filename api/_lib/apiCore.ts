@@ -15,6 +15,7 @@ import {
   shapeFallbackDraftWithDiversity,
 } from './reviewDiversityEngine.js';
 import {
+  applyInstantDraftEmojis,
   applyPersonaTouches,
   deCorporatizeReview,
   diversifyPooledDraftHumanErrors,
@@ -1622,7 +1623,7 @@ export async function processGenerateSeoKeywords(
   }
 }
 
-const REVIEW_POOL_ENGINE_VERSION = 8;
+const REVIEW_POOL_ENGINE_VERSION = 9;
 
 const REVIEW_QUALITY_TIERS: readonly ReviewQualityTier[] = [
   'excellent',
@@ -1708,7 +1709,11 @@ export function clearMemoryReviewPoolsForTest(): void {
 }
 
 export function hashReviewPoolText(text: string): string {
-  const normalized = text.trim().replace(/\s+/g, ' ').toLowerCase();
+  const normalized = text
+    .replace(/\p{Extended_Pictographic}\uFE0F?/gu, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
   return crypto.createHash('sha256').update(normalized).digest('hex').slice(0, 16);
 }
 
@@ -3314,7 +3319,16 @@ async function processGenerateReviewCore(
         ];
       };
 
-      const instantDrafts = pickPoolDrafts();
+      const rawPoolBatch = pickPoolDrafts();
+      const instantEmojiSeed = hashString(
+        `${poolBusinessId}:${sessionId || variationSeed}:${language}:${pool.generationRound}`,
+      );
+      const instantDrafts = applyInstantDraftEmojis(
+        rawPoolBatch,
+        poolBusinessId,
+        instantEmojiSeed,
+        category,
+      );
 
       if (canUseAi) {
         try {
@@ -3418,7 +3432,7 @@ async function processGenerateReviewCore(
             : [];
 
           // Preserve strict 5-slot positional order while rejecting any previously used review hash
-          const merged: string[] = [];
+          const rawMerged: string[] = [];
           for (let slot = 0; slot < targetCount; slot += 1) {
             const candidate = rawAiList[slot] || '';
             const candHash = candidate ? hashReviewPoolText(candidate) : '';
@@ -3427,9 +3441,15 @@ async function processGenerateReviewCore(
               !/\b(best|top-rated|top rated|number one|#1|most popular)\b/i.test(candidate) &&
               !usedHashSet.has(candHash) &&
               !excludeSet.has(candHash) &&
-              !merged.includes(candidate);
-            merged.push(isValid ? candidate : instantDrafts[slot]);
+              !rawMerged.includes(candidate);
+            rawMerged.push(isValid ? candidate : instantDrafts[slot]);
           }
+          const merged = applyInstantDraftEmojis(
+            rawMerged,
+            poolBusinessId,
+            instantEmojiSeed,
+            category,
+          );
 
           if (merged.length === targetCount) {
             pool.scanCursor = (pool.scanCursor + targetCount) % Math.max(1, pool.available.length);

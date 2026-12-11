@@ -38,7 +38,11 @@ import {
 import { apiFetch, formatApiError } from '../utils/apiClient';
 import { composeGroundedFallbackReview, validateReviewQuality } from '../utils/reviewQuality';
 import { selectContextualReadyDrafts } from '../../api/_lib/reviewTemplateBank';
-import { applyHumanTouches, hashString } from '../../api/_lib/reviewHumanizer';
+import {
+  applyHumanTouches,
+  applyInstantDraftEmojis,
+  hashString,
+} from '../../api/_lib/reviewHumanizer';
 import { BusinessCatalogService } from '../services/businessCatalogService';
 import { PlaceholderResolver } from '../services/placeholderResolver';
 import { ReviewTemplateService } from '../services/reviewTemplateService';
@@ -355,24 +359,29 @@ export function CustomerReviewFlow({
   const [instantDrafts, setInstantDrafts] = useState<string[]>(() =>
     shouldFetchRemoteInstantPool
       ? []
-      : selectContextualReadyDrafts({
-          businessName: profile.name,
-          category: profile.category,
-          ownerName: profile.ownerName,
-          locality: profile.locality,
-          city: profile.city,
-          address: profile.address,
-          servicesOffered: profile.servicesOffered,
-          productsOffered: profile.productsOffered,
-          seoKeywords:
-            profile.seoKeywordsByLanguage?.[initialLang]?.length
-              ? profile.seoKeywordsByLanguage[initialLang]
-              : profile.seoKeywords,
-          referenceReviews: profile.referenceReviews,
-          language: initialLang,
-          count: 5,
-          seed: instantSeed,
-        }),
+      : applyInstantDraftEmojis(
+          selectContextualReadyDrafts({
+            businessName: profile.name,
+            category: profile.category,
+            ownerName: profile.ownerName,
+            locality: profile.locality,
+            city: profile.city,
+            address: profile.address,
+            servicesOffered: profile.servicesOffered,
+            productsOffered: profile.productsOffered,
+            seoKeywords:
+              profile.seoKeywordsByLanguage?.[initialLang]?.length
+                ? profile.seoKeywordsByLanguage[initialLang]
+                : profile.seoKeywords,
+            referenceReviews: profile.referenceReviews,
+            language: initialLang,
+            count: 5,
+            seed: instantSeed,
+          }),
+          profile.businessId || 'default',
+          instantSeed,
+          profile.category,
+        ),
   );
   const [editingInstantIdx, setEditingInstantIdx] = useState<number | null>(null);
   const [copiedInstantIdx, setCopiedInstantIdx] = useState<number | null>(null);
@@ -442,6 +451,24 @@ export function CustomerReviewFlow({
   const consentedDraftIdsRef = useRef<Set<string>>(new Set());
   const fewShotCacheRef = useRef<Record<string, Array<{ responsesSummary: string; finalReview: string }>>>({});
   const queuedAlternatesRef = useRef<Record<string, string[]>>({});
+  const generatedDraftByLangRef = useRef<
+    Partial<
+      Record<
+        ReviewLanguage,
+        {
+          draftText: string;
+          draftOptions: string[];
+          draftOptionLabels: string[];
+          activeOptionIdx: number;
+          initialGeneratedText: string;
+          currentDraftId: string;
+          draftStatus: ReviewDraftStatus;
+          includeBusinessName: boolean;
+          qualityReport: ReviewQualityReport | null;
+        }
+      >
+    >
+  >({});
 
   useEffect(() => {
     if (isPreview) return;
@@ -568,21 +595,26 @@ export function CustomerReviewFlow({
         : profile.seoKeywords;
 
     const buildLocalBatch = () =>
-      selectContextualReadyDrafts({
-        businessName: profile.name,
-        category: profile.category,
-        ownerName: profile.ownerName,
-        locality: profile.locality,
-        city: profile.city,
-        address: profile.address,
-        servicesOffered: profile.servicesOffered,
-        productsOffered: profile.productsOffered,
-        seoKeywords: seoForLang,
-        referenceReviews: profile.referenceReviews,
-        language: effectiveInstantLanguage,
-        count: 5,
-        seed: instantSeed,
-      });
+      applyInstantDraftEmojis(
+        selectContextualReadyDrafts({
+          businessName: profile.name,
+          category: profile.category,
+          ownerName: profile.ownerName,
+          locality: profile.locality,
+          city: profile.city,
+          address: profile.address,
+          servicesOffered: profile.servicesOffered,
+          productsOffered: profile.productsOffered,
+          seoKeywords: seoForLang,
+          referenceReviews: profile.referenceReviews,
+          language: effectiveInstantLanguage,
+          count: 5,
+          seed: instantSeed,
+        }),
+        profile.businessId || 'default',
+        instantSeed,
+        profile.category,
+      );
 
     if (isPreview || isDemoPreviewProfile || !profile.businessId || isStandPaused) {
       setInstantDrafts(buildLocalBatch());
@@ -1073,6 +1105,13 @@ export function CustomerReviewFlow({
             });
           }
           setCurrentDraftId(newDraftId);
+          const existingCached = generatedDraftByLangRef.current[languageToUse];
+          if (existingCached) {
+            generatedDraftByLangRef.current[languageToUse] = {
+              ...existingCached,
+              currentDraftId: newDraftId,
+            };
+          }
 
           recordReviewEvent(profile, 'generate', {
             reviewStyle: activeStyle,
@@ -1174,13 +1213,14 @@ export function CustomerReviewFlow({
           cleanAlt && cleanAlt.toLowerCase() !== generatedText.trim().toLowerCase()
             ? [generatedText, cleanAlt]
             : [generatedText];
+        const nextLabels =
+          Array.isArray(optionLabels) && optionLabels.length === nextOpts.length ? optionLabels : [];
         setDraftOptions(nextOpts);
-        setDraftOptionLabels(
-          Array.isArray(optionLabels) && optionLabels.length === nextOpts.length ? optionLabels : [],
-        );
+        setDraftOptionLabels(nextLabels);
         setActiveOptionIdx(0);
         const bizTrim = profile.name.trim().toLowerCase();
-        setIncludeBusinessName(Boolean(bizTrim) && generatedText.toLowerCase().includes(bizTrim));
+        const nextIncludeBiz = Boolean(bizTrim) && generatedText.toLowerCase().includes(bizTrim);
+        setIncludeBusinessName(nextIncludeBiz);
         setDraftText(generatedText);
         setInitialGeneratedText(generatedText);
         setLastQualityReport(computedQuality);
@@ -1190,6 +1230,17 @@ export function CustomerReviewFlow({
         setDraftStatus('Generated');
         setDraftDeleted(false);
         setStep('draft');
+        generatedDraftByLangRef.current[languageToUse] = {
+          draftText: generatedText,
+          draftOptions: nextOpts,
+          draftOptionLabels: nextLabels,
+          activeOptionIdx: 0,
+          initialGeneratedText: generatedText,
+          currentDraftId: currentDraftId || `local_dr_${Date.now()}`,
+          draftStatus: 'Generated',
+          includeBusinessName: nextIncludeBiz,
+          qualityReport: computedQuality,
+        };
         void persistDraftSafely(generatedText, computedQuality, telemetry);
       };
 
@@ -1520,6 +1571,7 @@ export function CustomerReviewFlow({
           });
 
       queuedAlternatesRef.current = {};
+      generatedDraftByLangRef.current = {};
       const shouldRotateOnSubmit = hasGeneratedOnceRef.current;
       hasGeneratedOnceRef.current = true;
       const nextSeed = shouldRotateOnSubmit ? variationSeed + 1 : variationSeed;
@@ -1539,6 +1591,40 @@ export function CustomerReviewFlow({
     if (isPreview) return;
     if (isGenerating || hasReachedGenerationLimit) return;
     if (nextLang === selectedLanguage && !draftDeleted && draftText) return;
+
+    if (!draftDeleted && draftText.trim()) {
+      generatedDraftByLangRef.current[selectedLanguage] = {
+        draftText,
+        draftOptions: draftOptions.length > 0 ? draftOptions : [draftText],
+        draftOptionLabels,
+        activeOptionIdx,
+        initialGeneratedText,
+        currentDraftId,
+        draftStatus,
+        includeBusinessName,
+        qualityReport: lastQualityReport,
+      };
+    }
+
+    const cachedForLang = !draftDeleted ? generatedDraftByLangRef.current[nextLang] : undefined;
+    if (cachedForLang && cachedForLang.draftText.trim()) {
+      setSelectedLanguage(nextLang);
+      setDraftOptions(cachedForLang.draftOptions);
+      setDraftOptionLabels(cachedForLang.draftOptionLabels);
+      setActiveOptionIdx(cachedForLang.activeOptionIdx);
+      setDraftText(cachedForLang.draftText);
+      setInitialGeneratedText(cachedForLang.initialGeneratedText);
+      setCurrentDraftId(cachedForLang.currentDraftId);
+      setDraftStatus(cachedForLang.draftStatus);
+      setIncludeBusinessName(cachedForLang.includeBusinessName);
+      setLastQualityReport(cachedForLang.qualityReport);
+      setIsEditing(false);
+      setCopied(false);
+      setOpenedGoogle(false);
+      setGenerateError(null);
+      return;
+    }
+
     setSelectedLanguage(nextLang);
     const nextSeed = variationSeed + 1;
     setVariationSeed(nextSeed);
@@ -1573,12 +1659,16 @@ export function CustomerReviewFlow({
         previousDrafts: previousDrafts.slice(-4),
         referenceReviews: isolatedRefTexts,
       });
+      const bizTrim = profile.name.trim().toLowerCase();
+      const nextIncludeBiz = Boolean(bizTrim) && nextDraftText.toLowerCase().includes(bizTrim);
       setGenerateError(null);
       setCopied(false);
       setOpenedGoogle(false);
       setIsEditing(false);
       setDraftOptions([nextDraftText]);
+      setDraftOptionLabels([]);
       setActiveOptionIdx(0);
+      setIncludeBusinessName(nextIncludeBiz);
       setDraftText(nextDraftText);
       setInitialGeneratedText(nextDraftText);
       setLastQualityReport(computedQuality);
@@ -1588,6 +1678,17 @@ export function CustomerReviewFlow({
       setDraftStatus('Generated');
       setDraftDeleted(false);
       setStep('draft');
+      generatedDraftByLangRef.current[selectedLanguage] = {
+        draftText: nextDraftText,
+        draftOptions: [nextDraftText],
+        draftOptionLabels: [],
+        activeOptionIdx: 0,
+        initialGeneratedText: nextDraftText,
+        currentDraftId: currentDraftId || `local_dr_${Date.now()}`,
+        draftStatus: 'Generated',
+        includeBusinessName: nextIncludeBiz,
+        qualityReport: computedQuality,
+      };
 
       if (!shouldSkipAnalytics) {
         const subId = feedbackSubmissionId;
@@ -1665,16 +1766,31 @@ export function CustomerReviewFlow({
 
   const selectDraftOption = (nextIdx: number) => {
     if (isGenerating || nextIdx === activeOptionIdx || !draftOptions[nextIdx]) return;
-    setDraftOptions((prev) => prev.map((text, idx) => (idx === activeOptionIdx ? draftText : text)));
+    const nextOptions = draftOptions.map((text, idx) => (idx === activeOptionIdx ? draftText : text));
+    setDraftOptions(nextOptions);
     const nextText = draftOptions[nextIdx];
     setActiveOptionIdx(nextIdx);
     const bizTrim = profile.name.trim().toLowerCase();
-    setIncludeBusinessName(Boolean(bizTrim) && nextText.toLowerCase().includes(bizTrim));
+    const nextInclude = Boolean(bizTrim) && nextText.toLowerCase().includes(bizTrim);
+    setIncludeBusinessName(nextInclude);
     setDraftText(nextText);
     setInitialGeneratedText(nextText);
     setIsEditing(false);
     setCopied(false);
     setOpenedGoogle(false);
+    if (nextText.trim()) {
+      generatedDraftByLangRef.current[selectedLanguage] = {
+        draftText: nextText,
+        draftOptions: nextOptions.length > 0 ? nextOptions : [nextText],
+        draftOptionLabels,
+        activeOptionIdx: nextIdx,
+        initialGeneratedText: nextText,
+        currentDraftId,
+        draftStatus,
+        includeBusinessName: nextInclude,
+        qualityReport: lastQualityReport,
+      };
+    }
   };
 
   const handleToggleIncludeBusinessName = () => {
@@ -1683,6 +1799,7 @@ export function CustomerReviewFlow({
     const bizName = profile.name.trim();
     if (!bizName || !draftText.trim()) return;
     const escaped = bizName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    let nextDraftText = draftText;
     if (!nextInclude) {
       const stripped = draftText
         .replace(new RegExp(`\\s*(?:at|with|by|from|about)?\\s*${escaped}\\b`, 'gi'), '')
@@ -1691,14 +1808,34 @@ export function CustomerReviewFlow({
         .replace(/^[.,!?\s]+/, '')
         .trim();
       if (stripped) {
+        nextDraftText = stripped;
         setDraftText(stripped);
       }
     } else if (!draftText.toLowerCase().includes(bizName.toLowerCase())) {
       if (initialGeneratedText && initialGeneratedText.toLowerCase().includes(bizName.toLowerCase())) {
+        nextDraftText = initialGeneratedText;
         setDraftText(initialGeneratedText);
       } else {
-        setDraftText((prev) => prev.replace(/([.!?])(\s|$)/, ` at ${bizName}$1$2`));
+        nextDraftText = draftText.replace(/([.!?])(\s|$)/, ` at ${bizName}$1$2`);
+        setDraftText(nextDraftText);
       }
+    }
+    if (nextDraftText.trim()) {
+      const nextOptions =
+        draftOptions.length > 0
+          ? draftOptions.map((text, idx) => (idx === activeOptionIdx ? nextDraftText : text))
+          : [nextDraftText];
+      generatedDraftByLangRef.current[selectedLanguage] = {
+        draftText: nextDraftText,
+        draftOptions: nextOptions,
+        draftOptionLabels,
+        activeOptionIdx,
+        initialGeneratedText,
+        currentDraftId,
+        draftStatus,
+        includeBusinessName: nextInclude,
+        qualityReport: lastQualityReport,
+      };
     }
   };
 
@@ -1737,6 +1874,24 @@ export function CustomerReviewFlow({
     setDraftText(nextVal);
     setDraftStatus('Edited');
     setCopied(false);
+
+    if (nextVal.trim()) {
+      const nextOptions =
+        draftOptions.length > 0
+          ? draftOptions.map((text, idx) => (idx === activeOptionIdx ? nextVal : text))
+          : [nextVal];
+      generatedDraftByLangRef.current[selectedLanguage] = {
+        draftText: nextVal,
+        draftOptions: nextOptions,
+        draftOptionLabels,
+        activeOptionIdx,
+        initialGeneratedText,
+        currentDraftId,
+        draftStatus: 'Edited',
+        includeBusinessName,
+        qualityReport: lastQualityReport,
+      };
+    }
 
     if (editPersistTimeoutRef.current) {
       clearTimeout(editPersistTimeoutRef.current);
@@ -1933,21 +2088,26 @@ export function CustomerReviewFlow({
     };
 
     const buildFallbackRefresh = () =>
-      selectContextualReadyDrafts({
-        businessName: profile.name,
-        category: profile.category,
-        ownerName: profile.ownerName,
-        locality: profile.locality,
-        city: profile.city,
-        address: profile.address,
-        servicesOffered: profile.servicesOffered,
-        productsOffered: profile.productsOffered,
-        seoKeywords: seoForLang,
-        referenceReviews: profile.referenceReviews,
-        language: effectiveInstantLanguage,
-        count: 5,
-        seed: nextSeed,
-      });
+      applyInstantDraftEmojis(
+        selectContextualReadyDrafts({
+          businessName: profile.name,
+          category: profile.category,
+          ownerName: profile.ownerName,
+          locality: profile.locality,
+          city: profile.city,
+          address: profile.address,
+          servicesOffered: profile.servicesOffered,
+          productsOffered: profile.productsOffered,
+          seoKeywords: seoForLang,
+          referenceReviews: profile.referenceReviews,
+          language: effectiveInstantLanguage,
+          count: 5,
+          seed: nextSeed,
+        }),
+        profile.businessId || 'default',
+        nextSeed,
+        profile.category,
+      );
 
     if (isDemoPreviewProfile) {
       applyRefreshedBatch(buildFallbackRefresh());
@@ -2240,40 +2400,30 @@ export function CustomerReviewFlow({
               {instantUi.instantReadySubtitle}
             </p>
           </div>
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowComposerOverlay(true)}
-              className={`${refreshBtnClass} justify-center w-full sm:w-auto`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span className="truncate">Customize Sentence</span>
-            </button>
-            <button
-              type="button"
-              disabled={isPreview || isLoadingInstantPool || isRefreshingInstantAi || hasUsedInstantRefresh}
-              title={
-                isPreview
-                  ? 'Refresh is disabled in Preview Mode'
-                  : hasUsedInstantRefresh
-                    ? '1 refresh used for this scan. Scan the QR code again for fresh reviews.'
-                    : 'Refresh AI drafts (1 per scan)'
-              }
-              onClick={handleRefreshInstantAiDrafts}
-              className={`${refreshBtnClass} justify-center w-full sm:w-auto`}
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${isRefreshingInstantAi ? 'animate-spin' : ''}`}
-              />
-              <span className="truncate">
-                {isRefreshingInstantAi
-                  ? '...'
-                  : hasUsedInstantRefresh
-                    ? 'Refresh Used'
-                    : instantUi.instantRefreshButton}
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={isPreview || isLoadingInstantPool || isRefreshingInstantAi || hasUsedInstantRefresh}
+            title={
+              isPreview
+                ? 'Refresh is disabled in Preview Mode'
+                : hasUsedInstantRefresh
+                  ? '1 refresh used for this scan. Scan the QR code again for fresh reviews.'
+                  : 'Refresh AI drafts (1 per scan)'
+            }
+            onClick={handleRefreshInstantAiDrafts}
+            className={`${refreshBtnClass} justify-center w-full sm:w-auto shrink-0`}
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${isRefreshingInstantAi ? 'animate-spin' : ''}`}
+            />
+            <span className="truncate">
+              {isRefreshingInstantAi
+                ? '...'
+                : hasUsedInstantRefresh
+                  ? 'Refresh Used'
+                  : instantUi.instantRefreshButton}
+            </span>
+          </button>
         </div>
 
         {hasUsedInstantRefresh && !isPreview && (
@@ -4903,8 +5053,7 @@ export function CustomerReviewFlow({
               This in-store QR stand has been paused by {profile.name}. Please ask a staff member or try another stand in the store.
             </p>
           </div>
-        ) : reviewFlowMode === 'dynamic_composer' ||
-          (reviewFlowMode === 'ai_drafted_instant' && showComposerOverlay) ? (
+        ) : reviewFlowMode === 'dynamic_composer' ? (
           <DynamicReviewComposer
             profile={profile}
             language={selectedLanguage}
@@ -4913,11 +5062,6 @@ export function CustomerReviewFlow({
             isDarkTemplate={isDarkTemplate}
             isPreview={isPreview}
             visitorId={visitorId}
-            onSwitchToPresetDrafts={
-              reviewFlowMode === 'ai_drafted_instant'
-                ? () => setShowComposerOverlay(false)
-                : undefined
-            }
             onReviewGenerated={(_txt, _src, meta) => {
               if (!shouldSkipAnalytics) {
                 const composerHighlights = [
@@ -4961,7 +5105,124 @@ export function CustomerReviewFlow({
             }}
           />
         ) : reviewFlowMode === 'ai_drafted_instant' ? (
-          renderInstantReadyReviewsView()
+          <div className="space-y-4">
+            <div
+              role="tablist"
+              aria-label="Instant Review Mode Switcher"
+              className={`grid grid-cols-2 gap-2 p-1.5 rounded-2xl border ${
+                isDarkTemplate
+                  ? 'bg-[#131C31]/90 border-slate-800'
+                  : activeTemplate === 'neo_brutal_3d'
+                    ? 'bg-white border-2 border-slate-900 shadow-[4px_4px_0px_#0F172A]'
+                    : 'bg-white border-slate-200/90 shadow-sm'
+              }`}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!showComposerOverlay}
+                onClick={() => setShowComposerOverlay(false)}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+                  !showComposerOverlay
+                    ? isDarkTemplate
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : activeTemplate === 'neo_brutal_3d'
+                        ? 'bg-slate-900 text-yellow-300 border-2 border-slate-900'
+                        : 'text-white shadow-sm'
+                    : isDarkTemplate
+                      ? 'text-slate-300 hover:bg-slate-800/70'
+                      : 'text-slate-600 hover:bg-slate-100'
+                }`}
+                style={
+                  !showComposerOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
+                    ? { backgroundColor: templateAccentColor }
+                    : undefined
+                }
+              >
+                <Star className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">5 Ready AI Drafts</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={showComposerOverlay}
+                onClick={() => setShowComposerOverlay(true)}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+                  showComposerOverlay
+                    ? isDarkTemplate
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : activeTemplate === 'neo_brutal_3d'
+                        ? 'bg-slate-900 text-yellow-300 border-2 border-slate-900'
+                        : 'text-white shadow-sm'
+                    : isDarkTemplate
+                      ? 'text-slate-300 hover:bg-slate-800/70'
+                      : 'text-slate-600 hover:bg-slate-100'
+                }`}
+                style={
+                  showComposerOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
+                    ? { backgroundColor: templateAccentColor }
+                    : undefined
+                }
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Dynamic Composer</span>
+              </button>
+            </div>
+            {showComposerOverlay ? (
+              <DynamicReviewComposer
+                profile={profile}
+                language={selectedLanguage}
+                onLanguageChange={(nextLang) => setSelectedLanguage(nextLang)}
+                activeTemplate={activeTemplate}
+                isDarkTemplate={isDarkTemplate}
+                isPreview={isPreview}
+                visitorId={visitorId}
+                onReviewGenerated={(_txt, _src, meta) => {
+                  if (!shouldSkipAnalytics) {
+                    const composerHighlights = [
+                      'dynamic-review-composer',
+                      ...(meta?.starRating ? [`Rating: ${meta.starRating}★`] : []),
+                      ...(meta?.selectedItem ? [meta.selectedItem] : []),
+                    ].slice(0, 15);
+                    recordReviewEvent(profile, 'generate', {
+                      reviewStyle: selectedStyle,
+                      sentiment: meta?.sentiment || 'positive',
+                      language: selectedLanguage,
+                      selectedHighlights: composerHighlights,
+                      standId: standContext.standId,
+                      standCode: standContext.standCode,
+                      standName: standContext.standName,
+                      sessionId: standContext.sessionId,
+                    });
+                  }
+                }}
+                onCopyAndOpenGoogle={(_txt, meta) => {
+                  if (!shouldSkipAnalytics) {
+                    const composerHighlights = [
+                      'dynamic-review-composer',
+                      ...(meta?.starRating ? [`Rating: ${meta.starRating}★`] : []),
+                      ...(meta?.selectedItem ? [meta.selectedItem] : []),
+                    ].slice(0, 15);
+                    recordReviewEvent(profile, 'copy_redirect', {
+                      reviewStyle: selectedStyle,
+                      sentiment: meta?.sentiment || 'positive',
+                      language: selectedLanguage,
+                      selectedHighlights: composerHighlights,
+                      standId: standContext.standId,
+                      standCode: standContext.standCode,
+                      standName: standContext.standName,
+                      sessionId: standContext.sessionId,
+                    });
+                  }
+                  if (typeof window !== 'undefined') {
+                    window.open(googleUrl, '_blank', 'noopener,noreferrer');
+                  }
+                }}
+              />
+            ) : (
+              renderInstantReadyReviewsView()
+            )}
+          </div>
         ) : (
           <>
             {step === 'feedback' && renderFeedbackFormBody()}
