@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   BusinessContextService,
+  EmotionDetectionService,
   ExperienceAnalysisService,
   SEOKeywordMatcher,
   SpeechToTextService,
   VoiceReviewGenerator,
 } from '../api/_lib/voiceReviewService';
+import { inferLiveSpokenEmotion } from '../src/utils/voiceEmotionPure';
 import { processGenerateReview } from '../api/_lib/apiCore';
 import { computeBusinessAnalyticsInsights } from '../src/utils/analyticsInsights';
 import { sanitizeReviewFlowMode, sanitizeReviewFlowModeForTier } from '../src/utils/domainHelpers';
@@ -389,3 +391,135 @@ test('TC-VOICE-08: Flow mode helpers, Firestore rules, Portal selectors, and Voi
   assert.ok(previewSrc.includes('Your Review Is Ready!'));
   assert.ok(previewSrc.includes('Continue to Google Reviews'));
 });
+
+test('TC-VOICE-09: Voice reviews rotate SEO cadence (not every review gets SEO keywords), detect vocal emotions, and auto-generate hands-free on silence', async () => {
+  const prevGemini = process.env.GEMINI_API_KEY;
+  const prevApiKey = process.env.API_KEY;
+  process.env.GEMINI_API_KEY = '';
+  process.env.API_KEY = '';
+  BusinessContextService.clearForTest();
+  SEOKeywordMatcher.resetCadenceForTest();
+
+  try {
+    // 1. SEO Cadence Rotation: consecutive positive reviews alternate between SEO-enriched and SEO-free ([1, 0, 1, 0, 2, 0])
+    const budgets = Array.from({ length: 6 }, () =>
+      SEOKeywordMatcher.nextVoiceSeoKeywordBudget('oho-cadence-biz', 'positive'),
+    );
+    assert.deepEqual(budgets, [1, 0, 1, 0, 2, 0]);
+    assert.equal(
+      SEOKeywordMatcher.nextVoiceSeoKeywordBudget('oho-cadence-biz', 'negative'),
+      0,
+      'Negative reviews must never force SEO keywords',
+    );
+    assert.equal(
+      SEOKeywordMatcher.nextVoiceSeoKeywordBudget('oho-cadence-biz', 'mixed'),
+      0,
+      'Mixed reviews must never force SEO keywords',
+    );
+
+    // 2. Vocal + lexical emotion detection
+    const excited = EmotionDetectionService.detectEmotion({
+      transcript: 'Tried the paneer shawarma and taste was really good',
+      sentiment: 'positive',
+      acoustics: { energyLevel: 68, peakEnergy: 84, pitchVariance: 45, speakingPaceWpm: 155 },
+      category: 'Fast Food & Street Food',
+    });
+    assert.equal(excited.primary, 'excited_delighted');
+    assert.equal(excited.intensity, 'strong');
+    assert.ok(excited.emojiHint);
+
+    const calm = EmotionDetectionService.detectEmotion({
+      transcript: 'Had paneer shawarma, taste was good and price was reasonable.',
+      sentiment: 'positive',
+      acoustics: { energyLevel: 24, peakEnergy: 38, pitchVariance: 14, speakingPaceWpm: 110 },
+      category: 'Fast Food & Street Food',
+    });
+    assert.equal(calm.primary, 'calm_satisfied');
+
+    const frustrated = EmotionDetectionService.detectEmotion({
+      transcript: 'Order took way too long and the wrap was cold.',
+      sentiment: 'negative',
+      acoustics: { energyLevel: 64, peakEnergy: 80, pitchVariance: 42, speakingPaceWpm: 150 },
+      category: 'Fast Food & Street Food',
+    });
+    assert.equal(frustrated.primary, 'disappointed_frustrated');
+    assert.equal(frustrated.emojiHint, undefined);
+
+    const clientLive = inferLiveSpokenEmotion({
+      liveTranscript: 'Loved the paneer shawarma, ekdam mast taste!',
+      energyLevel: 60,
+      pitchVariance: 40,
+    });
+    assert.equal(clientLive.key, 'excited_delighted');
+
+    // 3. End-to-end API verifies review #1 gets SEO keyword while review #2 has seoBudget=0 (no forced SEO tail)
+    SEOKeywordMatcher.resetCadenceForTest();
+    const payload = {
+      businessId: 'oho-rotation-e2e',
+      businessName: 'Oho Shawarma',
+      category: 'Fast Food & Street Food',
+      locality: 'Kamothe',
+      city: 'Navi Mumbai',
+      productsOffered: ['Paneer Shawarma'],
+      seoKeywords: ['Best shawarma in Kamothe', 'Paneer shawarma in Kamothe'],
+      language: 'en' as const,
+      responses: [],
+      style: 'short' as const,
+    };
+
+    const rev1 = await processGenerateReview({
+      ...payload,
+      visitorId: 'vis_a',
+      mode: 'voice_review',
+      voiceTranscript: 'Tried paneer shawarma, taste was good and staff was polite.',
+      voiceAcoustics: { energyLevel: 65, peakEnergy: 82, pitchVariance: 44, speakingPaceWpm: 148 },
+    });
+    assert.equal(rev1.status, 200);
+    assert.equal(rev1.data.seoBudget, 1);
+    assert.equal(rev1.data.emotion, 'excited_delighted');
+    assert.ok(((rev1.data.matchedKeywords as string[]) || []).length === 1);
+
+    const rev2 = await processGenerateReview({
+      ...payload,
+      visitorId: 'vis_b',
+      mode: 'voice_review',
+      voiceTranscript: 'Tried paneer shawarma, taste was good and portion was decent.',
+      voiceAcoustics: { energyLevel: 25, peakEnergy: 35, pitchVariance: 12, speakingPaceWpm: 108 },
+    });
+    assert.equal(rev2.status, 200);
+    assert.equal(rev2.data.seoBudget, 0);
+    assert.equal(rev2.data.emotion, 'calm_satisfied');
+    assert.deepEqual(rev2.data.matchedKeywords, []);
+    assert.equal(
+      (rev2.data.review as string).toLowerCase().includes('kamothe'),
+      false,
+      'SEO-free cadence slot must omit unmentioned locality/SEO keyword',
+    );
+
+    // 4. Verify zero-click silence auto-stop & live emotion indicator in UI source
+    const recorderSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/voice/AudioRecorder.tsx'),
+      'utf8',
+    );
+    assert.ok(recorderSrc.includes('AUTO_SILENCE_STOP_MS'));
+    assert.ok(recorderSrc.includes('autoStopOnSilence'));
+    assert.ok(recorderSrc.includes('liveEmotion.label'));
+
+    const pageSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/VoiceReviewPage.tsx'),
+      'utf8',
+    );
+    assert.ok(pageSrc.includes('Zero-Click Voice Pipeline'));
+    assert.ok(pageSrc.includes('What we heard') || fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/voice/GeneratedReviewPreview.tsx'),
+      'utf8',
+    ).includes('What we heard'));
+  } finally {
+    BusinessContextService.clearForTest();
+    if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prevGemini;
+    if (prevApiKey === undefined) delete process.env.API_KEY;
+    else process.env.API_KEY = prevApiKey;
+  }
+});
+

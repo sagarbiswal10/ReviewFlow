@@ -1,6 +1,33 @@
 import crypto from 'node:crypto';
 import type { ReviewLanguage } from '../../src/types.js';
 
+export type SpokenEmotionType =
+  | 'excited_delighted'
+  | 'warm_grateful'
+  | 'calm_satisfied'
+  | 'mixed_honest'
+  | 'disappointed_frustrated'
+  | 'neutral_factual';
+
+export interface VoiceAcousticMetrics {
+  /** Average vocal energy / loudness (0–100) from Web Audio AnalyserNode */
+  energyLevel?: number;
+  /** Peak vocal amplitude (0–100) */
+  peakEnergy?: number;
+  /** Energy variance / dynamic expressiveness (0–100) */
+  pitchVariance?: number;
+  /** Words per minute spoken by the customer */
+  speakingPaceWpm?: number;
+}
+
+export interface DetectedVoiceEmotion {
+  primary: SpokenEmotionType;
+  label: string;
+  intensity: 'subtle' | 'moderate' | 'strong';
+  toneDirective: string;
+  emojiHint?: string;
+}
+
 export interface VoiceBusinessContextInput {
   businessId?: string;
   businessName: string;
@@ -35,6 +62,15 @@ const businessContextCache = new Map<
   string,
   { context: CachedBusinessContext; expiresAt: number }
 >();
+
+/**
+ * Per-business voice SEO cadence counter: [1, 0, 1, 0, 2, 0]
+ * Ensures at least half of generated voice reviews contain ZERO SEO keywords so a
+ * business's Google profile never looks keyword-stuffed, while the remaining reviews
+ * weave 1 (or occasionally 2) natural contextual keywords.
+ */
+const VOICE_SEO_DENSITY_CADENCE = [1, 0, 1, 0, 2, 0] as const;
+const voiceSeoCadenceMap = new Map<string, number>();
 
 function cleanToken(val: unknown, maxLen = 120): string {
   if (typeof val !== 'string') return '';
@@ -137,6 +173,7 @@ export const BusinessContextService = {
 
   clearForTest(): void {
     businessContextCache.clear();
+    voiceSeoCadenceMap.clear();
   },
 };
 
@@ -168,14 +205,42 @@ function tokenizeWords(text: string): string[] {
 
 export const SEOKeywordMatcher = {
   /**
+   * Advances per-business SEO cadence `[1, 0, 1, 0, 2, 0]` so NOT every voice review
+   * contains SEO keywords. Negative or mixed reviews automatically force `0` SEO keywords.
+   */
+  nextVoiceSeoKeywordBudget(
+    businessId: string,
+    sentiment: 'positive' | 'neutral' | 'mixed' | 'negative',
+  ): number {
+    if (sentiment === 'negative' || sentiment === 'mixed') {
+      return 0;
+    }
+    const key = cleanToken(businessId, 128) || 'default';
+    const prev = voiceSeoCadenceMap.get(key);
+    const idx = prev === undefined ? 0 : prev + 1;
+    voiceSeoCadenceMap.set(key, idx);
+    if (voiceSeoCadenceMap.size > 1500) {
+      const oldest = voiceSeoCadenceMap.keys().next().value;
+      if (oldest !== undefined) voiceSeoCadenceMap.delete(oldest);
+    }
+    return VOICE_SEO_DENSITY_CADENCE[idx % VOICE_SEO_DENSITY_CADENCE.length];
+  },
+
+  resetCadenceForTest(): void {
+    voiceSeoCadenceMap.clear();
+  },
+
+  /**
    * Matches business SEO keywords strictly against what the customer actually spoke about,
    * returning up to `maxResults` natural local search suggestions without promotional hype.
+   * When `maxResults === 0`, returns `[]` so the review remains completely SEO-free.
    */
   matchRelevantKeywords(params: {
     transcript: string;
     context: CachedBusinessContext;
     maxResults?: number;
   }): string[] {
+    if (params.maxResults === 0) return [];
     const maxResults = Math.max(1, Math.min(3, params.maxResults ?? 2));
     const transcriptLower = params.transcript.toLowerCase();
     const transcriptTokens = new Set(tokenizeWords(params.transcript));
@@ -223,6 +288,96 @@ export const SEOKeywordMatcher = {
   },
 };
 
+const EXCITED_CUE_RE =
+  /!|\b(loved|love|super|awesome|amazing|fantastic|delicious|mouthwatering|wow|sooo|really+|very\s+happy|thrilled|ekdam\s+mast|bahut\s+badhiya|bhot\s+mast|mazaa\s+aa\s+gaya|maza\s+aaya|khatarnak|jabardस्त|zabardast|bhari|खूप\s+आवडलं|मजा\s+आली|जबरदस्त|बहुत\s+मज़ा)\b/i;
+const GRATEFUL_CUE_RE =
+  /\b(thank|thanks|grateful|appreciate|kind|patient|caring|helped\s+me|explained\s+calmly|polite|humble|sweet|supportive|dhanyawad|shukriya|madad|विनम्र|मदत|धन्यवाद|शुक्रिया)\b/i;
+const FRUSTRATED_CUE_RE =
+  /\b(worst|terrible|horrible|angry|frustrated|rude|pathetic|waste|disappointed|never\s+again|so\s+slow|very\s+bad|bekar|ghatiya|bakwas|dimag\s+kharab|नाराज़|निराश|बेकार|खराब|वाईट)\b/i;
+
+export const EmotionDetectionService = {
+  /**
+   * Combines real-time vocal acoustics (energy, peak amplitude, pitch variance, speaking pace)
+   * with spoken lexical cues across EN / HI / MR / Hinglish to detect the customer's authentic
+   * emotional state while speaking.
+   */
+  detectEmotion(params: {
+    transcript: string;
+    sentiment: 'positive' | 'neutral' | 'mixed' | 'negative';
+    acoustics?: VoiceAcousticMetrics;
+    category?: string;
+  }): DetectedVoiceEmotion {
+    const text = cleanToken(params.transcript, 2400);
+    const energy = Math.max(0, Math.min(100, Number(params.acoustics?.energyLevel ?? 0)));
+    const variance = Math.max(0, Math.min(100, Number(params.acoustics?.pitchVariance ?? 0)));
+    const pace = Math.max(0, Number(params.acoustics?.speakingPaceWpm ?? 0));
+    const isHighVocalEnergy = energy >= 52 || variance >= 38 || pace >= 145;
+    const isFood = /food|restaurant|cafe|café|bakery|shawarma|pizza|burger|sweet|dhaba/i.test(
+      params.category || '',
+    );
+
+    if (params.sentiment === 'negative') {
+      const strongFrustration = FRUSTRATED_CUE_RE.test(text) || isHighVocalEnergy;
+      return {
+        primary: 'disappointed_frustrated',
+        label: strongFrustration ? 'Frustrated & Disappointed' : 'Disappointed',
+        intensity: strongFrustration ? 'strong' : 'moderate',
+        toneDirective: strongFrustration
+          ? 'Customer sounded genuinely frustrated and let down. Reflect their honest disappointment clearly and directly without sugarcoating or softening complaints. ZERO emojis.'
+          : 'Customer sounded mildly disappointed. Keep the wording candid, grounded, and honest about what fell short. ZERO emojis.',
+      };
+    }
+
+    if (params.sentiment === 'mixed') {
+      return {
+        primary: 'mixed_honest',
+        label: 'Balanced & Honest',
+        intensity: 'moderate',
+        toneDirective:
+          'Customer sounded balanced and candid — appreciating what went well while pointing out what lagged. Use a natural conversational contrast ("though", "par", "हालांकि") so both sides feel genuine. ZERO emojis.',
+      };
+    }
+
+    if (params.sentiment === 'positive') {
+      if (EXCITED_CUE_RE.test(text) || isHighVocalEnergy) {
+        return {
+          primary: 'excited_delighted',
+          label: 'Excited & Happy',
+          intensity: 'strong',
+          toneDirective:
+            'Customer spoke with upbeat, happy energy and genuine delight! Let warm, lively human emotion come through naturally (like someone genuinely smiling after a great experience, without sounding like a corporate ad).',
+          emojiHint: isFood ? '😋' : '😊',
+        };
+      }
+      if (GRATEFUL_CUE_RE.test(text)) {
+        return {
+          primary: 'warm_grateful',
+          label: 'Warm & Appreciative',
+          intensity: 'moderate',
+          toneDirective:
+            'Customer spoke with warm appreciation and gratitude toward the people/service. Give the review a heartfelt, appreciative human warmth.',
+          emojiHint: '🙌',
+        };
+      }
+      return {
+        primary: 'calm_satisfied',
+        label: 'Calm & Satisfied',
+        intensity: 'subtle',
+        toneDirective:
+          'Customer sounded relaxed, pleased, and quietly satisfied. Write with easygoing, grounded warmth — pleasant and real, not over-the-top.',
+      };
+    }
+
+    return {
+      primary: 'neutral_factual',
+      label: 'Calm & Matter-of-Fact',
+      intensity: 'subtle',
+      toneDirective:
+        'Customer spoke in a straightforward, matter-of-fact tone. Keep the review simple, natural, and factual without adding extra emotion. ZERO emojis.',
+    };
+  },
+};
+
 export interface ExperienceAnalysisResult {
   sufficient: boolean;
   insufficientReason?: string;
@@ -231,6 +386,7 @@ export interface ExperienceAnalysisResult {
   mentionedItems: string[];
   aspectsDetected: string[];
   mentionsRevisit: boolean;
+  emotion: DetectedVoiceEmotion;
 }
 
 const POSITIVE_CUE_RE =
@@ -245,6 +401,7 @@ export const ExperienceAnalysisService = {
     transcript: string;
     context: CachedBusinessContext;
     language: ReviewLanguage;
+    acoustics?: VoiceAcousticMetrics;
   }): ExperienceAnalysisResult {
     const clean = cleanToken(params.transcript, 2400);
     const words = clean.split(/\s+/).filter(Boolean);
@@ -267,6 +424,12 @@ export const ExperienceAnalysisService = {
         mentionedItems: [],
         aspectsDetected: [],
         mentionsRevisit: false,
+        emotion: EmotionDetectionService.detectEmotion({
+          transcript: clean,
+          sentiment: 'neutral',
+          acoustics: params.acoustics,
+          category: params.context.category,
+        }),
       };
     }
 
@@ -315,6 +478,13 @@ export const ExperienceAnalysisService = {
       starRating = 3;
     }
 
+    const emotion = EmotionDetectionService.detectEmotion({
+      transcript: clean,
+      sentiment,
+      acoustics: params.acoustics,
+      category: params.context.category,
+    });
+
     return {
       sufficient: true,
       sentiment,
@@ -322,6 +492,7 @@ export const ExperienceAnalysisService = {
       mentionedItems,
       aspectsDetected,
       mentionsRevisit: REVISIT_CUE_RE.test(lower),
+      emotion,
     };
   },
 };
@@ -406,12 +577,13 @@ export const SpeechToTextService = {
       .join(', ');
 
     return [
-      'You are a fast, accurate speech-to-text transcriber for Indian customer voice notes.',
+      'You are a fast, accurate speech-to-text and vocal emotion detector for Indian customer voice notes.',
       langDirective,
       hints ? `Context spelling hints (only use if actually heard): ${hints}.` : '',
-      'Preserve exact meaning, positive/negative sentiment, and spoken pauses as clean punctuation.',
+      'Preserve exact meaning, positive/negative sentiment, emotional expressions, and spoken pauses as clean punctuation.',
+      'Also classify the speaker\'s vocal emotion from their tone of voice into one of: "excited_delighted", "warm_grateful", "calm_satisfied", "mixed_honest", "disappointed_frustrated", or "neutral_factual".',
       'If no clear human speech is heard, return empty transcript "".',
-      'Return ONLY valid JSON: {"transcript": string}.',
+      'Return ONLY valid JSON: {"transcript": string, "vocalEmotion": string}.',
     ]
       .filter(Boolean)
       .join('\n');
@@ -420,42 +592,31 @@ export const SpeechToTextService = {
 
 export const CORE_VOICE_SYSTEM_PROMPT = `ROLE:
 You are ReviewFlow's Customer Experience-to-Review Writing Engine.
-Your responsibility is to convert genuine customer experiences, provided through voice transcription, into one natural, personalized, readable review.
+Your responsibility is to convert genuine customer experiences, provided through voice transcription and detected vocal emotion, into one natural, emotionally authentic, readable review.
 
 INPUT DATA:
-- Customer's confirmed speech transcription
+- Customer's spoken transcription
+- Detected vocal emotion & intensity while speaking
 - Selected language
-- Business name
-- Business category
-- Business location
-- Business product and service catalogue
-- Relevant business SEO keywords
+- Business name, category, and location
+- Relevant business SEO keywords (ONLY when SEO budget > 0)
 
 TASK:
-1. Understand the customer's actual experience.
-2. Identify products and services mentioned.
-3. Extract the customer's genuine opinions.
-4. Preserve positive, negative, and neutral sentiment.
-5. Correct grammar and improve sentence flow.
-6. Select relevant SEO keywords contextually.
-7. Generate exactly one natural review.
-8. Maintain the selected language.
-9. Avoid repetitive AI writing patterns.
-10. Return only the generated review text in the requested JSON output format.
+1. Understand the customer's actual experience and spoken feelings.
+2. Mirror their genuine vocal emotion naturally in the writing (e.g., lively & warm when excited, heartfelt when grateful, calm & pleasant when quietly satisfied, candid & direct when disappointed).
+3. Identify products and services mentioned.
+4. Preserve positive, negative, mixed, and neutral sentiment accurately.
+5. Correct grammar and improve sentence flow while keeping human warmth.
+6. Respect the SEO instruction strictly: if SEO Keywords are marked "OMIT / NONE FOR THIS REVIEW", do NOT insert local search keywords; if provided, weave at most 1–2 naturally.
+7. Generate exactly one natural review in the selected language.
 
 STRICT RULES:
-- Never invent customer experiences.
-- Never fabricate product quality, taste, freshness, or service details.
-- Never change negative feedback into positive feedback.
-- Never remove complaints to improve business reputation.
+- Never invent customer experiences, dishes, services, or staff details.
+- Never change negative feedback into positive feedback or hide complaints.
 - Never add revisit intentions unless explicitly mentioned.
-- Never force SEO keywords.
-- Never add promotional language ("best", "must visit", "#1", "hidden gem", "amazing experience", "highly recommended", "absolutely loved everything").
-- Never add unsupported claims.
-- Never use business catalogue information as proof that a customer purchased or experienced something.
-- Never generate a review from business information alone.
+- Never force SEO keywords; authenticity and human emotion always come first.
+- Never add corporate advertising clichés ("best", "must visit", "#1", "hidden gem", "world-class", "highly experienced", "premium products").
 - Never generate multiple options or alternatives.
-- Write naturally in simple conversational customer prose.
 
 Return ONLY valid JSON: {"review": string}.`;
 
@@ -467,6 +628,7 @@ export const VoiceReviewGenerator = {
     language: ReviewLanguage;
     context: CachedBusinessContext;
     matchedKeywords: string[];
+    seoBudget: number;
     analysis: ExperienceAnalysisResult;
     variationSeed?: number;
   }): string {
@@ -479,21 +641,27 @@ export const VoiceReviewGenerator = {
             ? 'Hinglish (Natural everyday conversational Hindi + English in Roman letters ONLY, zero Devanagari)'
             : 'English (Natural conversational everyday English)';
 
+    const seoLine =
+      params.seoBudget > 0 && params.matchedKeywords.length > 0
+        ? `Contextual SEO Suggestions (weave at most ${Math.min(params.seoBudget, params.matchedKeywords.length)} naturally if it fits, never force): ${params.matchedKeywords.join(' | ')}`
+        : 'Contextual SEO Suggestions: OMIT / NONE FOR THIS REVIEW — focus purely on the customer\'s personal feeling and story without local SEO phrases.';
+
     return [
       `Selected Language: ${langLabel}`,
       `Business Name: ${params.context.businessName}`,
       `Business Category: ${params.context.category}${params.context.subcategoryName ? ` (${params.context.subcategoryName})` : ''}`,
-      params.context.locationLabel ? `Business Location: ${params.context.locationLabel}` : '',
+      params.context.locationLabel && params.seoBudget > 0
+        ? `Business Location: ${params.context.locationLabel}`
+        : '',
       params.analysis.mentionedItems.length > 0
         ? `Confirmed Products/Services Mentioned By Customer: ${params.analysis.mentionedItems.join(', ')}`
         : 'Confirmed Products/Services Mentioned By Customer: Use only what appears in the transcript.',
-      params.matchedKeywords.length > 0
-        ? `Optional Contextual SEO Suggestions (use only 0–2 if they fit naturally, never force): ${params.matchedKeywords.join(' | ')}`
-        : 'Optional Contextual SEO Suggestions: None needed unless natural.',
+      seoLine,
+      `Detected Vocal Emotion (${params.analysis.emotion.label} · ${params.analysis.emotion.intensity} intensity): ${params.analysis.emotion.toneDirective}`,
       `Detected Sentiment: ${params.analysis.sentiment}${params.analysis.mentionsRevisit ? ' (customer mentioned revisit intention)' : ' (do NOT add revisit intention)'}`,
-      `Customer's Confirmed Speech Transcription:\n"${params.transcript}"`,
+      `Customer's Spoken Experience:\n"${params.transcript}"`,
       params.variationSeed && params.variationSeed > 1
-        ? `Variation Seed: ${params.variationSeed} (use fresh wording while keeping all facts and sentiment identical)`
+        ? `Variation Seed: ${params.variationSeed} (use fresh wording while keeping all facts, emotion, and sentiment identical)`
         : '',
     ]
       .filter(Boolean)
@@ -507,7 +675,7 @@ export const VoiceReviewGenerator = {
     context: CachedBusinessContext;
     transcript: string;
   }): { valid: boolean; cleaned: string; issues: string[] } {
-    const cleaned = cleanToken(params.reviewText, 1200)
+    let cleaned = cleanToken(params.reviewText, 1200)
       .replace(/^["']|["']$/g, '')
       .trim();
     const issues: string[] = [];
@@ -545,6 +713,16 @@ export const VoiceReviewGenerator = {
       }
     }
 
+    // When emotion is excited/grateful positive and review has no emoji yet, add 1 subtle authentic emoji occasionally
+    if (
+      issues.length === 0 &&
+      params.analysis.sentiment === 'positive' &&
+      params.analysis.emotion.emojiHint &&
+      !/\p{Extended_Pictographic}/u.test(cleaned)
+    ) {
+      cleaned = `${cleaned} ${params.analysis.emotion.emojiHint}`.trim();
+    }
+
     return {
       valid: issues.length === 0,
       cleaned,
@@ -553,28 +731,30 @@ export const VoiceReviewGenerator = {
   },
 
   /**
-   * Grounded deterministic fallback when Gemini is unavailable or fails, cleaning punctuation
-   * and preserving the customer's spoken experience, facts, and sentiment faithfully.
+   * Grounded deterministic fallback when Gemini is unavailable or fails, preserving
+   * the customer's spoken emotion, facts, sentiment, and selective SEO budget faithfully.
    */
   buildDeterministicFallback(params: {
     transcript: string;
     language: ReviewLanguage;
     context: CachedBusinessContext;
     matchedKeywords: string[];
+    seoBudget?: number;
     analysis: ExperienceAnalysisResult;
   }): string {
     const base = cleanToken(params.transcript, 900);
     if (!base) return '';
 
+    const seoBudget = params.seoBudget ?? params.matchedKeywords.length;
     const normalized = base
       .replace(/\s+/g, ' ')
       .replace(/\s+([.,!?।])/g, '$1')
       .trim();
     const capitalized = normalized.charAt(0).toUpperCase() + normalized.slice(1);
+    const isExcited = params.analysis.emotion.primary === 'excited_delighted';
+    const defaultPunct = params.language === 'hi' ? '।' : isExcited ? '!' : '.';
     const hasEndPunct = /[.!?।]$/.test(capitalized);
-    const bodySentence = hasEndPunct
-      ? capitalized
-      : `${capitalized}${params.language === 'hi' ? '।' : '.'}`;
+    const bodySentence = hasEndPunct ? capitalized : `${capitalized}${defaultPunct}`;
 
     const mentionsBiz = normalized.toLowerCase().includes(params.context.businessName.toLowerCase());
     let output = bodySentence;
@@ -586,18 +766,33 @@ export const VoiceReviewGenerator = {
       } else if (params.language === 'hinglish') {
         output = `${params.context.businessName} pe mera experience: ${bodySentence}`;
       } else {
-        output = `Visited ${params.context.businessName}${params.context.locationLabel ? ` in ${params.context.locationLabel}` : ''}. ${bodySentence}`;
+        const locPart =
+          seoBudget > 0 && params.context.locationLabel
+            ? ` in ${params.context.locationLabel}`
+            : '';
+        output = isExcited
+          ? `Really glad I visited ${params.context.businessName}${locPart}! ${bodySentence}`
+          : `Visited ${params.context.businessName}${locPart}. ${bodySentence}`;
       }
     }
 
-    // Only add natural local context if sentiment is positive and a clean keyword fits English text
+    // Only weave an SEO keyword when this review's rotated seoBudget > 0 and sentiment is positive
     if (
+      seoBudget > 0 &&
       params.language === 'en' &&
       params.analysis.sentiment === 'positive' &&
       params.matchedKeywords.length > 0 &&
       !output.toLowerCase().includes(params.matchedKeywords[0].toLowerCase())
     ) {
-      output = `${output} A solid option if you're looking for ${params.matchedKeywords[0]}.`;
+      output = `${output} A nice spot if you're looking for ${params.matchedKeywords[0]}.`;
+    }
+
+    if (
+      params.analysis.sentiment === 'positive' &&
+      params.analysis.emotion.emojiHint &&
+      !/\p{Extended_Pictographic}/u.test(output)
+    ) {
+      output = `${output} ${params.analysis.emotion.emojiHint}`;
     }
 
     return output.trim();

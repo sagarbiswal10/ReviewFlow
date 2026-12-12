@@ -10,7 +10,12 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { ReviewLanguage } from '../../types';
-import { getSpeechRecognitionLocale } from '../../services/voiceReviewService';
+import {
+  getSpeechRecognitionLocale,
+  inferLiveSpokenEmotion,
+  type ClientVoiceAcousticMetrics,
+  type LiveVoiceEmotionIndicator,
+} from '../../services/voiceReviewService';
 
 export type RecordingLifecycleStatus =
   | 'ready'
@@ -53,13 +58,18 @@ interface AudioRecorderProps {
   status: RecordingLifecycleStatus;
   primaryColor: string;
   isDarkTemplate?: boolean;
+  /** Automatically stop recording and compose review after natural silence pause once customer has spoken */
+  autoStopOnSilence?: boolean;
   onStatusChange: (status: RecordingLifecycleStatus) => void;
   onLiveTranscriptChange: (text: string) => void;
+  onLiveEmotionChange?: (emotion: LiveVoiceEmotionIndicator) => void;
   onRecordingComplete: (result: {
     liveTranscript: string;
     audioBlob: Blob | null;
     durationSec: number;
     hadAudioSignal: boolean;
+    acoustics: ClientVoiceAcousticMetrics;
+    liveEmotion: LiveVoiceEmotionIndicator;
   }) => void;
   onRecordingStarted?: () => void;
   onResetTranscript?: () => void;
@@ -67,6 +77,7 @@ interface AudioRecorderProps {
 }
 
 const MAX_RECORDING_SECONDS = 60;
+const AUTO_SILENCE_STOP_MS = 2300;
 const WAVEFORM_BAR_COUNT = 24;
 
 function formatTimer(seconds: number): string {
@@ -80,8 +91,10 @@ export function AudioRecorder({
   status,
   primaryColor,
   isDarkTemplate = false,
+  autoStopOnSilence = true,
   onStatusChange,
   onLiveTranscriptChange,
+  onLiveEmotionChange,
   onRecordingComplete,
   onRecordingStarted,
   onResetTranscript,
@@ -89,6 +102,11 @@ export function AudioRecorder({
 }: AudioRecorderProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
+  const [liveEmotion, setLiveEmotion] = useState<LiveVoiceEmotionIndicator>({
+    key: 'neutral_factual',
+    label: 'Listening to Your Tone...',
+    emoji: '🎙️',
+  });
   const [waveformBars, setWaveformBars] = useState<number[]>(() =>
     Array.from({ length: WAVEFORM_BAR_COUNT }, () => 18),
   );
@@ -105,9 +123,53 @@ export function AudioRecorder({
   const finalTranscriptRef = useRef('');
   const interimTranscriptRef = useRef('');
   const peakLevelRef = useRef(0);
+  const energySamplesRef = useRef<number[]>([]);
+  const lastActiveSpeechMsRef = useRef(0);
+  const hasSpokenMeaningfullyRef = useRef(false);
   const elapsedRef = useRef(0);
   const isPausedRef = useRef(false);
   const isStoppingRef = useRef(false);
+
+  const computeAcousticsSnapshot = (spokenText: string, durationSec: number): ClientVoiceAcousticMetrics => {
+    const samples = energySamplesRef.current;
+    const avgRaw =
+      samples.length > 0
+        ? samples.reduce((sum, v) => sum + v, 0) / samples.length
+        : 0;
+    const varianceRaw =
+      samples.length > 1
+        ? Math.sqrt(
+            samples.reduce((sum, v) => sum + (v - avgRaw) ** 2, 0) / samples.length,
+          )
+        : 0;
+    const energyLevel = Math.min(100, Math.round((avgRaw / 140) * 100));
+    const peakEnergy = Math.min(100, Math.round((peakLevelRef.current / 180) * 100));
+    const pitchVariance = Math.min(100, Math.round((varianceRaw / 75) * 100));
+    const wordCount = spokenText.trim().split(/\s+/).filter(Boolean).length;
+    const speakingPaceWpm =
+      durationSec > 0 && wordCount > 0
+        ? Math.round((wordCount / Math.max(1, durationSec)) * 60)
+        : 0;
+
+    return {
+      energyLevel,
+      peakEnergy,
+      pitchVariance,
+      speakingPaceWpm,
+    };
+  };
+
+  const updateLiveEmotionBadge = (currentTranscript: string) => {
+    const snap = computeAcousticsSnapshot(currentTranscript, Math.max(1, elapsedRef.current));
+    const nextEmotion = inferLiveSpokenEmotion({
+      liveTranscript: currentTranscript,
+      energyLevel: snap.energyLevel,
+      pitchVariance: snap.pitchVariance,
+    });
+    setLiveEmotion(nextEmotion);
+    onLiveEmotionChange?.(nextEmotion);
+    return { snap, nextEmotion };
+  };
 
   const cleanupAudioHardware = () => {
     if (rafRef.current !== null) {
@@ -156,6 +218,74 @@ export function AudioRecorder({
     };
   }, []);
 
+  const handleStopRecording = () => {
+    if (isStoppingRef.current) return;
+    isStoppingRef.current = true;
+    isPausedRef.current = false;
+
+    const capturedSpeech = `${finalTranscriptRef.current} ${interimTranscriptRef.current}`
+      .replace(/\s+/g, ' ')
+      .trim();
+    const durationSec = Math.max(1, elapsedRef.current);
+    const hadSignal = peakLevelRef.current >= 4 || capturedSpeech.length > 0;
+    const { snap: acoustics, nextEmotion } = updateLiveEmotionBadge(capturedSpeech);
+
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.onend = null;
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore stop errors
+      }
+      recognitionRef.current = null;
+    }
+
+    const activeRec = recorderRef.current;
+    if (activeRec && activeRec.state !== 'inactive') {
+      onStatusChange('processing');
+      activeRec.onstop = () => {
+        const mimeType = activeRec.mimeType || 'audio/webm';
+        const blob =
+          chunksRef.current.length > 0 ? new Blob(chunksRef.current, { type: mimeType }) : null;
+        chunksRef.current = [];
+        recorderRef.current = null;
+        cleanupAudioHardware();
+        onRecordingComplete({
+          liveTranscript: capturedSpeech,
+          audioBlob: blob,
+          durationSec,
+          hadAudioSignal: hadSignal,
+          acoustics,
+          liveEmotion: nextEmotion,
+        });
+      };
+      try {
+        activeRec.stop();
+      } catch {
+        cleanupAudioHardware();
+        onRecordingComplete({
+          liveTranscript: capturedSpeech,
+          audioBlob: null,
+          durationSec,
+          hadAudioSignal: hadSignal,
+          acoustics,
+          liveEmotion: nextEmotion,
+        });
+      }
+      return;
+    }
+
+    cleanupAudioHardware();
+    onRecordingComplete({
+      liveTranscript: capturedSpeech,
+      audioBlob: null,
+      durationSec,
+      hadAudioSignal: hadSignal,
+      acoustics,
+      liveEmotion: nextEmotion,
+    });
+  };
+
   const startWaveformLoop = (stream: MediaStream) => {
     try {
       const AudioCtxCtor =
@@ -171,8 +301,9 @@ export function AudioRecorder({
       analyserRef.current = analyser;
 
       const data = new Uint8Array(analyser.frequencyBinCount);
+      let frameTick = 0;
       const draw = () => {
-        if (!analyserRef.current) return;
+        if (!analyserRef.current || isStoppingRef.current) return;
         if (isPausedRef.current) {
           setWaveformBars(Array.from({ length: WAVEFORM_BAR_COUNT }, () => 16));
         } else {
@@ -187,6 +318,39 @@ export function AudioRecorder({
           const avg = sum / WAVEFORM_BAR_COUNT;
           if (avg > peakLevelRef.current) {
             peakLevelRef.current = avg;
+          }
+          if (avg >= 12) {
+            lastActiveSpeechMsRef.current = Date.now();
+            if (elapsedRef.current >= 2) {
+              hasSpokenMeaningfullyRef.current = true;
+            }
+          }
+          frameTick += 1;
+          if (frameTick % 4 === 0) {
+            energySamplesRef.current.push(avg);
+            if (energySamplesRef.current.length > 240) {
+              energySamplesRef.current.shift();
+            }
+          }
+          if (frameTick % 16 === 0) {
+            const combined = `${finalTranscriptRef.current} ${interimTranscriptRef.current}`
+              .replace(/\s+/g, ' ')
+              .trim();
+            updateLiveEmotionBadge(combined);
+
+            // Hands-free auto-stop: once customer has spoken meaningful content and pauses naturally (~2.3s), auto-finish!
+            if (
+              autoStopOnSilence &&
+              hasSpokenMeaningfullyRef.current &&
+              lastActiveSpeechMsRef.current > 0 &&
+              Date.now() - lastActiveSpeechMsRef.current >= AUTO_SILENCE_STOP_MS
+            ) {
+              const wordCount = combined.split(/\s+/).filter(Boolean).length;
+              if (wordCount >= 3 || elapsedRef.current >= 3) {
+                handleStopRecording();
+                return;
+              }
+            }
           }
           setWaveformBars(nextBars);
         }
@@ -233,7 +397,12 @@ export function AudioRecorder({
           .replace(/\s+/g, ' ')
           .trim();
         if (combined) {
+          lastActiveSpeechMsRef.current = Date.now();
+          if (combined.split(/\s+/).filter(Boolean).length >= 3) {
+            hasSpokenMeaningfullyRef.current = true;
+          }
           onLiveTranscriptChange(combined);
+          updateLiveEmotionBadge(combined);
         }
       };
       rec.onerror = (ev) => {
@@ -259,67 +428,6 @@ export function AudioRecorder({
     }
   };
 
-  const handleStopRecording = () => {
-    if (isStoppingRef.current) return;
-    isStoppingRef.current = true;
-    isPausedRef.current = false;
-
-    const capturedSpeech = `${finalTranscriptRef.current} ${interimTranscriptRef.current}`
-      .replace(/\s+/g, ' ')
-      .trim();
-    const durationSec = Math.max(1, elapsedRef.current);
-    const hadSignal = peakLevelRef.current >= 4 || capturedSpeech.length > 0;
-
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.onend = null;
-        recognitionRef.current.stop();
-      } catch {
-        // Ignore stop errors
-      }
-      recognitionRef.current = null;
-    }
-
-    const activeRec = recorderRef.current;
-    if (activeRec && activeRec.state !== 'inactive') {
-      onStatusChange('processing');
-      activeRec.onstop = () => {
-        const mimeType = activeRec.mimeType || 'audio/webm';
-        const blob =
-          chunksRef.current.length > 0 ? new Blob(chunksRef.current, { type: mimeType }) : null;
-        chunksRef.current = [];
-        recorderRef.current = null;
-        cleanupAudioHardware();
-        onRecordingComplete({
-          liveTranscript: capturedSpeech,
-          audioBlob: blob,
-          durationSec,
-          hadAudioSignal: hadSignal,
-        });
-      };
-      try {
-        activeRec.stop();
-      } catch {
-        cleanupAudioHardware();
-        onRecordingComplete({
-          liveTranscript: capturedSpeech,
-          audioBlob: null,
-          durationSec,
-          hadAudioSignal: hadSignal,
-        });
-      }
-      return;
-    }
-
-    cleanupAudioHardware();
-    onRecordingComplete({
-      liveTranscript: capturedSpeech,
-      audioBlob: null,
-      durationSec,
-      hadAudioSignal: hadSignal,
-    });
-  };
-
   const handleStartRecording = async () => {
     setMicError(null);
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -340,8 +448,16 @@ export function AudioRecorder({
     finalTranscriptRef.current = '';
     interimTranscriptRef.current = '';
     peakLevelRef.current = 0;
+    energySamplesRef.current = [];
+    lastActiveSpeechMsRef.current = Date.now();
+    hasSpokenMeaningfullyRef.current = false;
     elapsedRef.current = 0;
     setElapsedSec(0);
+    setLiveEmotion({
+      key: 'neutral_factual',
+      label: 'Listening to Your Tone...',
+      emoji: '🎙️',
+    });
     onResetTranscript?.();
 
     try {
@@ -387,6 +503,18 @@ export function AudioRecorder({
         if (isPausedRef.current) return;
         elapsedRef.current += 1;
         setElapsedSec(elapsedRef.current);
+
+        // Fallback silence check inside 1s timer in case requestAnimationFrame throttles on mobile background
+        if (
+          autoStopOnSilence &&
+          hasSpokenMeaningfullyRef.current &&
+          lastActiveSpeechMsRef.current > 0 &&
+          Date.now() - lastActiveSpeechMsRef.current >= AUTO_SILENCE_STOP_MS
+        ) {
+          handleStopRecording();
+          return;
+        }
+
         if (elapsedRef.current >= MAX_RECORDING_SECONDS) {
           handleStopRecording();
         }
@@ -433,6 +561,7 @@ export function AudioRecorder({
       }
     } else if (status === 'paused') {
       isPausedRef.current = false;
+      lastActiveSpeechMsRef.current = Date.now();
       onStatusChange('listening');
       if (recorderRef.current && recorderRef.current.state === 'paused') {
         try {
@@ -447,14 +576,14 @@ export function AudioRecorder({
 
   const statusMeta: Record<RecordingLifecycleStatus, { label: string; dot: string; chip: string }> = {
     ready: {
-      label: 'Ready to record',
+      label: 'Tap mic & just speak',
       dot: 'bg-slate-400',
       chip: isDarkTemplate
         ? 'border-slate-700 bg-slate-800/80 text-slate-200'
         : 'border-slate-200 bg-slate-100 text-slate-700',
     },
     listening: {
-      label: 'Listening...',
+      label: 'Listening · Auto-generates when you pause',
       dot: 'bg-rose-500 animate-pulse',
       chip: isDarkTemplate
         ? 'border-rose-500/40 bg-rose-950/50 text-rose-200'
@@ -468,14 +597,14 @@ export function AudioRecorder({
         : 'border-amber-200 bg-amber-50 text-amber-800',
     },
     processing: {
-      label: 'Processing speech',
+      label: 'Understanding speech & emotion...',
       dot: 'bg-indigo-500 animate-pulse',
       chip: isDarkTemplate
         ? 'border-indigo-500/40 bg-indigo-950/50 text-indigo-200'
         : 'border-indigo-200 bg-indigo-50 text-indigo-800',
     },
     transcription_ready: {
-      label: 'Transcription ready',
+      label: 'Speech captured',
       dot: 'bg-emerald-500',
       chip: isDarkTemplate
         ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-200'
@@ -488,14 +617,30 @@ export function AudioRecorder({
 
   return (
     <div className="space-y-4">
-      {/* Status + Timer Header */}
+      {/* Status + Live Vocal Emotion Indicator + Timer Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span
-          className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-semibold ${badge.chip}`}
-        >
-          <span className={`w-2 h-2 rounded-full ${badge.dot}`} />
-          <span>{badge.label}</span>
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-semibold ${badge.chip}`}
+          >
+            <span className={`w-2 h-2 rounded-full ${badge.dot}`} />
+            <span>{badge.label}</span>
+          </span>
+
+          {isRecordingActive && (
+            <span
+              aria-live="polite"
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold transition-all ${
+                isDarkTemplate
+                  ? 'border-indigo-500/40 bg-indigo-950/40 text-indigo-200'
+                  : 'border-indigo-200 bg-indigo-50 text-indigo-800'
+              }`}
+            >
+              <span>{liveEmotion.emoji}</span>
+              <span>{liveEmotion.label}</span>
+            </span>
+          )}
+        </div>
 
         <span
           className={`font-mono text-xs sm:text-sm font-semibold tabular-nums ${
@@ -594,7 +739,7 @@ export function AudioRecorder({
               className="min-h-[42px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Square className="w-3.5 h-3.5 fill-current" />
-              <span>Stop Recording</span>
+              <span>Done Speaking</span>
             </button>
           </div>
         ) : (
@@ -618,7 +763,7 @@ export function AudioRecorder({
 
         <p className={`text-[11px] text-center flex items-center gap-1.5 ${isDarkTemplate ? 'text-slate-400' : 'text-slate-500'}`}>
           <Volume2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Speak naturally in your preferred language. Audio is never stored.</span>
+          <span>Just speak and pause — your review generates automatically without extra clicks.</span>
         </p>
       </div>
 
