@@ -6,9 +6,24 @@ import type {
 import { apiFetch, formatApiError } from '../utils/apiClient';
 import { sanitizePackageTier } from '../utils/domainHelpers';
 
+import {
+  inferLiveSpokenEmotion,
+  type ClientVoiceAcousticMetrics,
+  type LiveVoiceEmotionIndicator,
+  type SpokenEmotionKey,
+} from '../utils/voiceEmotionPure';
+
+export {
+  inferLiveSpokenEmotion,
+  type ClientVoiceAcousticMetrics,
+  type LiveVoiceEmotionIndicator,
+  type SpokenEmotionKey,
+};
+
 export interface VoiceTranscriptionResponse {
   ok: boolean;
   transcript: string;
+  vocalEmotion?: SpokenEmotionKey;
   speechDurationMs: number;
   errorMessage?: string;
   noSpeechDetected?: boolean;
@@ -19,6 +34,9 @@ export interface VoiceReviewGenerationResponse {
   review: string;
   sentiment: 'positive' | 'neutral' | 'mixed' | 'negative';
   starRating: number;
+  emotion?: SpokenEmotionKey;
+  emotionLabel?: string;
+  seoBudget?: number;
   mentionedItems: string[];
   matchedKeywords: string[];
   source: 'ai-voice' | 'template-fallback';
@@ -140,6 +158,7 @@ export const VoiceReviewClientService = {
 
       const data = (await res.json().catch(() => ({}))) as {
         transcript?: unknown;
+        vocalEmotion?: unknown;
         speechDurationMs?: unknown;
         error?: unknown;
         noSpeechDetected?: unknown;
@@ -159,9 +178,12 @@ export const VoiceReviewClientService = {
       }
 
       const transcript = typeof data.transcript === 'string' ? data.transcript.trim() : '';
+      const vocalEmotion =
+        typeof data.vocalEmotion === 'string' ? (data.vocalEmotion as SpokenEmotionKey) : undefined;
       return {
         ok: Boolean(transcript),
         transcript,
+        ...(vocalEmotion ? { vocalEmotion } : {}),
         speechDurationMs: Number(data.speechDurationMs) || Date.now() - startedAt,
         noSpeechDetected: !transcript,
         ...(transcript
@@ -183,6 +205,7 @@ export const VoiceReviewClientService = {
     language: ReviewLanguage;
     transcript: string;
     speechDurationMs: number;
+    voiceAcoustics?: ClientVoiceAcousticMetrics;
     variationSeed?: number;
     visitorId?: string;
     standId?: string;
@@ -195,17 +218,31 @@ export const VoiceReviewClientService = {
 
     const buildLocalOfflineFallback = (): VoiceReviewGenerationResponse => {
       const base = cleanTranscript.replace(/\s+/g, ' ').trim();
+      const liveEmotion = inferLiveSpokenEmotion({
+        liveTranscript: base,
+        energyLevel: params.voiceAcoustics?.energyLevel ?? 0,
+        pitchVariance: params.voiceAcoustics?.pitchVariance ?? 0,
+      });
       const capitalized = base.charAt(0).toUpperCase() + base.slice(1);
-      const endP = /[.!?।]$/.test(capitalized) ? '' : params.language === 'hi' ? '।' : '.';
+      const endP =
+        /[.!?।]$/.test(capitalized)
+          ? ''
+          : params.language === 'hi'
+            ? '।'
+            : liveEmotion.key === 'excited_delighted'
+              ? '!'
+              : '.';
       const mentionsBiz = base.toLowerCase().includes(ctx.businessName.toLowerCase());
       const review = mentionsBiz
         ? `${capitalized}${endP}`
-        : `Visited ${ctx.businessName}${ctx.locality ? ` in ${ctx.locality}` : ''}. ${capitalized}${endP}`;
+        : `Visited ${ctx.businessName}. ${capitalized}${endP}`;
       return {
         ok: Boolean(base && base.split(/\s+/).length >= 3),
         review,
-        sentiment: 'positive',
-        starRating: 5,
+        sentiment: liveEmotion.key === 'disappointed_frustrated' ? 'negative' : 'positive',
+        starRating: liveEmotion.key === 'disappointed_frustrated' ? 2 : 5,
+        emotion: liveEmotion.key,
+        emotionLabel: liveEmotion.label,
         mentionedItems: [],
         matchedKeywords: [],
         source: 'template-fallback',
@@ -237,6 +274,7 @@ export const VoiceReviewClientService = {
           language: params.language,
           voiceTranscript: cleanTranscript,
           speechDurationMs: params.speechDurationMs,
+          ...(params.voiceAcoustics ? { voiceAcoustics: params.voiceAcoustics } : {}),
           variationSeed: params.variationSeed || 1,
           visitorId: params.visitorId,
           standId: params.standId,
@@ -250,6 +288,9 @@ export const VoiceReviewClientService = {
         review?: unknown;
         sentiment?: unknown;
         starRating?: unknown;
+        emotion?: unknown;
+        emotionLabel?: unknown;
+        seoBudget?: unknown;
         mentionedItems?: unknown;
         matchedKeywords?: unknown;
         source?: unknown;
@@ -304,6 +345,9 @@ export const VoiceReviewClientService = {
         review: reviewText,
         sentiment,
         starRating: typeof data.starRating === 'number' ? data.starRating : 5,
+        emotion: typeof data.emotion === 'string' ? (data.emotion as SpokenEmotionKey) : undefined,
+        emotionLabel: typeof data.emotionLabel === 'string' ? data.emotionLabel : undefined,
+        seoBudget: typeof data.seoBudget === 'number' ? data.seoBudget : undefined,
         mentionedItems: Array.isArray(data.mentionedItems)
           ? data.mentionedItems.filter((x): x is string => typeof x === 'string')
           : [],

@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   ExternalLink,
   Pencil,
   RefreshCw,
   RotateCcw,
+  Sparkles,
 } from 'lucide-react';
 import type { ReviewLanguage } from '../../types';
 import { copyToClipboard } from '../../utils/clipboard';
@@ -19,7 +22,10 @@ interface GeneratedReviewPreviewProps {
   isDarkTemplate?: boolean;
   isPreview?: boolean;
   isRegenerating?: boolean;
+  emotionLabel?: string;
+  spokenTranscript?: string;
   onChangeReviewText: (next: string) => void;
+  onUpdateSpokenTranscript?: (nextTranscript: string) => void;
   onRegenerateWording: () => void;
   onRecordAgain: () => void;
   onCopiedAndContinue?: (finalText: string) => void;
@@ -33,7 +39,10 @@ export function GeneratedReviewPreview({
   isDarkTemplate = false,
   isPreview = false,
   isRegenerating = false,
+  emotionLabel,
+  spokenTranscript,
   onChangeReviewText,
+  onUpdateSpokenTranscript,
   onRegenerateWording,
   onRecordAgain,
   onCopiedAndContinue,
@@ -41,6 +50,8 @@ export function GeneratedReviewPreview({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [showTranscriptDrawer, setShowTranscriptDrawer] = useState(false);
+  const [editableTranscript, setEditableTranscript] = useState(spokenTranscript || '');
 
   const safeGoogleUrl = sanitizeExternalUrl(googleReviewUrl || '', '');
 
@@ -76,11 +87,25 @@ export function GeneratedReviewPreview({
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className={`font-display text-xl sm:text-2xl font-bold ${isDarkTemplate ? 'text-white' : 'text-slate-900'}`}>
-            Your Review Is Ready!
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className={`font-display text-xl sm:text-2xl font-bold ${isDarkTemplate ? 'text-white' : 'text-slate-900'}`}>
+              Your Review Is Ready!
+            </h2>
+            {emotionLabel && (
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                  isDarkTemplate
+                    ? 'border-indigo-500/40 bg-indigo-950/40 text-indigo-200'
+                    : 'border-indigo-200 bg-indigo-50 text-indigo-800'
+                }`}
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>{emotionLabel}</span>
+              </span>
+            )}
+          </div>
           <p className={`text-xs sm:text-sm mt-0.5 ${isDarkTemplate ? 'text-slate-300' : 'text-slate-600'}`}>
-            Here&apos;s your experience, written naturally. Make any changes before sharing it.
+            Generated automatically from your voice &amp; emotion. Edit any word before sharing.
           </p>
         </div>
         <span className={`text-xs font-mono tabular-nums ${isDarkTemplate ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -104,6 +129,59 @@ export function GeneratedReviewPreview({
             : 'bg-white border-slate-300 text-slate-900 focus:ring-teal-600/20'
         }`}
       />
+
+      {spokenTranscript && (
+        <div
+          className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+            isDarkTemplate
+              ? 'border-slate-800 bg-[#0B1221]/70 text-slate-300'
+              : 'border-slate-200/80 bg-slate-50 text-slate-600'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setEditableTranscript(spokenTranscript);
+              setShowTranscriptDrawer((prev) => !prev);
+            }}
+            className="w-full flex items-center justify-between gap-2 font-semibold cursor-pointer text-left"
+          >
+            <span className="truncate">What we heard: &ldquo;{spokenTranscript}&rdquo;</span>
+            {showTranscriptDrawer ? (
+              <ChevronUp className="w-4 h-4 shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 shrink-0" />
+            )}
+          </button>
+
+          {showTranscriptDrawer && onUpdateSpokenTranscript && (
+            <div className="mt-2.5 pt-2.5 border-t border-slate-200/50 space-y-2">
+              <textarea
+                rows={2}
+                value={editableTranscript}
+                onChange={(e) => setEditableTranscript(e.target.value)}
+                className={`w-full rounded-xl p-2.5 text-xs sm:text-sm border focus:outline-none ${
+                  isDarkTemplate
+                    ? 'bg-[#131C31] border-slate-700 text-white'
+                    : 'bg-white border-slate-300 text-slate-900'
+                }`}
+              />
+              <button
+                type="button"
+                disabled={!editableTranscript.trim() || isRegenerating}
+                onClick={() => {
+                  setShowTranscriptDrawer(false);
+                  onUpdateSpokenTranscript(editableTranscript.trim());
+                }}
+                style={{ backgroundColor: primaryColor }}
+                className="px-3.5 py-1.5 rounded-lg text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                Update From Corrected Speech
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {copyError && (
         <div

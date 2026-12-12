@@ -58,6 +58,8 @@ import {
   SEOKeywordMatcher,
   SpeechToTextService,
   VoiceReviewGenerator,
+  type SpokenEmotionType,
+  type VoiceAcousticMetrics,
 } from './voiceReviewService.js';
 
 export type ReviewStyle = 'short' | 'detailed' | 'professional';
@@ -102,6 +104,8 @@ export interface GenerateReviewBody {
   voiceAudioMimeType?: string;
   voiceDurationSec?: number;
   speechDurationMs?: number;
+  voiceAcoustics?: VoiceAcousticMetrics;
+  vocalEmotionHint?: SpokenEmotionType;
   googleReviewUrl?: string;
   count?: number;
   refreshWithAi?: boolean;
@@ -2778,7 +2782,10 @@ async function processGenerateReviewCore(
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
-              properties: { transcript: { type: Type.STRING } },
+              properties: {
+                transcript: { type: Type.STRING },
+                vocalEmotion: { type: Type.STRING },
+              },
               required: ['transcript'],
             },
             temperature: 0.1,
@@ -2786,11 +2793,27 @@ async function processGenerateReviewCore(
           },
           1,
         );
-        const parsed = JSON.parse(aiRaw.text || '{}') as { transcript?: unknown };
+        const parsed = JSON.parse(aiRaw.text || '{}') as {
+          transcript?: unknown;
+          vocalEmotion?: unknown;
+        };
         const transcript = sanitizePromptInput(
           typeof parsed.transcript === 'string' ? parsed.transcript : '',
           2000,
         );
+        const validEmotions = new Set([
+          'excited_delighted',
+          'warm_grateful',
+          'calm_satisfied',
+          'mixed_honest',
+          'disappointed_frustrated',
+          'neutral_factual',
+        ]);
+        const rawEmotion =
+          typeof parsed.vocalEmotion === 'string' ? parsed.vocalEmotion.trim() : '';
+        const vocalEmotion = validEmotions.has(rawEmotion)
+          ? (rawEmotion as SpokenEmotionType)
+          : undefined;
         const speechDurationMs = Date.now() - sttStartedAt;
 
         if (policy?.found && businessId && policy.ownerId) {
@@ -2828,6 +2851,7 @@ async function processGenerateReviewCore(
           status: 200,
           data: {
             transcript,
+            ...(vocalEmotion ? { vocalEmotion } : {}),
             language,
             speechDurationMs,
             modelId: aiRaw.modelId,
@@ -2867,6 +2891,19 @@ async function processGenerateReviewCore(
       }
 
       const confirmedTranscript = sanitizePromptInput(body.voiceTranscript, 2200);
+      const rawAcoustics =
+        body.voiceAcoustics && typeof body.voiceAcoustics === 'object'
+          ? body.voiceAcoustics
+          : undefined;
+      const sanitizedAcoustics: VoiceAcousticMetrics | undefined = rawAcoustics
+        ? {
+            energyLevel: Math.max(0, Math.min(100, Number(rawAcoustics.energyLevel || 0) || 0)),
+            peakEnergy: Math.max(0, Math.min(100, Number(rawAcoustics.peakEnergy || 0) || 0)),
+            pitchVariance: Math.max(0, Math.min(100, Number(rawAcoustics.pitchVariance || 0) || 0)),
+            speakingPaceWpm: Math.max(0, Math.min(300, Number(rawAcoustics.speakingPaceWpm || 0) || 0)),
+          }
+        : undefined;
+
       const { context, cacheHit } = BusinessContextService.resolveAndCache({
         businessId,
         businessName,
@@ -2886,6 +2923,7 @@ async function processGenerateReviewCore(
         transcript: confirmedTranscript,
         context,
         language,
+        acoustics: sanitizedAcoustics,
       });
       if (!analysis.sufficient) {
         return {
@@ -2897,10 +2935,15 @@ async function processGenerateReviewCore(
         };
       }
 
+      // Rotate per-business SEO keyword budget [1, 0, 1, 0, 2, 0] so NOT every review includes SEO keywords
+      const seoBudget = SEOKeywordMatcher.nextVoiceSeoKeywordBudget(
+        context.businessId,
+        analysis.sentiment,
+      );
       const matchedKeywords = SEOKeywordMatcher.matchRelevantKeywords({
         transcript: confirmedTranscript,
         context,
-        maxResults: 2,
+        maxResults: seoBudget,
       });
 
       const geminiKey = getGeminiApiKey();
@@ -2920,6 +2963,7 @@ async function processGenerateReviewCore(
             language,
             context,
             matchedKeywords,
+            seoBudget,
             analysis,
             variationSeed,
           });
@@ -2936,7 +2980,7 @@ async function processGenerateReviewCore(
                       properties: { review: { type: Type.STRING } },
                       required: ['review'],
                     },
-                    temperature: variationSeed > 1 ? 0.68 : 0.48,
+                    temperature: variationSeed > 1 ? 0.68 : 0.52,
                     maxOutputTokens: 260,
                   },
                   1,
@@ -2988,6 +3032,7 @@ async function processGenerateReviewCore(
           language,
           context,
           matchedKeywords,
+          seoBudget,
           analysis,
         });
       }
@@ -3002,6 +3047,9 @@ async function processGenerateReviewCore(
           language,
           sentiment: analysis.sentiment,
           starRating: analysis.starRating,
+          emotion: analysis.emotion.primary,
+          emotionLabel: analysis.emotion.label,
+          seoBudget,
           mentionedItems: analysis.mentionedItems,
           matchedKeywords,
           source,
