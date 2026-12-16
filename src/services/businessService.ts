@@ -2238,7 +2238,7 @@ function buildSanitizedPublicProfile(
     pausedStandIds: Array.isArray(raw.pausedStandIds)
       ? raw.pausedStandIds.filter((s): s is string => typeof s === 'string' && s.length > 0)
       : [],
-    questions: Array.isArray(raw.questions) ? raw.questions : [],
+    questions: sanitizeQuestions(Array.isArray(raw.questions) ? raw.questions : []),
     formTemplate: sanitizeFormTemplate(raw.formTemplate),
     seoKeywords: kw.length > 0 ? kw : DEFAULT_SEO_KEYWORDS_BY_CATEGORY[cat] ?? [],
     seoKeywordsByLanguage: sanitizeSeoKeywordsByLanguageMap(raw.seoKeywordsByLanguage),
