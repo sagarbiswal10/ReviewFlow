@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
@@ -32,10 +32,10 @@ import { useAutoDismiss } from './hooks/useAutoDismiss';
 import { resolveClientPortalScope } from './utils/domainHelpers';
 
 class RouteErrorBoundary extends Component<
-  { children: ReactNode; onRetry?: () => void },
+  { children: ReactNode },
   { hasError: boolean; message: string }
 > {
-  constructor(props: { children: ReactNode; onRetry?: () => void }) {
+  constructor(props: { children: ReactNode }) {
     super(props);
     this.state = { hasError: false, message: '' };
   }
@@ -59,14 +59,18 @@ class RouteErrorBoundary extends Component<
             <p className="text-sm text-slate-600 leading-relaxed">
               Your connection may have interrupted loading. Tap Retry to reload this page.
             </p>
+            {this.state.message && (
+              <p className="text-[11px] font-mono text-slate-400 break-words">
+                {this.state.message.slice(0, 180)}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => {
-                this.setState({ hasError: false, message: '' });
-                if (this.props.onRetry) {
-                  this.props.onRetry();
-                } else if (typeof window !== 'undefined') {
+                if (typeof window !== 'undefined') {
                   window.location.reload();
+                } else {
+                  this.setState({ hasError: false, message: '' });
                 }
               }}
               className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
@@ -82,19 +86,52 @@ class RouteErrorBoundary extends Component<
   }
 }
 
-const LandingPage = lazy(() =>
+function lazyWithChunkRetry<T extends ComponentType<any>>(
+  importer: () => Promise<{ default: T }>,
+) {
+  return lazy(async () => {
+    try {
+      return await importer();
+    } catch (firstErr) {
+      const msg = firstErr instanceof Error ? firstErr.message.toLowerCase() : '';
+      const isChunkError =
+        msg.includes('dynamically imported module') ||
+        msg.includes('loading chunk') ||
+        msg.includes('failed to fetch') ||
+        msg.includes('mime type');
+
+      if (isChunkError && typeof window !== 'undefined') {
+        try {
+          const lastReload = Number(window.sessionStorage.getItem('rf_chunk_reload_at') || '0');
+          if (!Number.isFinite(lastReload) || Date.now() - lastReload > 15_000) {
+            window.sessionStorage.setItem('rf_chunk_reload_at', String(Date.now()));
+            window.location.reload();
+            return await new Promise<{ default: T }>(() => {});
+          }
+        } catch {
+          // Ignore sessionStorage errors in restricted WebViews; fall back to direct retry
+        }
+      }
+
+      await new Promise((r) => setTimeout(r, 350));
+      return await importer();
+    }
+  });
+}
+
+const LandingPage = lazyWithChunkRetry(() =>
   import('./components/LandingPage').then((m) => ({ default: m.LandingPage })),
 );
-const ManagementConsoleView = lazy(() =>
+const ManagementConsoleView = lazyWithChunkRetry(() =>
   import('./components/ManagementConsoleView').then((m) => ({ default: m.ManagementConsoleView })),
 );
-const ClientPortalView = lazy(() =>
+const ClientPortalView = lazyWithChunkRetry(() =>
   import('./components/ClientPortalView').then((m) => ({ default: m.ClientPortalView })),
 );
-const OnboardingModal = lazy(() =>
+const OnboardingModal = lazyWithChunkRetry(() =>
   import('./components/OnboardingModal').then((m) => ({ default: m.OnboardingModal })),
 );
-const CustomerReviewFlow = lazy(() =>
+const CustomerReviewFlow = lazyWithChunkRetry(() =>
   import('./components/CustomerReviewFlow').then((m) => ({ default: m.CustomerReviewFlow })),
 );
 
@@ -813,7 +850,7 @@ export default function App() {
     );
 
     return (
-      <RouteErrorBoundary onRetry={() => setReviewReloadSeq((n) => n + 1)}>
+      <RouteErrorBoundary>
         <Suspense fallback={routeSuspenseFallback}>
           <CustomerReviewFlow
             profile={publicState.profile}
