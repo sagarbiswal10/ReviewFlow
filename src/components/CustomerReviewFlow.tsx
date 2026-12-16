@@ -37,7 +37,6 @@ import {
   saveReviewEvaluation,
 } from '../services/platformFeaturesService';
 import { apiFetch, formatApiError } from '../utils/apiClient';
-import { extractGuidedQuestions } from '../utils/dynamicComposerConfig';
 import { composeGroundedFallbackReview, validateReviewQuality } from '../utils/reviewQuality';
 import { selectContextualReadyDrafts } from '../../api/_lib/reviewTemplateBank';
 import {
@@ -49,7 +48,6 @@ import { BusinessCatalogService } from '../services/businessCatalogService';
 import { PlaceholderResolver } from '../services/placeholderResolver';
 import { ReviewTemplateService } from '../services/reviewTemplateService';
 import { mergeStaffOptionsIntoQuestions } from '../utils/knowledgeProfilePure';
-import { DynamicReviewComposer } from './DynamicReviewComposer';
 import { VoiceReviewPage } from './VoiceReviewPage';
 import { GeneratingOverlay } from './GeneratingOverlay';
 import { StarRatingSelector } from './StarRatingSelector';
@@ -64,6 +62,7 @@ import { getResolvedSubcategoryTemplate } from '../data/businessTaxonomy';
 import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import {
   detectScanNavigationKind,
+  filterGuidedQuestions,
   formatQuotaCountdown,
   getAllowedLanguagesForTier,
   INSTANT_REFRESH_MAX_PER_SCAN,
@@ -324,9 +323,9 @@ export function CustomerReviewFlow({
     return rotatingStyles[Math.floor(Math.random() * rotatingStyles.length)] || 'detailed';
   });
   const hasGeneratedOnceRef = useRef(false);
-  const [showComposerOverlay, setShowComposerOverlay] = useState(false);
+  const isVoiceAllowedForPackage = packageTier === 'standard_plus';
   const [showVoiceOverlay, setShowVoiceOverlay] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
+    if (typeof window === 'undefined' || !isVoiceAllowedForPackage) return false;
     try {
       return new URLSearchParams(window.location.search).get('mode') === 'voice';
     } catch {
@@ -522,7 +521,7 @@ export function CustomerReviewFlow({
     : primaryColor;
 
   const activeQuestions = useMemo(() => {
-    const guidedOnly = extractGuidedQuestions(profile.questions);
+    const guidedOnly = filterGuidedQuestions(profile.questions);
     const staffExplicitlyDisabled = guidedOnly.some(
       (q) => q.id === 'q-staff-assisted' && q.enabled === false,
     );
@@ -659,6 +658,7 @@ export function CustomerReviewFlow({
     let active = true;
     void apiFetch('/api/generate-review', {
       method: 'POST',
+      timeoutMs: 6500,
       body: JSON.stringify({
         businessId: profile.businessId,
         standId: standContext.standId,
@@ -4997,8 +4997,8 @@ export function CustomerReviewFlow({
               </span>
             )}
             <span className="tabular-nums whitespace-nowrap font-medium">
-              {reviewFlowMode === 'dynamic_composer' || showComposerOverlay
-                ? 'Quick Composer'
+              {reviewFlowMode === 'voice_review' || (isVoiceAllowedForPackage && showVoiceOverlay)
+                ? 'Voice Review'
                 : reviewFlowMode === 'ai_drafted_instant'
                   ? effectiveInstantLanguage === 'mr'
                     ? 'झटपट पोस्ट'
@@ -5061,7 +5061,8 @@ export function CustomerReviewFlow({
               This in-store QR stand has been paused by {profile.name}. Please ask a staff member or try another stand in the store.
             </p>
           </div>
-        ) : reviewFlowMode === 'voice_review' || (showVoiceOverlay && reviewFlowMode !== 'ai_drafted_instant') ? (
+        ) : reviewFlowMode === 'voice_review' ||
+          (isVoiceAllowedForPackage && showVoiceOverlay && reviewFlowMode !== 'ai_drafted_instant') ? (
           <div className="space-y-4">
             {showVoiceOverlay && reviewFlowMode !== 'voice_review' && (
               <div className="flex justify-end">
@@ -5105,156 +5106,73 @@ export function CustomerReviewFlow({
               }}
             />
           </div>
-        ) : reviewFlowMode === 'dynamic_composer' ? (
-          <DynamicReviewComposer
-            profile={profile}
-            language={selectedLanguage}
-            onLanguageChange={(nextLang) => setSelectedLanguage(nextLang)}
-            activeTemplate={activeTemplate}
-            isDarkTemplate={isDarkTemplate}
-            isPreview={isPreview}
-            visitorId={visitorId}
-            onReviewGenerated={(_txt, _src, meta) => {
-              if (!shouldSkipAnalytics) {
-                const composerHighlights = [
-                  'dynamic-review-composer',
-                  ...(meta?.starRating ? [`Rating: ${meta.starRating}★`] : []),
-                  ...(meta?.selectedItem ? [meta.selectedItem] : []),
-                ].slice(0, 15);
-                recordReviewEvent(profile, 'generate', {
-                  reviewStyle: selectedStyle,
-                  sentiment: meta?.sentiment || 'positive',
-                  language: selectedLanguage,
-                  selectedHighlights: composerHighlights,
-                  standId: standContext.standId,
-                  standCode: standContext.standCode,
-                  standName: standContext.standName,
-                  sessionId: standContext.sessionId,
-                });
-              }
-            }}
-            onCopyAndOpenGoogle={(_txt, meta) => {
-              if (!shouldSkipAnalytics) {
-                const composerHighlights = [
-                  'dynamic-review-composer',
-                  ...(meta?.starRating ? [`Rating: ${meta.starRating}★`] : []),
-                  ...(meta?.selectedItem ? [meta.selectedItem] : []),
-                ].slice(0, 15);
-                recordReviewEvent(profile, 'copy_redirect', {
-                  reviewStyle: selectedStyle,
-                  sentiment: meta?.sentiment || 'positive',
-                  language: selectedLanguage,
-                  selectedHighlights: composerHighlights,
-                  standId: standContext.standId,
-                  standCode: standContext.standCode,
-                  standName: standContext.standName,
-                  sessionId: standContext.sessionId,
-                });
-              }
-              if (typeof window !== 'undefined') {
-                window.open(googleUrl, '_blank', 'noopener,noreferrer');
-              }
-            }}
-          />
         ) : reviewFlowMode === 'ai_drafted_instant' ? (
           <div className="space-y-4">
-            <div
-              role="tablist"
-              aria-label="Instant Review Mode Switcher"
-              className={`grid grid-cols-3 gap-1.5 sm:gap-2 p-1.5 rounded-2xl border ${
-                isDarkTemplate
-                  ? 'bg-[#131C31]/90 border-slate-800'
-                  : activeTemplate === 'neo_brutal_3d'
-                    ? 'bg-white border-2 border-slate-900 shadow-[4px_4px_0px_#0F172A]'
-                    : 'bg-white border-slate-200/90 shadow-sm'
-              }`}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!showComposerOverlay && !showVoiceOverlay}
-                onClick={() => {
-                  setShowComposerOverlay(false);
-                  setShowVoiceOverlay(false);
-                }}
-                className={`inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-2.5 rounded-xl text-[11px] sm:text-sm font-semibold transition-all cursor-pointer ${
-                  !showComposerOverlay && !showVoiceOverlay
-                    ? isDarkTemplate
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : activeTemplate === 'neo_brutal_3d'
-                        ? 'bg-slate-900 text-yellow-300 border-2 border-slate-900'
-                        : 'text-white shadow-sm'
-                    : isDarkTemplate
-                      ? 'text-slate-300 hover:bg-slate-800/70'
-                      : 'text-slate-600 hover:bg-slate-100'
+            {isVoiceAllowedForPackage && (
+              <div
+                role="tablist"
+                aria-label="Instant Review Mode Switcher"
+                className={`grid grid-cols-2 gap-1.5 sm:gap-2 p-1.5 rounded-2xl border ${
+                  isDarkTemplate
+                    ? 'bg-[#131C31]/90 border-slate-800'
+                    : activeTemplate === 'neo_brutal_3d'
+                      ? 'bg-white border-2 border-slate-900 shadow-[4px_4px_0px_#0F172A]'
+                      : 'bg-white border-slate-200/90 shadow-sm'
                 }`}
-                style={
-                  !showComposerOverlay && !showVoiceOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
-                    ? { backgroundColor: templateAccentColor }
-                    : undefined
-                }
               >
-                <Star className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">5 Ready AI Drafts</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={showComposerOverlay && !showVoiceOverlay}
-                onClick={() => {
-                  setShowComposerOverlay(true);
-                  setShowVoiceOverlay(false);
-                }}
-                className={`inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-2.5 rounded-xl text-[11px] sm:text-sm font-semibold transition-all cursor-pointer ${
-                  showComposerOverlay && !showVoiceOverlay
-                    ? isDarkTemplate
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : activeTemplate === 'neo_brutal_3d'
-                        ? 'bg-slate-900 text-yellow-300 border-2 border-slate-900'
-                        : 'text-white shadow-sm'
-                    : isDarkTemplate
-                      ? 'text-slate-300 hover:bg-slate-800/70'
-                      : 'text-slate-600 hover:bg-slate-100'
-                }`}
-                style={
-                  showComposerOverlay && !showVoiceOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
-                    ? { backgroundColor: templateAccentColor }
-                    : undefined
-                }
-              >
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Dynamic Composer</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={showVoiceOverlay}
-                onClick={() => {
-                  setShowVoiceOverlay(true);
-                  setShowComposerOverlay(false);
-                }}
-                className={`inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-2.5 rounded-xl text-[11px] sm:text-sm font-semibold transition-all cursor-pointer ${
-                  showVoiceOverlay
-                    ? isDarkTemplate
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : activeTemplate === 'neo_brutal_3d'
-                        ? 'bg-slate-900 text-yellow-300 border-2 border-slate-900'
-                        : 'text-white shadow-sm'
-                    : isDarkTemplate
-                      ? 'text-slate-300 hover:bg-slate-800/70'
-                      : 'text-slate-600 hover:bg-slate-100'
-                }`}
-                style={
-                  showVoiceOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
-                    ? { backgroundColor: templateAccentColor }
-                    : undefined
-                }
-              >
-                <Mic className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Voice Review</span>
-              </button>
-            </div>
-            {showVoiceOverlay ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!showVoiceOverlay}
+                  onClick={() => setShowVoiceOverlay(false)}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                    !showVoiceOverlay
+                      ? isDarkTemplate
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : activeTemplate === 'neo_brutal_3d'
+                          ? 'bg-slate-900 text-yellow-300 border-2 border-slate-900'
+                          : 'text-white shadow-sm'
+                      : isDarkTemplate
+                        ? 'text-slate-300 hover:bg-slate-800/70'
+                        : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                  style={
+                    !showVoiceOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
+                      ? { backgroundColor: templateAccentColor }
+                      : undefined
+                  }
+                >
+                  <Star className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">5 Ready AI Drafts</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={showVoiceOverlay}
+                  onClick={() => setShowVoiceOverlay(true)}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                    showVoiceOverlay
+                      ? isDarkTemplate
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : activeTemplate === 'neo_brutal_3d'
+                          ? 'bg-slate-900 text-yellow-300 border-2 border-slate-900'
+                          : 'text-white shadow-sm'
+                      : isDarkTemplate
+                        ? 'text-slate-300 hover:bg-slate-800/70'
+                        : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                  style={
+                    showVoiceOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
+                      ? { backgroundColor: templateAccentColor }
+                      : undefined
+                  }
+                >
+                  <Mic className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Voice Review</span>
+                </button>
+              </div>
+            )}
+            {isVoiceAllowedForPackage && showVoiceOverlay ? (
               <VoiceReviewPage
                 profile={profile}
                 language={selectedLanguage}
@@ -5280,57 +5198,6 @@ export function CustomerReviewFlow({
                   });
                 }}
               />
-            ) : showComposerOverlay ? (
-              <DynamicReviewComposer
-                profile={profile}
-                language={selectedLanguage}
-                onLanguageChange={(nextLang) => setSelectedLanguage(nextLang)}
-                activeTemplate={activeTemplate}
-                isDarkTemplate={isDarkTemplate}
-                isPreview={isPreview}
-                visitorId={visitorId}
-                onReviewGenerated={(_txt, _src, meta) => {
-                  if (!shouldSkipAnalytics) {
-                    const composerHighlights = [
-                      'dynamic-review-composer',
-                      ...(meta?.starRating ? [`Rating: ${meta.starRating}★`] : []),
-                      ...(meta?.selectedItem ? [meta.selectedItem] : []),
-                    ].slice(0, 15);
-                    recordReviewEvent(profile, 'generate', {
-                      reviewStyle: selectedStyle,
-                      sentiment: meta?.sentiment || 'positive',
-                      language: selectedLanguage,
-                      selectedHighlights: composerHighlights,
-                      standId: standContext.standId,
-                      standCode: standContext.standCode,
-                      standName: standContext.standName,
-                      sessionId: standContext.sessionId,
-                    });
-                  }
-                }}
-                onCopyAndOpenGoogle={(_txt, meta) => {
-                  if (!shouldSkipAnalytics) {
-                    const composerHighlights = [
-                      'dynamic-review-composer',
-                      ...(meta?.starRating ? [`Rating: ${meta.starRating}★`] : []),
-                      ...(meta?.selectedItem ? [meta.selectedItem] : []),
-                    ].slice(0, 15);
-                    recordReviewEvent(profile, 'copy_redirect', {
-                      reviewStyle: selectedStyle,
-                      sentiment: meta?.sentiment || 'positive',
-                      language: selectedLanguage,
-                      selectedHighlights: composerHighlights,
-                      standId: standContext.standId,
-                      standCode: standContext.standCode,
-                      standName: standContext.standName,
-                      sessionId: standContext.sessionId,
-                    });
-                  }
-                  if (typeof window !== 'undefined') {
-                    window.open(googleUrl, '_blank', 'noopener,noreferrer');
-                  }
-                }}
-              />
             ) : (
               renderInstantReadyReviewsView()
             )}
@@ -5339,20 +5206,22 @@ export function CustomerReviewFlow({
           <>
             {step === 'feedback' && (
               <div className="space-y-4">
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setShowVoiceOverlay(true)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
-                      isDarkTemplate
-                        ? 'border-slate-700 bg-[#131C31] text-slate-200 hover:bg-slate-800'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shadow-xs'
-                    }`}
-                  >
-                    <Mic className="w-3.5 h-3.5" style={{ color: templateAccentColor }} />
-                    <span>Prefer speaking? Try Voice Review</span>
-                  </button>
-                </div>
+                {isVoiceAllowedForPackage && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setShowVoiceOverlay(true)}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                        isDarkTemplate
+                          ? 'border-slate-700 bg-[#131C31] text-slate-200 hover:bg-slate-800'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shadow-xs'
+                      }`}
+                    >
+                      <Mic className="w-3.5 h-3.5" style={{ color: templateAccentColor }} />
+                      <span>Prefer speaking? Try Voice Review</span>
+                    </button>
+                  </div>
+                )}
                 {renderFeedbackFormBody()}
               </div>
             )}

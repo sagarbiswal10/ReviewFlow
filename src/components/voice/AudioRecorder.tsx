@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ExternalLink,
   Loader2,
   Mic,
   Pause,
   Play,
   RotateCcw,
+  ShieldCheck,
   Square,
   Volume2,
 } from 'lucide-react';
@@ -16,6 +18,10 @@ import {
   type ClientVoiceAcousticMetrics,
   type LiveVoiceEmotionIndicator,
 } from '../../services/voiceReviewService';
+import {
+  buildAndroidChromeIntentUrl,
+  detectMobileMicEnvironment,
+} from '../../utils/voiceEmotionPure';
 
 export type RecordingLifecycleStatus =
   | 'ready'
@@ -23,6 +29,8 @@ export type RecordingLifecycleStatus =
   | 'paused'
   | 'processing'
   | 'transcription_ready';
+
+export type MicPermissionUiState = 'prompt' | 'granted' | 'denied' | 'unsupported';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -102,6 +110,22 @@ export function AudioRecorder({
 }: AudioRecorderProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
+  const [micPermissionState, setMicPermissionState] = useState<MicPermissionUiState>(() => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      return 'unsupported';
+    }
+    return 'prompt';
+  });
+  const mobileEnv = useMemo(() => {
+    if (typeof navigator === 'undefined' || typeof window === 'undefined') {
+      return { isAndroid: false, isInAppWebView: false, isSecureContextOk: true };
+    }
+    return detectMobileMicEnvironment(
+      navigator.userAgent,
+      window.isSecureContext,
+      window.location?.hostname || '',
+    );
+  }, []);
   const [liveEmotion, setLiveEmotion] = useState<LiveVoiceEmotionIndicator>({
     key: 'neutral_factual',
     label: 'Listening to Your Tone...',
@@ -212,7 +236,38 @@ export function AudioRecorder({
   };
 
   useEffect(() => {
+    let active = true;
+    let permStatus: PermissionStatus | null = null;
+
+    if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: 'microphone' as PermissionName })
+        .then((res) => {
+          if (!active) return;
+          permStatus = res;
+          setMicPermissionState(
+            res.state === 'granted' ? 'granted' : res.state === 'denied' ? 'denied' : 'prompt',
+          );
+          res.onchange = () => {
+            if (!active) return;
+            const nextState =
+              res.state === 'granted' ? 'granted' : res.state === 'denied' ? 'denied' : 'prompt';
+            setMicPermissionState(nextState);
+            if (nextState === 'granted') {
+              setMicError(null);
+            }
+          };
+        })
+        .catch(() => {
+          // Some Android WebViews / Safari omit Permissions API for microphone; keep prompt state
+        });
+    }
+
     return () => {
+      active = false;
+      if (permStatus) {
+        permStatus.onchange = null;
+      }
       isStoppingRef.current = true;
       cleanupAudioHardware();
     };
@@ -293,6 +348,9 @@ export function AudioRecorder({
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtxCtor) return;
       const ctx = new AudioCtxCtor();
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => undefined);
+      }
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 64;
@@ -406,14 +464,28 @@ export function AudioRecorder({
         }
       };
       rec.onerror = (ev) => {
-        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        // On Android, SpeechRecognition can emit audio-capture/not-allowed even while MediaRecorder is actively capturing.
+        // Only treat it as fatal if MediaRecorder doesn't have an active stream.
+        if (
+          !streamRef.current &&
+          (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')
+        ) {
+          setMicPermissionState('denied');
           setMicError(
-            'Microphone access was blocked. Allow microphone permission in your browser settings, or type your experience below.',
+            mobileEnv.isAndroid
+              ? 'Microphone access is off on your phone. Tap Allow Microphone or turn on Chrome Mic permission in site settings.'
+              : 'Microphone access was blocked. Allow microphone permission in your browser settings, or type your experience below.',
           );
         }
       };
       rec.onend = () => {
-        if (!isStoppingRef.current && !isPausedRef.current && recognitionRef.current === rec) {
+        // Avoid repeated restart beep loops on Android Chrome; MediaRecorder audio blob handles transcription reliably
+        if (
+          !mobileEnv.isAndroid &&
+          !isStoppingRef.current &&
+          !isPausedRef.current &&
+          recognitionRef.current === rec
+        ) {
           try {
             rec.start();
           } catch {
@@ -428,11 +500,39 @@ export function AudioRecorder({
     }
   };
 
+  const acquireAudioStream = async (): Promise<MediaStream> => {
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+    } catch (firstErr) {
+      const name = firstErr instanceof Error ? firstErr.name.toLowerCase() : '';
+      if (name.includes('notallowed') || name.includes('permission')) {
+        throw firstErr;
+      }
+      return await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
+  };
+
   const handleStartRecording = async () => {
     setMicError(null);
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    if (!mobileEnv.isSecureContextOk) {
       setMicError(
-        'Microphone recording is not supported in this browser. Please open in Chrome/Safari or type your experience below.',
+        'Microphone access requires an HTTPS link. Open this page with https:// or type your experience below.',
+      );
+      return;
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setMicPermissionState('unsupported');
+      setMicError(
+        mobileEnv.isAndroid && mobileEnv.isInAppWebView
+          ? 'This in-app browser does not support microphone recording. Tap "Open in Chrome" below or type your experience.'
+          : 'Microphone recording is not supported in this browser. Please open in Chrome/Safari or type your experience below.',
       );
       return;
     }
@@ -461,13 +561,8 @@ export function AudioRecorder({
     onResetTranscript?.();
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
+      const stream = await acquireAudioStream();
+      setMicPermissionState('granted');
       streamRef.current = stream;
 
       if (typeof MediaRecorder !== 'undefined') {
@@ -521,12 +616,22 @@ export function AudioRecorder({
       }, 1000);
     } catch (err) {
       cleanupAudioHardware();
+      const errName = err instanceof Error ? err.name.toLowerCase() : '';
       const msg = err instanceof Error ? err.message.toLowerCase() : '';
-      if (msg.includes('denied') || msg.includes('permission') || msg.includes('notallowed')) {
+      if (
+        errName.includes('notallowed') ||
+        errName.includes('permission') ||
+        msg.includes('denied') ||
+        msg.includes('permission') ||
+        msg.includes('notallowed')
+      ) {
+        setMicPermissionState('denied');
         setMicError(
-          'Microphone permission was denied. Allow mic access in browser settings and tap Record Again, or type your experience below.',
+          mobileEnv.isAndroid
+            ? 'Microphone is off on your Android phone. Tap the lock/tune icon in Chrome’s address bar → Permissions → Microphone → Allow, then tap Check & Allow Mic.'
+            : 'Microphone permission was denied. Allow mic access in browser settings and tap Record Again, or type your experience below.',
         );
-      } else if (msg.includes('found') || msg.includes('device')) {
+      } else if (errName.includes('notfound') || msg.includes('found') || msg.includes('device')) {
         setMicError(
           'No microphone was detected on this device. You can connect a mic or type your experience directly below.',
         );
@@ -765,12 +870,38 @@ export function AudioRecorder({
           <Volume2 className="w-3.5 h-3.5 shrink-0" />
           <span>Just speak and pause — your review generates automatically without extra clicks.</span>
         </p>
+
+        {/* Explicit Allow Microphone button when browser hasn't granted mic yet (great for Android Chrome) */}
+        {!isRecordingActive && status !== 'processing' && !micError && micPermissionState === 'prompt' && (
+          <div
+            className={`w-full rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+              isDarkTemplate
+                ? 'border-teal-500/40 bg-teal-950/30 text-teal-100'
+                : 'border-teal-200 bg-teal-50/70 text-teal-950'
+            }`}
+          >
+            <div className="flex items-start gap-2 text-xs leading-relaxed">
+              <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-teal-600" />
+              <span>
+                <strong>Mic Permission Needed:</strong> Tap <strong>Allow Microphone</strong> and choose <strong>Allow</strong> when your phone asks.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleStartRecording}
+              style={{ backgroundColor: primaryColor }}
+              className="px-3.5 py-2 rounded-lg text-white text-xs font-semibold shrink-0 cursor-pointer hover:opacity-95"
+            >
+              Allow Microphone &amp; Speak
+            </button>
+          </div>
+        )}
       </div>
 
-      {micError && (
+      {(micError || (!isRecordingActive && micPermissionState === 'denied')) && (
         <div
           role="alert"
-          className={`rounded-xl border p-3.5 text-xs sm:text-sm space-y-2 ${
+          className={`rounded-xl border p-3.5 text-xs sm:text-sm space-y-2.5 ${
             isDarkTemplate
               ? 'border-rose-500/40 bg-rose-950/40 text-rose-200'
               : 'border-rose-200 bg-rose-50 text-rose-800'
@@ -778,7 +909,16 @@ export function AudioRecorder({
         >
           <div className="flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{micError}</span>
+            <div className="space-y-1">
+              <p className="font-semibold">
+                {micError || 'Microphone is turned off on your browser/phone.'}
+              </p>
+              {mobileEnv.isAndroid && (
+                <p className="text-[11px] opacity-90 leading-relaxed">
+                  Android tip: Tap the <strong>Lock / Settings icon</strong> at the top-left of Chrome → <strong>Permissions</strong> → enable <strong>Microphone</strong>, then tap <strong>Check &amp; Allow Mic</strong>.
+                </p>
+              )}
+            </div>
           </div>
           <div className="flex flex-wrap gap-2 pl-6">
             <button
@@ -786,8 +926,17 @@ export function AudioRecorder({
               onClick={handleStartRecording}
               className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer hover:bg-rose-700"
             >
-              Try Again
+              Check &amp; Allow Mic
             </button>
+            {mobileEnv.isAndroid && mobileEnv.isInAppWebView && typeof window !== 'undefined' && (
+              <a
+                href={buildAndroidChromeIntentUrl(window.location.href)}
+                className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <span>Open in Chrome</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
             {onSwitchToManualType && (
               <button
                 type="button"

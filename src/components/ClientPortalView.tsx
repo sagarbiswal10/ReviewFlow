@@ -63,13 +63,13 @@ import { getPublicAppUrl } from '../utils/apiClient';
 import { downloadQrPdf, downloadQrPng, renderQrToCanvas } from '../utils/qrAndPdf';
 import {
   doesBusinessMatchUserEmail,
+  filterGuidedQuestions,
   getPortalTimeGreeting,
   sanitizePackageTier,
   sanitizeReviewFlowModeForTier,
   shouldUseAdminPrivilegesInClientPortal,
 } from '../utils/domainHelpers';
 import { hasPasswordProvider, sanitizeExternalUrl } from '../utils/urlAndAuth';
-import { extractGuidedQuestions } from '../utils/dynamicComposerConfig';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { getFormTemplateById } from '../data/formTemplates';
 import { AccountSecurityModal } from './AccountSecurityModal';
@@ -423,7 +423,6 @@ export function ClientPortalView({
   const isGuidedQuestionsAllowed =
     !isStandardPlan &&
     (effectiveFlowMode === 'guided_questions' ||
-      effectiveFlowMode === 'dynamic_composer' ||
       activeBusiness?.allowClientFlowModeSwitch !== false ||
       portalIsAdmin);
 
@@ -1958,7 +1957,7 @@ export function ClientPortalView({
                             {activeTemplateDef.name.split('·')[0].trim()}
                           </span>
                           <span className={`font-mono text-[11px] ${surfaceMuted}`}>
-                            {extractGuidedQuestions(activeBusiness.questions).length} prompts
+                            {filterGuidedQuestions(activeBusiness.questions).length} prompts
                           </span>
                         </div>
                         <p className={`text-xs leading-relaxed ${surfaceMuted}`}>

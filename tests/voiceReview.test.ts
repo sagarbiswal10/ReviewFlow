@@ -10,7 +10,11 @@ import {
   SpeechToTextService,
   VoiceReviewGenerator,
 } from '../api/_lib/voiceReviewService';
-import { inferLiveSpokenEmotion } from '../src/utils/voiceEmotionPure';
+import {
+  buildAndroidChromeIntentUrl,
+  detectMobileMicEnvironment,
+  inferLiveSpokenEmotion,
+} from '../src/utils/voiceEmotionPure';
 import { processGenerateReview } from '../api/_lib/apiCore';
 import { computeBusinessAnalyticsInsights } from '../src/utils/analyticsInsights';
 import { sanitizeReviewFlowMode, sanitizeReviewFlowModeForTier } from '../src/utils/domainHelpers';
@@ -363,12 +367,15 @@ test('TC-VOICE-07: AnalyticsInsights computes Voice Review metrics & P95 latency
   );
 });
 
-test('TC-VOICE-08: Flow mode helpers, Firestore rules, Portal selectors, and Voice UI components integrate cleanly', () => {
+test('TC-VOICE-08: Flow mode helpers, Firestore rules, Portal selectors, and Voice UI components enforce ₹4,000 tier & remove Dynamic Composer', () => {
   assert.equal(sanitizeReviewFlowMode('voice_review'), 'voice_review');
-  assert.equal(sanitizeReviewFlowModeForTier('voice_review', 'standard'), 'voice_review');
+  assert.equal(sanitizeReviewFlowModeForTier('voice_review', 'standard'), 'ai_drafted_instant');
+  assert.equal(sanitizeReviewFlowModeForTier('voice_review', 'standard_plus'), 'voice_review');
+  assert.equal(sanitizeReviewFlowMode('dynamic_composer'), 'guided_questions');
 
   const rules = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
   assert.ok(rules.includes("'voice_review'"));
+  assert.equal(rules.includes('dynamic_composer'), false);
 
   const flowSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/CustomerReviewFlow.tsx'),
@@ -376,6 +383,7 @@ test('TC-VOICE-08: Flow mode helpers, Firestore rules, Portal selectors, and Voi
   );
   assert.ok(flowSrc.includes('VoiceReviewPage'));
   assert.ok(flowSrc.includes('Voice Review'));
+  assert.equal(flowSrc.includes('DynamicReviewComposer'), false);
 
   const voicePageSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/VoiceReviewPage.tsx'),
@@ -523,3 +531,63 @@ test('TC-VOICE-09: Voice reviews rotate SEO cadence (not every review gets SEO k
   }
 });
 
+test('TC-VOICE-10: Voice review rejects ₹3,000 Standard package with 403, enables microphone=(self) headers, Android mic prompt, and REST profile fallback', async () => {
+  const deniedReview = await processGenerateReview({
+    businessId: 'std-3000-biz',
+    businessName: 'Standard Salon',
+    category: 'Hair Salons',
+    packageTier: 'standard',
+    mode: 'voice_review',
+    voiceTranscript: 'Haircut was really nice and fast.',
+    language: 'en',
+    responses: [],
+  });
+  assert.equal(deniedReview.status, 403);
+
+  const deniedStt = await processGenerateReview({
+    businessId: 'std-3000-biz',
+    businessName: 'Standard Salon',
+    category: 'Hair Salons',
+    packageTier: 'standard',
+    mode: 'voice_transcribe',
+    voiceAudioBase64: Buffer.from('test').toString('base64'),
+    voiceAudioMimeType: 'audio/webm',
+    language: 'en',
+    responses: [],
+  });
+  assert.equal(deniedStt.status, 403);
+
+  const serverSrc = fs.readFileSync(path.resolve(process.cwd(), 'server.ts'), 'utf8');
+  assert.ok(serverSrc.includes('microphone=(self)'));
+  assert.equal(serverSrc.includes('microphone=()'), false);
+
+  const vercelSrc = fs.readFileSync(path.resolve(process.cwd(), 'vercel.json'), 'utf8');
+  assert.ok(vercelSrc.includes('microphone=(self)'));
+  assert.equal(vercelSrc.includes('microphone=()'), false);
+
+  const androidChrome = detectMobileMicEnvironment(
+    'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36',
+    true,
+    'myreviewflow.in',
+  );
+  assert.equal(androidChrome.isAndroid, true);
+  assert.equal(androidChrome.isInAppWebView, false);
+
+  const androidWebView = detectMobileMicEnvironment(
+    'Mozilla/5.0 (Linux; Android 13; SM-A536E Build/TP1A; wv) AppleWebKit/537.36 Version/4.0 Chrome/124.0.0.0 Mobile Safari/537.36',
+    true,
+    'myreviewflow.in',
+  );
+  assert.equal(androidWebView.isAndroid, true);
+  assert.equal(androidWebView.isInAppWebView, true);
+  assert.equal(
+    buildAndroidChromeIntentUrl('https://myreviewflow.in/review/oho-shawarma?v=abc'),
+    'intent://myreviewflow.in/review/oho-shawarma?v=abc#Intent;scheme=https;package=com.android.chrome;end',
+  );
+
+  const bizServiceSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/services/businessService.ts'),
+    'utf8',
+  );
+  assert.ok(bizServiceSrc.includes('fetchPublicProfileViaRest'));
+});

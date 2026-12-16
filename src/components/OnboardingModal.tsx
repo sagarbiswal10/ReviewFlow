@@ -71,7 +71,7 @@ import {
 } from '../services/knowledgeProfileService';
 import { getPublicAppUrl } from '../utils/apiClient';
 import { copyToClipboard } from '../utils/clipboard';
-import { sanitizePackageTier } from '../utils/domainHelpers';
+import { sanitizePackageTier, sanitizeReviewFlowModeForTier } from '../utils/domainHelpers';
 import { generateDynamicQuestionsFromProfile } from '../utils/dynamicQuestionEngine';
 import {
   buildDynamicDashboardConfig,
@@ -591,6 +591,7 @@ export function OnboardingModal({
           intelligenceDraft.businessDescription || businessDescription,
       });
       const effectiveTier = sanitizePackageTier(packageTier);
+      const effectiveFlowMode = sanitizeReviewFlowModeForTier(reviewFlowMode, effectiveTier);
       const finalSlugCandidate = sanitizeSlug(slug || name);
       const finalDescription =
         intelligenceDraft.businessDescription.trim() || businessDescription.trim();
@@ -700,7 +701,7 @@ export function OnboardingModal({
       const newBusinessId = await createBusiness(ownerId, {
         ownerName: ownerName.trim() || undefined,
         packageTier: effectiveTier,
-        reviewFlowMode,
+        reviewFlowMode: effectiveFlowMode,
         allowClientFlowModeSwitch,
         clientEmail: resolvedClientEmail,
         clientAccessLevel,
@@ -1134,13 +1135,19 @@ export function OnboardingModal({
                           </label>
                           <select
                             value={packageTier}
-                            onChange={(e) => setPackageTier(e.target.value as PackageTier)}
+                            onChange={(e) => {
+                              const nextTier = e.target.value as PackageTier;
+                              setPackageTier(nextTier);
+                              if (nextTier === 'standard') {
+                                setReviewFlowMode('ai_drafted_instant');
+                              }
+                            }}
                             className="w-full rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs bg-white"
                           >
                             <option value="standard_plus">
-                              Standard Plus (EN + HI + MR + Hinglish)
+                              ₹4,000 Standard Plus (All 4 Languages + Voice)
                             </option>
-                            <option value="standard">Standard (English Only)</option>
+                            <option value="standard">₹3,000 Standard (English Only)</option>
                           </select>
                         </div>
                         <div>
@@ -2076,23 +2083,25 @@ export function OnboardingModal({
                               Customer QR Flow Mode
                             </label>
                             <select
-                              value={reviewFlowMode}
+                              value={sanitizeReviewFlowModeForTier(reviewFlowMode, packageTier)}
                               onChange={(e) =>
-                                setReviewFlowMode(e.target.value as ReviewFlowMode)
+                                setReviewFlowMode(
+                                  sanitizeReviewFlowModeForTier(
+                                    e.target.value as ReviewFlowMode,
+                                    packageTier,
+                                  ),
+                                )
                               }
                               className="w-full rounded-lg border border-[#E9EBF0] px-3 py-2 text-xs bg-white"
                             >
                               <option value="ai_drafted_instant">
                                 Instant Ready AI Drafts + Inline Item Dropdowns
                               </option>
-                              <option value="voice_review">
-                                AI Voice-to-Review (Speak → AI Review)
+                              <option value="voice_review" disabled={packageTier === 'standard'}>
+                                AI Voice-to-Review (₹4,000 Standard Plus Only)
                               </option>
-                              <option value="dynamic_composer">
-                                Dynamic Review Composer (Fill-in-the-Blank)
-                              </option>
-                              <option value="guided_questions">
-                                Dynamic Guided Feedback Questions First
+                              <option value="guided_questions" disabled={packageTier === 'standard'}>
+                                Dynamic Guided Feedback Questions (₹4,000 Plan Only)
                               </option>
                             </select>
                           </div>

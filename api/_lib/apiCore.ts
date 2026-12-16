@@ -94,11 +94,8 @@ export interface GenerateReviewBody {
     | 'instant_pool_fetch'
     | 'instant_pool_mark_used'
     | 'translate_questions'
-    | 'composer_polish'
     | 'voice_transcribe'
     | 'voice_review';
-  composerTemplateDraft?: string;
-  composerFacts?: string[];
   voiceTranscript?: string;
   voiceAudioBase64?: string;
   voiceAudioMimeType?: string;
@@ -2796,19 +2793,17 @@ async function processGenerateReviewCore(
     const mode =
       body.mode === 'translate_questions'
         ? 'translate_questions'
-        : body.mode === 'composer_polish'
-          ? 'composer_polish'
-          : body.mode === 'voice_transcribe'
-            ? 'voice_transcribe'
-            : body.mode === 'voice_review'
-              ? 'voice_review'
-              : body.mode === 'instant_pool_mark_used'
-                ? 'instant_pool_mark_used'
-                : body.mode === 'instant_pool_fetch'
-                  ? 'instant_pool_fetch'
-                  : body.mode === 'instant_batch'
-                    ? 'instant_batch'
-                    : 'guided';
+        : body.mode === 'voice_transcribe'
+          ? 'voice_transcribe'
+          : body.mode === 'voice_review'
+            ? 'voice_review'
+            : body.mode === 'instant_pool_mark_used'
+              ? 'instant_pool_mark_used'
+              : body.mode === 'instant_pool_fetch'
+                ? 'instant_pool_fetch'
+                : body.mode === 'instant_batch'
+                  ? 'instant_batch'
+                  : 'guided';
 
     const poolBusinessId = businessId || 'default';
     const rawExcludeDrafts = Array.isArray(body.excludeDrafts)
@@ -2818,6 +2813,12 @@ async function processGenerateReviewCore(
       : [];
 
     if (mode === 'voice_transcribe') {
+      if (packageTier !== 'standard_plus') {
+        return {
+          status: 403,
+          data: { error: 'AI Voice-to-Review is exclusive to the ₹4,000 Standard Plus package.' },
+        };
+      }
       const sttStartedAt = Date.now();
       if (businessId && visitorId) {
         const sttSlot = await consumePersistentRateLimitSlot(
@@ -2976,6 +2977,12 @@ async function processGenerateReviewCore(
     }
 
     if (mode === 'voice_review') {
+      if (packageTier !== 'standard_plus') {
+        return {
+          status: 403,
+          data: { error: 'AI Voice-to-Review is exclusive to the ₹4,000 Standard Plus package.' },
+        };
+      }
       const genStartedAt = Date.now();
       const speechDurationMs = Math.max(
         0,
@@ -3168,87 +3175,6 @@ async function processGenerateReviewCore(
           aiFailed,
         },
       };
-    }
-
-    if (mode === 'composer_polish') {
-      const templateDraft = sanitizePromptInput(body.composerTemplateDraft, 1200);
-      const facts = Array.isArray(body.composerFacts)
-        ? body.composerFacts.map((f) => sanitizePromptInput(f, 180)).filter(Boolean).slice(0, 12)
-        : [];
-      if (!templateDraft || facts.length === 0) {
-        return { status: 400, data: { error: 'composerTemplateDraft and composerFacts are required.' } };
-      }
-
-      const geminiKey = getGeminiApiKey();
-      const canUseAi =
-        AI_PROVIDER === 'openai' || (Boolean(geminiKey) && geminiKey !== 'MY_GEMINI_API_KEY');
-      if (!canUseAi) {
-        return {
-          status: 200,
-          data: { review: templateDraft, source: 'template', language },
-        };
-      }
-
-      try {
-        const langLabel =
-          language === 'hi'
-            ? 'Hindi (Devanagari script only)'
-            : language === 'mr'
-              ? 'Marathi (Devanagari script only)'
-              : language === 'hinglish'
-                ? 'Hinglish (Roman Hindi mix, zero Devanagari)'
-                : 'English';
-        const polishSystem = [
-          `You refine a customer's fill-in-the-blank review draft in ${langLabel} so sentences flow smoothly and naturally like a real customer.`,
-          'STRICT GROUNDING RULES:',
-          '- ONLY use the facts explicitly provided in the list. NEVER invent new items, freshness, speed, staff names, SEO keywords, or opinions.',
-          '- NEVER turn a negative or neutral selection into a positive claim.',
-          '- NEVER use promotional hype ("best", "#1", "top-rated", "exceptional", "must visit").',
-          '- Keep it concise, conversational, and faithful to the customer selections.',
-          'Return ONLY valid JSON: {"review": string}.',
-        ].join('\n');
-        const polishPrompt = [
-          `Business: ${businessName}`,
-          `Selected Customer Facts:\n${facts.map((f) => `- ${f}`).join('\n')}`,
-          `Base Draft:\n"${templateDraft}"`,
-          `Variation Seed: ${variationSeed}`,
-        ].join('\n\n');
-
-        const aiRaw =
-          AI_PROVIDER === 'openai'
-            ? await callOpenAIJson(polishSystem, polishPrompt)
-            : await generateGeminiContentWithFallback(
-                polishPrompt,
-                {
-                  systemInstruction: polishSystem,
-                  responseMimeType: 'application/json',
-                  responseSchema: {
-                    type: Type.OBJECT,
-                    properties: { review: { type: Type.STRING } },
-                    required: ['review'],
-                  },
-                  temperature: 0.75,
-                  maxOutputTokens: 320,
-                },
-                1,
-                7500,
-              );
-        const parsed = JSON.parse(aiRaw.text || '{}') as { review?: unknown };
-        const refined = typeof parsed.review === 'string' ? parsed.review.trim() : '';
-        return {
-          status: 200,
-          data: {
-            review: refined || templateDraft,
-            source: refined ? 'hybrid_ai' : 'template',
-            language,
-          },
-        };
-      } catch {
-        return {
-          status: 200,
-          data: { review: templateDraft, source: 'template', language },
-        };
-      }
     }
 
     if (mode === 'translate_questions') {

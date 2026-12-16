@@ -17,13 +17,9 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db, firebaseRestConfig, handleFirestoreError, OperationType } from '../firebase';
 import { apiFetch, parseApiJson } from '../utils/apiClient';
 import { sanitizeExternalUrl, sanitizeLogoDataUrl } from '../utils/urlAndAuth';
-import {
-  DYNAMIC_COMPOSER_CONFIG_ID,
-  sanitizeDynamicComposerConfig,
-} from '../utils/dynamicComposerConfig';
 import {
   DEFAULT_ENABLED_FEATURES,
   DEFAULT_SEO_KEYWORDS_BY_CATEGORY,
@@ -163,55 +159,36 @@ function sanitizeQuestionTranslations(
 }
 
 function sanitizeQuestions(questions: FeedbackQuestion[]): FeedbackQuestion[] {
-  const regular = questions.filter((q) => q && q.id !== DYNAMIC_COMPOSER_CONFIG_ID);
-  const configEntry = questions.find((q) => q && q.id === DYNAMIC_COMPOSER_CONFIG_ID);
-  const cleanComposer = configEntry
-    ? sanitizeDynamicComposerConfig(configEntry.composerConfig)
-    : undefined;
-
-  const maxRegular = cleanComposer ? 24 : 25;
-  const sanitizedRegular = regular.slice(0, maxRegular).map((q, idx) => {
-    const options = Array.isArray(q.options)
-      ? q.options
-          .map((opt) => clampString(opt, 80))
-          .filter(Boolean)
-          .slice(0, 20)
-      : [];
-    const translations = sanitizeQuestionTranslations(q.translations, options.length);
-    const validType: FeedbackQuestion['type'] =
-      q.type === 'single' ||
-      q.type === 'multiple' ||
-      q.type === 'text' ||
-      q.type === 'rating' ||
-      q.type === 'boolean'
-        ? q.type
-        : 'single';
-    return {
-      id: clampString(q.id, 64) || `q-${idx + 1}`,
-      prompt: clampString(q.prompt, 180) || 'Untitled Question',
-      type: validType,
-      options,
-      required: Boolean(q.required),
-      enabled: q.enabled !== false,
-      ...(q.placeholder ? { placeholder: clampString(q.placeholder, 160) } : {}),
-      ...(translations ? { translations } : {}),
-    };
-  });
-
-  if (!cleanComposer) return sanitizedRegular;
-
-  return [
-    ...sanitizedRegular,
-    {
-      id: DYNAMIC_COMPOSER_CONFIG_ID,
-      prompt: 'Dynamic Composer Configuration',
-      type: 'text',
-      options: [],
-      required: false,
-      enabled: false,
-      composerConfig: cleanComposer,
-    },
-  ];
+  return (Array.isArray(questions) ? questions : [])
+    .filter((q) => q && q.id !== '__dynamic_composer_config__')
+    .slice(0, 25)
+    .map((q, idx) => {
+      const options = Array.isArray(q.options)
+        ? q.options
+            .map((opt) => clampString(opt, 80))
+            .filter(Boolean)
+            .slice(0, 20)
+        : [];
+      const translations = sanitizeQuestionTranslations(q.translations, options.length);
+      const validType: FeedbackQuestion['type'] =
+        q.type === 'single' ||
+        q.type === 'multiple' ||
+        q.type === 'text' ||
+        q.type === 'rating' ||
+        q.type === 'boolean'
+          ? q.type
+          : 'single';
+      return {
+        id: clampString(q.id, 64) || `q-${idx + 1}`,
+        prompt: clampString(q.prompt, 180) || 'Untitled Question',
+        type: validType,
+        options,
+        required: Boolean(q.required),
+        enabled: q.enabled !== false,
+        ...(q.placeholder ? { placeholder: clampString(q.placeholder, 160) } : {}),
+        ...(translations ? { translations } : {}),
+      };
+    });
 }
 
 function sanitizeSeoKeywords(keywords?: unknown): string[] {
@@ -2183,84 +2160,167 @@ export async function deleteBusiness(business: Business): Promise<void> {
   }
 }
 
+function decodeFirestoreRestValue(val: unknown): unknown {
+  if (!val || typeof val !== 'object') return undefined;
+  const v = val as Record<string, unknown>;
+  if ('stringValue' in v) return v.stringValue;
+  if ('booleanValue' in v) return Boolean(v.booleanValue);
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v && v.arrayValue && typeof v.arrayValue === 'object') {
+    const arr = (v.arrayValue as { values?: unknown[] }).values;
+    return Array.isArray(arr) ? arr.map((item) => decodeFirestoreRestValue(item)) : [];
+  }
+  if ('mapValue' in v && v.mapValue && typeof v.mapValue === 'object') {
+    const fields = (v.mapValue as { fields?: Record<string, unknown> }).fields;
+    if (!fields || typeof fields !== 'object') return {};
+    const out: Record<string, unknown> = {};
+    for (const [k, fv] of Object.entries(fields)) {
+      out[k] = decodeFirestoreRestValue(fv);
+    }
+    return out;
+  }
+  return undefined;
+}
+
+function buildSanitizedPublicProfile(
+  raw: Partial<PublicProfile>,
+  normalized: string,
+): { status: 'found' | 'paused'; profile?: PublicProfile } {
+  const cat = (raw.category as BusinessCategory) || 'Other Businesses';
+  const kw = sanitizeSeoKeywords(raw.seoKeywords);
+  const cleanCustomAttrs = sanitizeCustomAttributes(raw.customAttributes);
+  const cleanPublicStaff = sanitizePublicStaffList(raw.publicStaffOptions);
+  const cleanSecondaryActivities = sanitizeShortTagList(raw.secondaryActivities, 10, 60);
+  const cleanSpecialties = sanitizeShortTagList(raw.specialtiesSummary, 15, 60);
+  const cleanAmenities = sanitizeShortTagList(raw.amenitiesSummary, 15, 60);
+  const packageTier = sanitizePackageTier(raw.packageTier);
+  const profile: PublicProfile = {
+    businessId: raw.businessId || '',
+    ownerId: raw.ownerId || '',
+    ownerName: clampString(raw.ownerName, 120),
+    packageTier,
+    reviewFlowMode: sanitizeReviewFlowModeForTier(raw.reviewFlowMode, packageTier),
+    allowClientFlowModeSwitch: raw.allowClientFlowModeSwitch !== false,
+    clientUid: clampString(raw.clientUid, 128),
+    slug: raw.slug || normalized,
+    name: raw.name || 'Business',
+    category: cat,
+    ...(raw.categoryId ? { categoryId: clampString(raw.categoryId, 80) } : {}),
+    ...(raw.typeId ? { typeId: clampString(raw.typeId, 80) } : {}),
+    ...(raw.subcategoryId ? { subcategoryId: clampString(raw.subcategoryId, 80) } : {}),
+    ...(raw.subcategoryName ? { subcategoryName: clampString(raw.subcategoryName, 120) } : {}),
+    ...(raw.customBusinessType ? { customBusinessType: clampString(raw.customBusinessType, 120) } : {}),
+    ...(cleanSecondaryActivities.length > 0 ? { secondaryActivities: cleanSecondaryActivities } : {}),
+    ...(typeof raw.knowledgeProfileVersion === 'number'
+      ? { knowledgeProfileVersion: raw.knowledgeProfileVersion }
+      : {}),
+    ...(cleanPublicStaff ? { publicStaffOptions: cleanPublicStaff } : {}),
+    ...(cleanSpecialties.length > 0 ? { specialtiesSummary: cleanSpecialties } : {}),
+    ...(cleanAmenities.length > 0 ? { amenitiesSummary: cleanAmenities } : {}),
+    ...(typeof raw.templateVersion === 'number' ? { templateVersion: raw.templateVersion } : {}),
+    ...(raw.businessDescription ? { businessDescription: clampString(raw.businessDescription, 800) } : {}),
+    ...(raw.operatingHours ? { operatingHours: clampString(raw.operatingHours, 160) } : {}),
+    ...(Object.keys(cleanCustomAttrs).length > 0 ? { customAttributes: cleanCustomAttrs } : {}),
+    address: clampString(raw.address, 240),
+    locality: clampString(raw.locality, 120),
+    city: clampString(raw.city, 120),
+    servicesOffered: sanitizeShortTagList(raw.servicesOffered, 15, 60),
+    productsOffered: sanitizeShortTagList(raw.productsOffered, 15, 60),
+    businessHighlights: clampString(raw.businessHighlights, 500),
+    googleReviewUrl: raw.googleReviewUrl || '',
+    logoDataUrl: sanitizeLogoDataUrl(raw.logoDataUrl),
+    enabledFeatures: sanitizeEnabledFeatures(raw.enabledFeatures),
+    branding: sanitizeBranding(raw.branding),
+    qrConfig: sanitizeQrConfig(raw.qrConfig, 'v1token'),
+    pausedStandIds: Array.isArray(raw.pausedStandIds)
+      ? raw.pausedStandIds.filter((s): s is string => typeof s === 'string' && s.length > 0)
+      : [],
+    questions: Array.isArray(raw.questions) ? raw.questions : [],
+    formTemplate: sanitizeFormTemplate(raw.formTemplate),
+    seoKeywords: kw.length > 0 ? kw : DEFAULT_SEO_KEYWORDS_BY_CATEGORY[cat] ?? [],
+    seoKeywordsByLanguage: sanitizeSeoKeywordsByLanguageMap(raw.seoKeywordsByLanguage),
+    referenceReviews: sanitizeReferenceReviewsList(raw.referenceReviews),
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+  };
+  if (!profile.qrConfig?.isActive) {
+    return { status: 'paused' };
+  }
+  return { status: 'found', profile };
+}
+
+async function fetchPublicProfileViaRest(normalized: string): Promise<{
+  status: 'found' | 'not_found' | 'paused';
+  profile?: PublicProfile;
+}> {
+  const { projectId, apiKey, databaseId } = firebaseRestConfig;
+  if (!projectId || !apiKey) {
+    throw new Error('Firebase configuration missing.');
+  }
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(databaseId)}/documents/publicProfiles/${encodeURIComponent(normalized)}?key=${encodeURIComponent(apiKey)}`;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 6500) : undefined;
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    if (res.status === 404) {
+      return { status: 'not_found' };
+    }
+    if (res.status === 403 || res.status === 401) {
+      return { status: 'paused' };
+    }
+    if (!res.ok) {
+      throw new Error(`Profile request failed (${res.status}).`);
+    }
+    const json = (await res.json()) as { fields?: Record<string, unknown> };
+    if (!json?.fields || typeof json.fields !== 'object') {
+      return { status: 'not_found' };
+    }
+    const decoded: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(json.fields)) {
+      decoded[k] = decodeFirestoreRestValue(v);
+    }
+    return buildSanitizedPublicProfile(decoded as Partial<PublicProfile>, normalized);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 export async function getPublicProfileBySlug(slug: string): Promise<{
   status: 'found' | 'not_found' | 'paused';
   profile?: PublicProfile;
 }> {
   const normalized = sanitizeSlug(slug);
   const path = `publicProfiles/${normalized}`;
+  let sdkTimeoutId: ReturnType<typeof setTimeout> | undefined;
   try {
-    const snap = await getDoc(doc(db, 'publicProfiles', normalized));
+    const snap = await Promise.race([
+      getDoc(doc(db, 'publicProfiles', normalized)),
+      new Promise<never>((_resolve, reject) => {
+        sdkTimeoutId = setTimeout(() => reject(new Error('firestore-sdk-timeout')), 4000);
+      }),
+    ]);
+    if (sdkTimeoutId !== undefined) clearTimeout(sdkTimeoutId);
     if (!snap.exists()) {
       return { status: 'not_found' };
     }
-    const raw = snap.data() as Partial<PublicProfile>;
-    const cat = (raw.category as BusinessCategory) || 'Other Businesses';
-    const kw = sanitizeSeoKeywords(raw.seoKeywords);
-    const cleanCustomAttrs = sanitizeCustomAttributes(raw.customAttributes);
-    const cleanPublicStaff = sanitizePublicStaffList(raw.publicStaffOptions);
-    const cleanSecondaryActivities = sanitizeShortTagList(raw.secondaryActivities, 10, 60);
-    const cleanSpecialties = sanitizeShortTagList(raw.specialtiesSummary, 15, 60);
-    const cleanAmenities = sanitizeShortTagList(raw.amenitiesSummary, 15, 60);
-    const profile: PublicProfile = {
-      businessId: raw.businessId || '',
-      ownerId: raw.ownerId || '',
-      ownerName: clampString(raw.ownerName, 120),
-      packageTier: sanitizePackageTier(raw.packageTier),
-      reviewFlowMode: sanitizeReviewFlowMode(raw.reviewFlowMode),
-      allowClientFlowModeSwitch: raw.allowClientFlowModeSwitch !== false,
-      clientUid: clampString(raw.clientUid, 128),
-      slug: raw.slug || normalized,
-      name: raw.name || 'Business',
-      category: cat,
-      ...(raw.categoryId ? { categoryId: clampString(raw.categoryId, 80) } : {}),
-      ...(raw.typeId ? { typeId: clampString(raw.typeId, 80) } : {}),
-      ...(raw.subcategoryId ? { subcategoryId: clampString(raw.subcategoryId, 80) } : {}),
-      ...(raw.subcategoryName ? { subcategoryName: clampString(raw.subcategoryName, 120) } : {}),
-      ...(raw.customBusinessType ? { customBusinessType: clampString(raw.customBusinessType, 120) } : {}),
-      ...(cleanSecondaryActivities.length > 0 ? { secondaryActivities: cleanSecondaryActivities } : {}),
-      ...(typeof raw.knowledgeProfileVersion === 'number'
-        ? { knowledgeProfileVersion: raw.knowledgeProfileVersion }
-        : {}),
-      ...(cleanPublicStaff ? { publicStaffOptions: cleanPublicStaff } : {}),
-      ...(cleanSpecialties.length > 0 ? { specialtiesSummary: cleanSpecialties } : {}),
-      ...(cleanAmenities.length > 0 ? { amenitiesSummary: cleanAmenities } : {}),
-      ...(typeof raw.templateVersion === 'number' ? { templateVersion: raw.templateVersion } : {}),
-      ...(raw.businessDescription ? { businessDescription: clampString(raw.businessDescription, 800) } : {}),
-      ...(raw.operatingHours ? { operatingHours: clampString(raw.operatingHours, 160) } : {}),
-      ...(Object.keys(cleanCustomAttrs).length > 0 ? { customAttributes: cleanCustomAttrs } : {}),
-      address: clampString(raw.address, 240),
-      locality: clampString(raw.locality, 120),
-      city: clampString(raw.city, 120),
-      servicesOffered: sanitizeShortTagList(raw.servicesOffered, 15, 60),
-      productsOffered: sanitizeShortTagList(raw.productsOffered, 15, 60),
-      businessHighlights: clampString(raw.businessHighlights, 500),
-      googleReviewUrl: raw.googleReviewUrl || '',
-      logoDataUrl: sanitizeLogoDataUrl(raw.logoDataUrl),
-      enabledFeatures: sanitizeEnabledFeatures(raw.enabledFeatures),
-      branding: sanitizeBranding(raw.branding),
-      qrConfig: sanitizeQrConfig(raw.qrConfig, 'v1token'),
-      pausedStandIds: Array.isArray(raw.pausedStandIds)
-        ? raw.pausedStandIds.filter((s): s is string => typeof s === 'string' && s.length > 0)
-        : [],
-      questions: Array.isArray(raw.questions) ? raw.questions : [],
-      formTemplate: sanitizeFormTemplate(raw.formTemplate),
-      seoKeywords: kw.length > 0 ? kw : DEFAULT_SEO_KEYWORDS_BY_CATEGORY[cat] ?? [],
-      seoKeywordsByLanguage: sanitizeSeoKeywordsByLanguageMap(raw.seoKeywordsByLanguage),
-      referenceReviews: sanitizeReferenceReviewsList(raw.referenceReviews),
-      createdAt: raw.createdAt,
-      updatedAt: raw.updatedAt,
-    };
-    if (!profile.qrConfig?.isActive) {
-      return { status: 'paused' };
-    }
-    return { status: 'found', profile };
+    return buildSanitizedPublicProfile(snap.data() as Partial<PublicProfile>, normalized);
   } catch (error) {
+    if (sdkTimeoutId !== undefined) clearTimeout(sdkTimeoutId);
     const msg = error instanceof Error ? error.message.toLowerCase() : '';
     if (msg.includes('permission') || msg.includes('insufficient')) {
       return { status: 'paused' };
     }
-    handleFirestoreError(error, OperationType.GET, path);
+    try {
+      return await fetchPublicProfileViaRest(normalized);
+    } catch {
+      handleFirestoreError(error, OperationType.GET, path);
+    }
   }
 }
 

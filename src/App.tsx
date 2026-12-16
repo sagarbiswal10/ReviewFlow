@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
@@ -11,7 +11,7 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
-import { AlertCircle, Loader2, PauseCircle, SearchX } from 'lucide-react';
+import { AlertCircle, Loader2, PauseCircle, RefreshCw, SearchX } from 'lucide-react';
 import { auth, googleProvider } from './firebase';
 import type { Business, BusinessStats, PublicProfile, ReviewEvent } from './types';
 import { BUILTIN_DEMO_PROFILE } from './data/categoryPresets';
@@ -30,6 +30,57 @@ import {
 } from './utils/urlAndAuth';
 import { useAutoDismiss } from './hooks/useAutoDismiss';
 import { resolveClientPortalScope } from './utils/domainHelpers';
+
+class RouteErrorBoundary extends Component<
+  { children: ReactNode; onRetry?: () => void },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: ReactNode; onRetry?: () => void }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error: unknown) {
+    return {
+      hasError: true,
+      message: error instanceof Error ? error.message : 'Something went wrong loading this page.',
+    };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-7 text-center space-y-4">
+            <AlertCircle className="w-10 h-10 text-amber-600 mx-auto" />
+            <h1 className="font-display text-lg font-bold text-slate-900">
+              Unable to Load Review Page
+            </h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Your connection may have interrupted loading. Tap Retry to reload this page.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, message: '' });
+                if (this.props.onRetry) {
+                  this.props.onRetry();
+                } else if (typeof window !== 'undefined') {
+                  window.location.reload();
+                }
+              }}
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Retry Loading</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const LandingPage = lazy(() =>
   import('./components/LandingPage').then((m) => ({ default: m.LandingPage })),
@@ -105,11 +156,13 @@ export default function App() {
   );
 
   // Public customer route state
+  const [reviewReloadSeq, setReviewReloadSeq] = useState(0);
   const [publicState, setPublicState] = useState<{
     loading: boolean;
-    status: 'found' | 'paused' | 'not_found';
+    status: 'found' | 'paused' | 'not_found' | 'error';
     profile: PublicProfile | null;
     isBuiltinDemo: boolean;
+    errorMessage?: string;
   }>({
     loading: false,
     status: 'not_found',
@@ -193,52 +246,75 @@ export default function App() {
         isBuiltinDemo: false,
       });
 
-      const res = await getPublicProfileBySlug(reviewSlug);
-      if (cancelled) return;
+      try {
+        const res = await getPublicProfileBySlug(reviewSlug);
+        if (cancelled) return;
 
-      if (res.status === 'found' && res.profile) {
+        if (res.status === 'found' && res.profile) {
+          setPublicState({
+            loading: false,
+            status: 'found',
+            profile: res.profile,
+            isBuiltinDemo: false,
+          });
+          return;
+        }
+
+        if (res.status === 'paused') {
+          setPublicState({
+            loading: false,
+            status: 'paused',
+            profile: null,
+            isBuiltinDemo: false,
+          });
+          return;
+        }
+
+        if (reviewSlug === BUILTIN_DEMO_PROFILE.slug) {
+          setPublicState({
+            loading: false,
+            status: 'found',
+            profile: BUILTIN_DEMO_PROFILE,
+            isBuiltinDemo: true,
+          });
+          return;
+        }
+
         setPublicState({
           loading: false,
-          status: 'found',
-          profile: res.profile,
-          isBuiltinDemo: false,
-        });
-        return;
-      }
-
-      if (res.status === 'paused') {
-        setPublicState({
-          loading: false,
-          status: 'paused',
+          status: 'not_found',
           profile: null,
           isBuiltinDemo: false,
         });
-        return;
-      }
-
-      if (reviewSlug === BUILTIN_DEMO_PROFILE.slug) {
+      } catch (err) {
+        if (cancelled) return;
+        if (reviewSlug === BUILTIN_DEMO_PROFILE.slug) {
+          setPublicState({
+            loading: false,
+            status: 'found',
+            profile: BUILTIN_DEMO_PROFILE,
+            isBuiltinDemo: true,
+          });
+          return;
+        }
         setPublicState({
           loading: false,
-          status: 'found',
-          profile: BUILTIN_DEMO_PROFILE,
-          isBuiltinDemo: true,
+          status: 'error',
+          profile: null,
+          isBuiltinDemo: false,
+          errorMessage:
+            err instanceof Error && err.message
+              ? err.message
+              : 'Could not connect to load this review page. Please check your internet connection.',
         });
-        return;
       }
-
-      setPublicState({
-        loading: false,
-        status: 'not_found',
-        profile: null,
-        isBuiltinDemo: false,
-      });
     };
 
-    loadProfile();
+    void loadProfile();
     return () => {
       cancelled = true;
     };
-  }, [route.kind, reviewSlug]);
+  }, [route.kind, reviewSlug, reviewReloadSeq]);
 
   // Auth & Role Resolution
   useEffect(() => {
@@ -676,6 +752,30 @@ export default function App() {
       );
     }
 
+    if (publicState.status === 'error') {
+      return (
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-8 text-center space-y-4">
+            <AlertCircle className="w-10 h-10 text-amber-600 mx-auto" />
+            <h1 className="font-display text-xl font-bold text-slate-900">
+              Connection Issue Loading Form
+            </h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              {publicState.errorMessage || 'Could not load the review page right now. Please tap Retry.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => setReviewReloadSeq((n) => n + 1)}
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 cursor-pointer inline-flex items-center justify-center gap-2"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Retry</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     if (publicState.status === 'not_found' || !publicState.profile) {
       return (
         <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
@@ -713,25 +813,27 @@ export default function App() {
     );
 
     return (
-      <Suspense fallback={routeSuspenseFallback}>
-        <CustomerReviewFlow
-          profile={publicState.profile}
-          isPreview={publicState.isBuiltinDemo}
-          skipAnalytics={navigatedInternally || route.isPortalPreview}
-          tokenMismatch={tokenMismatch}
-          onExit={
-            publicState.isBuiltinDemo || navigatedInternally
-              ? () => {
-                  if (navigatedInternally && window.history.length > 1) {
-                    window.history.back();
-                  } else {
-                    navigateTo('/');
+      <RouteErrorBoundary onRetry={() => setReviewReloadSeq((n) => n + 1)}>
+        <Suspense fallback={routeSuspenseFallback}>
+          <CustomerReviewFlow
+            profile={publicState.profile}
+            isPreview={publicState.isBuiltinDemo}
+            skipAnalytics={navigatedInternally || route.isPortalPreview}
+            tokenMismatch={tokenMismatch}
+            onExit={
+              publicState.isBuiltinDemo || navigatedInternally
+                ? () => {
+                    if (navigatedInternally && window.history.length > 1) {
+                      window.history.back();
+                    } else {
+                      navigateTo('/');
+                    }
                   }
-                }
-              : undefined
-          }
-        />
-      </Suspense>
+                : undefined
+            }
+          />
+        </Suspense>
+      </RouteErrorBoundary>
     );
   }
 

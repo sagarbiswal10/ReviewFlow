@@ -1,10 +1,7 @@
 import type {
   BusinessCategory,
-  DynamicComposerCustomization,
-  FeedbackQuestion,
   ReviewLanguage,
 } from '../types';
-import { extractDynamicComposerConfig } from '../utils/dynamicComposerConfig';
 
 export type ComposerDomainKey =
   | 'food'
@@ -994,117 +991,5 @@ export const ReviewTemplateService = {
       steps: makeSteps(domain),
       fieldsById: makeFields(domain),
     };
-  },
-
-  applyCustomization(
-    baseTemplate: ComposerTemplateConfig,
-    customization?: DynamicComposerCustomization,
-  ): ComposerTemplateConfig {
-    if (!customization) return baseTemplate;
-
-    const heading = fillLocalizedRecord(baseTemplate.heading, customization.heading);
-    const subtitle = fillLocalizedRecord(baseTemplate.subtitle, customization.subtitle);
-
-    const stepOverrideMap = new Map(
-      (customization.steps || []).map((step) => [step.id, step]),
-    );
-    const mergedSteps: ComposerSentenceStep[] = [];
-    for (const baseStep of baseTemplate.steps) {
-      const ov = stepOverrideMap.get(baseStep.id);
-      if (ov?.enabled === false) continue;
-      const sentenceTemplate = fillLocalizedRecord(baseStep.sentenceTemplate, ov?.sentenceTemplate);
-      mergedSteps.push({
-        id: baseStep.id,
-        sentenceTemplate,
-        fields: extractStepFields(sentenceTemplate, baseStep.fields),
-      });
-    }
-    const finalSteps = mergedSteps.length > 0 ? mergedSteps : baseTemplate.steps;
-
-    const fieldsById = { ...baseTemplate.fieldsById };
-    if (customization.fields) {
-      for (const fieldId of Object.keys(baseTemplate.fieldsById) as ComposerFieldId[]) {
-        const baseField = baseTemplate.fieldsById[fieldId];
-        const fieldOverride = customization.fields[fieldId];
-        if (!fieldOverride) continue;
-
-        const nextPlaceholder = fillLocalizedRecord(
-          baseField.placeholder,
-          fieldOverride.placeholder,
-        );
-
-        let nextOptions = baseField.options;
-        if (fieldId !== 'item' && Array.isArray(fieldOverride.options) && fieldOverride.options.length > 0) {
-          const baseOptMap = new Map((baseField.options || []).map((o) => [o.id, o]));
-          nextOptions = fieldOverride.options.map((customOpt) => {
-            const matchedBase = baseOptMap.get(customOpt.id);
-            const fallbackLabelEn = customOpt.labels.en || matchedBase?.labels.en || customOpt.id;
-            const labels: Record<ReviewLanguage, string> = {
-              en: (customOpt.labels.en || '').trim() || matchedBase?.labels.en || fallbackLabelEn,
-              hi:
-                (customOpt.labels.hi || '').trim() ||
-                (customOpt.labels.en && matchedBase?.labels.en !== customOpt.labels.en
-                  ? fallbackLabelEn
-                  : matchedBase?.labels.hi || fallbackLabelEn),
-              mr:
-                (customOpt.labels.mr || '').trim() ||
-                (customOpt.labels.en && matchedBase?.labels.en !== customOpt.labels.en
-                  ? fallbackLabelEn
-                  : matchedBase?.labels.mr || fallbackLabelEn),
-              hinglish:
-                (customOpt.labels.hinglish || '').trim() ||
-                (customOpt.labels.en && matchedBase?.labels.en !== customOpt.labels.en
-                  ? fallbackLabelEn
-                  : matchedBase?.labels.hinglish || fallbackLabelEn),
-            };
-            const clauses = {} as Record<ReviewLanguage, string>;
-            for (const lang of COMPOSER_LANGS) {
-              const explicitClause = (customOpt.clauses?.[lang] || '').trim();
-              if (explicitClause) {
-                clauses[lang] = explicitClause;
-              } else if (
-                matchedBase &&
-                labels[lang].trim() === matchedBase.labels[lang].trim() &&
-                customOpt.sentiment === matchedBase.sentiment
-              ) {
-                clauses[lang] = matchedBase.clauses[lang];
-              } else {
-                clauses[lang] = synthesizeClauseFromLabel(labels[lang], fieldId, lang);
-              }
-            }
-            return {
-              id: customOpt.id,
-              sentiment: customOpt.sentiment,
-              labels,
-              clauses,
-            };
-          });
-        }
-
-        fieldsById[fieldId] = {
-          ...baseField,
-          placeholder: nextPlaceholder,
-          ...(nextOptions ? { options: nextOptions } : {}),
-        };
-      }
-    }
-
-    return {
-      ...baseTemplate,
-      heading,
-      subtitle,
-      steps: finalSteps,
-      fieldsById,
-    };
-  },
-
-  getTemplateForBusiness(profile: {
-    category?: BusinessCategory | string;
-    subcategoryName?: string;
-    questions?: FeedbackQuestion[];
-  }): ComposerTemplateConfig {
-    const base = this.getTemplateForCategory(profile.category, profile.subcategoryName);
-    const customization = extractDynamicComposerConfig(profile.questions);
-    return this.applyCustomization(base, customization);
   },
 };

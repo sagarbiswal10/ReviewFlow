@@ -272,11 +272,17 @@ export function sanitizePackageTier(tier?: unknown): PackageTier {
   return 'standard_plus';
 }
 
+export function filterGuidedQuestions<T extends { id?: string }>(
+  questions: readonly T[] | null | undefined,
+): T[] {
+  if (!Array.isArray(questions)) return [];
+  return questions.filter((q) => q && q.id !== '__dynamic_composer_config__');
+}
+
 export function sanitizeReviewFlowMode(
   mode?: unknown,
-): 'ai_drafted_instant' | 'guided_questions' | 'dynamic_composer' | 'voice_review' {
+): 'ai_drafted_instant' | 'guided_questions' | 'voice_review' {
   if (mode === 'ai_drafted_instant') return 'ai_drafted_instant';
-  if (mode === 'dynamic_composer') return 'dynamic_composer';
   if (mode === 'voice_review') return 'voice_review';
   return 'guided_questions';
 }
@@ -284,9 +290,8 @@ export function sanitizeReviewFlowMode(
 export function sanitizeReviewFlowModeForTier(
   mode?: unknown,
   tier?: unknown,
-): 'ai_drafted_instant' | 'guided_questions' | 'dynamic_composer' | 'voice_review' {
-  if (mode === 'dynamic_composer') return 'dynamic_composer';
-  if (mode === 'voice_review') return 'voice_review';
+): 'ai_drafted_instant' | 'guided_questions' | 'voice_review' {
+  // ₹3,000 Standard Plan supports English Ready AI Drafts only; ₹4,000 Standard Plus unlocks Voice Review & Guided Questions
   if (sanitizePackageTier(tier) === 'standard') {
     return 'ai_drafted_instant';
   }
