@@ -591,3 +591,39 @@ test('TC-VOICE-10: Voice review rejects ₹3,000 Standard package with 403, enab
   );
   assert.ok(bizServiceSrc.includes('fetchPublicProfileViaRest'));
 });
+
+test('TC-VOICE-11: Reliable end-of-speech auto-generate and animated Google Paste Walkthrough Modal integration', () => {
+  const recorderSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/voice/AudioRecorder.tsx'),
+    'utf8',
+  );
+  assert.ok(recorderSrc.includes('AUTO_SILENCE_STOP_MS = 1700'));
+  assert.ok(recorderSrc.includes('voiceAvg'));
+  assert.ok(recorderSrc.includes('pauseDetected'));
+  assert.ok(recorderSrc.includes('Finished speaking'));
+  assert.ok(recorderSrc.includes('onspeechend'));
+
+  const modalSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/GooglePasteGuideModal.tsx'),
+    'utf8',
+  );
+  assert.ok(modalSrc.includes('GooglePasteGuideModal'));
+  assert.ok(modalSrc.includes('2. Hold → Paste'));
+  assert.ok(modalSrc.includes('Please Paste Your Review on Google'));
+  assert.ok(modalSrc.includes('Open Google & Paste Review'));
+
+  const voicePreviewSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/voice/GeneratedReviewPreview.tsx'),
+    'utf8',
+  );
+  assert.ok(voicePreviewSrc.includes('GooglePasteGuideModal'));
+  assert.ok(voicePreviewSrc.includes('setShowPasteGuide(true)'));
+
+  const flowSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/CustomerReviewFlow.tsx'),
+    'utf8',
+  );
+  assert.ok(flowSrc.includes('GooglePasteGuideModal'));
+  assert.ok(flowSrc.includes('setPasteGuideModal'));
+  assert.ok(flowSrc.includes('Watch How to Paste'));
+});
