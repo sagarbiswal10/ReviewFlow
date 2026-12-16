@@ -422,6 +422,7 @@ export function VoiceReviewPage({
             <GeneratedReviewPreview
               reviewText={generatedReview}
               language={effectiveLang}
+              businessName={profile.name}
               googleReviewUrl={profile.googleReviewUrl}
               primaryColor={primaryColor}
               isDarkTemplate={isDarkTemplate}

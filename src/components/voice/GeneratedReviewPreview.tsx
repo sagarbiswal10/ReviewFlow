@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   Pencil,
+  PlayCircle,
   RefreshCw,
   RotateCcw,
   Sparkles,
@@ -13,10 +14,12 @@ import {
 import type { ReviewLanguage } from '../../types';
 import { copyToClipboard } from '../../utils/clipboard';
 import { sanitizeExternalUrl } from '../../utils/urlAndAuth';
+import { GooglePasteGuideModal } from '../GooglePasteGuideModal';
 
 interface GeneratedReviewPreviewProps {
   reviewText: string;
   language: ReviewLanguage;
+  businessName?: string;
   googleReviewUrl?: string;
   primaryColor: string;
   isDarkTemplate?: boolean;
@@ -34,6 +37,7 @@ interface GeneratedReviewPreviewProps {
 export function GeneratedReviewPreview({
   reviewText,
   language,
+  businessName,
   googleReviewUrl,
   primaryColor,
   isDarkTemplate = false,
@@ -50,6 +54,7 @@ export function GeneratedReviewPreview({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [showPasteGuide, setShowPasteGuide] = useState(false);
   const [showTranscriptDrawer, setShowTranscriptDrawer] = useState(false);
   const [editableTranscript, setEditableTranscript] = useState(spokenTranscript || '');
 
@@ -65,6 +70,7 @@ export function GeneratedReviewPreview({
       return;
     }
     setCopied(true);
+    setShowPasteGuide(true);
     onCopiedAndContinue?.(clean);
   };
 
@@ -209,22 +215,36 @@ export function GeneratedReviewPreview({
             <Check className="w-4 h-4 shrink-0" />
             <span>Your review has been copied! You can now paste it on Google and share your experience.</span>
           </p>
-          {safeGoogleUrl ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {safeGoogleUrl ? (
+              <button
+                type="button"
+                disabled={isPreview}
+                onClick={handleContinueToGoogle}
+                style={{ backgroundColor: primaryColor }}
+                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 disabled:opacity-50"
+              >
+                <span>Continue to Google Reviews</span>
+                <ExternalLink className="w-4 h-4" />
+              </button>
+            ) : (
+              <p className="text-xs opacity-90">
+                Google review link is not configured for this business yet — you can paste your copied review directly on Google Maps.
+              </p>
+            )}
             <button
               type="button"
-              disabled={isPreview}
-              onClick={handleContinueToGoogle}
-              style={{ backgroundColor: primaryColor }}
-              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 disabled:opacity-50"
+              onClick={() => setShowPasteGuide(true)}
+              className={`w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                isDarkTemplate
+                  ? 'border-emerald-500/40 bg-emerald-950/60 text-emerald-200 hover:bg-emerald-900/60'
+                  : 'border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-100/70'
+              }`}
             >
-              <span>Continue to Google Reviews</span>
-              <ExternalLink className="w-4 h-4" />
+              <PlayCircle className="w-4 h-4" />
+              <span>Watch How to Paste</span>
             </button>
-          ) : (
-            <p className="text-xs opacity-90">
-              Google review link is not configured for this business yet — you can paste your copied review directly on Google Maps.
-            </p>
-          )}
+          </div>
         </div>
       )}
 
@@ -280,6 +300,18 @@ export function GeneratedReviewPreview({
           <span>Record Again</span>
         </button>
       </div>
+
+      <GooglePasteGuideModal
+        isOpen={showPasteGuide}
+        businessName={businessName || 'This Business'}
+        reviewText={reviewText}
+        googleReviewUrl={safeGoogleUrl || undefined}
+        language={language}
+        primaryColor={primaryColor}
+        isDarkTemplate={isDarkTemplate}
+        isPreview={isPreview}
+        onClose={() => setShowPasteGuide(false)}
+      />
     </div>
   );
 }

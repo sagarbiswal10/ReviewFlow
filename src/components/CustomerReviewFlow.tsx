@@ -8,6 +8,7 @@ import {
   Loader2,
   Mic,
   Pencil,
+  PlayCircle,
   RefreshCw,
   Sparkles,
   Star,
@@ -49,6 +50,7 @@ import { PlaceholderResolver } from '../services/placeholderResolver';
 import { ReviewTemplateService } from '../services/reviewTemplateService';
 import { mergeStaffOptionsIntoQuestions } from '../utils/knowledgeProfilePure';
 import { VoiceReviewPage } from './VoiceReviewPage';
+import { GooglePasteGuideModal } from './GooglePasteGuideModal';
 import { GeneratingOverlay } from './GeneratingOverlay';
 import { StarRatingSelector } from './StarRatingSelector';
 import { getDraftSkin } from '../utils/draftSkin';
@@ -453,6 +455,11 @@ export function CustomerReviewFlow({
   const [lastQualityReport, setLastQualityReport] = useState<ReviewQualityReport | null>(null);
   const [consentOptIn, setConsentOptIn] = useState(false);
   const [consentSaved, setConsentSaved] = useState(false);
+  const [pasteGuideModal, setPasteGuideModal] = useState<{
+    reviewText: string;
+    language: ReviewLanguage;
+    onOpenGoogle?: () => void;
+  } | null>(null);
 
   const scanLoggedRef = useRef(false);
   const formStartedLoggedRef = useRef(false);
@@ -1973,6 +1980,11 @@ export function CustomerReviewFlow({
 
     setCopied(true);
     setDraftStatus('Copied');
+    setPasteGuideModal({
+      reviewText: draftText.trim(),
+      language: selectedLanguage,
+      onOpenGoogle: handleOpenGoogleReview,
+    });
 
     if (!isPreview && !isDemoPreviewProfile && profile.businessId && draftText.trim().length >= 10) {
       void apiFetch('/api/generate-review', {
@@ -2237,34 +2249,25 @@ export function CustomerReviewFlow({
       }).catch(() => {});
     }
 
+    const slotStars = idx <= 1 ? 5 : idx === 2 ? 4 : idx === 3 ? 3 : 1;
+    const slotSentiment = idx <= 2 ? 'positive' : idx === 3 ? 'neutral' : 'negative';
+    const chosenItems = [
+      ...selectedInstantItems,
+      ...(customInstantItemInput.trim() ? [customInstantItemInput.trim()] : []),
+    ]
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const instantHighlights = [
+      'instant-ai-draft',
+      'Mode: Ready AI Drafts',
+      `Draft Option #${idx + 1}`,
+      `Rating: ${slotStars}★`,
+      ...chosenItems,
+      ...(standContext.standName ? [`Stand: ${standContext.standName}`] : []),
+    ].slice(0, 15);
+
     if (!shouldSkipAnalytics) {
-      const slotStars = idx <= 1 ? 5 : idx === 2 ? 4 : idx === 3 ? 3 : 1;
-      const slotSentiment = idx <= 2 ? 'positive' : idx === 3 ? 'neutral' : 'negative';
-      const chosenItems = [
-        ...selectedInstantItems,
-        ...(customInstantItemInput.trim() ? [customInstantItemInput.trim()] : []),
-      ]
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const instantHighlights = [
-        'instant-ai-draft',
-        'Mode: Ready AI Drafts',
-        `Draft Option #${idx + 1}`,
-        `Rating: ${slotStars}★`,
-        ...chosenItems,
-        ...(standContext.standName ? [`Stand: ${standContext.standName}`] : []),
-      ].slice(0, 15);
       recordReviewEvent(profile, 'generate', {
-        reviewStyle: selectedStyle,
-        sentiment: slotSentiment,
-        language: effectiveInstantLanguage,
-        selectedHighlights: instantHighlights,
-        standId: standContext.standId,
-        standCode: standContext.standCode,
-        standName: standContext.standName,
-        sessionId: standContext.sessionId,
-      });
-      recordReviewEvent(profile, 'copy_redirect', {
         reviewStyle: selectedStyle,
         sentiment: slotSentiment,
         language: effectiveInstantLanguage,
@@ -2276,9 +2279,24 @@ export function CustomerReviewFlow({
       });
     }
 
-    if (typeof window !== 'undefined') {
-      window.open(googleUrl, '_blank', 'noopener,noreferrer');
-    }
+    setPasteGuideModal({
+      reviewText: cleanText,
+      language: effectiveInstantLanguage,
+      onOpenGoogle: () => {
+        if (!shouldSkipAnalytics) {
+          recordReviewEvent(profile, 'copy_redirect', {
+            reviewStyle: selectedStyle,
+            sentiment: slotSentiment,
+            language: effectiveInstantLanguage,
+            selectedHighlights: instantHighlights,
+            standId: standContext.standId,
+            standCode: standContext.standCode,
+            standName: standContext.standName,
+            sessionId: standContext.sessionId,
+          });
+        }
+      },
+    });
   };
 
   const renderInstantReadyReviewsView = () => {
@@ -3028,19 +3046,38 @@ export function CustomerReviewFlow({
                         </button>
 
                         {isCopiedThis && !isPreview && (
-                          <a
-                            href={googleUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={`w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 ${
-                              isDarkTemplate
-                                ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-300'
-                                : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                            }`}
-                          >
-                            <span>{instantUi.instantOpenGoogleAgainButton}</span>
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
+                          <>
+                            <a
+                              href={googleUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 ${
+                                isDarkTemplate
+                                  ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-300'
+                                  : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                              }`}
+                            >
+                              <span>{instantUi.instantOpenGoogleAgainButton}</span>
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPasteGuideModal({
+                                  reviewText: draft.trim(),
+                                  language: effectiveInstantLanguage,
+                                })
+                              }
+                              className={`w-full sm:w-auto min-h-[44px] px-3.5 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                                isDarkTemplate
+                                  ? 'border-indigo-500/40 bg-indigo-950/40 text-indigo-200 hover:bg-indigo-900/50'
+                                  : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+                              }`}
+                            >
+                              <PlayCircle className="w-4 h-4" />
+                              <span>Watch How to Paste</span>
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
@@ -5566,6 +5603,20 @@ export function CustomerReviewFlow({
                         <ExternalLink className="w-4 h-4 shrink-0" />
                       </a>
                     )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPasteGuideModal({
+                          reviewText: draftText.trim(),
+                          language: selectedLanguage,
+                          onOpenGoogle: handleOpenGoogleReview,
+                        })
+                      }
+                      className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-100/70 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <PlayCircle className="w-4 h-4 shrink-0" />
+                      <span>Watch How to Paste on Google</span>
+                    </button>
                   </div>
                 )}
 
@@ -5740,6 +5791,21 @@ export function CustomerReviewFlow({
             </div>
           </div>
         </div>
+      )}
+
+      {pasteGuideModal && (
+        <GooglePasteGuideModal
+          isOpen={Boolean(pasteGuideModal)}
+          businessName={profile.name}
+          reviewText={pasteGuideModal.reviewText}
+          googleReviewUrl={googleUrl}
+          language={pasteGuideModal.language}
+          primaryColor={primaryColor}
+          isDarkTemplate={isDarkTemplate}
+          isPreview={isPreview}
+          onClose={() => setPasteGuideModal(null)}
+          onOpenGoogle={pasteGuideModal.onOpenGoogle}
+        />
       )}
     </div>
   );

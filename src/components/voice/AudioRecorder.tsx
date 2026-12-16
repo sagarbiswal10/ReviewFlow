@@ -55,6 +55,7 @@ interface SpeechRecognitionLike {
   interimResults: boolean;
   lang: string;
   onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
+  onspeechend?: (() => void) | null;
   onerror: ((ev: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -85,7 +86,7 @@ interface AudioRecorderProps {
 }
 
 const MAX_RECORDING_SECONDS = 60;
-const AUTO_SILENCE_STOP_MS = 2300;
+const AUTO_SILENCE_STOP_MS = 1700;
 const WAVEFORM_BAR_COUNT = 24;
 
 function formatTimer(seconds: number): string {
@@ -110,6 +111,7 @@ export function AudioRecorder({
 }: AudioRecorderProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
+  const [pauseDetected, setPauseDetected] = useState(false);
   const [micPermissionState, setMicPermissionState] = useState<MicPermissionUiState>(() => {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       return 'unsupported';
@@ -150,6 +152,7 @@ export function AudioRecorder({
   const energySamplesRef = useRef<number[]>([]);
   const lastActiveSpeechMsRef = useRef(0);
   const hasSpokenMeaningfullyRef = useRef(false);
+  const activeSpeechFramesRef = useRef(0);
   const elapsedRef = useRef(0);
   const isPausedRef = useRef(false);
   const isStoppingRef = useRef(false);
@@ -277,6 +280,8 @@ export function AudioRecorder({
     if (isStoppingRef.current) return;
     isStoppingRef.current = true;
     isPausedRef.current = false;
+    activeSpeechFramesRef.current = 0;
+    setPauseDetected(false);
 
     const capturedSpeech = `${finalTranscriptRef.current} ${interimTranscriptRef.current}`
       .replace(/\s+/g, ' ')
@@ -367,19 +372,30 @@ export function AudioRecorder({
         } else {
           analyserRef.current.getByteFrequencyData(data);
           let sum = 0;
+          let voiceSum = 0;
+          let voicePeak = 0;
+          const voiceBinCount = Math.min(16, data.length);
           const nextBars: number[] = [];
           for (let i = 0; i < WAVEFORM_BAR_COUNT; i += 1) {
             const val = data[i % data.length] || 0;
             sum += val;
             nextBars.push(Math.max(14, Math.min(100, Math.round((val / 255) * 100))));
           }
+          for (let j = 0; j < voiceBinCount; j += 1) {
+            const v = data[j] || 0;
+            voiceSum += v;
+            if (v > voicePeak) voicePeak = v;
+          }
           const avg = sum / WAVEFORM_BAR_COUNT;
+          const voiceAvg = voiceBinCount > 0 ? voiceSum / voiceBinCount : avg;
           if (avg > peakLevelRef.current) {
             peakLevelRef.current = avg;
           }
-          if (avg >= 12) {
+          if (voiceAvg >= 7 || voicePeak >= 22) {
             lastActiveSpeechMsRef.current = Date.now();
-            if (elapsedRef.current >= 2) {
+            activeSpeechFramesRef.current += 1;
+            setPauseDetected((prev) => (prev ? false : prev));
+            if (activeSpeechFramesRef.current >= 5) {
               hasSpokenMeaningfullyRef.current = true;
             }
           }
@@ -390,21 +406,28 @@ export function AudioRecorder({
               energySamplesRef.current.shift();
             }
           }
-          if (frameTick % 16 === 0) {
+          if (frameTick % 12 === 0) {
             const combined = `${finalTranscriptRef.current} ${interimTranscriptRef.current}`
               .replace(/\s+/g, ' ')
               .trim();
             updateLiveEmotionBadge(combined);
 
-            // Hands-free auto-stop: once customer has spoken meaningful content and pauses naturally (~2.3s), auto-finish!
+            const silenceElapsedMs =
+              lastActiveSpeechMsRef.current > 0 ? Date.now() - lastActiveSpeechMsRef.current : 0;
+
+            if (autoStopOnSilence && hasSpokenMeaningfullyRef.current && silenceElapsedMs >= 700) {
+              setPauseDetected(true);
+            }
+
+            // Hands-free auto-stop: once customer has spoken meaningful content and pauses naturally (~1.7s), auto-finish!
             if (
               autoStopOnSilence &&
               hasSpokenMeaningfullyRef.current &&
               lastActiveSpeechMsRef.current > 0 &&
-              Date.now() - lastActiveSpeechMsRef.current >= AUTO_SILENCE_STOP_MS
+              silenceElapsedMs >= AUTO_SILENCE_STOP_MS
             ) {
               const wordCount = combined.split(/\s+/).filter(Boolean).length;
-              if (wordCount >= 3 || elapsedRef.current >= 3) {
+              if (wordCount >= 2 || activeSpeechFramesRef.current >= 5 || elapsedRef.current >= 2) {
                 handleStopRecording();
                 return;
               }
@@ -456,11 +479,21 @@ export function AudioRecorder({
           .trim();
         if (combined) {
           lastActiveSpeechMsRef.current = Date.now();
-          if (combined.split(/\s+/).filter(Boolean).length >= 3) {
+          setPauseDetected(false);
+          if (combined.split(/\s+/).filter(Boolean).length >= 2) {
             hasSpokenMeaningfullyRef.current = true;
           }
           onLiveTranscriptChange(combined);
           updateLiveEmotionBadge(combined);
+        }
+      };
+      rec.onspeechend = () => {
+        if (autoStopOnSilence && hasSpokenMeaningfullyRef.current) {
+          lastActiveSpeechMsRef.current = Math.min(
+            lastActiveSpeechMsRef.current || Date.now(),
+            Date.now() - 1000,
+          );
+          setPauseDetected(true);
         }
       };
       rec.onerror = (ev) => {
@@ -551,6 +584,8 @@ export function AudioRecorder({
     energySamplesRef.current = [];
     lastActiveSpeechMsRef.current = Date.now();
     hasSpokenMeaningfullyRef.current = false;
+    activeSpeechFramesRef.current = 0;
+    setPauseDetected(false);
     elapsedRef.current = 0;
     setElapsedSec(0);
     setLiveEmotion({
@@ -688,11 +723,17 @@ export function AudioRecorder({
         : 'border-slate-200 bg-slate-100 text-slate-700',
     },
     listening: {
-      label: 'Listening · Auto-generates when you pause',
-      dot: 'bg-rose-500 animate-pulse',
-      chip: isDarkTemplate
-        ? 'border-rose-500/40 bg-rose-950/50 text-rose-200'
-        : 'border-rose-200 bg-rose-50 text-rose-700',
+      label: pauseDetected
+        ? 'Finished speaking — generating your review...'
+        : 'Listening · Auto-generates when you finish',
+      dot: pauseDetected ? 'bg-emerald-500 animate-ping' : 'bg-rose-500 animate-pulse',
+      chip: pauseDetected
+        ? isDarkTemplate
+          ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-200'
+          : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+        : isDarkTemplate
+          ? 'border-rose-500/40 bg-rose-950/50 text-rose-200'
+          : 'border-rose-200 bg-rose-50 text-rose-700',
     },
     paused: {
       label: 'Paused',
