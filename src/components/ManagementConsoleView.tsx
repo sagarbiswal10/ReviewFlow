@@ -92,6 +92,7 @@ import {
 } from '../services/platformFeaturesService';
 import firestoreRulesRaw from '../../firestore.rules?raw';
 import { copyToClipboard } from '../utils/clipboard';
+import { sanitizeReviewFlowModeForTier } from '../utils/domainHelpers';
 import { downloadWeeklyReportPdf } from '../utils/qrAndPdf';
 import { hasPasswordProvider } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
@@ -474,13 +475,16 @@ export function ManagementConsoleView({
     if (!selectedBiz) return;
     setClientEmailInput(selectedBiz.clientEmail || '');
     setAccessLevelInput(selectedBiz.clientAccessLevel || 'full');
-    setPackageTierInput(selectedBiz.packageTier === 'standard' ? 'standard' : 'standard_plus');
+    const resolvedTier = selectedBiz.packageTier === 'standard' ? 'standard' : 'standard_plus';
+    setPackageTierInput(resolvedTier);
     setReviewFlowModeInput(
-      selectedBiz.reviewFlowMode === 'ai_drafted_instant'
+      resolvedTier === 'standard'
         ? 'ai_drafted_instant'
-        : selectedBiz.reviewFlowMode === 'dynamic_composer'
-          ? 'dynamic_composer'
-          : 'guided_questions',
+        : selectedBiz.reviewFlowMode === 'ai_drafted_instant'
+          ? 'ai_drafted_instant'
+          : selectedBiz.reviewFlowMode === 'voice_review'
+            ? 'voice_review'
+            : 'guided_questions',
     );
     setAllowClientFlowModeSwitchInput(selectedBiz.allowClientFlowModeSwitch !== false);
     setQrStandLimitInput(selectedBiz.qrStandLimit ?? 4);
@@ -859,13 +863,14 @@ export function ManagementConsoleView({
       return;
     }
     try {
+      const sanitizedFlowMode = sanitizeReviewFlowModeForTier(reviewFlowModeInput, packageTierInput);
       await updateBusiness(
         selectedBiz,
         {
           clientEmail: cleanedEmail,
           clientAccessLevel: accessLevelInput,
           packageTier: packageTierInput,
-          reviewFlowMode: reviewFlowModeInput,
+          reviewFlowMode: sanitizedFlowMode,
           allowClientFlowModeSwitch: allowClientFlowModeSwitchInput,
           qrStandLimit: Math.min(100, Math.max(1, Math.round(qrStandLimitInput) || 4)),
           enabledFeatures: featuresInput,
@@ -873,12 +878,13 @@ export function ManagementConsoleView({
         { isAdmin: true },
       );
       setClientEmailInput(cleanedEmail);
+      setReviewFlowModeInput(sanitizedFlowMode);
       setGovernanceNotice(
-        `Saved! ${packageTierInput === 'standard' ? '₹3,000 Standard (English Only)' : '₹4,000 Standard Plus (All 4 Languages)'} & ${
-          reviewFlowModeInput === 'ai_drafted_instant'
+        `Saved! ${packageTierInput === 'standard' ? '₹3,000 Standard (English Only)' : '₹4,000 Standard Plus (All 4 Languages + Voice)'} & ${
+          sanitizedFlowMode === 'ai_drafted_instant'
             ? '5 Ready AI Reviews'
-            : reviewFlowModeInput === 'dynamic_composer'
-              ? 'Dynamic Review Composer'
+            : sanitizedFlowMode === 'voice_review'
+              ? 'AI Voice-to-Review'
               : 'Guided Questions'
         } permissions updated.`,
       );
@@ -1784,7 +1790,7 @@ export function ManagementConsoleView({
                             </span>
                           </div>
                           <p className={`mt-1.5 text-xs leading-relaxed ${ui.textSecondary}`}>
-                            English, Hindi, Marathi &amp; Hinglish AI-drafted reviews (at least 5+ ready drafts per language using contextual SEO) → Direct post to Google.
+                            English, Hindi, Marathi &amp; Hinglish AI-drafted reviews + AI Voice-to-Review + Guided Questions → Direct post to Google.
                           </p>
                         </button>
                       </div>
@@ -1794,7 +1800,7 @@ export function ManagementConsoleView({
                       <label className={`block text-xs font-medium ${ui.textPrimary}`}>
                         Active Customer QR Experience Mode
                       </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <button
                           type="button"
                           onClick={() => setReviewFlowModeInput('ai_drafted_instant')}
@@ -1810,41 +1816,32 @@ export function ManagementConsoleView({
                           <p className={`mt-1 text-xs ${ui.textSecondary}`}>
                             {packageTierInput === 'standard'
                               ? 'Customers see 5 English drafts with inline item dropdowns → directly post to Google.'
-                              : 'Customers see 5 EN/HI/MR/Hinglish drafts, Dynamic Composer, or Voice Review.'}
+                              : 'Customers see 5 EN/HI/MR/Hinglish drafts or can switch to Voice Review.'}
                           </p>
                         </button>
 
                         <button
                           type="button"
+                          disabled={packageTierInput === 'standard'}
                           onClick={() => setReviewFlowModeInput('voice_review')}
-                          className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                          className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                             reviewFlowModeInput === 'voice_review'
                               ? 'border-[#5146E5] bg-[#5146E5]/[0.06] ring-1 ring-[#5146E5]'
                               : `${ui.border} ${isDark ? 'bg-[#14171F] hover:bg-[#1A1E29]' : 'bg-white hover:bg-[#F8F9FB]'}`
                           }`}
                         >
-                          <p className={`text-xs font-semibold ${ui.textPrimary}`}>
-                            2. AI Voice-to-Review (Speak → AI Review)
-                          </p>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className={`text-xs font-semibold ${ui.textPrimary}`}>
+                              2. AI Voice-to-Review (Speak → AI Review)
+                            </p>
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 shrink-0">
+                              ₹4,000 Plan
+                            </span>
+                          </div>
                           <p className={`mt-1 text-xs ${ui.textSecondary}`}>
-                            Customers speak naturally in EN/HI/MR/Hinglish and get one polished SEO-aware review in seconds.
-                          </p>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setReviewFlowModeInput('dynamic_composer')}
-                          className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
-                            reviewFlowModeInput === 'dynamic_composer'
-                              ? 'border-[#5146E5] bg-[#5146E5]/[0.06] ring-1 ring-[#5146E5]'
-                              : `${ui.border} ${isDark ? 'bg-[#14171F] hover:bg-[#1A1E29]' : 'bg-white hover:bg-[#F8F9FB]'}`
-                          }`}
-                        >
-                          <p className={`text-xs font-semibold ${ui.textPrimary}`}>
-                            3. Dynamic Review Composer (Fill-in-the-Blank)
-                          </p>
-                          <p className={`mt-1 text-xs ${ui.textSecondary}`}>
-                            Customers complete interactive sentences using dropdowns populated from the live business catalogue.
+                            {packageTierInput === 'standard'
+                              ? 'Available on ₹4,000 Standard Plus plan only.'
+                              : 'Customers speak naturally in EN/HI/MR/Hinglish and get one emotional, SEO-aware review automatically.'}
                           </p>
                         </button>
 
@@ -1859,7 +1856,7 @@ export function ManagementConsoleView({
                           }`}
                         >
                           <p className={`text-xs font-semibold ${ui.textPrimary}`}>
-                            4. Guided Questions Mode (Questions → AI Draft)
+                            3. Guided Questions Mode (Questions → AI Draft)
                           </p>
                           <p className={`mt-1 text-xs ${ui.textSecondary}`}>
                             {packageTierInput === 'standard'

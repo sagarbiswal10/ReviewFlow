@@ -276,16 +276,22 @@ export const PlaceholderResolver = {
     }
 
     const patternSource = candidates.map((c) => escapeRegExp(c.name.trim())).join('|');
-    // Match whole terms (supports ASCII & Devanagari word boundaries safely)
-    const matcher = new RegExp(`(?<![\\p{L}\\p{N}])(${patternSource})(?![\\p{L}\\p{N}])`, 'giu');
+    // Match whole terms (supports ASCII & Devanagari word boundaries without regex lookbehind for older Android WebViews)
+    let matcher: RegExp;
+    try {
+      matcher = new RegExp(`(^|[^\\p{L}\\p{N}])(${patternSource})(?=$|[^\\p{L}\\p{N}])`, 'giu');
+    } catch {
+      matcher = new RegExp(`(^|[^a-zA-Z0-9])(${patternSource})(?=$|[^a-zA-Z0-9])`, 'gi');
+    }
 
     const segments: DraftTextSegment[] = [];
     let cursor = 0;
     let slotCounter = 0;
     let match: RegExpExecArray | null;
     while ((match = matcher.exec(draftText)) !== null) {
-      const start = match.index;
-      const rawMatched = match[1];
+      const prefix = match[1] || '';
+      const rawMatched = match[2];
+      const start = match.index + prefix.length;
       if (start > cursor) {
         segments.push({
           type: 'text',

@@ -1189,7 +1189,7 @@ export function BrandingTab({
         </div>
 
         {canSwitchFlowMode ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <button
               type="button"
               onClick={() => {
@@ -1208,57 +1208,46 @@ export function BrandingTab({
               <p className="mt-1 text-xs text-slate-600 leading-relaxed">
                 {packageTier === 'standard'
                   ? 'Guests see 5 English drafts with inline item dropdowns right away, edit if needed, and post on Google.'
-                  : 'Guests see 5 drafts in EN/HI/MR/Hinglish with inline item dropdowns, Dynamic Composer, or Voice Review.'}
+                  : 'Guests see 5 drafts in EN/HI/MR/Hinglish with inline item dropdowns, or switch to Voice Review.'}
               </p>
             </button>
 
             <button
               type="button"
+              disabled={packageTier === 'standard'}
               onClick={() => {
                 isDirtyRef.current = true;
                 setReviewFlowMode('voice_review');
               }}
-              className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+              className={`p-4 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                 reviewFlowMode === 'voice_review'
                   ? 'border-rose-600 bg-rose-50/70 ring-1 ring-rose-600'
                   : 'border-slate-200 bg-white hover:bg-slate-50'
               }`}
             >
-              <p className="text-sm font-bold text-slate-900">
-                AI Voice-to-Review (Speak → AI Review)
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-bold text-slate-900">
+                  AI Voice-to-Review (Speak → AI Review)
+                </p>
+                <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold shrink-0">
+                  ₹4,000 Plan
+                </span>
+              </div>
               <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                Guests simply speak naturally about their visit and get one polished, SEO-aware review in seconds.
+                {packageTier === 'standard'
+                  ? 'Available exclusively on the ₹4,000 Standard Plus package.'
+                  : 'Guests speak naturally and pause — emotional, SEO-aware reviews generate automatically without extra clicks.'}
               </p>
             </button>
 
             <button
               type="button"
-              onClick={() => {
-                isDirtyRef.current = true;
-                setReviewFlowMode('dynamic_composer');
-              }}
-              className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
-                reviewFlowMode === 'dynamic_composer'
-                  ? 'border-emerald-700 bg-emerald-50/70 ring-1 ring-emerald-700'
-                  : 'border-slate-200 bg-white hover:bg-slate-50'
-              }`}
-            >
-              <p className="text-sm font-bold text-slate-900">
-                Dynamic Review Composer (Fill-in-the-Blank)
-              </p>
-              <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                Guests complete short interactive sentences using dropdowns loaded from your live business catalogue.
-              </p>
-            </button>
-
-            <button
-              type="button"
+              disabled={packageTier === 'standard'}
               onClick={() => {
                 isDirtyRef.current = true;
                 setReviewFlowMode('guided_questions');
               }}
-              className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+              className={`p-4 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                 reviewFlowMode === 'guided_questions'
                   ? 'border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600'
                   : 'border-slate-200 bg-white hover:bg-slate-50'
@@ -1268,7 +1257,9 @@ export function BrandingTab({
                 Guided Questions Mode (Questions → AI Draft)
               </p>
               <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                Guests rate stars and answer quick feedback questions first, then AI generates a personalized review.
+                {packageTier === 'standard'
+                  ? 'Available on the ₹4,000 Standard Plus package only.'
+                  : 'Guests rate stars and answer quick feedback questions first, then AI generates a personalized review.'}
               </p>
             </button>
           </div>
@@ -1282,9 +1273,7 @@ export function BrandingTab({
                   ? 'Instant AI-Drafted Reviews (5 Options → Google)'
                   : reviewFlowMode === 'voice_review'
                     ? 'AI Voice-to-Review (Speak → AI Review)'
-                    : reviewFlowMode === 'dynamic_composer'
-                      ? 'Dynamic Review Composer (Fill-in-the-Blank)'
-                      : 'Guided Questions Mode (Questions → AI Draft)'}
+                    : 'Guided Questions Mode (Questions → AI Draft)'}
               </strong>{' '}
               — switching is locked for your plan/permissions.
             </span>

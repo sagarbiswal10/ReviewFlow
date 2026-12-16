@@ -62,3 +62,36 @@ export function inferLiveSpokenEmotion(params: {
   }
   return { key: 'neutral_factual', label: 'Listening to Your Tone...', emoji: '🎙️' };
 }
+
+export interface MobileMicEnvironment {
+  isAndroid: boolean;
+  isInAppWebView: boolean;
+  isSecureContextOk: boolean;
+}
+
+export function detectMobileMicEnvironment(
+  userAgent: string,
+  isSecureContext = true,
+  hostname = '',
+): MobileMicEnvironment {
+  const ua = userAgent || '';
+  const isAndroid = /Android/i.test(ua);
+  const isInAppWebView =
+    /\bwv\b|Instagram|FBAN|FBAV|WhatsApp|Snapchat|Line\/|MiuiBrowser|Paytm|PhonePe|GSA\//i.test(ua);
+  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1';
+  return {
+    isAndroid,
+    isInAppWebView,
+    isSecureContextOk: Boolean(isSecureContext || isLocal),
+  };
+}
+
+export function buildAndroidChromeIntentUrl(currentHref: string): string {
+  try {
+    const u = new URL(currentHref);
+    const scheme = u.protocol === 'http:' ? 'http' : 'https';
+    return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=${scheme};package=com.android.chrome;end`;
+  } catch {
+    return currentHref;
+  }
+}

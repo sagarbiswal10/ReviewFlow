@@ -76,6 +76,12 @@ function createFirestoreClient() {
   }
 }
 
+export const firebaseRestConfig = {
+  projectId,
+  apiKey,
+  databaseId: databaseId || '(default)',
+};
+
 export const db = createFirestoreClient();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
