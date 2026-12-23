@@ -363,19 +363,19 @@ function buildEnglishReview(
 
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      'Really happy with how everything went today... honestly lifted my mood.',
-      `Satisfied with my visit to ${businessName}... turned out nicer than I expected.`,
-      'Everything went super smoothly today, genuinely walked out with a big smile.',
-      'Had a really good time here... left genuinely happy with how it went.',
+      `Really happy with how everything went at ${businessName}... honestly lifted my mood.`,
+      `Genuinely enjoyed my time at ${businessName}... turned out even nicer than I expected.`,
+      `Everything went super smoothly at ${businessName} today, walked out with a big smile.`,
+      'Really liked how everything came together today... left genuinely happy with how it went.',
     ],
     positive: [
-      'Pretty happy with how things turned out today...',
+      `Pretty happy with how things turned out at ${businessName}...`,
       `Things went smoothly at ${businessName} and left a nice impression.`,
+      `Warm, easygoing experience at ${businessName}.`,
       'Worked out nicely for me today.',
-      `Warm, easygoing visit at ${businessName}.`,
     ],
     neutral: [
-      'Pretty decent overall...',
+      `Pretty decent overall at ${businessName}...`,
       `${businessName} was okay, nothing too special.`,
       'Things were alright overall.',
     ],
@@ -421,8 +421,8 @@ function buildEnglishReview(
         'Happy to come back next time.',
       ],
       detailed: [
-        'Overall, felt genuinely worth it and I am definitely coming back soon.',
-        'Walked away feeling really looked after, and I would gladly visit again.',
+        'Felt genuinely worth it and I am coming back soon.',
+        'Walked away feeling really looked after, and I would happily return.',
       ],
       professional: [
         'Steady work and polite people, happy to go back.',
@@ -437,11 +437,11 @@ function buildEnglishReview(
         'Happy with it overall.',
       ],
       detailed: [
-        'Overall, a warm and comfortable visit and I left happy.',
-        'All in all, felt really comfortable here and happy to come back.',
+        'Felt really comfortable the whole time and happy to come back.',
+        'All in all, an easygoing experience that left a good impression.',
         'Already planning to bring a friend along next time.',
-        'Left with a good feeling and no complaints at all.',
-        'Easy to see why people keep coming back here.',
+        'Walked out in a good mood and would happily return.',
+        'Easy to see why regulars keep coming back.',
       ],
       professional: [
         'Overall, a calm and steady experience.',
@@ -531,8 +531,8 @@ function buildEnglishReview(
       pickBySeed(
         [
           `If you are coming for the first time, you must try their ${extraContext.topProduct}... honestly made the visit.`,
-          `Definitely try the ${extraContext.topProduct} on your first visit, really good.`,
-          `Special shoutout to their ${extraContext.topProduct} — worth trying if it's your first time here.`,
+          `Do try the ${extraContext.topProduct} on your first visit, really nice.`,
+          `Special shoutout to their ${extraContext.topProduct} — worth trying if it's your first time at ${businessName}.`,
         ],
         seed + 3,
       ),
@@ -548,9 +548,9 @@ function buildEnglishReview(
         pickBySeed(
           [
             `Easily one of the better places I have tried for ${seoClean}.`,
-            `If you are around and need ${seoClean}, this one is worth a stop.`,
-            `Good pick if you are looking for ${seoClean} nearby.`,
-            `Friends keep asking me about ${seoClean} and I will point them here.`,
+            `If you are around and need ${seoClean}, ${businessName} is worth a stop.`,
+            `Good pick if you are looking for ${seoClean}.`,
+            `Friends keep asking me about ${seoClean} and I will point them to ${businessName}.`,
             `Solid choice for ${seoClean}, I will be back.`,
             `Made for a nice stop when you want ${seoClean}.`,
           ],
@@ -586,7 +586,7 @@ function buildHinglishReview(
 
   const openings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: [
-      `${businessName} par aakar bhottt masttt laga... sach mai dil khush hogya.`,
+      `${businessName} par aakar bhot masttt laga... sach mai dil khush hogya.`,
       `${businessName} ka kaam ekdm kadakkk tha, bilkul jhakaas.`,
       `Pehli baar ${businessName} aya tha... aur sach mai mood ban gaya yaar.`,
     ],
@@ -768,7 +768,7 @@ function buildHindiReview(
 
   const closings: Record<FallbackSentimentLevel, string[]> = {
     very_positive: ['अब तो इधर ही आने का... फिर से आऊँगा।', 'अब बार बार यहीं आने का मन करेगा।'],
-    positive: ['आगे भी इधर ही आना पसंद करूँगा।', 'सही में बढ़ियाा जगह है, फिर से आऊँगा।'],
+    positive: ['आगे भी इधर ही आना पसंद करूँगा।', 'सही में बढ़िया जगह है, फिर से आऊँगा।'],
     neutral: ['कुल मिलाकर अनुभव ठीक रहा।', 'काम चल गया, अनुभव ठीक था।'],
     mixed: ['उम्मीद है अगली बार और बेहतर अनुभव मिलेगा।', 'थोड़े सुधार के बाद काफी अच्छा हो जाएगा।'],
     negative: ['उम्मीद है आगे इन बातों में सुधार होगा और अगली बार अनुभव अच्छा रहेगा।', 'थोड़े और ध्यान के साथ आगे यहाँ का अनुभव सुधर सकता है।'],
@@ -869,8 +869,8 @@ function buildMarathiReview(
   };
 
   const closings: Record<FallbackSentimentLevel, string[]> = {
-    very_positive: ['परत नक्कीच इथे येईन...', 'एकदम भारीचच आणि छानन अनुभव होता.'],
-    positive: ['पुढेही इथे यायला नक्की आवडेल.', 'एकूण अनुभव खूपप छान होता.'],
+    very_positive: ['परत नक्कीच इथे येईन...', 'एकदम भारी आणि छान अनुभव होता.'],
+    positive: ['पुढेही इथे यायला नक्की आवडेल.', 'एकूण अनुभव खूप छान होता.'],
     neutral: ['एकूण अनुभव ठीक होता.', 'काम व्यवस्थित झालं.'],
     mixed: ['पुढच्या वेळी अनुभव अजून छान असेल अशी अपेक्षा आहे.', 'सुधारणा झाल्यावर नक्कीच छान वाटेल.'],
     negative: ['पुढे या गोष्टी सुधारल्या जातील आणि पुढच्या वेळी अनुभव नक्की चांगला राहील अशी अपेक्षा आहे.', 'थोड्या सुधारणांनंतर इथला अनुभव चांगला होऊ शकतो.'],

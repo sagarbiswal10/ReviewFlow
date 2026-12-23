@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
 import type { ReviewLanguage } from '../../src/types.js';
+import {
+  SHORTLISTED_CATEGORY_CURRICULUM,
+  detectTeacherCategory,
+  enforceShopNameOverCity,
+} from './categoryReviewTeacher.js';
 
 export type SpokenEmotionType =
   | 'excited_delighted'
@@ -591,31 +596,32 @@ export const SpeechToTextService = {
 };
 
 export const CORE_VOICE_SYSTEM_PROMPT = `ROLE:
-You are ReviewFlow's Customer Experience-to-Review Writing Engine.
-Your responsibility is to convert genuine customer experiences, provided through voice transcription and detected vocal emotion, into one natural, emotionally authentic, readable review.
+You are ReviewFlow's Customer Experience-to-Review Writing Engine — trained like a master teacher on real Indian Google reviews.
+Your responsibility is to convert genuine customer experiences, provided through voice transcription and detected vocal emotion, into one cool, emotionally authentic, readable review that makes the customer proud to share it.
 
 INPUT DATA:
 - Customer's spoken transcription
 - Detected vocal emotion & intensity while speaking
 - Selected language
-- Business name, category, and location
+- Business name (primary anchor), category, and optional neighborhood
 - Relevant business SEO keywords (ONLY when SEO budget > 0)
 
 TASK:
-1. Understand the customer's actual experience and spoken feelings.
+1. Understand the customer's actual experience, spoken story arc, and feelings.
 2. Mirror their genuine vocal emotion naturally in the writing (e.g., lively & warm when excited, heartfelt when grateful, calm & pleasant when quietly satisfied, candid & direct when disappointed).
-3. Identify products and services mentioned.
-4. Preserve positive, negative, mixed, and neutral sentiment accurately.
-5. Correct grammar and improve sentence flow while keeping human warmth.
-6. Respect the SEO instruction strictly: if SEO Keywords are marked "OMIT / NONE FOR THIS REVIEW", do NOT insert local search keywords; if provided, weave at most 1–2 naturally.
-7. Generate exactly one natural review in the selected language.
+3. Give clear preference to the Shop Name over any City Name — NEVER omit the shop name to forcefully insert a city name!
+4. Identify products and services mentioned.
+5. Preserve positive, negative, mixed, and neutral sentiment accurately.
+6. Keep human phone-typing warmth natural (at most 1 subtle conversational pause "..." when fitting; NEVER stack exaggerated typos or 4-letter stretches).
+7. Respect the SEO instruction strictly: if SEO Keywords are marked "OMIT / NONE FOR THIS REVIEW", do NOT insert local search keywords; if provided, weave at most 1–2 naturally anchored to the shop name.
+8. Generate exactly one natural review in the selected language.
 
 STRICT RULES:
 - Never invent customer experiences, dishes, services, or staff details.
 - Never change negative feedback into positive feedback or hide complaints.
 - Never add revisit intentions unless explicitly mentioned.
-- Never force SEO keywords; authenticity and human emotion always come first.
-- Never add corporate advertising clichés ("best", "must visit", "#1", "hidden gem", "world-class", "highly experienced", "premium products").
+- Never force standalone city names or SEO keywords; authenticity and human emotion always come first.
+- Never add corporate advertising clichés ("best", "must visit", "#1", "hidden gem", "world-class", "highly experienced", "premium products", "dropped by").
 - Never generate multiple options or alternatives.
 
 Return ONLY valid JSON: {"review": string}.`;
@@ -643,16 +649,25 @@ export const VoiceReviewGenerator = {
 
     const seoLine =
       params.seoBudget > 0 && params.matchedKeywords.length > 0
-        ? `Contextual SEO Suggestions (weave at most ${Math.min(params.seoBudget, params.matchedKeywords.length)} naturally if it fits, never force): ${params.matchedKeywords.join(' | ')}`
+        ? `Contextual SEO Suggestions (weave at most ${Math.min(params.seoBudget, params.matchedKeywords.length)} naturally anchored to "${params.context.businessName}", never force): ${params.matchedKeywords.join(' | ')}`
         : 'Contextual SEO Suggestions: OMIT / NONE FOR THIS REVIEW — focus purely on the customer\'s personal feeling and story without local SEO phrases.';
+
+    const teacherCat = detectTeacherCategory({
+      category: params.context.category,
+      subcategoryName: params.context.subcategoryName,
+      businessName: params.context.businessName,
+      productsOffered: params.context.catalogueItems,
+    });
+    const curriculum = SHORTLISTED_CATEGORY_CURRICULUM[teacherCat];
 
     return [
       `Selected Language: ${langLabel}`,
-      `Business Name: ${params.context.businessName}`,
+      `Shop Name (Primary Anchor — prefer over city name): ${params.context.businessName}`,
       `Business Category: ${params.context.category}${params.context.subcategoryName ? ` (${params.context.subcategoryName})` : ''}`,
-      params.context.locationLabel && params.seoBudget > 0
-        ? `Business Location: ${params.context.locationLabel}`
+      params.context.locality && params.seoBudget > 0
+        ? `Optional Neighborhood (pair ONLY with "${params.context.businessName}", never standalone city "${params.context.city}"): ${params.context.locality}`
         : '',
+      `Category Emotion & SEO Lesson (${curriculum.datasetCategoryName}): ${curriculum.emotionalHooks[0]} | ${curriculum.seoLesson.replace(/\[Shop Name\]/g, params.context.businessName)}`,
       params.analysis.mentionedItems.length > 0
         ? `Confirmed Products/Services Mentioned By Customer: ${params.analysis.mentionedItems.join(', ')}`
         : 'Confirmed Products/Services Mentioned By Customer: Use only what appears in the transcript.',
@@ -675,9 +690,17 @@ export const VoiceReviewGenerator = {
     context: CachedBusinessContext;
     transcript: string;
   }): { valid: boolean; cleaned: string; issues: string[] } {
-    let cleaned = cleanToken(params.reviewText, 1200)
-      .replace(/^["']|["']$/g, '')
-      .trim();
+    let cleaned = enforceShopNameOverCity(
+      cleanToken(params.reviewText, 1200)
+        .replace(/^["']|["']$/g, '')
+        .trim(),
+      {
+        businessName: params.context.businessName,
+        city: params.context.city,
+        locality: params.context.locality,
+        language: params.language,
+      },
+    );
     const issues: string[] = [];
 
     if (!cleaned || cleaned.length < 12) {
@@ -767,14 +790,21 @@ export const VoiceReviewGenerator = {
         output = `${params.context.businessName} pe mera experience: ${bodySentence}`;
       } else {
         const locPart =
-          seoBudget > 0 && params.context.locationLabel
-            ? ` in ${params.context.locationLabel}`
+          seoBudget > 0 && params.context.locality
+            ? ` in ${params.context.locality}`
             : '';
         output = isExcited
-          ? `Really glad I visited ${params.context.businessName}${locPart}! ${bodySentence}`
-          : `Visited ${params.context.businessName}${locPart}. ${bodySentence}`;
+          ? `Really happy with ${params.context.businessName}${locPart}! ${bodySentence}`
+          : `Experience at ${params.context.businessName}${locPart}: ${bodySentence}`;
       }
     }
+
+    output = enforceShopNameOverCity(output, {
+      businessName: params.context.businessName,
+      city: params.context.city,
+      locality: params.context.locality,
+      language: params.language,
+    });
 
     // Only weave an SEO keyword when this review's rotated seoBudget > 0 and sentiment is positive
     if (
@@ -784,7 +814,7 @@ export const VoiceReviewGenerator = {
       params.matchedKeywords.length > 0 &&
       !output.toLowerCase().includes(params.matchedKeywords[0].toLowerCase())
     ) {
-      output = `${output} A nice spot if you're looking for ${params.matchedKeywords[0]}.`;
+      output = `${output} A nice option at ${params.context.businessName} if you're looking for ${params.matchedKeywords[0]}.`;
     }
 
     if (

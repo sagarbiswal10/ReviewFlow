@@ -222,6 +222,9 @@ export function buildPrunedAiReviewContext(input: PrunedAiContextInput): Prepare
     s.fullName.trim().toLowerCase(),
   );
 
+  const cleanCityLower = cleanAreaToken(input.city).toLowerCase();
+  const cleanLocality = cleanAreaToken(input.locality);
+
   const scoredSeo = (input.seoKeywords || [])
     .map((raw) =>
       raw
@@ -239,16 +242,21 @@ export function buildPrunedAiReviewContext(input: PrunedAiContextInput): Prepare
       return true;
     })
     .map((kw, idx) => {
-      const tokens = kw
-        .toLowerCase()
+      const lowKw = kw.toLowerCase();
+      const tokens = lowKw
         .split(/[^a-z0-9\u0900-\u097F]+/)
         .filter((t) => t.length >= 3);
       let score = 0;
       for (const t of tokens) {
         if (relevanceTokens.has(t)) score += 2;
       }
-      if (selectedProducts.some((p) => kw.toLowerCase().includes(p.toLowerCase()))) score += 5;
-      if (selectedServices.some((s) => kw.toLowerCase().includes(s.toLowerCase()))) score += 5;
+      if (selectedProducts.some((p) => lowKw.includes(p.toLowerCase()))) score += 6;
+      if (selectedServices.some((s) => lowKw.includes(s.toLowerCase()))) score += 6;
+      if (cleanLocality && lowKw.includes(cleanLocality.toLowerCase())) score += 2;
+      // Deprioritize generic city-stamped keywords when neighborhood/product keywords exist
+      if (cleanCityLower && lowKw.includes(cleanCityLower) && (!cleanLocality || !lowKw.includes(cleanLocality.toLowerCase()))) {
+        score -= 2;
+      }
       return { kw, score, idx };
     })
     .sort((a, b) => b.score - a.score || a.idx - b.idx);
@@ -262,10 +270,15 @@ export function buildPrunedAiReviewContext(input: PrunedAiContextInput): Prepare
   }
 
   const lines: string[] = [
-    `Business Identity: ${input.businessName} — ${effectiveBusinessType}${
+    `Business Identity (Shop Name — primary anchor): ${input.businessName} — ${effectiveBusinessType}${
       secondaryActivities.length > 0 ? ` (Also: ${secondaryActivities.join(', ')})` : ''
     }`,
-    cleanLocation ? `Verified Location: ${cleanLocation}` : '',
+    cleanLocality
+      ? `Optional Neighborhood Context (only mention occasionally & ALWAYS paired with "${input.businessName}"): ${cleanLocality}`
+      : cleanLocation
+        ? `Background City Context (do NOT substitute city name "${cleanLocation}" in place of shop name "${input.businessName}"): ${cleanLocation}`
+        : '',
+    `Shop Name Priority Rule: Give clear preference to "${input.businessName}" over any city name; never write standalone city name without "${input.businessName}".`,
     selectedProducts.length > 0
       ? `Customer-Selected Products (mention naturally): ${selectedProducts.join(', ')}`
       : '',
@@ -283,7 +296,7 @@ export function buildPrunedAiReviewContext(input: PrunedAiContextInput): Prepare
     relevantSpecialties.length > 0 ? `Verified Specialties: ${relevantSpecialties.join(', ')}` : '',
     relevantAmenities.length > 0 ? `Selected Amenities: ${relevantAmenities.join(', ')}` : '',
     relevantSeoKeywords.length > 0
-      ? `Optional Local SEO Context (weave at most 1 naturally if it fits, never force): ${relevantSeoKeywords.join(' | ')}`
+      ? `Optional Local SEO Context (weave at most 1 naturally anchored to "${input.businessName}", never force): ${relevantSeoKeywords.join(' | ')}`
       : '',
   ].filter(Boolean);
 

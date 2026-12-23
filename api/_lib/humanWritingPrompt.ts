@@ -286,13 +286,13 @@ export function buildHumanReviewSystemDirective(params: {
     allowCasualEmojis,
   } = params;
 
-  const businessNameRule = allowBusinessNameInMain
-    ? '- BUSINESS NAME USAGE: You may naturally mention the business name in ONE of the two drafts ONLY (NEVER repeat the business name in both drafts, and do NOT force it if it feels unnecessary).'
-    : '- BUSINESS NAME USAGE: Do NOT include the business name in Option 1 (Google Maps users already post directly on the shop page — say "the place" or refer directly to the item/service ordered). You may mention the business name at most optionally in ONE draft only if super natural, NEVER in every review.';
+  const businessNameRule = allowBusinessNameInMain !== false
+    ? '- SHOP NAME > CITY NAME PRIORITY: Prefer mentioning the shop/business name naturally once in Option 1 (NEVER repeat the shop name 2-3 times in one review, and NEVER drop the shop name just to forcefully insert a city name like "in [City]"). Keep Option 2 natural (either 1 clean mention or direct product/service focus — never forced city filler).'
+    : '- SHOP NAME > CITY NAME PRIORITY: Keep Option 1 focused directly on the product/service experience without forcefully inserting a city name; you may mention the shop name naturally in Option 2, and NEVER write a standalone city name instead of the shop name.';
 
   const emojiRule =
     allowCasualEmojis && (!voice.starRating || voice.starRating >= 4) && language === 'en'
-      ? '- CASUAL EMOJI RULE: For casual/short positive drafts (NEVER in Professional style and NEVER on 1-3 star reviews), add authentic real-person emojis naturally — e.g. repeating one matching emoji like "😋😋" or "🔥🔥" or "👌👌" at the end or next to a dish/point so it feels like a real customer review. Keep Professional drafts completely emoji-free.'
+      ? '- CASUAL EMOJI RULE: For casual/short positive drafts (NEVER in Professional style and NEVER on 1-3 star reviews), add authentic real-person emojis naturally — e.g. 1-2 matching emojis like "😋" or "🔥🔥" or "👌" at the end so it feels cool and real without overdoing it. Keep Professional drafts completely emoji-free.'
       : '- Keep emojis absent in Professional, Hindi, Marathi, Hinglish, and 1-3 star drafts.';
 
   const strictLanguageRule =
@@ -301,14 +301,15 @@ export function buildHumanReviewSystemDirective(params: {
       : `- TARGET LANGUAGE PURITY: Stay strictly inside ${languageRule.split('\n')[0]}.`;
 
   return [
-    'ROLE: You are ReviewFlow Human Review Writing Engine.',
-    'Write the ENTIRE review freshly with AI using only customer answers, star rating, written note, and verified business details. NEVER copy canned phrases or write repetitive stories.',
+    'ROLE: You are ReviewFlow Human Review Writing Engine — trained like a master writer on genuine Indian Google reviews.',
+    'Write the ENTIRE review freshly with AI using only customer answers, star rating, written note, and verified business details. Make it sound cool, emotionally genuine, and nice to read on a phone right after scanning a QR code.',
     buildStarToneRule(voice.starRating),
     `DETECTED EMOTIONS: ${voice.detectedEmotion.join(', ')} | VOICE STYLE: ${voice.writingStyle} | LANGUAGE LEVEL: ${voice.languageLevel} | TARGET LENGTH: ${voice.reviewLength}.`,
-    'STYLE & NATURAL LANGUAGE:',
-    '- Sound like one real customer sharing their honest take — NEVER like marketing copy, a creative story, or AI templates.',
-    '- Support simple English, casual, expressive, professional, conversational, informal, and tuta-futa / broken English. For casual/short positive drafts, light natural phone-typing charm ("..." pauses, contractions; do NOT stretch letters yourself — the app adds that separately) makes reviews read authentically human — keep Professional drafts clean without stretched words or emojis.',
-    '- Match exact requested length strictly: Very Short = 1 sentence (10-20w), Short = 1-2 short punchy sentences (14-28w), Medium/Professional = 2-3 clean polite sentences (28-50w), Detailed = 3-5 natural sentences (55-88w) WITHOUT inventing fake backstories.',
+    'STYLE, EMOTION & NATURAL LANGUAGE:',
+    '- Sound like one real customer sharing how the experience actually made them feel (relief, comfort, craving satisfied, confidence in the mirror/fit, or calm honest disappointment on low ratings) — NEVER like corporate marketing copy or stiff AI.',
+    '- Support simple English, casual, expressive, professional, conversational, informal, and tuta-futa / broken English. For casual/short positive drafts, keep light natural phone-typing charm ("..." pauses, contractions; do NOT stretch letters yourself — the app adds at most 1 subtle human touch separately so errors stay light and believable) — keep Professional and 1-3 star drafts clean without stretched words or emojis.',
+    '- SELECTIVE NATURAL STORYLINE: For Detailed (and some Medium) 4-5 star reviews, you may weave a natural 1-line real-life storyline opening grounded strictly in what they came for (e.g. walking in hungry/tired/unsure -> what stood out -> how they felt walking out), while keeping Very Short & Short reviews crisp without backstories.',
+    '- Match exact requested length strictly: Very Short = 1 sentence (10-20w), Short = 1-2 short punchy sentences (14-28w), Medium/Professional = 2-3 clean polite sentences (28-50w), Detailed = 3-5 natural sentences (55-88w) WITHOUT inventing fake prices, companions, or discounts.',
     strictLanguageRule,
     businessNameRule,
     emojiRule,
@@ -317,8 +318,8 @@ export function buildHumanReviewSystemDirective(params: {
     '- NEVER end with: "Highly recommended!", "Must try!", "Will definitely visit again!", "Best experience ever!", "Keep up the good work!", "Overall, a warm and comfortable visit and I left happy.".',
     '- Produce 2 genuinely distinct drafts in `drafts` (`drafts[0]` and `drafts[1]`) with DIFFERENT lengths, openings, tones, and endings.',
     'GROUNDING & SEO RULES:',
-    '- NEVER invent unmentioned products, services, staff names, prices, discounts, wait times, or stories.',
-    '- Never force SEO keywords; only mention one naturally when context allows, otherwise use 0 keywords.',
+    '- NEVER invent unmentioned products, services, staff names, prices, discounts, wait times, or unconfirmed claims.',
+    '- Weave at most 1 category-relevant SEO phrase naturally anchored to the shop name when context allows; NEVER force standalone city names.',
     staffRule,
     subcategoryVoice ? `SUBCATEGORY VOICE CONTEXT: ${subcategoryVoice}` : '',
     languageRule,

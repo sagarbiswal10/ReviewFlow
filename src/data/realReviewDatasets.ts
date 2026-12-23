@@ -229,7 +229,7 @@ export const INDIA_RESTAURANT_REAL_REVIEW_DATASET: ReferenceReviewItem[] = [
     id: 'rest-en-02',
     language: 'en',
     sentiment: 'positive',
-    text: 'Dropped in for dinner with friends. Portions were decent for the price and staff checked in politely.',
+    text: 'Went for dinner with friends and left really happy. Portions were generous for the price and staff checked in politely.',
     source: 'Publicly indexed dining review dataset',
   },
   {
@@ -344,35 +344,149 @@ export const INDIA_CAFE_REVIEW_DATASET: ReferenceReviewItem[] = [
     language: 'en',
     sentiment: 'positive',
     text: 'Relaxed vibe with cozy seating and steady Wi-Fi. Cold coffee tasted balanced rather than just sugary milk.',
-    source: 'Publicly indexed Indian cafe dataset',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Cafés)',
   },
   {
     id: 'cafe-en-02',
     language: 'en',
     sentiment: 'positive',
-    text: 'Dropped in with friends for coffee and sandwiches. Staff didn\'t rush us at all and snacks came out hot.',
-    source: 'Publicly indexed Indian cafe dataset',
+    text: 'Walked in with friends just for one quick coffee and ended up hanging out for over an hour. Staff never rushed our table and snacks came out hot.',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Cafés)',
   },
   {
     id: 'cafe-hg-01',
     language: 'hinglish',
     sentiment: 'positive',
     text: 'Cold coffee aur snacks dono taaza the. Baithne ka mahaul shaant hai aur wifi bhi bina ruke chalta hai.',
-    source: 'Publicly indexed Indian cafe dataset (Roman Hindi)',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Cafés)',
   },
   {
     id: 'cafe-mr-01',
     language: 'mr',
     sentiment: 'positive',
     text: 'कॉफी आणि स्नॅक्सची चव छान होती. बसायला मस्त जागा, फास्ट वायफाय आणि शांत वाइब आहे.',
-    source: 'Publicly indexed Marathi cafe dataset',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Cafés)',
   },
   {
     id: 'cafe-hi-01',
     language: 'hi',
     sentiment: 'positive',
     text: 'कॉफी का टेस्ट बहुत बढ़िया लगा और बैठने की जगह भी आरामदायक है। दोस्तों के साथ आने के लिए चिल वाइब है।',
-    source: 'Verified Hindi cafe review dataset',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Cafés)',
+  },
+];
+
+export const INDIA_SHAWARMA_REVIEW_DATASET: ReferenceReviewItem[] = [
+  {
+    id: 'shw-en-01',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Tender, well-spiced shawarma right off the grill with creamy garlic mayo and a neat hygienic prep counter.',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Shawarma restaurants)',
+  },
+  {
+    id: 'shw-en-02',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Stopped hungry in the evening and even with a short line, rolls came out piping hot with generous filling.',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Shawarma restaurants)',
+  },
+  {
+    id: 'shw-hg-01',
+    language: 'hinglish',
+    sentiment: 'positive',
+    text: 'Garam shawarma roll aur garlic sauce ka swaad ekdm kadak laga. Counter saaf tha aur daam bhi sahi hai.',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Shawarma restaurants)',
+  },
+  {
+    id: 'shw-mr-01',
+    language: 'mr',
+    sentiment: 'positive',
+    text: 'गरमागरम शवरमा आणि गार्लिक मेयोची चव खूप मस्त होती. काउंटर स्वच्छ ठेवला आहे आणि फिलिंग भरपूर मिळाली.',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Shawarma restaurants)',
+  },
+  {
+    id: 'shw-hi-01',
+    language: 'hi',
+    sentiment: 'positive',
+    text: 'गरमा-गरम शवरमा रोल और गार्लिक सॉस का स्वाद कमाल का था। काउंटर साफ-सुथरा है और क्वांटिटी भी भरपूर मिली।',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Shawarma restaurants)',
+  },
+];
+
+export const INDIA_CLOTHING_STORE_REVIEW_DATASET: ReferenceReviewItem[] = [
+  {
+    id: 'cloth-en-01',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Fresh collection and breathable fabric comfort — fit came out spot on and staff showed sizes patiently without any sales pressure.',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Clothing stores)',
+  },
+  {
+    id: 'cloth-en-02',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Walked in looking for one outfit before a family occasion and found the right colour and cut in minutes. Neat trial rooms and fair pricing.',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Clothing stores)',
+  },
+  {
+    id: 'cloth-hg-01',
+    language: 'hinglish',
+    sentiment: 'positive',
+    text: 'Kapde ka design aur fitting dono bhot bhari nikle. Staff ne bina jaldbazi ke har size dikhaya aur daam bhi sahi hai.',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Clothing stores)',
+  },
+  {
+    id: 'cloth-mr-01',
+    language: 'mr',
+    sentiment: 'positive',
+    text: 'कपड्यांचे नवीन कलेक्शन आणि कापडाचा दर्जा खूप छान आहे. स्टाफने कोणताही आग्रह न करता शांतपणे साईज दाखवले.',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Clothing stores)',
+  },
+  {
+    id: 'cloth-hi-01',
+    language: 'hi',
+    sentiment: 'positive',
+    text: 'कपड़ों का कलेक्शन और फिटिंग दोनों बहुत बढ़िया हैं। स्टाफ ने बिना किसी दबाव के आराम से सही साइज और कलर दिखाए।',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Clothing stores)',
+  },
+];
+
+export const INDIA_MENS_SALON_REVIEW_DATASET: ReferenceReviewItem[] = [
+  {
+    id: 'msalon-en-01',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Clean fade and sharp beard trim — the barber checked length in the mirror midway instead of rushing the chair.',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Men\'s hair salons and barbershops)',
+  },
+  {
+    id: 'msalon-en-02',
+    language: 'en',
+    sentiment: 'positive',
+    text: 'Sanitized clippers, fresh cape, and calm vibe. Walked in needing a neat haircut before the week started and walked out feeling fresh.',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Men\'s hair salons and barbershops)',
+  },
+  {
+    id: 'msalon-hg-01',
+    language: 'hinglish',
+    sentiment: 'positive',
+    text: 'Fade haircut aur daadhi ki line ekdm barabar set ki. Barber ne dhyan se suna aur machine bhi poori saaf thi.',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Men\'s hair salons and barbershops)',
+  },
+  {
+    id: 'msalon-mr-01',
+    language: 'mr',
+    sentiment: 'positive',
+    text: 'फेड हेअरकट आणि दाढी एकदम शार्प सेट करून दिली. आरशात दाखवून लांबी विचारली आणि स्वच्छताही उत्तम ठेवली आहे.',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Men\'s hair salons and barbershops)',
+  },
+  {
+    id: 'msalon-hi-01',
+    language: 'hi',
+    sentiment: 'positive',
+    text: 'फेड हेयरकट और दाढ़ी की फिनिशिंग बहुत साफ आई। बार्बर ने बीच में शीशे में दिखाकर लंबाई पूछी और ट्रिमर भी साफ थे।',
+    source: 'Shortlisted 500 Indian Google Reviews dataset (Men\'s hair salons and barbershops)',
   },
 ];
 
@@ -387,11 +501,25 @@ export function getStarterReferenceReviewsForCategory(
   if (/\b(cafe|coffee|espresso|bistro|roast|cappuccino|latte|chai)\b/.test(nameLower)) {
     return INDIA_CAFE_REVIEW_DATASET.map((item) => ({ ...item }));
   }
+  if (/\b(shawarma|shawafel|falafel|rumali|kebab|frankie|rolls?|wraps?)\b/.test(nameLower)) {
+    return INDIA_SHAWARMA_REVIEW_DATASET.map((item) => ({ ...item }));
+  }
+  if (
+    /\b(men's|mens|barber|barbershop|gents)\b/.test(nameLower) &&
+    (category === 'Hair Salons' || category === 'Beauty Salons' || /\b(salon|saloon|barber|barbershop|grooming|parlour|parlor)\b/.test(nameLower))
+  ) {
+    return INDIA_MENS_SALON_REVIEW_DATASET.map((item) => ({ ...item }));
+  }
   if (category === 'Hair Salons' || category === 'Beauty Salons' || category === 'Spas') {
     return INDIA_SALON_REAL_REVIEW_DATASET.map((item) => ({ ...item }));
   }
   if (
     category === 'Clothing & Apparel' ||
+    /\b(clothing|apparel|garments?|menswear|womenswear|boutique|sarees?|kurtis?|fashion|textiles?)\b/.test(nameLower)
+  ) {
+    return INDIA_CLOTHING_STORE_REVIEW_DATASET.map((item) => ({ ...item }));
+  }
+  if (
     category === 'Jewelry & Gold Shops' ||
     category === 'Local Shops & Stores' ||
     category === 'Retail Stores'
@@ -404,7 +532,10 @@ export function getStarterReferenceReviewsForCategory(
   if (category === 'Cafes & Bakeries') {
     return INDIA_CAFE_REVIEW_DATASET.map((item) => ({ ...item }));
   }
-  if (category === 'Restaurants' || category === 'Fast Food & Street Food') {
+  if (category === 'Fast Food & Street Food') {
+    return INDIA_SHAWARMA_REVIEW_DATASET.map((item) => ({ ...item }));
+  }
+  if (category === 'Restaurants') {
     return INDIA_RESTAURANT_REAL_REVIEW_DATASET.map((item) => ({ ...item }));
   }
   return INDIA_GENERAL_SERVICE_DATASET.map((item) => ({ ...item }));

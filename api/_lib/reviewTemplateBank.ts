@@ -1,4 +1,5 @@
 import type { QualityReviewLanguage } from './reviewQualityCore.js';
+import { enforceShopNameOverCity } from './categoryReviewTeacher.js';
 
 export interface ContextualReadyDraftInput {
   businessName: string;
@@ -106,7 +107,14 @@ export function extractShortArea(
   return candidates[0] || '';
 }
 
-type BusinessReviewDomain = 'salon' | 'bakery' | 'cafe' | 'fast_food' | 'general';
+type BusinessReviewDomain =
+  | 'salon'
+  | 'mens_salon'
+  | 'clothing'
+  | 'bakery'
+  | 'cafe'
+  | 'fast_food'
+  | 'general';
 
 function detectBusinessDomain(
   category?: string,
@@ -114,26 +122,42 @@ function detectBusinessDomain(
   servicesOffered?: string[],
   productsOffered?: string[],
 ): BusinessReviewDomain {
-  const haystack = [
-    category || '',
-    businessName || '',
+  const primary = `${category || ''} ${businessName || ''}`.toLowerCase();
+  const offerings = [
     ...(Array.isArray(servicesOffered) ? servicesOffered : []),
     ...(Array.isArray(productsOffered) ? productsOffered : []),
   ]
     .join(' ')
     .toLowerCase();
+  const haystack = `${primary} ${offerings}`;
 
   if (/\b(shawarma|roll|rolls|wrap|wraps|momos|burger|burgers|fries|vada pav|chaat|frankie|fast food|street food|kebab|biryani|tikka|snack bar|food truck)\b/.test(haystack)) {
     return 'fast_food';
   }
+  if (/\b(clothing|apparel|garment|garments|menswear|womenswear|kidswear|boutique|saree|sarees|lehenga|kurti|kurta|ethnic wear|readymade|suiting|shirting|denim|jeans|linen shirt|textile|textiles)\b/.test(haystack)) {
+    return 'clothing';
+  }
   if (/\b(cake|cakes|bakery|bake|pastry|pastries|patisserie|confection|cupcake|dessert|mithai)\b/.test(haystack)) {
     return 'bakery';
   }
-  if (/\b(cafe|coffee|espresso|bistro|roast|cappuccino|latte|chai)\b/.test(haystack)) {
+  if (/\b(cafe|café|coffee|espresso|bistro|roast|cappuccino|latte|chai|frappe|sundae)\b/.test(haystack)) {
     return 'cafe';
   }
-  if (/\b(salon|parlour|parlor|bridal|makeup|haircut|keratin|facial|manicure|pedicure|beauty|unisex|spa)\b/.test(haystack)) {
-    return 'salon';
+  if (/\b(salon|saloon|parlour|parlor|barber|barbershop|bridal|makeup|haircut|keratin|facial|manicure|pedicure|beauty|unisex|spa|beard|fade|grooming)\b/.test(haystack)) {
+    const isMensPrimary =
+      /\b(men's salon|mens salon|men's saloon|mens saloon|barber|barbershop|gents parlour|gents salon|for men|men only)\b/.test(
+        primary,
+      );
+    const isWomensPrimary =
+      /\b(women's|womens|ladies|women only|bridal|beauty parlour|beauty parlor|makeup studio|waxing|saree draping)\b/.test(
+        primary,
+      );
+    const isMensOfferingOnly =
+      !isWomensPrimary &&
+      /\b(beard trim|beard styling|beard grooming|low fade|skin fade|razor shave)\b/.test(offerings) &&
+      !/\b(bridal|waxing|eyebrow|pedicure|facial)\b/.test(offerings);
+
+    return isMensPrimary || isMensOfferingOnly ? 'mens_salon' : 'salon';
   }
   return 'general';
 }
@@ -151,8 +175,9 @@ function defaultServiceNoun(
     if (domain === 'fast_food') return 'रैप्स और स्नैक्स';
     if (domain === 'bakery') return 'केक और पेस्ट्री';
     if (domain === 'cafe') return 'कॉफी और स्नैक्स';
+    if (domain === 'mens_salon') return 'हेयरकट और बियर्ड ग्रूमिंग';
     if (domain === 'salon' || lower.includes('salon') || lower.includes('beauty')) return 'हेयरकट और ग्रूमिंग';
-    if (lower.includes('clothing') || lower.includes('apparel')) return 'कपड़ों और फिटिंग';
+    if (domain === 'clothing' || lower.includes('clothing') || lower.includes('apparel')) return 'कपड़ों और फिटिंग';
     if (lower.includes('jewelry') || lower.includes('gold')) return 'ज्वेलरी और डिज़ाइन';
     if (lower.includes('local shop') || lower.includes('retail')) return 'खरीदारी और सामान';
     if (lower.includes('restaurant')) return 'खाना और सर्विस';
@@ -167,8 +192,9 @@ function defaultServiceNoun(
     if (domain === 'fast_food') return 'रॅप्स आणि स्नॅक्स';
     if (domain === 'bakery') return 'केक आणि पेस्ट्री';
     if (domain === 'cafe') return 'कॉफी आणि स्नॅक्स';
+    if (domain === 'mens_salon') return 'हेअरकट आणि दाढी ग्रूमिंग';
     if (domain === 'salon' || lower.includes('salon') || lower.includes('beauty')) return 'हेअरकट आणि ग्रूमिंग';
-    if (lower.includes('clothing') || lower.includes('apparel')) return 'कपडे आणि फिटिंग';
+    if (domain === 'clothing' || lower.includes('clothing') || lower.includes('apparel')) return 'कपडे आणि फिटिंग';
     if (lower.includes('jewelry') || lower.includes('gold')) return 'दागिने आणि डिझाइन';
     if (lower.includes('local shop') || lower.includes('retail')) return 'खरेदी आणि वस्तू';
     if (lower.includes('restaurant')) return 'जेवण आणि सर्व्हिस';
@@ -183,8 +209,9 @@ function defaultServiceNoun(
     if (domain === 'fast_food') return 'garam snacks aur rolls';
     if (domain === 'bakery') return 'cake aur pastry';
     if (domain === 'cafe') return 'coffee aur snacks';
+    if (domain === 'mens_salon') return 'baal cutting aur daadhi set';
     if (domain === 'salon' || lower.includes('salon') || lower.includes('beauty')) return 'baal aur grooming ka kaam';
-    if (lower.includes('clothing') || lower.includes('apparel')) return 'kapde aur fitting';
+    if (domain === 'clothing' || lower.includes('clothing') || lower.includes('apparel')) return 'kapde aur silai';
     if (lower.includes('jewelry') || lower.includes('gold')) return 'gehne aur design';
     if (lower.includes('local shop') || lower.includes('retail')) return 'samaan aur kharidari';
     if (lower.includes('restaurant')) return 'khana';
@@ -198,9 +225,10 @@ function defaultServiceNoun(
   if (domain === 'fast_food') return 'quick bites';
   if (domain === 'bakery') return 'custom cake';
   if (domain === 'cafe') return 'coffee and snacks';
+  if (domain === 'mens_salon') return 'haircut and beard trim';
+  if (domain === 'clothing' || lower.includes('clothing') || lower.includes('apparel')) return 'outfit selection';
   if (lower.includes('hair salon')) return 'haircut';
   if (lower.includes('beauty salon') || domain === 'salon') return 'beauty service';
-  if (lower.includes('clothing') || lower.includes('apparel')) return 'outfit selection';
   if (lower.includes('jewelry') || lower.includes('gold')) return 'jewellery selection';
   if (lower.includes('local shop')) return 'shopping visit';
   if (lower.includes('restaurant')) return 'meal';
@@ -225,7 +253,7 @@ const EN_REVIEW_BANK: TemplateBuilder[] = [
   (s, f) =>
     `Polite people and neat work${f.useBiz ? ` at ${s.biz}` : ''}.${f.useSeo ? ` Worked out nicely for ${s.seo}.` : ` My ${s.service} was finished nicely.`}`,
   (s, f) =>
-    `Simple, relaxed vibe${f.useArea ? ` around ${s.area}` : ''}. They gave helpful advice without pushing anything extra.`,
+    `Simple, relaxed vibe${f.useBiz ? ` at ${s.biz}` : ''}${f.useArea && f.useBiz ? ` in ${s.area}` : ''}. They gave helpful advice without pushing anything extra.`,
   (s, f) =>
     `${f.useBiz ? `${s.biz} felt calm and comfortable.` : 'Felt calm and comfortable here.'} My ${s.service} turned out well.`,
   (s, f) =>
@@ -233,15 +261,15 @@ const EN_REVIEW_BANK: TemplateBuilder[] = [
   (s, f) =>
     `Easy process overall.${f.useOwner ? ` ${s.owner} checked in to make sure everything felt alright.` : ' Staff checked if I was comfortable along the way.'}`,
   (s, f) =>
-    `Fair rates and steady work.${f.useArea ? ` Handy place in ${s.area} for ${s.service}.` : ` Happy to return for ${s.service}.`}`,
+    `Fair rates and steady work.${f.useBiz ? ` Handy spot at ${s.biz}${f.useArea ? ` in ${s.area}` : ''} for ${s.service}.` : ` Happy to return for ${s.service}.`}`,
   (s, f) =>
     `Everything went well with my ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}. Polite staff and calm atmosphere.`,
   (s, f) =>
-    `First time picking this place${f.useBiz ? ` (${s.biz})` : ''} and it worked out well.${f.useSeo ? ` Satisfied with ${s.seo}.` : ` Happy with the ${s.service}.`}`,
+    `First time picking${f.useBiz ? ` ${s.biz}` : ' this place'} and it worked out well.${f.useSeo ? ` Satisfied with ${s.seo}.` : ` Happy with the ${s.service}.`}`,
   (s, f) =>
     `Straightforward and polite.${f.useBiz ? ` Thank you ${s.biz}` : ' Thanks'} for keeping things easy.`,
   (s, f) =>
-    `${f.useArea ? `Handy find in ${s.area} for ${s.service}.` : `My ${s.service} went smoothly today.`} Happy with how it looks.`,
+    `${f.useBiz ? `Great find at ${s.biz}${f.useArea ? ` in ${s.area}` : ''} for ${s.service}.` : `My ${s.service} went smoothly today.`} Happy with how it looks.`,
   (s, f) =>
     `Fair price for the work done. Everything about my ${s.service} was explained properly beforehand.`,
   (s, f) =>
@@ -249,63 +277,63 @@ const EN_REVIEW_BANK: TemplateBuilder[] = [
   (s, f) =>
     `Not my first time back${f.useBiz ? ` to ${s.biz}` : ''}, and the work has stayed steady. Always decent.`,
   (s, f) =>
-    `Liked the relaxed pace here. My ${s.service} came out just how I pictured it.`,
+    `Liked the relaxed pace${f.useBiz ? ` at ${s.biz}` : ' here'}. My ${s.service} came out just how I pictured it.`,
   (s, f) =>
-    `Nice seating and helpful team.${f.useSeo ? ` Good option for ${s.seo}.` : ' Left satisfied.'}`,
+    `Nice seating and helpful team${f.useBiz ? ` at ${s.biz}` : ''}.${f.useSeo ? ` Good option for ${s.seo}.` : ' Left satisfied.'}`,
   (s, f) =>
-    `Small details were taken care of properly, didn't feel hurried.`,
+    `Small details were taken care of properly${f.useBiz ? ` at ${s.biz}` : ''}, didn't feel hurried.`,
   (s, f) =>
     `${f.useBiz ? `${s.biz} feels comfortable right when you walk in.` : 'Felt comfortable as soon as I stepped in.'} ${s.service.charAt(0).toUpperCase() + s.service.slice(1)} went smoothly.`,
   (s, f) =>
-    `Wasn't quite sure what to go with, and they suggested simple options patiently. Turned out natural.`,
+    `Wasn't quite sure what to go with, and they suggested simple options patiently${f.useBiz ? ` at ${s.biz}` : ''}. Turned out natural.`,
   (s, f) =>
-    `${f.useArea ? `Dependable spot in ${s.area}.` : 'Simple and dependable place.'} Clean workspace and friendly faces.`,
+    `${f.useBiz ? `Dependable spot — ${s.biz}${f.useArea ? ` in ${s.area}` : ''}.` : 'Simple and dependable place.'} Clean workspace and friendly faces.`,
   (s, f) =>
     `Honest work without pushy sales talk.${f.useBiz ? ` ${s.biz}` : ' They'} focus on doing a good job.`,
   (s, f) =>
-    `Nice calm visit for my ${s.service}.${f.useSeo ? ` Really glad I tried ${s.seo}.` : ' Careful work from start to wrap-up.'}`,
+    `Nice calm visit for my ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}.${f.useSeo ? ` Really glad I tried ${s.seo}.` : ' Careful work from start to wrap-up.'}`,
   (s, f) =>
     `They knew what they were doing and checked my preference along the way.${f.useOwner ? ` ${s.owner} was easy to talk to.` : ''}`,
   (s, f) =>
     `Work area stayed clean and neat throughout my visit${f.useBiz ? ` at ${s.biz}` : ''}. Would come back.`,
   (s, f) =>
-    `My ${s.service} was handled with patience and genuine care. No confusion, just smooth service.`,
+    `My ${s.service} was handled with patience and genuine care${f.useBiz ? ` at ${s.biz}` : ''}. No confusion, just smooth service.`,
   (s, f) =>
-    `Calm setting and didn't take too long.${f.useSeo ? ` Pleased with ${s.seo}.` : ''}`,
+    `Calm setting${f.useBiz ? ` at ${s.biz}` : ''} and didn't take too long.${f.useSeo ? ` Pleased with ${s.seo}.` : ''}`,
   (s, f) =>
-    `They respected my time and still kept the finish clean and neat.`,
+    `They respected my time${f.useBiz ? ` at ${s.biz}` : ''} and still kept the finish clean and neat.`,
   (s, f) =>
     `Matched what I was hoping for${f.useBiz ? ` at ${s.biz}` : ''}. Polite people and tidy setup.`,
   (s, f) =>
-    `Liked the simple, relaxed atmosphere. Good care for ${s.service} and polite behaviour.`,
+    `Liked the simple, relaxed atmosphere${f.useBiz ? ` at ${s.biz}` : ''}. Good care for ${s.service} and polite behaviour.`,
   (s, f) =>
     `${f.useOwner ? `${s.owner} helped keep things moving smoothly.` : 'Everything went smoothly.'} Walked out happy.`,
   (s, f) =>
-    `Neat work, clear talk, and fair pricing.${f.useArea ? ` Easy spot in ${s.area} too.` : ''}`,
+    `Neat work, clear talk, and fair pricing${f.useBiz ? ` at ${s.biz}` : ''}.${f.useArea && f.useBiz ? ` Easy to reach in ${s.area} too.` : ''}`,
   (s, f) =>
-    `They focus on steady work rather than rushing people out. Glad I picked${f.useBiz ? ` ${s.biz}` : ' this place'}.`,
+    `They focus on steady work rather than rushing people out. Happy with${f.useBiz ? ` ${s.biz}` : ' this place'}.`,
   (s, f) =>
-    `Place looked clean and orderly, and the work felt steady.`,
+    `Place looked clean and orderly${f.useBiz ? ` at ${s.biz}` : ''}, and the work felt steady.`,
   (s, f) =>
-    `Staff actually listen instead of guessing.${f.useSeo ? ` Really happy with ${s.seo}.` : ` Happy with my ${s.service}.`}`,
+    `Staff actually listen instead of guessing${f.useBiz ? ` at ${s.biz}` : ''}.${f.useSeo ? ` Really happy with ${s.seo}.` : ` Happy with my ${s.service}.`}`,
   (s, f) =>
     `Easygoing vibe and steady pace.${f.useBiz ? ` ${s.biz}` : ' They'} got the small things right.`,
   (s, f) =>
-    `Friendly people and satisfactory ${s.service}${f.useArea ? ` in ${s.area}` : ''}. Clean and orderly.`,
+    `Friendly people and satisfactory ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}${f.useArea && f.useBiz ? ` in ${s.area}` : ''}. Clean and orderly.`,
   (s, f) =>
-    `Appreciated the honest advice tailored to what I needed, nothing extra pushed.`,
+    `Appreciated the honest advice tailored to what I needed${f.useBiz ? ` at ${s.biz}` : ''}, nothing extra pushed.`,
   (s, f) =>
     `Calm and steady service.${f.useOwner ? ` ${s.owner} and team kept everything moving well.` : ' Team kept everything smooth.'} Would visit again.`,
   (s, f) =>
-    `Pleasantly surprised by how careful and patient the work was for my ${s.service}.`,
+    `Pleasantly surprised by how careful and patient the work was for my ${s.service}${f.useBiz ? ` at ${s.biz}` : ''}.`,
   (s, f) =>
     `${f.useBiz ? `${s.biz}` : 'This spot'} has become my usual place.${f.useSeo ? ` Always satisfied with ${s.seo}.` : ' Clean and friendly every time.'}`,
   (s, f) =>
-    `Clean interiors and staff who respect your preference. Made the whole ${s.service} comfortable.`,
+    `Clean interiors and staff who respect your preference${f.useBiz ? ` at ${s.biz}` : ''}. Made the whole ${s.service} comfortable.`,
   (s, f) =>
-    `Wasn't sure trying somewhere new${f.useArea ? ` in ${s.area}` : ''}, but it worked out cleanly.`,
+    `Wasn't sure trying somewhere new${f.useBiz ? ` like ${s.biz}` : ''}${f.useArea && f.useBiz ? ` in ${s.area}` : ''}, and it worked out cleanly.`,
   (s, f) =>
-    `Clear pricing, tidy area, and polite talk. Just easy and comfortable.`,
+    `Clear pricing, tidy area, and polite talk${f.useBiz ? ` at ${s.biz}` : ''}. Just easy and comfortable.`,
   (s, f) =>
     `Good pace on my ${s.service} without feeling hurried.${f.useBiz ? ` Thank you ${s.biz}.` : ' Appreciate the care.'}`,
   (s, f) =>
@@ -708,21 +736,21 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
   en: {
     short: [
       (s, f) =>
-        `${f.useBiz ? `Reallyy happy with ${s.biz}.` : 'Sooo happy with how it turned out.'} ${f.useProduct && s.product ? `You must try their ${s.product} if you're coming for the first time...` : `They did a nice job on my ${s.service}.`} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Solid ${s.seo}.` : `Great spot for ${s.seo}.`) : ''}`,
+        `${f.useBiz ? `Reallyy happy with ${s.biz}.` : 'Really happy with how it turned out.'} ${f.useProduct && s.product ? `You must try their ${s.product} if you're coming for the first time.` : `They did a neat job on my ${s.service}.`} ${f.useSeo && s.seo ? (s.seoIsPlace ? `${f.useBiz ? `${s.biz} is a solid` : 'Solid'} ${s.seo}.` : `Great spot for ${s.seo}.`) : ''}`,
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `${f.useProduct && s.product ? `Tried the ${s.product}` : svcEarly ? `My ${s.service} turned out reallyy nice` : 'Turned out niiiice'}...${f.useBiz ? ` at ${s.biz}` : ''} and honestlyyy it made my day. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Great ${s.seo} to count on.` : `Glad I found a spot for ${formatSeoWithPlace(s.seo, s.biz, false, s.seoIsPlace)}.`) : `${f.useArea ? `Handy spot in ${s.area}.` : 'Definitely coming back.'}`}`;
+        return `${f.useProduct && s.product ? `Tried the ${s.product}` : svcEarly ? `My ${s.service} turned out really nice` : 'Turned out really nice'}${f.useBiz ? ` at ${s.biz}` : ''} and honestly lifted my mood. ${f.useSeo && s.seo ? (s.seoIsPlace ? `Great ${s.seo} to count on.` : `Solid spot for ${formatSeoWithPlace(s.seo, s.biz, false, s.seoIsPlace)}.`) : `${f.useArea && f.useBiz ? `Easy to reach in ${s.area}.` : 'Definitely coming back.'}`}`;
       },
       (s, f) =>
-        `Pretty pleased${f.useBiz ? ` with ${s.biz}` : ''}. ${f.useProduct && s.product ? `If it's your first visit, go for ${s.product}... ` : ''}${f.useSeo && s.seo ? (s.seoIsPlace ? `Solid ${s.seo} for ${s.service}.` : `Great choice for ${s.seo}.`) : 'Will probably go back.'}`,
+        `Pretty impressed${f.useBiz ? ` with ${s.biz}` : ''}. ${f.useProduct && s.product ? `If it's your first visit, go for ${s.product}... ` : ''}${f.useSeo && s.seo ? (s.seoIsPlace ? `Solid ${s.seo} for ${s.service}.` : `Great choice for ${s.seo}.`) : 'Will probably go back.'}`,
       (s, f) =>
-        `They reallyy cared about getting it right${f.useBiz ? ` at ${s.biz}` : ''}. ${f.useProduct && s.product ? `Loved the ${s.product}` : `Turned out just how I wanted`}${f.useSeo && s.seo ? (s.seoIsPlace ? ` — a reliable ${s.seo}.` : ` — reliable place for ${s.seo}.`) : '.'}`,
+        `They genuinely cared about getting it right${f.useBiz ? ` at ${s.biz}` : ''}. ${f.useProduct && s.product ? `Loved the ${s.product}` : 'Turned out just how I wanted'}${f.useSeo && s.seo ? (s.seoIsPlace ? ` — a reliable ${s.seo}.` : ` — reliable place for ${s.seo}.`) : '.'}`,
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Honestly lifted my mood${f.useBiz ? ` visiting ${s.biz}` : ''}. ${f.useProduct && s.product ? `Must say the ${s.product} was superr good.` : svcEarly ? `My ${s.service} went smoothly.` : 'Everything went smoothly.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Glad I checked out this ${s.seo}.` : `Good place for ${s.seo}.`) : ''}`;
+        return `Honestly made my day${f.useBiz ? ` stopping at ${s.biz}` : ''}. ${f.useProduct && s.product ? `The ${s.product} was superr good.` : svcEarly ? `My ${s.service} went smoothly.` : 'Everything went smoothly.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Happy I tried this ${s.seo}.` : `Good place for ${s.seo}.`) : ''}`;
       },
       (s, f) =>
-        `${f.useBiz ? `${s.biz} did a superr job.` : 'Did a superr job.'} ${f.useProduct && s.product ? `Do try ${s.product} if you're visiting for the first time. ` : ''}${f.useSeo && s.seo ? (s.seoIsPlace ? `Helpful ${s.seo} for ${s.service}.` : `Really happy with ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : 'Would visit again.'}`,
+        `${f.useBiz ? `${s.biz} nailed it today.` : 'Nailed the details today.'} ${f.useProduct && s.product ? `Do try ${s.product} if you're visiting for the first time. ` : ''}${f.useSeo && s.seo ? (s.seoIsPlace ? `Helpful ${s.seo} for ${s.service}.` : `Really happy with ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : 'Would visit again.'}`,
     ],
     professional: [
       (s, f) => {
@@ -731,47 +759,47 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `They walked me through things clearly before starting${svcEarly ? ` my ${s.service}` : ''}${f.useBiz ? ` at ${s.biz}` : ''}, which instantly put me at ease. ${f.useProduct && s.product ? `The ${s.product} stood out right away.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} around here.` : `Great place for ${s.seo}.`) : `${f.useArea ? `Easy spot in ${s.area}.` : 'Worked out fine.'}`}`;
+        return `They walked me through things clearly before starting${svcEarly ? ` my ${s.service}` : ''}${f.useBiz ? ` at ${s.biz}` : ''}, which instantly put me at ease. ${f.useProduct && s.product ? `The ${s.product} stood out right away.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} around here.` : `Great place for ${s.seo}.`) : `${f.useArea && f.useBiz ? `Easy to find in ${s.area}.` : 'Worked out well.'}`}`;
       },
       (s, f) =>
-        `${f.useBiz ? `${s.biz} genuinely takes pride in their work.` : 'You can tell they care about what they do here.'} ${f.useOwner ? `${s.owner} made sure we were comfortable...` : `Staff answered all my questions without rushing.`} ${f.useProduct && s.product ? `Try ${s.product} on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Reliable ${s.seo} for ${s.service}.` : `Reliable place for ${s.seo}.`) : 'Happy with the result.'}`,
+        `${f.useBiz ? `${s.biz} genuinely takes pride in their work.` : 'You can tell they care about what they do here.'} ${f.useOwner ? `${s.owner} made sure we were comfortable.` : 'Staff answered all my questions without rushing.'} ${f.useProduct && s.product ? `Try ${s.product} on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Reliable ${s.seo} for ${s.service}.` : `Reliable place for ${s.seo}.`) : 'Happy with the result.'}`,
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
         return `No guesswork or pushy attitude${f.useBiz ? ` at ${s.biz}` : ''}, just honest care. ${f.useProduct && s.product ? `You must try ${s.product} if you're coming for the first time.` : svcEarly ? `My ${s.service} turned out nicely.` : 'It turned out well.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} overall.` : `Good choice for ${s.seo}.`) : 'Would go back.'}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Really smooth and comforting visit${f.useBiz ? ` at ${s.biz}` : ''}. ${svcEarly ? `They paid proper attention to my ${s.service}.` : 'They listened well and got it right.'} ${f.useProduct && s.product ? `Loved their ${s.product} too.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Worth keeping in mind as a ${s.seo}.` : `Nice spot for ${s.seo}.`) : 'All good overall.'}`;
+        return `Such a smooth, comforting experience${f.useBiz ? ` at ${s.biz}` : ''}. ${svcEarly ? `They paid proper attention to my ${s.service}.` : 'They listened well and got it right.'} ${f.useProduct && s.product ? `Loved their ${s.product} too.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Worth keeping in mind as a ${s.seo}.` : `Nice spot for ${s.seo}.`) : 'All good overall.'}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Honestlyyy satisfied${f.useBiz ? ` with ${s.biz}` : ''}. ${f.useOwner ? `${s.owner} made sure I got what I asked for.` : `Left feeling taken care of${svcEarly ? ` with my ${s.service}` : ''}.`} ${f.useProduct && s.product ? `Go for ${s.product} if it's your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} overall.` : `Solid option for ${s.seo}.`) : `${f.useArea ? `Handy around ${s.area}.` : 'Turned out well.'}`}`;
+        return `Genuinely happy${f.useBiz ? ` with ${s.biz}` : ''}. ${f.useOwner ? `${s.owner} made sure I got what I asked for.` : `Left feeling well looked after${svcEarly ? ` with my ${s.service}` : ''}.`} ${f.useProduct && s.product ? `Go for ${s.product} if it's your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} overall.` : `Solid option for ${s.seo}.`) : `${f.useArea && f.useBiz ? `Handy around ${s.area}.` : 'Turned out well.'}`}`;
       },
     ],
     detailed: [
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Honestly so glad I picked${f.useBiz ? ` ${s.biz}` : ' this place'} today. I walked in after a long day, and they actually took a minute to listen to what I wanted${svcEarly ? ` for my ${s.service}` : ''} instead of rushing through. ${f.useProduct && s.product ? `If you are coming for the first time, you must try their ${s.product}... easily the highlight for me.` : 'Everything felt warm and unhurried from start to end.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} if you care about thoughtful work.` : `Happy I tried ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : `${f.useArea ? `Easy to find in ${s.area} too.` : 'Would go back.'}`}`;
+        return `Walked into${f.useBiz ? ` ${s.biz}` : ' this place'} after a long day hoping things wouldn't feel rushed, and they actually paused to hear what I wanted${svcEarly ? ` for my ${s.service}` : ''} first. ${f.useProduct && s.product ? `If you are coming for the first time, you must try their ${s.product}... easily the highlight for me.` : 'Everything felt warm and unhurried from start to end.'} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} if you value thoughtful work.` : `Happy I tried ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : `${f.useArea && f.useBiz ? `Easy to spot in ${s.area} too.` : 'Would go back.'}`}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Reallyyy loved how everything came together${f.useBiz ? ` at ${s.biz}` : ''}${svcEarly ? ` for my ${s.service}` : ''}. ${f.useOwner ? `${s.owner} listened patiently and explained the options before starting.` : 'You don’t often find folks who pause and explain things kindly first, which meant a lot.'} Didn't take too long either, and I walked out smiling. ${f.useProduct && s.product ? `Definitely try ${s.product} on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Great ${s.seo} to keep in mind.` : `Would go back again for ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : `${f.useArea ? `Handy place in ${s.area}.` : 'Happy overall.'}`}`;
+        return `Reallyy loved how everything came together${f.useBiz ? ` at ${s.biz}` : ''}${svcEarly ? ` for my ${s.service}` : ''}. ${f.useOwner ? `${s.owner} listened patiently and explained the options before starting.` : 'You don’t often find folks who pause and explain things kindly first, which meant a lot.'} Didn't take too long either, and I walked out smiling. ${f.useProduct && s.product ? `Definitely try ${s.product} on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Great ${s.seo} to keep in mind.` : `Would go back again for ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : `${f.useArea && f.useBiz ? `Handy spot in ${s.area}.` : 'Happy overall.'}`}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `${svcEarly ? `My ${s.service}` : 'The whole experience'}${f.useBiz ? ` at ${s.biz}` : ''} turned out way better than I expected. I wasn't quite sure what to pick at first, so getting plain honest suggestions without pressure genuinely helped. ${f.useProduct && s.product ? `Tried ${s.product} and honestly... if it's your first time here, start with that.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} for dependable work.` : `Reallyy glad with ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : 'Everything felt easygoing and thoughtful.'}`;
+        return `${svcEarly ? `My ${s.service}` : 'The whole experience'}${f.useBiz ? ` at ${s.biz}` : ''} turned out way nicer than I expected. Was slightly unsure what to go with when I stepped in, so getting honest suggestions without any sales pressure genuinely helped. ${f.useProduct && s.product ? `Tried ${s.product} and honestly... if it's your first time here, start with that.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice ${s.seo} for dependable work.` : `Really happy with ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : 'Everything felt easygoing and thoughtful.'}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `${f.useBiz ? `${s.biz} made ${svcEarly ? `my ${s.service}` : 'things'} niiiice and comforting.` : `Everything felt relaxed and warm${svcEarly ? ` for my ${s.service}` : ''}.`} Nobody pushed extra stuff I didn't ask for, and they checked if I was happy before wrapping up. ${f.useProduct && s.product ? `Special shoutout to ${s.product} — worth trying right on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Steady ${s.seo} for regular visits.` : `Enjoyed ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : 'Left pretty happy.'}`;
+        return `${f.useBiz ? `${s.biz} kept ${svcEarly ? `my ${s.service}` : 'the whole visit'} easygoing and comfortable.` : `Everything felt relaxed and warm${svcEarly ? ` for my ${s.service}` : ''}.`} Nobody pushed extra stuff I didn't ask for, and they checked if I was happy before wrapping up. ${f.useProduct && s.product ? `Special shoutout to ${s.product} — worth trying right on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Steady ${s.seo} for regular visits.` : `Enjoyed ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : 'Left genuinely happy.'}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `I've been${f.useBiz ? ` to ${s.biz}` : ' here'} before${svcEarly ? ` for ${s.service}` : ''}... and that warm consistency is why I keep coming back. They hear you out, keep things superr clean, and genuinely care that you leave happy. ${f.useProduct && s.product ? `If you're bringing someone new, get the ${s.product} first.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Glad to have a good ${s.seo} nearby.` : `Great spot for ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : `${f.useArea ? `Convenient around ${s.area}.` : 'Decent every time.'}`}`;
+        return `I've been${f.useBiz ? ` to ${s.biz}` : ' here'} before${svcEarly ? ` for ${s.service}` : ''}... and that warm consistency is why I keep coming back. They hear you out, keep things super clean, and genuinely care that you leave happy. ${f.useProduct && s.product ? `If you're bringing someone new, get the ${s.product} first.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Nice to have a reliable ${s.seo} nearby.` : `Great spot for ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : `${f.useArea && f.useBiz ? `Convenient around ${s.area}.` : 'Steady every time.'}`}`;
       },
       (s, f) => {
         const svcEarly = !f.useSeo || !s.seo || s.seoIsPlace;
-        return `Liked how personal and calm it felt${f.useBiz ? ` at ${s.biz}` : ''}... nobody made me feel like just another token in line. They answered my questions kindly${svcEarly ? ` about ${s.service}` : ''} and got the details spot on. ${f.useProduct && s.product ? `And seriously, you must try their ${s.product} on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} overall.` : `Happy with ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : `${f.useArea ? `Nice spot in ${s.area}.` : 'Worth coming back.'}`}`;
+        return `Stepped into${f.useBiz ? ` ${s.biz}` : ' this spot'} hoping for calm, genuine attention, and nobody made me feel like just another token in line. They answered my questions kindly${svcEarly ? ` about ${s.service}` : ''} and got the small details spot on. ${f.useProduct && s.product ? `And seriously, you must try their ${s.product} on your first visit.` : ''} ${f.useSeo && s.seo ? (s.seoIsPlace ? `Good ${s.seo} overall.` : `Happy with ${formatSeoWithPlace(s.seo, s.biz, f.useBiz, s.seoIsPlace)}.`) : `${f.useArea && f.useBiz ? `Nice spot in ${s.area}.` : 'Worth coming back.'}`}`;
       },
     ],
     average: [
@@ -807,219 +835,219 @@ const PATTERN_BANKS: Record<QualityReviewLanguage, Record<PatternKey, TemplateBu
   hi: {
     short: [
       (s, f) =>
-        `${f.useBiz ? `${s.biz} में` : 'इधर'}${f.useArea ? ` (${s.area})` : ''} ${f.useProduct && s.product ? `${s.product} ट्राई किया... सच में मन खुश हो गया।` : `${f.useSeo && s.seo ? s.seo : s.service} करवाकर बहुतत अच्छा लगा।`} ${f.useSeo && s.seo ? `${s.seo} के लिए एकदम सही जगह है,` : 'बढ़िया काम कर दिया वो भी'} टाइम पर।`,
+        `${f.useBiz ? `${s.biz} में` : 'इधर'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} ${f.useProduct && s.product ? `${s.product} ट्राई किया... सच में मन खुश हो गया।` : `${f.useSeo && s.seo ? s.seo : s.service} करवाकर बहुतत अच्छा लगा।`} ${f.useSeo && s.seo ? `${s.seo} के लिए एकदम सही जगह है,` : 'बढ़िया काम कर दिया वो भी'} टाइम पर।`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} के लिए एकदम मस्तत जगह है। ${f.useProduct && s.product ? `पहली बार आ रहे हो तो ${s.product} जरूर लेना, ` : ''}स्टाफ का व्यवहार बहुत अपनापन वाला लगा।`,
+        `${f.useBiz ? `${s.biz} ` : ''}${f.useSeo && s.seo ? s.seo : s.service} के लिए एकदम मस्त जगह है। ${f.useProduct && s.product ? `पहली बार आ रहे हो तो ${s.product} जरूर लेना, ` : ''}स्टाफ का व्यवहार बहुत अपनापन वाला लगा।`,
       (s, f) =>
-        `बिना किसी झंझट के ${f.useSeo && s.seo ? s.seo : s.service} आराम से हो गया...${f.useBiz ? ` ${s.biz}` : ' इधर'} की सफाई और माहौल कमालल के लगे। ${f.useProduct && s.product ? `${s.product} तो कमाल था।` : ''}`,
+        `बिना किसी झंझट के ${f.useSeo && s.seo ? s.seo : s.service} आराम से हो गया...${f.useBiz ? ` ${s.biz}` : ' इधर'} की सफाई और माहौल कमाल के लगे। ${f.useProduct && s.product ? `${s.product} तो लाजवाब था।` : ''}`,
       (s, f) =>
-        `साफ-सफाई और टाइम दोनों का पूरा ध्यान रखा। ${f.useProduct && s.product ? `पहली बार विजिट कर रहे हैं तो ${s.product} जरूर ट्राई करें — ` : ''}${f.useSeo && s.seo ? s.seo : s.service} उम्मीद से भी बढ़ियाा निकला।`,
+        `${f.useBiz ? `${s.biz} में ` : ''}साफ-सफाई और टाइम दोनों का पूरा ध्यान रखा। ${f.useProduct && s.product ? `पहली बार विजिट कर रहे हैं तो ${s.product} जरूर ट्राई करें — ` : ''}${f.useSeo && s.seo ? s.seo : s.service} उम्मीद से भी बढ़िया निकला।`,
       (s, f) =>
-        `${f.useArea ? `${s.area} के पास ` : ''}${f.useSeo && s.seo ? s.seo : s.service} के लिए अब तो इधर ही आने का... ${f.useProduct && s.product ? `${s.product} ने दिल जीत लिया,` : ''} फिर से आऊँगा।`,
+        `${f.useBiz ? `${s.biz}` : 'इधर'}${f.useArea && f.useBiz ? ` (${s.area} के पास)` : ''} में ${f.useSeo && s.seo ? s.seo : s.service} के लिए अब तो यहीं आने का... ${f.useProduct && s.product ? `${s.product} ने दिल जीत लिया,` : ''} फिर से आऊँगा।`,
       (s, f) =>
-        `थकान भरे दिन के बाद आकर सही में बहुतत सुकून मिला। ${f.useProduct && s.product ? `${s.product} लाजवाब था,` : ''} ${f.useSeo && s.seo ? `${s.seo} के लिए` : ''} सही दाम और दिल से किया हुआ काम।`,
+        `थकान भरे दिन के बाद${f.useBiz ? ` ${s.biz}` : ' इधर'} आकर सही में सुकून मिला। ${f.useProduct && s.product ? `${s.product} लाजवाब था,` : ''} ${f.useSeo && s.seo ? `${s.seo} के लिए` : ''} सही दाम और दिल से किया हुआ काम।`,
     ],
     professional: [
       (s, f) =>
         `${f.useBiz ? `${s.biz} में` : 'इधर'} ${f.useSeo && s.seo ? s.seo : s.service} बहुत आराम से और दिल लगाकर किया।${f.useOwner ? ` ${s.owner} ने खुद हर चीज अच्छे से समझाई` : ' स्टाफ ने भी पहले से सब साफ बता दिया'} जिससे मन को बड़ा सुकून मिला। ${f.useProduct && s.product ? `पहली बार आ रहे हो तो ${s.product} जरूर ट्राई करना।` : ''}`,
       (s, f) =>
-        `${f.useArea ? `${s.area} साइड ` : ''}${f.useSeo && s.seo ? s.seo : s.service} के लिए काफी भरोसेमंद जगह लगी। आप लोगों का व्यवहार बहुतत बढ़ियाा लगा और किसी ने फालतू कुछ बेचने की कोशिश नहीं की। ${f.useProduct && s.product ? `खासकर ${s.product} बहुत पसंद आया।` : ''}`,
+        `${f.useBiz ? `${s.biz}` : 'यह जगह'}${f.useArea && f.useBiz ? ` (${s.area} साइड)` : ''} ${f.useSeo && s.seo ? s.seo : s.service} के लिए काफी भरोसेमंद लगी। आप लोगों का व्यवहार बहुत बढ़िया लगा और किसी ने फालतू कुछ बेचने की कोशिश नहीं की। ${f.useProduct && s.product ? `खासकर ${s.product} बहुत पसंद आया।` : ''}`,
       (s, f) =>
-        `अंदर आते ही सफाई और अपनापन देखकर दिल खुश कर दिया। ${f.useSeo && s.seo ? s.seo : s.service} के लिए सही सलाह मिली और ${f.useProduct && s.product ? `${s.product} भी उम्मीद से ज्यादा बढ़िया निकला।` : 'काम टाइम पर पूरा हो गया।'}`,
+        `${f.useBiz ? `${s.biz} के ` : ''}अंदर आते ही सफाई और अपनापन देखकर दिल खुश हो गया। ${f.useSeo && s.seo ? s.seo : s.service} के लिए सही सलाह मिली और ${f.useProduct && s.product ? `${s.product} भी उम्मीद से ज्यादा बढ़िया निकला।` : 'काम टाइम पर पूरा हो गया।'}`,
       (s, f) =>
         `${f.useBiz ? `${s.biz} के लोगों` : 'इधर के स्टाफ'} ने मेरी बात ध्यान से सुनी और वैसा ही काम कर दिया। ${f.useProduct && s.product ? `पहली बार आने वालों को ${s.product} जरूर ट्राई करना चाहिए।` : ''} ${f.useSeo && s.seo ? `${s.seo} के हिसाब से` : ''} दाम भी ठीक लगे।`,
       (s, f) =>
-        `बढ़िया नेचर, साफ-सुथरी जगह और सीधी बात... यही वजह है कि ${f.useSeo && s.seo ? s.seo : s.service} से मुझे बहुतत अपनापन और खुशी मिली। ${f.useProduct && s.product ? `${s.product} भी कमाल का था।` : ''}`,
+        `बढ़िया नेचर, साफ-सुथरी जगह और सीधी बात... यही वजह है कि${f.useBiz ? ` ${s.biz} में` : ''} ${f.useSeo && s.seo ? s.seo : s.service} से मुझे बहुत अपनापन और खुशी मिली। ${f.useProduct && s.product ? `${s.product} भी कमाल का था।` : ''}`,
       (s, f) =>
-        `छोटी-छोटी बातों पर ध्यान और काम में सफाई यहाँ साफ दिखती है। ${f.useProduct && s.product ? `${s.product} तो पहली विजिट में ही लेना बनता है।` : ''} ${f.useSeo && s.seo ? s.seo : s.service} के लिए बिना टेंशन इधर आ सकते हैं।`,
+        `${f.useBiz ? `${s.biz} में ` : ''}छोटी-छोटी बातों पर ध्यान और काम में सफाई साफ दिखती है। ${f.useProduct && s.product ? `${s.product} तो पहली विजिट में ही लेना बनता है।` : ''} ${f.useSeo && s.seo ? s.seo : s.service} के लिए बिना टेंशन इधर आ सकते हैं।`,
     ],
     detailed: [
       (s, f) =>
-        `आज${f.useBiz ? ` ${s.biz}` : ' इधर'}${f.useArea ? ` (${s.area})` : ''} में ${f.useSeo && s.seo ? s.seo : s.service} के लिए आया था और सच में दिल खुश हो गया... सबसे अच्छी बात ये लगी कि स्टाफ ने पहले आराम से मेरी बात सुनी और सारे ऑप्शन समझाए। ${f.useProduct && s.product ? `अगर आप पहली बार आ रहे हो तो यहाँ का ${s.product} जरूर ट्राई करना, टेस्ट और क्वालिटी लाजवाब लगी। ` : ''}पूरी जगह साफ-सुथरी थी और भीड़ होने के बाद भी किसी ने हड़बड़ी नहीं की। क्या काम किया है भाईी, फिर से आऊँगा।`,
+        `आज${f.useBiz ? ` ${s.biz}` : ' इधर'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} में ${f.useSeo && s.seo ? s.seo : s.service} के लिए आया था और सच में दिल खुश हो गया... सबसे अच्छी बात ये लगी कि स्टाफ ने पहले आराम से मेरी बात सुनी और सारे ऑप्शन समझाए। ${f.useProduct && s.product ? `अगर आप पहली बार आ रहे हो तो यहाँ का ${s.product} जरूर ट्राई करना, टेस्ट और क्वालिटी लाजवाब लगी। ` : ''}पूरी जगह साफ-सुथरी थी और भीड़ होने के बाद भी किसी ने हड़बड़ी नहीं की। क्या काम किया है भाईी, फिर से आऊँगा।`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} के लिए${f.useBiz ? ` ${s.biz}` : ' इधर'} आकर सच में सुकून मिला।${f.useOwner ? ` ${s.owner} ने खुद ध्यान रखा कि सब आराम से हो जाए।` : ''} ज्यादा इंतजार भी नहीं करना पड़ा, माहौल बहुतत अच्छा था और जो दाम पहले बताया वही लिया गया। ${f.useProduct && s.product ? `${s.product} का अनुभव सबसे खास रहा, पहली बार आने वाले जरूर आज़माएं।` : 'काम में पूरी सफाई दिखी और पैसा वसूल रहा।'}`,
+        `${f.useSeo && s.seo ? s.seo : s.service} के लिए${f.useBiz ? ` ${s.biz}` : ' इधर'} आकर सच में सुकून मिला।${f.useOwner ? ` ${s.owner} ने खुद ध्यान रखा कि सब आराम से हो जाए।` : ''} ज्यादा इंतजार भी नहीं करना पड़ा, माहौल बहुत अच्छा था और जो दाम पहले बताया वही लिया गया। ${f.useProduct && s.product ? `${s.product} का अनुभव सबसे खास रहा, पहली बार आने वाले जरूर आज़माएं।` : 'काम में पूरी सफाई दिखी और पैसा वसूल रहा।'}`,
       (s, f) =>
-        `मेरे दोस्त भी अब यहीं आते हैं${f.useArea ? ` (${s.area})` : ''}, उन्हीं के कहने पर ${f.useSeo && s.seo ? s.seo : s.service} के लिए आया था। आते ही स्टाफ ने बहुत अच्छे से बात की, हर जगह साफ-सफाई थी और बीच में भी पूछते रहे कि सब सही लग रहा है या नहीं। ${f.useProduct && s.product ? `यहाँ का ${s.product} खाकर/लेकर सच में मजा आ गया... पहली विजिट पर ये जरूर लें।` : 'बिना झंझट टाइम पर काम हो गया, बहुत अच्छा लगा।'}`,
+        `मेरे दोस्त भी अब${f.useBiz ? ` ${s.biz}` : ' यहीं'} आते हैं${f.useArea && f.useBiz ? ` (${s.area})` : ''}, उन्हीं के कहने पर ${f.useSeo && s.seo ? s.seo : s.service} के लिए आया था। आते ही स्टाफ ने बहुत अच्छे से बात की, हर जगह साफ-सफाई थी और बीच में भी पूछते रहे कि सब सही लग रहा है या नहीं। ${f.useProduct && s.product ? `यहाँ का ${s.product} ट्राई करके सच में मजा आ गया... पहली विजिट पर ये जरूर लें।` : 'बिना झंझट टाइम पर काम हो गया, बहुत अच्छा लगा।'}`,
       (s, f) =>
-        `काफी समय से इधर आ रहा हूँ और काम हमेशा गजब रहता है। शाम के टाइम थोड़ी भीड़ थी फिर भी${f.useBiz ? ` ${s.biz}` : ' यहाँ'} के स्टाफ ने बिना चिढ़े सबको बराबर टाइम दिया। ${f.useProduct && s.product ? `हर बार की तरह ${s.product} ने मूड बना दिया।` : `मेरा ${s.service} बड़े ध्यान से किया`} और आखिर में पूछा भी कि सब ठीक लगा या नहीं। ${f.useSeo && s.seo ? `${s.seo} के लिए` : 'अब तो'} ये अपनी पक्की जगह है।`,
+        `शाम को अचानक मूड बना तो${f.useBiz ? ` ${s.biz}` : ' इधर'} चला आया और काम सच में गजब रहा। थोड़ी भीड़ होने पर भी स्टाफ ने बिना चिढ़े सबको बराबर टाइम दिया। ${f.useProduct && s.product ? `${s.product} ने तो पूरा मूड ही फ्रेश कर दिया।` : `मेरा ${s.service} बड़े ध्यान से किया`} और आखिर में पूछा भी कि सब ठीक लगा या नहीं। ${f.useSeo && s.seo ? `${s.seo} के लिए` : 'अब तो'} ये अपनी पक्की जगह है।`,
       (s, f) =>
-        `घर में सबको यहाँ का काम और स्वाद पसंद है, साथ आकर ${f.useSeo && s.seo ? s.seo : s.service} लिया था। आरामदायक जगह, साफ सेटअप और मिलनसार लोगों की वजह से बहुतत बढ़िया लगा। ${f.useProduct && s.product ? `पहली बार आएं तो ${s.product} जरूर ट्राई करें — ` : ''}कोई छिपा खर्च भी नहीं था, एकदम मस्तत अनुभव रहा।`,
+        `घर में सबको${f.useBiz ? ` ${s.biz}` : ' यहाँ'} का काम पसंद है, साथ आकर ${f.useSeo && s.seo ? s.seo : s.service} लिया था। आरामदायक जगह, साफ सेटअप और मिलनसार लोगों की वजह से बहुत बढ़िया लगा। ${f.useProduct && s.product ? `पहली बार आएं तो ${s.product} जरूर ट्राई करें — ` : ''}कोई छिपा खर्च भी नहीं था, एकदम मस्तत अनुभव रहा।`,
       (s, f) =>
-        `काम और अपनापन देखकर पूरा भरोसा बन गया... ${f.useSeo && s.seo ? s.seo : s.service} में इन्होंने जल्दी निपटाने की बजाय सही क्वालिटी और सफाई पर ध्यान दिया। ${f.useProduct && s.product ? `${s.product} तो जरूर ट्राई करना बनता है।` : ''} अगर आपको बिना दिखावे के ईमानदार और बढ़िया काम चाहिए तो इधर जरूर आना।`,
+        `${f.useBiz ? `${s.biz} में ` : ''}काम और अपनापन देखकर पूरा भरोसा बन गया... ${f.useSeo && s.seo ? s.seo : s.service} में इन्होंने जल्दी निपटाने की बजाय सही क्वालिटी और सफाई पर ध्यान दिया। ${f.useProduct && s.product ? `${s.product} तो जरूर ट्राई करना बनता है।` : ''} अगर आपको बिना दिखावे के ईमानदार और बढ़िया काम चाहिए तो इधर जरूर आना।`,
     ],
     average: [
       (s, f) =>
         `${f.useBiz ? `${s.biz} में` : 'इधर'} अनुभव ठीक-ठाक रहा। ${s.service} का काम तो सही कर दिया, पर थोड़ा ज्यादा इंतजार करना पड़ा।`,
       (s, f) =>
-        `काम ठीक था और स्टाफ का नेचर भी अच्छा लगा, बस स्पीड थोड़ी और तेज हो सकती थी।`,
+        `${f.useBiz ? `${s.biz} में ` : ''}काम ठीक था और स्टाफ का नेचर भी अच्छा लगा, बस स्पीड थोड़ी और तेज हो सकती थी।`,
       (s, f) =>
-        `जगह साफ थी और ${s.service} ठीक-ठाक हो गया। बहुत कुछ खास तो नहीं लगा... पर काम निपट गया।`,
+        `जगह साफ थी और${f.useBiz ? ` ${s.biz} में` : ''} ${s.service} ठीक-ठाक हो गया। बहुत कुछ खास तो नहीं लगा, पर काम निपट गया।`,
       (s, f) =>
-        `रेट और काम दोनों सामान्य लगे। काउंटर पर थोड़ा बेहतर तालमेल होता तो और अच्छा लगता।`,
+        `${f.useBiz ? `${s.biz} पर ` : ''}रेट और काम दोनों सामान्य लगे। काउंटर पर थोड़ा बेहतर तालमेल होता तो और अच्छा लगता।`,
       (s, f) =>
-        `काम के हिसाब से जगह ठीक है, पर सफाई और टाइम का थोड़ा और ध्यान रखा जा सकता है।`,
+        `काम के हिसाब से${f.useBiz ? ` ${s.biz}` : ' जगह'} ठीक है, पर सफाई और टाइम का थोड़ा और ध्यान रखा जा सकता है।`,
       (s, f) =>
-        `${f.useArea ? `${s.area} में` : 'इधर'} अनुभव मिला-जुला रहा। अगली बार थोड़ी तेज सर्विस की उम्मीद रहेगी।`,
+        `${f.useBiz ? `${s.biz}` : 'इधर'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} में अनुभव मिला-जुला रहा। अगली बार थोड़ी तेज सर्विस की उम्मीद रहेगी।`,
     ],
     poor: [
       (s, f) =>
         `आज का अनुभव उतना अच्छा नहीं रहा${f.useBiz ? ` (${s.biz})` : ''}। काफी देर इंतजार करना पड़ा, सही जानकारी भी नहीं मिली और ${s.service} जल्दबाजी में निपटा दिया।`,
       (s, f) =>
-        `साफ-सफाई और टाइम का बिल्कुल ध्यान नहीं दिखा। एक ही बात दो बार बोलने के बाद भी किसी ने ठीक से सुना नहीं।`,
+        `${f.useBiz ? `${s.biz} में ` : ''}साफ-सफाई और टाइम का बिल्कुल ध्यान नहीं दिखा। एक ही बात दो बार बोलने के बाद भी किसी ने ठीक से सुना नहीं।`,
       (s, f) =>
-        `जैसी उम्मीद थी वैसा काम नहीं हुआ... भीड़ कम होने के बाद भी काम बहुत धीरे था और बात करने का तरीका भी सही नहीं लगा।`,
+        `जैसी उम्मीद थी वैसा काम${f.useBiz ? ` ${s.biz} में` : ''} नहीं हुआ। भीड़ कम होने के बाद भी काम बहुत धीरे था और बात करने का तरीका भी सही नहीं लगा।`,
       (s, f) =>
-        `${s.service} के लिए आए थे पर पूरी व्यवस्था बिखरी हुई लगी। टाइम काफी खराब हुआ और नतीजा भी ठीक नहीं निकला।`,
+        `${f.useBiz ? `${s.biz} पर ` : ''}${s.service} के लिए आए थे पर पूरी व्यवस्था बिखरी हुई लगी। टाइम काफी खराब हुआ और नतीजा भी ठीक नहीं निकला।`,
       (s, f) =>
-        `जो बोला गया था वैसा काम बिल्कुल नहीं दिखा। यहाँ काम करने के तरीके और ध्यान देने में सुधार की बहुत जरूरत है।`,
+        `जो बोला गया था वैसा काम${f.useBiz ? ` ${s.biz} में` : ''} बिल्कुल नहीं दिखा। यहाँ काम करने के तरीके और ध्यान देने में सुधार की बहुत जरूरत है।`,
       (s, f) =>
-        `बिल और काम दोनों में काफी कंफ्यूजन था। ग्राहक की बात ध्यान से नहीं सुनी गई, जिससे मन खराब हो गया।`,
+        `${f.useBiz ? `${s.biz} में ` : ''}बिल और काम दोनों में काफी कंफ्यूजन था। ग्राहक की बात ध्यान से नहीं सुनी गई, जिससे मन खराब हो गया।`,
     ],
   },
 
   mr: {
     short: [
       (s, f) =>
-        `${f.useBiz ? `${s.biz}` : 'इथे'}${f.useArea ? ` (${s.area})` : ''} मध्ये ${f.useProduct && s.product ? `${s.product} ट्राय केलं आणि मूड एकदमम फ्रेश झाला.` : `${f.useSeo && s.seo ? s.seo : s.service} खूपप मस्तत झालं.`} ${f.useSeo && s.seo ? `${s.seo} साठी भारीचच जागा आहे.` : 'काम स्वच्छ आणि वेळेत करून दिलं.'}`,
+        `${f.useBiz ? `${s.biz}` : 'इथे'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} मध्ये ${f.useProduct && s.product ? `${s.product} ट्राय केलं आणि मूड एकदमम फ्रेश झाला.` : `${f.useSeo && s.seo ? s.seo : s.service} खूप मस्तत झालं.`} ${f.useSeo && s.seo ? `${s.seo} साठी भारी जागा आहे.` : 'काम स्वच्छ आणि वेळेत करून दिलं.'}`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} साठी एकदम छानन आणि स्वच्छ ठिकाण आहे. ${f.useProduct && s.product ? `पहिल्यांदा येत असाल तर ${s.product} नक्की घ्या, ` : ''}स्टाफ खूप मनमिळाऊ वाटला.`,
+        `${f.useBiz ? `${s.biz} हे ` : ''}${f.useSeo && s.seo ? s.seo : s.service} साठी एकदम छान आणि स्वच्छ ठिकाण आहे. ${f.useProduct && s.product ? `पहिल्यांदा येत असाल तर ${s.product} नक्की घ्या, ` : ''}स्टाफ खूप मनमिळाऊ वाटला.`,
       (s, f) =>
         `काहीही गडबड न होता ${f.useSeo && s.seo ? s.seo : s.service} आरामात पार पडलं...${f.useBiz ? ` ${s.biz}` : ' इथली'} व्यवस्था मनापासून आवडली. ${f.useProduct && s.product ? `${s.product} तर एकदम मस्त होतं.` : ''}`,
       (s, f) =>
-        `स्वच्छता आणि वेळेचं नियोजन दोन्ही मस्त होतं. ${f.useProduct && s.product ? `पहिल्या भेटीतच ${s.product} आवर्जून ट्राय करा — ` : ''}${f.useSeo && s.seo ? s.seo : s.service} अगदी मनासारखं झालं.`,
+        `${f.useBiz ? `${s.biz} मध्ये ` : ''}स्वच्छता आणि वेळेचं नियोजन दोन्ही मस्त होतं. ${f.useProduct && s.product ? `पहिल्या भेटीतच ${s.product} आवर्जून ट्राय करा — ` : ''}${f.useSeo && s.seo ? s.seo : s.service} अगदी मनासारखं झालं.`,
       (s, f) =>
-        `${f.useArea ? `${s.area} मध्ये ` : ''}${f.useSeo && s.seo ? s.seo : s.service} साठी भारीचच जागा आहे... ${f.useProduct && s.product ? `${s.product} खाऊन/घेऊन खूप छान वाटलं,` : ''} परत नक्की येईन.`,
+        `${f.useBiz ? `${s.biz}` : 'इथे'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} मध्ये ${f.useSeo && s.seo ? s.seo : s.service} साठी भारी जागा आहे... ${f.useProduct && s.product ? `${s.product} घेऊन खूप छान वाटलं,` : ''} परत नक्की येईन.`,
       (s, f) =>
-        `दिवसभराच्या धावपळीनंतर इथे येऊन खूपप छानन वाटलं. ${f.useProduct && s.product ? `${s.product} एकदम झकास होतं,` : ''} ${f.useSeo && s.seo ? s.seo : s.service} चा अनुभव पैसा वसूल होता.`,
+        `दिवसभराच्या धावपळीनंतर${f.useBiz ? ` ${s.biz} मध्ये` : ' इथे'} येऊन खूप छान वाटलं. ${f.useProduct && s.product ? `${s.product} एकदम झकास होतं,` : ''} ${f.useSeo && s.seo ? s.seo : s.service} चा अनुभव पैसा वसूल होता.`,
     ],
     professional: [
       (s, f) =>
         `${f.useBiz ? `${s.biz} मध्ये` : 'इथे'} ${f.useSeo && s.seo ? s.seo : s.service} खूप निवांत आणि आपुलकीने करून मिळालं.${f.useOwner ? ` ${s.owner} यांनी स्वतः सगळं समजावून सांगितलं.` : ' स्टाफनेही आधीच सगळी माहिती नीट दिली.'} ${f.useProduct && s.product ? `पहिल्यांदा येत असाल तर इथला ${s.product} नक्की ट्राय करा.` : ''}`,
       (s, f) =>
-        `${f.useArea ? `${s.area} भागात ` : ''}${f.useSeo && s.seo ? s.seo : s.service} साठी ही जागा खरंच विश्वासार्ह आहे. कोणाचीही घाई नाही आणि उगाच काही एक्स्ट्रा घ्यायची सक्ती नाही. ${f.useProduct && s.product ? `मला तर ${s.product} खूप आवडलं.` : ''}`,
+        `${f.useBiz ? `${s.biz}` : 'ही जागा'}${f.useArea && f.useBiz ? ` (${s.area} भागात)` : ''} ${f.useSeo && s.seo ? s.seo : s.service} साठी खरंच विश्वासार्ह आहे. कोणाचीही घाई नाही आणि उगाच काही एक्स्ट्रा घ्यायची सक्ती नाही. ${f.useProduct && s.product ? `मला तर ${s.product} खूप आवडलं.` : ''}`,
       (s, f) =>
-        `आत येताच स्वच्छता आणि आपुलकीचं वातावरण पाहून खूपप छान वाटलं. ${f.useSeo && s.seo ? s.seo : s.service} बद्दल प्रामाणिक सल्ला मिळाला आणि ${f.useProduct && s.product ? `${s.product} तर अपेक्षेपेक्षा भारी निघालं.` : 'कामही वेळेत पूर्ण झालं.'}`,
+        `${f.useBiz ? `${s.biz} मध्ये ` : ''}आत येताच स्वच्छता आणि आपुलकीचं वातावरण पाहून खूप छान वाटलं. ${f.useSeo && s.seo ? s.seo : s.service} बद्दल प्रामाणिक सल्ला मिळाला आणि ${f.useProduct && s.product ? `${s.product} तर अपेक्षेपेक्षा भारी निघालं.` : 'कामही वेळेत पूर्ण झालं.'}`,
       (s, f) =>
-        `${f.useBiz ? `${s.biz} च्या टीमने` : 'इथल्या लोकांनी'} माझं म्हणणं शांतपणे ऐकून घेतलं आणि अगदी मनासारखं काम केलं. ${f.useProduct && s.product ? `पहिल्यांदा येणाऱ्यांसाठी ${s.product} बेस्ट पर्याय आहे.` : ''} ${f.useSeo && s.seo ? `${s.seo} साठी` : ''} उत्तम जागा.`,
+        `${f.useBiz ? `${s.biz} च्या टीमने` : 'इथल्या लोकांनी'} माझं म्हणणं शांतपणे ऐकून घेतलं आणि अगदी मनासारखं काम केलं. ${f.useProduct && s.product ? `पहिल्यांदा येणाऱ्यांसाठी ${s.product} उत्तम पर्याय आहे.` : ''} ${f.useSeo && s.seo ? `${s.seo} साठी` : ''} छान जागा.`,
       (s, f) =>
-        `आपुलकीचं बोलणं, स्वच्छ जागा आणि स्पष्ट व्यवहार... यामुळे ${f.useSeo && s.seo ? s.seo : s.service} चा अनुभव एकदमम मस्त राहिला. ${f.useProduct && s.product ? `${s.product} नक्कीच वेगळं वाटलं.` : ''}`,
+        `आपुलकीचं बोलणं, स्वच्छ जागा आणि स्पष्ट व्यवहार यामुळे${f.useBiz ? ` ${s.biz} मधील` : ''} ${f.useSeo && s.seo ? s.seo : s.service} चा अनुभव एकदम मस्त राहिला. ${f.useProduct && s.product ? `${s.product} नक्कीच वेगळं वाटलं.` : ''}`,
       (s, f) =>
-        `छोट्या गोष्टींकडे लक्ष आणि वेळेची कदर इथे लगेच जाणवते. ${f.useProduct && s.product ? `पहिल्या भेटीत ${s.product} घ्यायला विसरू नका.` : ''} ${f.useSeo && s.seo ? s.seo : s.service} साठी निवांतपणे इथे येऊ शकता.`,
+        `${f.useBiz ? `${s.biz} मध्ये ` : ''}छोट्या गोष्टींकडे लक्ष आणि वेळेची कदर लगेच जाणवते. ${f.useProduct && s.product ? `पहिल्या भेटीत ${s.product} घ्यायला विसरू नका.` : ''} ${f.useSeo && s.seo ? s.seo : s.service} साठी निवांतपणे इथे येऊ शकता.`,
     ],
     detailed: [
       (s, f) =>
-        `आज${f.useBiz ? ` ${s.biz}` : ' इथे'}${f.useArea ? ` (${s.area})` : ''} मध्ये ${f.useSeo && s.seo ? s.seo : s.service} साठी आलो होतो आणि अनुभव मनाला खूप भावला... स्टाफने आधी मला नेमकं काय हवंय ते शांतपणे विचारून घेतलं आणि सगळे पर्याय नीट समजावून सांगितले. ${f.useProduct && s.product ? `पहिल्यांदा येत असाल तर इथला ${s.product} नक्की ट्राय करा, दर्जा आणि चव एकदमम भारी होती. ` : ''}जागा अगदी स्वच्छ होती आणि गर्दी असूनही अजिबात घाई केली नाही. कामाचा दर्जा आणि वागणूक दोन्ही खूप आवडलं.`,
+        `आज${f.useBiz ? ` ${s.biz}` : ' इथे'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} मध्ये ${f.useSeo && s.seo ? s.seo : s.service} साठी आलो होतो आणि अनुभव मनाला खूप भावला... स्टाफने आधी मला नेमकं काय हवंय ते शांतपणे विचारून घेतलं आणि सगळे पर्याय नीट समजावून सांगितले. ${f.useProduct && s.product ? `पहिल्यांदा येत असाल तर इथला ${s.product} नक्की ट्राय करा, दर्जा आणि चव एकदम भारी होती. ` : ''}जागा अगदी स्वच्छ होती आणि गर्दी असूनही अजिबात घाई केली नाही. कामाचा दर्जा आणि वागणूक दोन्ही खूप आवडलं.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} साठी${f.useBiz ? ` ${s.biz}` : ' इथे'} येण्याचा अनुभव अपेक्षेपेक्षा जास्त चांगला होता.${f.useOwner ? ` ${s.owner} यांनी स्वतः सगळ्या गोष्टींकडे लक्ष दिलं.` : ''} फार वेळ थांबावं लागलं नाही, वातावरण शांत होतं आणि जे दर आधी ठरले होते अगदी तेवढेच घेतले. ${f.useProduct && s.product ? `${s.product} तर इतका आवडला की मी घरी सुद्धा सांगितलं — पहिल्यांदा आलात तर नक्की घ्या.` : 'काम एकदम मस्तत झालं.'}`,
+        `${f.useSeo && s.seo ? s.seo : s.service} साठी${f.useBiz ? ` ${s.biz}` : ' इथे'} येण्याचा अनुभव अपेक्षेपेक्षा जास्त चांगला होता.${f.useOwner ? ` ${s.owner} यांनी स्वतः सगळ्या गोष्टींकडे लक्ष दिलं.` : ''} फार वेळ थांबावं लागलं नाही, वातावरण शांत होतं आणि जे दर आधी ठरले होते अगदी तेवढेच घेतले. ${f.useProduct && s.product ? `${s.product} तर इतका आवडला की मी घरी सुद्धा सांगितलं — पहिल्यांदा आलात तर नक्की घ्या.` : 'काम एकदम मस्त झालं.'}`,
       (s, f) =>
-        `मित्राने सांगितलं म्हणून${f.useArea ? ` ${s.area} मध्ये` : ''} ${f.useSeo && s.seo ? s.seo : s.service} साठी आलो होतो. आत येताच आपुलकीने स्वागत झालं, स्वच्छतेची पूर्ण काळजी घेतली गेली आणि कामाच्या मध्ये मला पसंतीही विचारली गेली. ${f.useProduct && s.product ? `${s.product} चा अनुभव खूपच छानन आला, पहिल्या भेटीत तेच ऑर्डर करा.` : 'कोणतीही कटकट न होता सगळं काम वेळेत पूर्ण झालं, परत नक्की येईन.'}`,
+        `मित्राने सांगितलं म्हणून${f.useBiz ? ` ${s.biz}` : ' इथे'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} ${f.useSeo && s.seo ? s.seo : s.service} साठी आलो होतो. आत येताच आपुलकीने स्वागत झालं, स्वच्छतेची पूर्ण काळजी घेतली गेली आणि कामाच्या मध्ये मला पसंतीही विचारली गेली. ${f.useProduct && s.product ? `${s.product} चा अनुभव खूपच छान आला, पहिल्या भेटीत तेच ट्राय करा.` : 'कोणतीही कटकट न होता सगळं काम वेळेत पूर्ण झालं, परत नक्की येईन.'}`,
       (s, f) =>
         `संध्याकाळी थोडी गर्दी असूनही${f.useBiz ? ` ${s.biz}` : ' इथल्या'} स्टाफने शांत राहून प्रत्येक ग्राहकाकडे नीट लक्ष दिलं. ${f.useProduct && s.product ? `त्यांचं ${s.product} मनापासून आवडलं.` : `माझं ${s.seo && f.useSeo ? s.seo : s.service} अगदी मन लावून करून दिलं`} आणि शेवटी सगळं बरोबर वाटलं का हेही विचारलं. आजकाल असा नम्र स्वभाव आणि चांगलं काम पाहून खरंच समाधान वाटतं.`,
       (s, f) =>
-        `फॅमिलीसोबत इथे आलो होतो आणि घरातल्या सगळ्यांनाच ${f.useSeo && s.seo ? s.seo : s.service} चा अनुभव आवडला. बसायची नीटनेटकी सोय, स्वच्छ परिसर आणि मदत करणाऱ्या स्टाफमुळे वेळ खूप छान गेला. ${f.useProduct && s.product ? `पहिल्यांदाच येत असाल तर ${s.product} नक्की घ्या — ` : ''}पैशांचा योग्य मोबदला मिळाला.`,
+        `फॅमिलीसोबत${f.useBiz ? ` ${s.biz}` : ' इथे'} आलो होतो आणि घरातल्या सगळ्यांनाच ${f.useSeo && s.seo ? s.seo : s.service} चा अनुभव आवडला. बसायची नीटनेटकी सोय, स्वच्छ परिसर आणि मदत करणाऱ्या स्टाफमुळे वेळ खूप छान गेला. ${f.useProduct && s.product ? `पहिल्यांदाच येत असाल तर ${s.product} नक्की घ्या — ` : ''}पैशांचा योग्य मोबदला मिळाला.`,
       (s, f) =>
-        `कामातला नीटनेटकेपणा आणि आपुलकी पाहून खूपप छान वाटलं... ${f.useSeo && s.seo ? s.seo : s.service} करताना त्यांनी वेळ देऊन चांगलं रिझल्ट दिलं. ${f.useProduct && s.product ? `${s.product} हा इथला खास अनुभव ठरला.` : ''} ज्यांना दिखाव्याशिवाय प्रामाणिक आणि व्यवस्थित काम हवंय त्यांच्यासाठी ही जागा उत्तम आहे.`,
+        `${f.useBiz ? `${s.biz} मधला ` : ''}कामातला नीटनेटकेपणा आणि आपुलकी पाहून खूपप छान वाटलं... ${f.useSeo && s.seo ? s.seo : s.service} करताना त्यांनी वेळ देऊन चांगलं रिझल्ट दिलं. ${f.useProduct && s.product ? `${s.product} हा इथला खास अनुभव ठरला.` : ''} ज्यांना दिखाव्याशिवाय प्रामाणिक आणि व्यवस्थित काम हवंय त्यांच्यासाठी ही जागा उत्तम आहे.`,
     ],
     average: [
       (s, f) =>
         `${f.useBiz ? `${s.biz} मधील` : 'इथला'} अनुभव एकंदरीत ठीकठाक होता. ${s.service} चं काम व्यवस्थित झालं, पण थोडं जास्त थांबावं लागलं.`,
       (s, f) =>
-        `ठीकठाक अनुभव होता — स्टाफची वागणूक चांगली होती, फक्त कामाचा वेग थोडा अजून वाढू शकतो.`,
+        `${f.useBiz ? `${s.biz} मध्ये ` : ''}ठीकठाक अनुभव होता — स्टाफची वागणूक चांगली होती, फक्त कामाचा वेग थोडा अजून वाढू शकतो.`,
       (s, f) =>
-        `जागा बऱ्यापैकी स्वच्छ होती आणि ${s.service} साधारण ठीक वाटलं. फार वेगळं काही नाही पण काम झालं.`,
+        `जागा बऱ्यापैकी स्वच्छ होती आणि${f.useBiz ? ` ${s.biz} मध्ये` : ''} ${s.service} साधारण ठीक वाटलं. फार वेगळं काही नाही पण काम झालं.`,
       (s, f) =>
-        `दर आणि काम दोन्ही ठीक होते... रिसेप्शनवरचं नियोजन थोडं अजून नीट होऊ शकतं.`,
+        `${f.useBiz ? `${s.biz} चे ` : ''}दर आणि काम दोन्ही ठीक होते. रिसेप्शनवरचं नियोजन थोडं अजून नीट होऊ शकतं.`,
       (s, f) =>
-        `नेहमीच्या कामासाठी जागा ठीक आहे, पण स्वच्छता आणि वेळेच्या व्यवस्थापनात थोडी सुधारणा हवी.`,
+        `नेहमीच्या कामासाठी${f.useBiz ? ` ${s.biz}` : ' जागा'} ठीक आहे, पण स्वच्छता आणि वेळेच्या व्यवस्थापनात थोडी सुधारणा हवी.`,
       (s, f) =>
-        `${f.useArea ? `${s.area} मध्ये` : 'इथे'} अनुभव सर्वसाधारण होता. पुढच्या वेळी थोडी जास्त तत्परता अपेक्षित आहे.`,
+        `${f.useBiz ? `${s.biz}` : 'इथे'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} अनुभव सर्वसाधारण होता. पुढच्या वेळी थोडी जास्त तत्परता अपेक्षित आहे.`,
     ],
     poor: [
       (s, f) =>
         `आजचा अनुभव तितकासा चांगला नव्हता${f.useBiz ? ` (${s.biz})` : ''}. बराच वेळ थांबावं लागलं, कोणी नीट माहिती दिली नाही आणि ${s.service} घाईघाईत उरकलं गेलं.`,
       (s, f) =>
-        `स्वच्छता आणि वेळेचं नियोजन अजिबात ठीक वाटलं नाही. एकच गोष्ट दोनदा सांगूनही कोणी लक्ष दिलं नाही.`,
+        `${f.useBiz ? `${s.biz} मध्ये ` : ''}स्वच्छता आणि वेळेचं नियोजन अजिबात ठीक वाटलं नाही. एकच गोष्ट दोनदा सांगूनही कोणी लक्ष दिलं नाही.`,
       (s, f) =>
-        `अपेक्षेप्रमाणे काम झालं नाही... गर्दी नसतानाही काम खूप संथ चालू होतं आणि बोलण्याची पद्धतही मदतगार नव्हती.`,
+        `अपेक्षेप्रमाणे काम${f.useBiz ? ` ${s.biz} मध्ये` : ''} झालं नाही. गर्दी नसतानाही काम खूप संथ चालू होतं आणि बोलण्याची पद्धतही मदतगार नव्हती.`,
       (s, f) =>
-        `${s.service} साठी आलो होतो पण सगळी व्यवस्था गोंधळलेली वाटली. बराच वेळ वाया गेला आणि निकालही समाधानकारक नव्हता.`,
+        `${f.useBiz ? `${s.biz} ला ` : ''}${s.service} साठी आलो होतो पण सगळी व्यवस्था गोंधळलेली वाटली. बराच वेळ वाया गेला आणि निकालही समाधानकारक नव्हता.`,
       (s, f) =>
-        `जे सांगितलं होतं तशी क्वालिटी अजिबात मिळाली नाही. इथल्या देखभालीत आणि कामाच्या पद्धतीत सुधारणा होणं गरजेचं आहे.`,
+        `जे सांगितलं होतं तशी क्वालिटी${f.useBiz ? ` ${s.biz} मध्ये` : ''} अजिबात मिळाली नाही. इथल्या देखभालीत आणि कामाच्या पद्धतीत सुधारणा होणं गरजेचं आहे.`,
       (s, f) =>
-        `बिलिंग आणि सर्व्हिस दोन्हीत खूप गोंधळ होता. ग्राहकाच्या बोलण्याकडे लक्ष न दिल्यामुळे पूर्ण मूड खराब झाला.`,
+        `${f.useBiz ? `${s.biz} मध्ये ` : ''}बिलिंग आणि सर्व्हिस दोन्हीत खूप गोंधळ होता. ग्राहकाच्या बोलण्याकडे लक्ष न दिल्यामुळे पूर्ण मूड खराब झाला.`,
     ],
   },
 
   hinglish: {
     short: [
       (s, f) =>
-        `${f.useBiz ? `${s.biz}` : 'Idhr'}${f.useArea ? ` (${s.area})` : ''} par ${f.useProduct && s.product ? `${s.product} lia... sach mai dil khush hogya yaar.` : `${f.useSeo && s.seo ? s.seo : s.service} karwaya, bhottt acha laga.`} ${f.useSeo && s.seo ? `${s.seo} ke liye ekdm kadakkk jagah hai.` : 'Badiya kaam hua waqt par.'}`,
+        `${f.useBiz ? `${s.biz}` : 'Idhr'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} par ${f.useProduct && s.product ? `${s.product} lia... sach mai dil khush hogya yaar.` : `${f.useSeo && s.seo ? s.seo : s.service} karwaya, bhottt acha laga.`} ${f.useSeo && s.seo ? `${s.seo} ke liye ekdm kadak jagah hai.` : 'Badiya kaam hua waqt par.'}`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} ke liye sahi jagah hai bhaiii. ${f.useProduct && s.product ? `Pehli baar aa rhe ho toh ${s.product} zaroor try karna... ` : ''}Sabka bartaav ekdm masttt hai.`,
+        `${f.useBiz ? `${s.biz} ` : ''}${f.useSeo && s.seo ? s.seo : s.service} ke liye sahi jagah hai bhai. ${f.useProduct && s.product ? `Pehli baar aa rhe ho toh ${s.product} zaroor try karna... ` : ''}Sabka bartaav ekdm mast hai.`,
       (s, f) =>
-        `Pehli baar aya tha idhr, mera ${f.useSeo && s.seo ? s.seo : s.service} ekdm aaram se hogya. ${f.useProduct && s.product ? `${s.product} khakar/lekar majja aagaya! ` : ''}${f.useBiz ? `${s.biz}` : 'Idhr'} ka scene bhot sahi hai.`,
+        `Pehli baar aya tha${f.useBiz ? ` ${s.biz}` : ' idhr'}, mera ${f.useSeo && s.seo ? s.seo : s.service} ekdm aaram se hogya. ${f.useProduct && s.product ? `${s.product} lekar majja aagaya! ` : ''}${f.useBiz ? `${s.biz}` : 'Idhr'} ka scene bhot sahi hai.`,
       (s, f) =>
-        `Safai aur waqt dono par dhyan dia inhone. ${f.useProduct && s.product ? `Pehli baar aao toh ${s.product} lena mat bhoolna — ` : ''}${f.useSeo && s.seo ? s.seo : s.service} se sach mai dil khush hogya.`,
+        `${f.useBiz ? `${s.biz} par ` : ''}safai aur waqt dono par dhyan dia inhone. ${f.useProduct && s.product ? `Pehli baar aao toh ${s.product} lena mat bhoolna — ` : ''}${f.useSeo && s.seo ? s.seo : s.service} se sach mai dil khush hogya.`,
       (s, f) =>
-        `${f.useArea ? `${s.area} side ` : ''}${f.useSeo && s.seo ? s.seo : s.service} ke liye jhakaas jagah hai. ${f.useProduct && s.product ? `${s.product} toh ekdm kadak tha, ` : ''}agli baar bhi idhrich aane ka.`,
+        `${f.useBiz ? `${s.biz}` : 'Idhr'}${f.useArea && f.useBiz ? ` (${s.area} side)` : ''} ${f.useSeo && s.seo ? s.seo : s.service} ke liye jhakaas jagah hai. ${f.useProduct && s.product ? `${s.product} toh ekdm kadak tha, ` : ''}agli baar bhi idhrich aane ka.`,
       (s, f) =>
-        `Thakan ke baad idhr aakar mood ban gaya yaar. ${f.useProduct && s.product ? `${s.product} sach mai lajawab tha, ` : ''}${f.useSeo && s.seo ? `${s.seo} ke liye ` : ''}ekdm sahi haiii.`,
+        `Thakan ke baad${f.useBiz ? ` ${s.biz}` : ' idhr'} aakar mood ban gaya yaar. ${f.useProduct && s.product ? `${s.product} sach mai lajawab tha, ` : ''}${f.useSeo && s.seo ? `${s.seo} ke liye ` : ''}ekdm sahi hai.`,
     ],
     professional: [
       (s, f) =>
         `${f.useBiz ? `${s.biz} mai` : 'Idhr'} ${f.useSeo && s.seo ? s.seo : s.service} bhot aaram aur pyar se hogya.${f.useOwner ? ` ${s.owner} ne muje ache se samjhaya.` : ' Staff ne pehle hi har baat ache se samjhaya.'} ${f.useProduct && s.product ? `Agar pehli baar aa rhe ho toh inka ${s.product} zaroor try karna.` : ''}`,
       (s, f) =>
-        `${f.useArea ? `${s.area} mai ` : ''}${f.useSeo && s.seo ? s.seo : s.service} ke liye yeh ekdm bharosemand jagah hai yaar. Kisi ne faltu cheez chipkane ki koshish nahi ki. ${f.useProduct && s.product ? `Mujhe toh ${s.product} sabse zyada pasand aya.` : 'Kaam waqt par hogya.'}`,
+        `${f.useBiz ? `${s.biz}` : 'Yeh jagah'}${f.useArea && f.useBiz ? ` (${s.area} mai)` : ''} ${f.useSeo && s.seo ? s.seo : s.service} ke liye ekdm bharosemand hai yaar. Kisi ne faltu cheez chipkane ki koshish nahi ki. ${f.useProduct && s.product ? `Mujhe toh ${s.product} sabse zyada pasand aya.` : 'Kaam waqt par hogya.'}`,
       (s, f) =>
-        `Andar aate hi saaf-safai aur apnapan dekhkar acha laga. ${f.useSeo && s.seo ? s.seo : s.service} ko lekar seedhi aur sachchi salah di aur ${f.useProduct && s.product ? `${s.product} ummeed se zyada bhari nikla.` : 'kaam bhi bhot sahi hua.'}`,
+        `${f.useBiz ? `${s.biz} ke ` : ''}andar aate hi saaf-safai aur apnapan dekhkar acha laga. ${f.useSeo && s.seo ? s.seo : s.service} ko lekar seedhi aur sachchi salah di aur ${f.useProduct && s.product ? `${s.product} ummeed se zyada bhari nikla.` : 'kaam bhi bhot sahi hua.'}`,
       (s, f) =>
         `${f.useBiz ? `${s.biz} ke logon` : 'Idhr ke staff'} ne meri zaroorat dhyan se suni aur jaisa maine bola bilkul waisa hi kar ke diya. ${f.useProduct && s.product ? `Pehli baar walo ke liye ${s.product} ekdm sahi pasand hai.` : ''} ${f.useSeo && s.seo ? `${s.seo} ke liye` : ''} bhot sahi hai.`,
       (s, f) =>
-        `Acha bartaav, saaf jagah aur bina jhanjhat ka hisaab... isi wajah se ${f.useSeo && s.seo ? s.seo : s.service} ka tajurba ekdm kadak rha. ${f.useProduct && s.product ? `${s.product} sach mai dil khush karne wala hai.` : ''}`,
+        `Acha bartaav, saaf jagah aur bina jhanjhat ka hisaab — isi wajah se${f.useBiz ? ` ${s.biz} mai` : ''} ${f.useSeo && s.seo ? s.seo : s.service} ka tajurba ekdm kadak rha. ${f.useProduct && s.product ? `${s.product} sach mai dil khush karne wala hai.` : ''}`,
       (s, f) =>
-        `Chhoti-chhoti baaton par dhyan aur customer ke waqt ki keemat yaha saaf dikhti hai. ${f.useProduct && s.product ? `Pehli baar aao toh ${s.product} lena na bhoolna.` : ''} ${f.useSeo && s.seo ? s.seo : s.service} ke liye bina soche idhr aa sakte ho.`,
+        `${f.useBiz ? `${s.biz} par ` : ''}chhoti-chhoti baaton par dhyan aur customer ke waqt ki keemat saaf dikhti hai. ${f.useProduct && s.product ? `Pehli baar aao toh ${s.product} lena na bhoolna.` : ''} ${f.useSeo && s.seo ? s.seo : s.service} ke liye bina soche idhr aa sakte ho.`,
     ],
     detailed: [
       (s, f) =>
-        `Pehli baar${f.useBiz ? ` ${s.biz}` : ' idhr'}${f.useArea ? ` (${s.area})` : ''} aya tha ${f.useSeo && s.seo ? s.seo : s.service} ke liye aur sach mai dil khush hogya yaar. Sabse bhari baat yeh lagi ki staff ne pehle meri baat dhyan se suni aur ache se samjhaya. ${f.useProduct && s.product ? `Agar tum pehli baar aa rhe ho toh ${s.product} zaroor try karna... sach mai swaad aur kaam dono masttt hain. ` : ''}Poori jagah ekdm saaf thi aur bheed hone par bhi kisi ne bilkul ghai nahi ki. Agli baar bhi idhrich aane ka pakka hai.`,
+        `Pehli baar${f.useBiz ? ` ${s.biz}` : ' idhr'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} aya tha ${f.useSeo && s.seo ? s.seo : s.service} ke liye aur sach mai dil khush hogya yaar. Sabse bhari baat yeh lagi ki staff ne pehle meri baat dhyan se suni aur ache se samjhaya. ${f.useProduct && s.product ? `Agar tum pehli baar aa rhe ho toh ${s.product} zaroor try karna... sach mai swaad aur kaam dono masttt hain. ` : ''}Poori jagah ekdm saaf thi aur bheed hone par bhi kisi ne bilkul ghai nahi ki. Agli baar bhi idhrich aane ka pakka hai.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} ke liye${f.useBiz ? ` ${s.biz}` : ' yaha'} aane ka faisla ekdm kadakkk nikla bhaiii.${f.useOwner ? ` ${s.owner} ne khud dhyan rakha ki muje koi dikkat na ho.` : ''} Zyada intezar bhi nahi karna pada aur mahaul bhot apnapan wala tha. ${f.useProduct && s.product ? `Inka ${s.product} itna bhari laga ki pehli baar aane walo ko wahi try karna chahiye.` : 'Jaisa bola tha bilkul waisa hi nateeja mila, sach mai bhot acha laga.'}`,
+        `${f.useSeo && s.seo ? s.seo : s.service} ke liye${f.useBiz ? ` ${s.biz}` : ' yaha'} aane ka faisla ekdm kadak nikla bhai.${f.useOwner ? ` ${s.owner} ne khud dhyan rakha ki muje koi dikkat na ho.` : ''} Zyada intezar bhi nahi karna pada aur mahaul bhot apnapan wala tha. ${f.useProduct && s.product ? `Inka ${s.product} itna bhari laga ki pehli baar aane walo ko wahi try karna chahiye.` : 'Jaisa bola tha bilkul waisa hi nateeja mila, sach mai bhot acha laga.'}`,
       (s, f) =>
-        `Dost ke bolne par${f.useArea ? ` ${s.area} mai` : ''} yaha ${f.useSeo && s.seo ? s.seo : s.service} ke liye aya tha aur bilkul niraash nahi hua. Andar jaate hi pyaar se baat hui, sab saaf rakha tha aur beech mai meri pasand bhi poochi gayi. ${f.useProduct && s.product ? `Aur sach kahun toh ${s.product} try karke mood ekdm khush hogya... pehli baar mai zaroor lena.` : 'Bina kisi jhanjhat ke poora kaam waqt par nipat gaya, ekdm jhakaas.'}`,
+        `Dost ke bolne par${f.useBiz ? ` ${s.biz}` : ' yaha'}${f.useArea && f.useBiz ? ` (${s.area} mai)` : ''} ${f.useSeo && s.seo ? s.seo : s.service} ke liye aya tha aur bilkul niraash nahi hua. Andar jaate hi pyaar se baat hui, sab saaf rakha tha aur beech mai meri pasand bhi poochi gayi. ${f.useProduct && s.product ? `Aur sach kahun toh ${s.product} try karke mood ekdm khush hogya... pehli baar mai zaroor lena.` : 'Bina kisi jhanjhat ke poora kaam waqt par nipat gaya, ekdm jhakaas.'}`,
       (s, f) =>
-        `Shaam ko thodi bheed thi phir bhi${f.useBiz ? ` ${s.biz}` : ' idhr'} ke logon ne bina chidhe sabko barabar waqt diya. ${f.useProduct && s.product ? `${s.product} ka swaad aur kaam dono dil chu gaya.` : `Mera ${s.seo && f.useSeo ? s.seo : s.service} poore dhyan se kia gaya`} aur aakhir mai poocha bhi ki sab theek laga ya nahi. Ek baat hai... aajkal itna acha bartaav aur imaandar kaam kam hi jagah milta hai.`,
+        `Shaam ko thodi bheed thi phir bhi${f.useBiz ? ` ${s.biz}` : ' idhr'} ke logon ne bina chidhe sabko barabar waqt diya. ${f.useProduct && s.product ? `${s.product} ka swaad aur kaam dono dil chu gaya.` : `Mera ${s.seo && f.useSeo ? s.seo : s.service} poore dhyan se kia gaya`} aur aakhir mai poocha bhi ki sab theek laga ya nahi. Aajkal itna acha bartaav aur imaandar kaam kam hi jagah milta hai.`,
       (s, f) =>
-        `Gharwalon ke saath${f.useBiz ? ` ${s.biz}` : ' yaha'} aya tha ${f.useSeo && s.seo ? s.seo : s.service} ke liye aur sach mai sabko mahaul aur kaam dono bhot pasand aye. Baithne ki aaramdayak jagah aur bhari staff ki wajah se waqt kab nikal gaya pata hi nahi chala. ${f.useProduct && s.product ? `Pehli baar aa rhe ho toh ${s.product} pakka try karna... ekdm sahi hai.` : 'Sab ekdm saaf aur jhakaas rha.'}`,
+        `Gharwalon ke saath${f.useBiz ? ` ${s.biz}` : ' yaha'} aya tha ${f.useSeo && s.seo ? s.seo : s.service} ke liye aur sach mai sabko mahaul aur kaam dono bhot pasand aye. Baithne ki aaramdayak jagah aur bhari staff ki wajah se waqt kab nikal gaya pata hi nahi chala. ${f.useProduct && s.product ? `Pehli baar aa rhe ho toh ${s.product} pakka try karna, ekdm sahi hai.` : 'Sab ekdm saaf aur jhakaas rha.'}`,
       (s, f) =>
-        `Kya bolu ab... pehli baar idhr aya tha par pehli hi baar mai poora bharosa bangaya. ${f.useSeo && s.seo ? s.seo : s.service} ke dauran unhone jaldi niptane ke bajay sahi nateeje aur safai par dhyan diya. ${f.useProduct && s.product ? `Yaha ka ${s.product} toh zaroor try karna banta hai bhai.` : ''} Agar tumhe bina dikhawe ke bhari aur seedha kaam chahiye toh yeh jagah ekdm sahi hai.`,
+        `Pehli baar${f.useBiz ? ` ${s.biz}` : ' idhr'} aya tha par pehli hi baar mai poora bharosa bangaya. ${f.useSeo && s.seo ? s.seo : s.service} ke dauran unhone jaldi niptane ke bajay sahi nateeje aur safai par dhyan diya. ${f.useProduct && s.product ? `Yaha ka ${s.product} toh zaroor try karna banta hai bhai.` : ''} Agar tumhe bina dikhawe ke bhari aur seedha kaam chahiye toh yeh jagah ekdm sahi hai.`,
     ],
     average: [
       (s, f) =>
         `${f.useBiz ? `${s.biz} mai` : 'Idhr'} sab milakar acha tha par kuch khaas alag nahi laga yaar. ${s.service} ka kaam toh hogya, lekin thoda zyada intezaar karna pada.`,
       (s, f) =>
-        `Theek-thaak scene tha bhai — staff ka bartaav sahi laga, par kaam ki raftar thodi aur tezz ho sakti thi.`,
+        `${f.useBiz ? `${s.biz} par ` : ''}theek-thaak scene tha bhai — staff ka bartaav sahi laga, par kaam ki raftar thodi aur tezz ho sakti thi.`,
       (s, f) =>
-        `Jagah saaf thi aur ${s.service} theek-thaak rha. Na bhot masttt laga aur na hi koi badi dikkat aayi, bas chal gaya.`,
+        `Jagah saaf thi aur${f.useBiz ? ` ${s.biz} mai` : ''} ${s.service} theek-thaak rha. Na bhot mast laga aur na hi koi badi dikkat aayi, bas chal gaya.`,
       (s, f) =>
-        `Daam aur kaam dono theek-thaak lage. Counter par dhyan thoda aur sudhar jaye toh bhot acha hoga.`,
+        `${f.useBiz ? `${s.biz} par ` : ''}daam aur kaam dono theek-thaak lage. Counter par dhyan thoda aur sudhar jaye toh bhot acha hoga.`,
       (s, f) =>
-        `Roz ke hisaab se jagah theek hai, par safai aur waqt par thoda aur dhyan diya jaata toh aur bhari lagta.`,
+        `Roz ke hisaab se${f.useBiz ? ` ${s.biz}` : ' jagah'} theek hai, par safai aur waqt par thoda aur dhyan diya jaata toh aur bhari lagta.`,
       (s, f) =>
-        `${f.useArea ? `${s.area} mai` : 'Idhr'} kaam mila-jula rha. Agli baar thodi aur tezzi aur behtar dhyan ki ummeed rahegi.`,
+        `${f.useBiz ? `${s.biz}` : 'Idhr'}${f.useArea && f.useBiz ? ` (${s.area} mai)` : ''} kaam mila-jula rha. Agli baar thodi aur tezzi aur behtar dhyan ki ummeed rahegi.`,
     ],
     poor: [
       (s, f) =>
         `Aaj sach mai maza nahi aya${f.useBiz ? ` ${s.biz} mai` : ''}. Bhot der tak rukna pada, kisi ne seedhe jankari nahi di aur ${s.service} jaldbazi mai nipta diya yaar.`,
       (s, f) =>
-        `Safai aur waqt dono mai bhot kami dikhi bhai. Ek hi baat do baar bolne ke baad bhi kisi ne dhyan se nahi suna.`,
+        `${f.useBiz ? `${s.biz} par ` : ''}safai aur waqt dono mai bhot kami dikhi bhai. Ek hi baat do baar bolne ke baad bhi kisi ne dhyan se nahi suna.`,
       (s, f) =>
-        `Jaisa socha tha waisa bilkul nahi nikla. Bheed kam hone ke baad bhi kaam bhot dheema chala aur staff ka mood bhi off laga.`,
+        `Jaisa socha tha waisa${f.useBiz ? ` ${s.biz} mai` : ''} bilkul nahi nikla. Bheed kam hone ke baad bhi kaam bhot dheema chala aur staff ka mood bhi off laga.`,
       (s, f) =>
-        `${s.service} ke liye aya tha par poori vyavastha bikhri hui lagi. Waqt bhi kharab hua aur nateeja bhi theek nahi aya.`,
+        `${f.useBiz ? `${s.biz} par ` : ''}${s.service} ke liye aya tha par poori vyavastha bikhri hui lagi. Waqt bhi kharab hua aur nateeja bhi theek nahi aya.`,
       (s, f) =>
-        `Jo bataya gaya tha waisa kaam bilkul nahi mila. Idhr ki dekhrekh aur tareeke mai bhot sudhaar chahiye.`,
+        `Jo bataya gaya tha waisa kaam${f.useBiz ? ` ${s.biz} mai` : ''} bilkul nahi mila. Idhr ki dekhrekh aur tareeke mai bhot sudhaar chahiye.`,
       (s, f) =>
-        `Hisaab aur kaam dono mai uljhan thi. Grahak ki baat par dhyan nahi diya gaya, jisse poora mood kharab hogya.`,
+        `${f.useBiz ? `${s.biz} mai ` : ''}hisaab aur kaam dono mai uljhan thi. Grahak ki baat par dhyan nahi diya gaya, jisse poora mood kharab hogya.`,
     ],
   },
 };
@@ -1040,59 +1068,177 @@ const DOMAIN_SPECIALIZED_BANKS: Record<
   salon: {
     en: [
       (s, f) =>
-        `Tried ${f.useBiz ? s.biz : 'this salon'} for ${f.useSeo && s.seo ? s.seo : s.service} and left really happy with the result. ${f.useOwner ? `${s.owner} listened patiently before picking up the scissors` : 'The stylist checked what length and look I wanted before starting'}, tools were sanitized properly, and nothing felt rushed.`,
+        `Tried ${f.useBiz ? s.biz : 'this salon'} for ${f.useSeo && s.seo ? s.seo : s.service} and walked out genuinely loving how natural it looks. ${f.useOwner ? `${s.owner} listened patiently before picking up the scissors` : 'The stylist checked what length and look I wanted before starting'}, tools were sanitized properly, and the styling sat super neat.`,
       (s, f) =>
-        `Clean chairs, fresh towels, and calm staff who don't push unnecessary packages. Got a cleanup and haircut done${f.useArea ? ` around ${s.area}` : ''} — skin felt relaxed after and the styling stayed neat for days.`,
+        `Clean chairs, fresh towels, and calm staff who don't push unnecessary packages. Got a cleanup and haircut done${f.useBiz ? ` at ${s.biz}` : ''}${f.useArea && f.useBiz ? ` around ${s.area}` : ''} — skin felt relaxed after and my hair still feels soft days later.`,
       (s, f) =>
-        `Booked here for sister's bridal makeup and family hair styling${f.useBiz ? ` at ${s.biz}` : ''}. Timing was sorted, look came out natural rather than cakey, and everyone stayed comfortable till the end.`,
+        `Booked${f.useBiz ? ` ${s.biz}` : ' here'} for sister's bridal makeup and family hair styling. Timing was sorted, look came out natural rather than cakey, and everyone stayed comfortable till the end.`,
       (s, f) =>
-        `Was nervous about trying a facial before an event, so having gentle hands and clear advice helped a lot. ${f.useSeo && s.seo ? `Really glad with ${s.seo} here.` : 'Hygiene was taken seriously right at the wash station.'}`,
+        `Was lowkey nervous about trying a facial and hair treatment before an event, so having gentle hands${f.useBiz ? ` at ${s.biz}` : ''} and honest advice helped a lot. ${f.useSeo && s.seo ? `Really happy with ${s.seo}.` : 'Hygiene was taken seriously right at the wash station.'}`,
       (s, f) =>
-        `Went in for a quick trim and beard shape-up${f.useBiz ? ` at ${s.biz}` : ''}. Neat fade, quiet music, and they cleaned up straightaway without keeping anyone waiting too long.`,
+        `Walked into${f.useBiz ? ` ${s.biz}` : ' this salon'} hoping for a fresh haircut without losing too much length. The stylist checked in the mirror midway, kept the layers light, and wrapped up right on time.`,
       (s, f) =>
-        `Even on a busy weekend evening, hygiene around brushes, capes, and combs stayed proper. ${f.useOwner ? `${s.owner} checked once the blow-dry finished to see if the layers looked alright.` : 'The team checked if the layers sat well before wrapping up.'}`,
+        `Even on a busy weekend evening${f.useBiz ? ` at ${s.biz}` : ''}, hygiene around brushes, capes, and combs stayed proper. ${f.useOwner ? `${s.owner} checked once the blow-dry finished to see if the layers looked alright.` : 'The team checked if the layers sat well before wrapping up.'}`,
     ],
     hi: [
       (s, f) =>
-        `आज${f.useBiz ? ` ${s.biz}` : ' इधर'}${f.useArea ? ` (${s.area})` : ''} में ${f.useSeo && s.seo ? s.seo : 'हेयरकट और हेयर स्टाइलिंग'} करवाया और सही में मजा आ गया। ${f.useOwner ? `${s.owner} ने पहले आराम से पूछा कि कैसा लुक चाहिए` : 'स्टाफ ने अच्छे से समझाया और पहले सुना कि मुझे कैसा लुक चाहिए'}, उसके बाद काम शुरू किया। बाल एकदम बढ़िया कर दिया, अब तो इधर ही आने का।`,
+        `आज${f.useBiz ? ` ${s.biz}` : ' इधर'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} में ${f.useSeo && s.seo ? s.seo : 'हेयरकट और हेयर स्टाइलिंग'} करवाया और सही में मजा आ गया। ${f.useOwner ? `${s.owner} ने पहले आराम से पूछा कि कैसा लुक चाहिए` : 'स्टाफ ने अच्छे से समझाया और पहले सुना कि मुझे कैसा लुक चाहिए'}, उसके बाद काम शुरू किया। बाल एकदम बढ़िया कर दिया, अब तो इधर ही आने का।`,
       (s, f) =>
-        `घर के फंक्शन के लिए यहाँ क्लीनअप और हाइड्रा फेशियल करवाया था। आमतौर पर फेशियल के बाद जलन होती है... पर इधर बहुत हल्के हाथ से काम किया और चेहरे पर बढ़िया ग्लो आ गया। साफ-सफाई देखकर दिल खुश कर दिया।`,
+        `घर के फंक्शन के लिए${f.useBiz ? ` ${s.biz} में` : ' यहाँ'} क्लीनअप और हाइड्रा फेशियल करवाया था। आमतौर पर फेशियल के बाद जलन होती है... पर इधर बहुत हल्के हाथ से काम किया और चेहरे पर बढ़िया ग्लो आ गया। साफ-सफाई देखकर दिल खुश हो गया।`,
       (s, f) =>
         `दीदी के ब्राइडल मेकअप और हेयर ट्रीटमेंट के लिए${f.useBiz ? ` ${s.biz}` : ' यहाँ'} आए थे। टाइम पर सब रेडी हो गया और मेकअप बिल्कुल नेचुरल लगा, जरा भी ओवर नहीं था। आप लोगों का व्यवहार बहुत अच्छा लगा।`,
       (s, f) =>
-        `हेयरकट और पुरुषों की ग्रूमिंग के लिए${f.useArea ? ` ${s.area} साइड` : ' इधर'} आया था। ज्यादा इंतजार नहीं करना पड़ा, जैसा बोला था बिल्कुल वैसा ही कर दिया और दाम भी एकदम पैसा वसूल लगा। फिर से आऊँगा पक्का।`,
+        `हेयरकट और हेयर स्पा के लिए${f.useBiz ? ` ${s.biz}` : ' इधर'}${f.useArea && f.useBiz ? ` (${s.area} साइड)` : ''} आई थी। ज्यादा इंतजार नहीं करना पड़ा, जैसा बोला था बिल्कुल वैसा ही लुक दिया और दाम भी एकदम पैसा वसूल लगा।`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} के दौरान सबसे बढ़िया बात ये लगी कि इन्होंने फालतू कुछ एक्स्ट्रा बेचने की कोशिश नहीं की। बालों के हिसाब से हेयर बोटॉक्स या केरास्मूथ के बारे में सीधी सलाह दी, काम एकदम झकास हुआ।`,
+        `${f.useBiz ? `${s.biz} में ` : ''}${f.useSeo && s.seo ? s.seo : s.service} के दौरान सबसे बढ़िया बात ये लगी कि इन्होंने फालतू कुछ एक्स्ट्रा बेचने की कोशिश नहीं की। बालों के हिसाब से हेयर बोटॉक्स या केरास्मूथ के बारे में सीधी सलाह दी, काम एकदम झकास हुआ।`,
       (s, f) =>
-        `वीकेंड पर थोड़ी भीड़ थी फिर भी किसी ने जल्दबाजी नहीं की... कैंची से लेकर हेयर वॉश चेयर तक सब एकदम साफ था। कोरियन फेशियल और हेयर कलर के बाद लुक देखकर क्या बात है, कमाल कर दिया।`,
+        `वीकेंड पर थोड़ी भीड़ थी फिर भी${f.useBiz ? ` ${s.biz} में` : ''} किसी ने जल्दबाजी नहीं की... कैंची से लेकर हेयर वॉश चेयर तक सब एकदम साफ था। फेशियल और हेयर कलर के बाद लुक देखकर सच में मन खुश हो गया।`,
     ],
     mr: [
       (s, f) =>
-        `आज मी${f.useBiz ? ` ${s.biz}` : ' इथे'}${f.useArea ? ` (${s.area})` : ''} मध्ये ${f.useSeo && s.seo ? s.seo : 'हेअरकट आणि ग्रूमिंग'} करून घेतलं आणि रिझल्ट खरंच खूप छान आला. ${f.useOwner ? `${s.owner} यांनी आधी शांतपणे मला कसा लुक हवाय ते विचारून घेतलं` : 'स्टाफने आधी मला नक्की काय हवंय ते नीट ऐकून घेतलं'} आणि अगदी मनासारखं करून दिलं. टॉवेल आणि बाकी सामान एकदम स्वच्छ होतं.`,
+        `आज मी${f.useBiz ? ` ${s.biz}` : ' इथे'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} मध्ये ${f.useSeo && s.seo ? s.seo : 'हेअरकट आणि स्टायलिंग'} करून घेतलं आणि रिझल्ट खरंच खूप छान आला. ${f.useOwner ? `${s.owner} यांनी आधी शांतपणे मला कसा लुक हवाय ते विचारून घेतलं` : 'स्टाफने आधी मला नक्की काय हवंय ते नीट ऐकून घेतलं'} आणि अगदी मनासारखं करून दिलं. टॉवेल आणि बाकी सामान एकदम स्वच्छ होतं.`,
       (s, f) =>
-        `लग्नाच्या कार्यक्रमासाठी इथे फेशियल आणि क्लीनअप केलं होतं. कुठेही घाई न करता अगदी निवांत हाताने मसाज आणि क्लीनअप केलं, त्यामुळे चेहऱ्यावर छान नॅचरल ग्लो आला. पार्लरमध्ये स्वच्छता आणि शांत वातावरण खूप चांगलं ठेवलंय.`,
+        `लग्नाच्या कार्यक्रमासाठी${f.useBiz ? ` ${s.biz} मध्ये` : ' इथे'} फेशियल आणि क्लीनअप केलं होतं. कुठेही घाई न करता अगदी निवांत हाताने मसाज आणि क्लीनअप केलं, त्यामुळे चेहऱ्यावर छान नॅचरल ग्लो आला. पार्लरमध्ये स्वच्छता आणि शांत वातावरण खूप चांगलं ठेवलंय.`,
       (s, f) =>
         `ताईच्या ब्राइडल मेकअपसाठी${f.useBiz ? ` ${s.biz}` : ' इथे'} बुकिंग केलं होतं. ठरलेल्या वेळेवर सगळी तयारी पूर्ण झाली आणि मेकअप अजिबात हेवी किंवा खोटा वाटला नाही, एकदम नॅचरल लुक राहिला. स्टाफची बोलण्याची पद्धत आणि संयम खूप आवडला.`,
       (s, f) =>
-        `${f.useArea ? `${s.area} भागात` : 'इथे'} पहिल्यांदाच हेअरकट आणि दाढी सेट करायला आलो होतो. मी दाखवलेल्या फोटोप्रमाणेच कटिंग केली आणि मध्यंतरी आरशात दाखवून माझं मतही विचारलं. रेट पण अगदी योग्य आहेत, परत नक्की येईन.`,
+        `${f.useBiz ? `${s.biz}` : 'इथे'}${f.useArea && f.useBiz ? ` (${s.area} भागात)` : ''} पहिल्यांदाच हेअरकट आणि हेअर स्पा करायला आले होते. मी दाखवलेल्या फोटोप्रमाणेच कटिंग केली आणि मध्यंतरी आरशात दाखवून माझं मतही विचारलं. रेट पण अगदी योग्य आहेत, परत नक्की येईन.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} करताना इथल्या लोकांनी अजिबात उगाच महागडे पॅकेज घ्यायची सक्ती केली नाही. माझ्या केसांना जे सूट होईल तसाच प्रामाणिक सल्ला दिला. स्वच्छता आणि वागणूक दोन्ही खूप मस्त आहेत.`,
+        `${f.useBiz ? `${s.biz} मध्ये ` : ''}${f.useSeo && s.seo ? s.seo : s.service} करताना इथल्या लोकांनी अजिबात उगाच महागडे पॅकेज घ्यायची सक्ती केली नाही. माझ्या केसांना जे सूट होईल तसाच प्रामाणिक सल्ला दिला. स्वच्छता आणि वागणूक दोन्ही खूप मस्त आहेत.`,
       (s, f) =>
-        `संध्याकाळी थोडी गर्दी असूनही कुठेही घाईगडबड न करता काम नीट करून दिलं. चेअरपासून ते हेअर वॉश स्टेशनपर्यंत सगळीकडे स्वच्छता होती, त्यामुळे खूप छान वाटलं.`,
+        `संध्याकाळी थोडी गर्दी असूनही${f.useBiz ? ` ${s.biz} मध्ये` : ''} कुठेही घाईगडबड न करता काम नीट करून दिलं. चेअरपासून ते हेअर वॉश स्टेशनपर्यंत सगळीकडे स्वच्छता होती, त्यामुळे खूप छान वाटलं.`,
     ],
     hinglish: [
       (s, f) =>
-        `Aaj${f.useBiz ? ` ${s.biz}` : ' idhr'}${f.useArea ? ` (${s.area})` : ''} pe haircut aur hair styling karwaya tha, sach mai nateeja ekdm kadak aaya. ${f.useOwner ? `${s.owner} ne pehle ache se samjhaya aur suna ki muje kaisa look chahiye` : 'Staff ne pehle dhyan se suna ki muje kaisa look chahiye'}, fir kaam shuru kia. Baal ekdm smooth hogye, ab agli baar idhrich aane ka.`,
+        `Aaj${f.useBiz ? ` ${s.biz}` : ' idhr'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} pe haircut aur hair styling karwaya tha, sach mai nateeja ekdm kadak aaya. ${f.useOwner ? `${s.owner} ne pehle ache se samjhaya aur suna ki muje kaisa look chahiye` : 'Staff ne pehle dhyan se suna ki muje kaisa look chahiye'}, fir kaam shuru kia. Baal ekdm smooth hogye, ab agli baar idhrich aane ka.`,
       (s, f) =>
-        `Ghar ke function ke liye Hydra facial aur cleanup karwaya idhr. Bhot halke haath se aur bina jaldbazi ke kaam kia, skin pe thodi bhi jalan nahi hui aur chehre pe masttt glow agaya. Safai dekhkar hi majja aagaya bhai, koi faltu cheez thopne ki zidd bhi nahi ki.`,
+        `Ghar ke function ke liye${f.useBiz ? ` ${s.biz} mai` : ' idhr'} Hydra facial aur cleanup karwaya. Bhot halke haath se aur bina jaldbazi ke kaam kia, skin pe thodi bhi jalan nahi hui aur chehre pe masttt glow agaya. Safai dekhkar hi majja aagaya, koi faltu cheez thopne ki zidd bhi nahi ki.`,
       (s, f) =>
         `Behen ke bridal makeup look ke liye${f.useBiz ? ` ${s.biz}` : ' idhr'} aya tha. Waqt pe poori tayari hogayi aur makeup ekdm natural lag rha tha, bilkul bhari nahi laga. Sabhi staff ka bartaav bhot acha tha aur mahaul kaafi shaant rha.`,
       (s, f) =>
-        `${f.useArea ? `${s.area} side` : 'Idhr'} pehli baar aya tha hair wash aur men's grooming ke liye. Jyada intezar nahi karna pada, jaisa bola tha waisa hi kia aur daam bhi sahi hai. Ekdm paisa vasool kaam hogya yaar.`,
+        `${f.useBiz ? `${s.biz}` : 'Idhr'}${f.useArea && f.useBiz ? ` (${s.area} side)` : ''} pehli baar aya tha hair wash aur cutting ke liye. Jyada intezar nahi karna pada, jaisa bola tha waisa hi kia aur daam bhi sahi hai. Ekdm paisa vasool kaam hogya yaar.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} karwaya aur ek baat hai... inhone bekaar ka kharch nahi karwaya. Baal aur skin ke hisaab se sach mai seedhi salah di. Kaam waqt pe aur poori saaf-safai ke saath hogya, bilkul jhakaas.`,
+        `${f.useBiz ? `${s.biz} par ` : ''}${f.useSeo && s.seo ? s.seo : s.service} karwaya aur ek baat hai... inhone bekaar ka kharch nahi karwaya. Baal aur skin ke hisaab se sach mai seedhi salah di. Kaam waqt pe aur poori saaf-safai ke saath hogya, bilkul jhakaas.`,
       (s, f) =>
-        `Weekend pe bheed hone ke bawajood kisi ne jaldbazi nahi ki. Keratin aur blow-dry ke baad staff ne khud poocha ki baal sahi set hue ya nahi. Sach mai... bhari kaam kia, paisa vasool tajurba rha.`,
+        `Weekend pe bheed hone ke bawajood${f.useBiz ? ` ${s.biz} mai` : ''} kisi ne jaldbazi nahi ki. Blow-dry ke baad staff ne khud poocha ki baal sahi set hue ya nahi. Sach mai bhari kaam kia, paisa vasool tajurba rha.`,
+    ],
+  },
+
+  mens_salon: {
+    en: [
+      (s, f) =>
+        `Walked into${f.useBiz ? ` ${s.biz}` : ' this barbershop'} needing a proper cleanup before the week kicked off, and the fade plus beard trim came out super sharp. ${f.useOwner ? `${s.owner} checked the top length in the mirror before blending` : 'The barber actually listened to the length I wanted instead of rushing'}, and clippers were sanitized properly.`,
+      (s, f) =>
+        `Usually struggle to find a barber who doesn't cut shorter than asked, so${f.useBiz ? ` ${s.biz}` : ' their stylist'} checking midway in the mirror was a breath of fresh air. Clean edges, relaxed vibe, and sensible rates${f.useSeo && s.seo ? ` for ${s.seo}` : ''}.`,
+      (s, f) =>
+        `Sharp fade and neat beard line-up${f.useBiz ? ` at ${s.biz}` : ''}${f.useArea && f.useBiz ? ` around ${s.area}` : ''}. Fresh cape, tidy station, and zero unnecessary package pushing while you're in the chair.`,
+      (s, f) =>
+        `Stopped into${f.useBiz ? ` ${s.biz}` : ' here'} after work for ${f.useSeo && s.seo ? s.seo : s.service} and walked out feeling genuinely fresh. Calm music, steady hands on the razor edges, and hardly any wait.`,
+      (s, f) =>
+        `Solid men's grooming spot${f.useBiz ? ` — ${s.biz}` : ''} gets the small details right around the neckline and beard shape. ${f.useProduct && s.product ? `Tried ${s.product} too and it felt great.` : 'Everything stayed neat and unhurried even during evening hours.'}`,
+      (s, f) =>
+        `First time trying${f.useBiz ? ` ${s.biz}` : ' this men\'s salon'} for ${s.service} and reallyy liked the precision. Barber checked how my hair naturally parts before cutting, and the fade blended cleanly without harsh lines.`,
+    ],
+    hi: [
+      (s, f) =>
+        `हफ्ते की शुरुआत से पहले${f.useBiz ? ` ${s.biz}` : ' इधर'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} में फेड हेयरकट और दाढ़ी सेट करवाई, सच में लुक एकदम शार्प आया। ${f.useOwner ? `${s.owner} ने पहले शीशे में लंबाई पूछकर ही कैंची चलाई` : 'स्टाफ ने ध्यान से सुना कि ऊपर के बाल कितने रखने हैं और साइड फेड कैसा चाहिए'}।`,
+      (s, f) =>
+        `अक्सर सैलून में बोलने के बाद भी बाल ज्यादा छोटे कर देते हैं, पर${f.useBiz ? ` ${s.biz}` : ' यहाँ'} बीच में शीशे में दिखाकर पूछा कि सब सही लग रहा है या नहीं। मशीन, ट्रिमर और तौलिया एकदम साफ थे, दिल खुश हो गया।`,
+      (s, f) =>
+        `ऑफिस के बाद थक कर${f.useBiz ? ` ${s.biz}` : ' इधर'} ${f.useSeo && s.seo ? s.seo : s.service} के लिए गया था। शांत माहौल, बढ़िया म्यूजिक और दाढ़ी की लाइन एकदम बराबर सेट कर दी। दाम भी बिल्कुल वाजिब हैं।`,
+      (s, f) =>
+        `${f.useBiz ? `${s.biz} में ` : ''}जेंट्स ग्रूमिंग और हेयर वॉश करवाकर पूरा मूड फ्रेश हो गया भाईी। किसी ने फालतू महंगे पैकेज बेचने की कोशिश नहीं की और काम पूरी सफाई से किया।`,
+      (s, f) =>
+        `शाम की भीड़ होने के बाद भी${f.useBiz ? ` ${s.biz}` : ' यहाँ'} बार्बर ने हड़बड़ी नहीं दिखाई। गर्दन और साइड की फिनिशिंग बहुत साफ रखी — अब हेयरकट के लिए अपनी पक्की जगह मिल गई।`,
+      (s, f) =>
+        `पहली बार${f.useBiz ? ` ${s.biz}` : ' इधर'} ${f.useSeo && s.seo ? s.seo : 'हेयरकट और बियर्ड ट्रिम'} करवाया। बिना ज्यादा इंतजार के नंबर आ गया और कटिंग बिल्कुल वैसी ही मिली जैसी फोटो में दिखाई थी।`,
+    ],
+    mr: [
+      (s, f) =>
+        `आठवड्याच्या सुरुवातीलाच${f.useBiz ? ` ${s.biz}` : ' इथे'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} मध्ये फेड हेअरकट आणि दाढी सेट करून घेतली आणि लुक एकदम शार्प आला. ${f.useOwner ? `${s.owner} यांनी आधी केसांची लांबी विचारूनच कटिंग सुरू केली` : 'बार्बरने मला नेमका कसा कट हवाय ते शांतपणे ऐकून घेतलं'} आणि ट्रिमर एकदम स्वच्छ होता.`,
+      (s, f) =>
+        `बऱ्याच ठिकाणी सांगितल्यापेक्षा केस जास्त बारीक कापतात, पण${f.useBiz ? ` ${s.biz}` : ' इथे'} मधेच आरशात दाखवून विचारलं की कट बरोबर वाटतोय का. ही गोष्ट मनाला खूप भावली.`,
+      (s, f) =>
+        `ऑफिसनंतर${f.useBiz ? ` ${s.biz} मध्ये` : ' इथे'} ${f.useSeo && s.seo ? s.seo : s.service} साठी गेलो होतो. शांत वातावरण, स्वच्छ टॉवेल आणि दाढीची लाइन एकदम नीटनेटकी करून दिली. दर सुद्धा अगदी योग्य आहेत.`,
+      (s, f) =>
+        `${f.useBiz ? `${s.biz} मध्ये ` : ''}हेअरकट आणि ग्रूमिंग करून मूड एकदमम फ्रेश झाला. उगाच कोणते महागडे पॅकेज घ्यायची सक्ती केली नाही आणि काम वेळेत पूर्ण झालं.`,
+      (s, f) =>
+        `संध्याकाळी गर्दी असूनही${f.useBiz ? ` ${s.biz}` : ' इथल्या'} स्टाफने घाई न करता साईड फेड आणि फिनिशिंगवर बारीक लक्ष दिलं. मेन्स हेअरकटसाठी खरंच भरवशाची जागा.`,
+      (s, f) =>
+        `पहिल्यांदाच${f.useBiz ? ` ${s.biz}` : ' इथे'} ${f.useSeo && s.seo ? s.seo : 'हेअरकट आणि दाढी ट्रिम'} करून घेतली. दाखवलेल्या फोटोप्रमाणेच स्टाईल सेट करून दिली, परत नक्की येईन.`,
+    ],
+    hinglish: [
+      (s, f) =>
+        `Aaj${f.useBiz ? ` ${s.biz}` : ' idhr'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} par ${f.useSeo && s.seo ? s.seo : 'fade haircut aur beard trim'} karwaya, sach mai look ekdm kadak aaya. ${f.useOwner ? `${s.owner} ne pehle poocha ki baal kitne chhote rakhne hain` : 'Barber ne pehle dhyan se suna ki side fade aur upar baal kaise chahiye'}, fir aaram se kaam kia. Agli baar bhi idhrich aane ka.`,
+      (s, f) =>
+        `Hafte ki shuruaat se pehle${f.useBiz ? ` ${s.biz}` : ' idhr'} baal aur daadhi set karwane aya tha. Aksar log cutting jyada chhoti kar dete hain, par yaha barber ne beech mai sheeshe mai dikhakar poocha ki sab sahi lag rha hai ya nahi. Machine aur kainchi ekdm saaf thi, majja aagaya.`,
+      (s, f) =>
+        `Kaam ke baad thak kar${f.useBiz ? ` ${s.biz}` : ' idhr'} gaya tha ${s.service} ke liye. Mahaul ekdm shaant tha, jyada intezar nahi karna pada aur daadhi ki line ekdm barabar banayi. Daam bhi sahi hai yaar, poora paisa vasool rha.`,
+      (s, f) =>
+        `${f.useBiz ? `${s.biz} mai ` : ''}${f.useSeo && s.seo ? s.seo : 'mens grooming aur cutting'} karwa ke mood ekdm masttt hogya. Kisi ne faltu mehenga kaam chipkane ki zidd nahi ki aur safai ka poora dhyan rakha.`,
+      (s, f) =>
+        `Shaam ko bheed hone par bhi${f.useBiz ? ` ${s.biz} ke` : ' idhr ke'} barber ne jaldbazi nahi dikhayi. Side fade aur gardan ki finishing bhot bariki se ki, ab har baar idhrich aane ka pakka hai.`,
+      (s, f) =>
+        `Pehli baar${f.useBiz ? ` ${s.biz}` : ' idhr'} aya tha haircut aur beard setting ke liye. Jaisa photo dikhaya tha bilkul waisa hi look set kar ke diya, sabka bartaav bhi ekdm jhakaas rha.`,
+    ],
+  },
+
+  clothing: {
+    en: [
+      (s, f) =>
+        `Walked into${f.useBiz ? ` ${s.biz}` : ' this store'} hunting for just one outfit and honestly ended up loving almost everything they pulled out in my size. Breathable fabric, sharp fitting, and patient staff who never hover or push expensive pieces.`,
+      (s, f) =>
+        `Had a family occasion coming up and was struggling to find the right look until the team${f.useBiz ? ` at ${s.biz}` : ''} helped match the colour and cut in minutes. ${f.useProduct && s.product ? `The ${s.product} fit spot on right out of the trial room.` : 'Trial rooms were clean and billing was completely straightforward.'}`,
+      (s, f) =>
+        `Reallyy liked the fresh collection and fabric comfort${f.useBiz ? ` at ${s.biz}` : ''}${f.useArea && f.useBiz ? ` in ${s.area}` : ''}. ${f.useProduct && s.product ? `Picked up ${s.product} — ` : ''}stitching feels durable on the skin and pricing makes sense for the finish${f.useSeo && s.seo ? ` (${s.seo})` : ''}.`,
+      (s, f) =>
+        `Zero sales pressure${f.useBiz ? ` at ${s.biz}` : ''}, which made browsing so much easier. ${f.useOwner ? `${s.owner} patiently showed sizes without rushing us` : 'Staff pulled out multiple sizes and colours with a smile'} and got minor alterations sorted neatly on time.`,
+      (s, f) =>
+        `Stopped into${f.useBiz ? ` ${s.biz}` : ' here'} for casual shopping and walked out genuinely happy with the variety. Good range across sizes, neat display racks, and ${f.useSeo && s.seo ? `a dependable spot for ${s.seo}` : 'honest guidance on what actually suits you'}.`,
+      (s, f) =>
+        `First time shopping${f.useBiz ? ` at ${s.biz}` : ' here'} for ${f.useProduct && s.product ? s.product : s.service} and the fit worked right away. Colors look rich in natural light, fabric feels soft rather than stiff, and checkout took two minutes.`,
+    ],
+    hi: [
+      (s, f) =>
+        `सिर्फ एक ड्रेस देखने के सोच से${f.useBiz ? ` ${s.biz}` : ' यहाँ'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} गया था और कलेक्शन इतना बढ़िया निकला कि तुरंत पसंद आ गया। कपड़ा पहनने में बहुत आरामदायक है और फिटिंग एकदम परफेक्ट आई।`,
+      (s, f) =>
+        `घर के फंक्शन के लिए अच्छे कपड़े ढूँढ रहा था और${f.useBiz ? ` ${s.biz}` : ' यहाँ'} की टीम ने बिना किसी जल्दबाजी के सही साइज और कलर दिखाए। ${f.useProduct && s.product ? `${s.product} की सिलाई और कपड़ा दोनों कमाल के लगे।` : 'ट्रायल रूम साफ था और किसी ने महंगे कपड़े थोपने की कोशिश नहीं की।'}`,
+      (s, f) =>
+        `${f.useBiz ? `${s.biz} में ` : ''}${f.useSeo && s.seo ? s.seo : s.service} की वैरायटी और नए डिजाइन देखकर सच में दिल खुश हो गया... दाम भी कपड़े के हिसाब से बिल्कुल वाजिब हैं और स्टाफ का व्यवहार बहुतत अपनापन वाला है।`,
+      (s, f) =>
+        `कपड़ों की शॉपिंग करते वक्त जब कोई बार-बार दबाव न डाले तो मजा आता है, और${f.useBiz ? ` ${s.biz}` : ' इधर'} बिल्कुल वैसा ही सुकून मिला।${f.useOwner ? ` ${s.owner} ने खुद सही फिटिंग चुनने में मदद की।` : ' छोटी ऑल्टरेशन भी टाइम पर साफ करके दे दी।'}`,
+      (s, f) =>
+        `पहली बार${f.useBiz ? ` ${s.biz}` : ' इस दुकान'} से ${f.useProduct && s.product ? s.product : s.service} लिया। रंग और फैब्रिक दोनों बहुत फ्रेश लगे और बिलिंग में भी कोई झंझट नहीं रहा — अब कपड़ों के लिए यहीं आना है।`,
+      (s, f) =>
+        `हर साइज में अच्छे ऑप्शन और साफ-सुथरा डिस्प्ले${f.useBiz ? ` ${s.biz} की` : ' यहाँ की'} खासियत है। परिवार के साथ आराम से शॉपिंग हो गई और सबको अपनी पसंद की फिटिंग मिल गई।`,
+    ],
+    mr: [
+      (s, f) =>
+        `फक्त एक ड्रेस बघायचा म्हणून${f.useBiz ? ` ${s.biz}` : ' इथे'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} मध्ये गेलो होतो आणि इथलं कलेक्शन इतकं आवडलं की लगेच खरेदी झाली. कापड अंगावर खूप सुटसुटीत वाटतं आणि फिटिंग एकदम अचूक बसली.`,
+      (s, f) =>
+        `घरच्या कार्यक्रमासाठी कपडे शोधत होतो आणि${f.useBiz ? ` ${s.biz}` : ' इथल्या'} स्टाफने अजिबात घाई न करता योग्य साईज आणि रंग दाखवले. ${f.useProduct && s.product ? `${s.product} ची शिलाई आणि फिनिशिंग खूप मस्त आहे.` : 'ट्रायल रूम स्वच्छ होती आणि उगाच महागडे कपडे घेण्याचा आग्रह केला नाही.'}`,
+      (s, f) =>
+        `${f.useBiz ? `${s.biz} मध्ये ` : ''}${f.useSeo && s.seo ? s.seo : s.service} चे नवीन डिझाइन्स आणि कापडाचा दर्जा पाहून खूपप छान वाटलं... दर सुद्धा अगदी योग्य आहेत आणि स्टाफ मनमिळाऊ आहे.`,
+      (s, f) =>
+        `शॉपिंग करताना कोणाचं दडपण नसलं की निवांत निवडता येतं, आणि${f.useBiz ? ` ${s.biz}` : ' इथे'} तोच चांगला अनुभव आला.${f.useOwner ? ` ${s.owner} यांनी स्वतः योग्य फिटिंग निवडायला मदत केली.` : ' थोडी ऑल्टरेशन होती ती पण वेळेत नीट करून दिली.'}`,
+      (s, f) =>
+        `पहिल्यांदाच${f.useBiz ? ` ${s.biz}` : ' या दुकानातून'} ${f.useProduct && s.product ? s.product : s.service} घेतलं. रंग आणि कापड दोन्ही उत्तम निघाले, परत खरेदीसाठी नक्की इथेच येईन.`,
+      (s, f) =>
+        `प्रत्येक साईजमध्ये भरपूर पर्याय आणि नीटनेटकी मांडणी${f.useBiz ? ` ${s.biz} मध्ये` : ' इथे'} पाहायला मिळते. फॅमिलीसोबत निवांत शॉपिंग झाली आणि सगळ्यांना मनासारखे कपडे मिळाले.`,
+    ],
+    hinglish: [
+      (s, f) =>
+        `Sirf ek kapda dekhne ke hisaab se${f.useBiz ? ` ${s.biz}` : ' is dukaan'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} mai gaya tha, par inke naye design dekhkar dil khush hogya yaar. Kapda pehenne mai bhot halka hai aur fitting ekdm kadak aayi.`,
+      (s, f) =>
+        `Ghar ke function ke liye kapde dhoondh rha tha toh${f.useBiz ? ` ${s.biz}` : ' idhr'} ke staff ne bina kisi jaldbazi ke sahi size aur rang dikhaye. ${f.useProduct && s.product ? `${s.product} ki silai aur kapda dono bhari lage.` : 'Trial ki jagah saaf thi aur kisi ne mehengi cheez chipkane ki zidd nahi ki.'}`,
+      (s, f) =>
+        `${f.useBiz ? `${s.biz} par ` : ''}${f.useSeo && s.seo ? s.seo : s.service} ke naye design aur kapde ki majbooti dekhkar majja aagaya... daam bhi sahi hai aur sabka bartaav ekdm masttt rha.`,
+      (s, f) =>
+        `Kapde lete waqt jab koi sar par khada hokar zidd na kare toh shopping aaram se hoti hai, aur${f.useBiz ? ` ${s.biz}` : ' idhr'} bilkul wahi sukoon mila.${f.useOwner ? ` ${s.owner} ne khud sahi fitting chunne mai madad ki.` : ' Chhoti silai setting bhi waqt par saaf kar ke de di.'}`,
+      (s, f) =>
+        `Pehli baar${f.useBiz ? ` ${s.biz}` : ' idhr'} se ${f.useProduct && s.product ? s.product : s.service} lia. Rang aur kapda dono bhot bhari nikle aur hisaab mai bhi koi jhanjhat nahi rha — agli baar bhi idhrich aane ka.`,
+      (s, f) =>
+        `Har size mai bhari choice aur saaf-suthri dukaan${f.useBiz ? ` ${s.biz} ki` : ' idhr ki'} pehchan hai. Gharwalon ke saath aaram se kapde mil gaye aur poora paisa vasool rha.`,
     ],
   },
 
@@ -1101,13 +1247,13 @@ const DOMAIN_SPECIALIZED_BANKS: Record<
       (s, f) =>
         `Ordered a custom chocolate truffle cake${f.useBiz ? ` from ${s.biz}` : ''} for my dad's birthday, and it arrived right on time. The sponge was super soft, sweetness was balanced rather than overly sugary, and the packing kept the icing intact.`,
       (s, f) =>
-        `Picked up an anniversary photo cake${f.useArea ? ` around ${s.area}` : ''} last minute and the finish looked sharp. Everyone at home liked how fresh the cream and filling tasted, and the sturdy box made carrying it home easy.`,
+        `Picked up an anniversary photo cake${f.useBiz ? ` from ${s.biz}` : ''}${f.useArea && f.useBiz ? ` around ${s.area}` : ''} last minute and the finish looked sharp. Everyone at home liked how fresh the cream and filling tasted, and the sturdy box made carrying it home easy.`,
       (s, f) =>
-        `Picked up fresh pastries, brownies, and garlic loaves from here. Everything smelled warm out of the kitchen, neat hygienic counter display, and ${f.useOwner ? `${s.owner} helped pack the boxes carefully so nothing smudged.` : 'staff packed everything carefully so nothing moved around.'}`,
+        `Picked up fresh pastries, brownies, and garlic loaves${f.useBiz ? ` at ${s.biz}` : ''}. Everything smelled warm out of the kitchen, neat hygienic counter display, and ${f.useOwner ? `${s.owner} helped pack the boxes carefully so nothing smudged.` : 'staff packed everything carefully so nothing moved around.'}`,
       (s, f) =>
-        `Ordered a two-tier theme cake for my daughter's birthday party. The cartoon design matched the reference pic closely, delivery reached 15 minutes ahead of cake cutting, and kids polished off almost every slice.`,
+        `Ordered a two-tier theme cake${f.useBiz ? ` from ${s.biz}` : ''} for my daughter's birthday party. The cartoon design matched the reference pic closely, delivery reached 15 minutes ahead of cake cutting, and kids polished off almost every slice.`,
       (s, f) =>
-        `Whenever we need eggless pastries or tea-time muffins${f.useSeo ? ` (${s.seo})` : ''}, this place delivers steady quality. Fresh cream, neat lettering on the cake, and sensible rates.`,
+        `Whenever we need eggless pastries or tea-time muffins${f.useBiz ? ` from ${s.biz}` : ''}${f.useSeo && s.seo ? ` (${s.seo})` : ''}, they deliver steady quality. Fresh cream, neat lettering on the cake, and sensible rates.`,
       (s, f) =>
         `Really neat presentation and clean packaging${f.useBiz ? ` from ${s.biz}` : ''}. The butterscotch cake stayed light without leaving heavy oiliness on the palate — solid spot for celebrations.`,
     ],
@@ -1115,161 +1261,161 @@ const DOMAIN_SPECIALIZED_BANKS: Record<
       (s, f) =>
         `पापा के बर्थडे के लिए${f.useBiz ? ` ${s.biz}` : ' यहाँ'} से चॉकलेट ट्रफल केक ऑर्डर किया था और टेस्ट सच में लाजवाब था। स्पंज एकदम ताज़ा और नरम था, मीठा भी ज़्यादा नहीं लगा। पैकिंग इतनी मजबूत थी कि घर लाते समय क्रीम बिल्कुल खराब नहीं हुई और डिलीवरी भी टाइम पर मिल गई।`,
       (s, f) =>
-        `मम्मी-पापा की एनिवर्सरी के लिए कस्टमाइज्ड केक बनवाया था। जैसा डिज़ाइन फोन पर दिखाया था बिल्कुल वैसा ही बनाकर दिया। ऊपर की फिनिशिंग बहुत साफ थी और घर में सबको फ्लेवर पसंद आया। काउंटर भी एकदम साफ-सुथरा था और स्टाफ ने बॉक्स संभालकर पैक किया।`,
+        `मम्मी-पापा की एनिवर्सरी के लिए${f.useBiz ? ` ${s.biz} से` : ''} कस्टमाइज्ड केक बनवाया था। जैसा डिज़ाइन फोन पर दिखाया था बिल्कुल वैसा ही बनाकर दिया। ऊपर की फिनिशिंग बहुत साफ थी और घर में सबको फ्लेवर पसंद आया। काउंटर भी एकदम साफ-सुथरा था और स्टाफ ने बॉक्स संभालकर पैक किया।`,
       (s, f) =>
-        `बेटे के बर्थडे पर थीम केक और कुछ पेस्ट्रीज़ मँगवाई थीं${f.useArea ? ` (${s.area})` : ''}। केक कटने के समय से पहले ही फ्रेश डिलीवरी हो गई और बच्चों को टेस्ट इतना पसंद आया कि एक टुकड़ा भी नहीं बचा। दाम के हिसाब से क्वालिटी बहुत अच्छी लगी।`,
+        `बेटे के बर्थडे पर${f.useBiz ? ` ${s.biz}` : ' यहाँ'} से थीम केक और कुछ पेस्ट्रीज़ मँगवाई थीं${f.useArea && f.useBiz ? ` (${s.area})` : ''}। केक कटने के समय से पहले ही फ्रेश डिलीवरी हो गई और बच्चों को टेस्ट इतना पसंद आया कि एक टुकड़ा भी नहीं बचा। दाम के हिसाब से क्वालिटी बहुत अच्छी लगी।`,
       (s, f) =>
-        `यहाँ से एगलेस पाइनएप्पल केक और ब्राउनी ली थी। अक्सर बेकरी में केक पुराना मिलता है पर यहाँ का स्पंज बिल्कुल फ्रेश और हल्का था। ${f.useOwner ? `${s.owner} ने खुद ध्यान रखकर केक अच्छे से पैक करवाया।` : 'स्टाफ ने नाम भी बहुत साफ लिखा और बॉक्स को अच्छे से पैक किया।'}`,
+        `${f.useBiz ? `${s.biz} से ` : 'यहाँ से '}एगलेस पाइनएप्पल केक और ब्राउनी ली थी। अक्सर बेकरी में केक पुराना मिलता है पर यहाँ का स्पंज बिल्कुल फ्रेश और हल्का था। ${f.useOwner ? `${s.owner} ने खुद ध्यान रखकर केक अच्छे से पैक करवाया।` : 'स्टाफ ने नाम भी बहुत साफ लिखा और बॉक्स को अच्छे से पैक किया।'}`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} के लिए काफी बार यहाँ से ऑर्डर किया है। ताज़ी बेकिंग की खुशबू बाहर से ही आती है, क्रीम हल्की और स्वादिष्ट होती है और छोटे-बड़े हर सेलिब्रेशन के लिए बढ़िया ऑप्शन है।`,
+        `${f.useSeo && s.seo ? s.seo : s.service} के लिए काफी बार${f.useBiz ? ` ${s.biz}` : ' यहाँ'} से ऑर्डर किया है। ताज़ी बेकिंग की खुशबू बाहर से ही आती है, क्रीम हल्की और स्वादिष्ट होती है और छोटे-बड़े हर सेलिब्रेशन के लिए बढ़िया ऑप्शन है।`,
       (s, f) =>
-        `अचानक शाम को केक की ज़रूरत पड़ी थी और इन्होंने आधे घंटे में फ्रेश केक तैयार करके दे दिया। पैकिंग बहुत अच्छी थी, नाइफ और कैंडल सब साथ में रखा था, और टेस्ट भी घर में सबको बहुत भाया।`,
+        `अचानक शाम को केक की ज़रूरत पड़ी थी और${f.useBiz ? ` ${s.biz} में` : ''} इन्होंने आधे घंटे में फ्रेश केक तैयार करके दे दिया। पैकिंग बहुत अच्छी थी, नाइफ और कैंडल सब साथ में रखा था, और टेस्ट भी घर में सबको बहुत भाया।`,
     ],
     mr: [
       (s, f) =>
         `बाबांच्या वाढदिवसासाठी${f.useBiz ? ` ${s.biz}` : ' इथून'} चॉकलेट ट्रफल केक ऑर्डर केला होता आणि चव खरंच खूप मस्त होती. केकचा स्पंज एकदम ताजा आणि मऊ होता, गोडवाही अगदी बेताचा होता. पॅकिंग इतकी व्यवस्थित होती की घरी आणताना डिझाइन अजिबात हलली नाही आणि डिलिव्हरीही वेळेत मिळाली.`,
       (s, f) =>
-        `अॅनिव्हर्सरीसाठी कस्टमाइज्ड केक बनवून घेतला होता. आम्ही दाखवलेल्या फोटोप्रमाणेच डिझाइन आणि रंग अगदी तंतोतंत बनवून दिले. केकवरचं नाव सुबक लिहिलं होतं आणि घरच्या सगळ्यांनाच फ्लेवर खूप आवडला.`,
+        `अॅनिव्हर्सरीसाठी${f.useBiz ? ` ${s.biz} मधून` : ''} कस्टमाइज्ड केक बनवून घेतला होता. आम्ही दाखवलेल्या फोटोप्रमाणेच डिझाइन आणि रंग अगदी तंतोतंत बनवून दिले. केकवरचं नाव सुबक लिहिलं होतं आणि घरच्या सगळ्यांनाच फ्लेवर खूप आवडला.`,
       (s, f) =>
-        `मुलाच्या बर्थडे पार्टीसाठी इथून थीम केक आणि पेस्ट्रीज घेतल्या होत्या${f.useArea ? ` (${s.area})` : ''}. ठरलेल्या वेळेच्या आधीच फ्रेश केक मिळाला, पॅकिंग एकदम सेफ होती आणि लहान मुलांना चव इतकी आवडली की सगळा केक लगेच संपला.`,
+        `मुलाच्या बर्थडे पार्टीसाठी${f.useBiz ? ` ${s.biz}` : ' इथून'} थीम केक आणि पेस्ट्रीज घेतल्या होत्या${f.useArea && f.useBiz ? ` (${s.area})` : ''}. ठरलेल्या वेळेच्या आधीच फ्रेश केक मिळाला, पॅकिंग एकदम सेफ होती आणि लहान मुलांना चव इतकी आवडली की सगळा केक लगेच संपला.`,
       (s, f) =>
-        `इथला एगलेस रसमलाई केक आणि ब्राउनी ट्राय केली होती. क्रीम अजिबात जड किंवा तेलकट नव्हती, एकदम ताजी आणि हलकी होती. ${f.useOwner ? `${s.owner} यांनी स्वतः बॉक्स नीट पॅक करून दिला.` : 'काउंटरवर स्वच्छता खूप छान ठेवली आहे आणि स्टाफही आपुलकीने बोलतो.'}`,
+        `${f.useBiz ? `${s.biz} मधला ` : 'इथला '}एगलेस रसमलाई केक आणि ब्राउनी ट्राय केली होती. क्रीम अजिबात जड किंवा तेलकट नव्हती, एकदम ताजी आणि हलकी होती. ${f.useOwner ? `${s.owner} यांनी स्वतः बॉक्स नीट पॅक करून दिला.` : 'काउंटरवर स्वच्छता खूप छान ठेवली आहे आणि स्टाफही आपुलकीने बोलतो.'}`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} साठी घरगुती कार्यक्रमांना आम्ही नेहमी इथूनच केक घेतो. प्रत्येक वेळी ताजी चव, स्वच्छ पॅकिंग आणि वेळेवर ऑर्डर मिळते, हेच इथलं वैशिष्ट्य आहे.`,
+        `${f.useSeo && s.seo ? s.seo : s.service} साठी घरगुती कार्यक्रमांना आम्ही नेहमी${f.useBiz ? ` ${s.biz}` : ' इथूनच'} केक घेतो. प्रत्येक वेळी ताजी चव, स्वच्छ पॅकिंग आणि वेळेवर ऑर्डर मिळते, हेच इथलं वैशिष्ट्य आहे.`,
       (s, f) =>
-        `ऐनवेळी संध्याकाळी सरप्राइज बर्थडेसाठी केक हवा होता आणि यांनी पटकन ताजा केक तयार करून दिला. मेणबत्ती, सुरी आणि मजबूत बॉक्स सगळं नीट दिलं होतं, खूप छान वाटलं.`,
+        `ऐनवेळी संध्याकाळी सरप्राइज बर्थडेसाठी केक हवा होता आणि${f.useBiz ? ` ${s.biz} मध्ये` : ''} यांनी पटकन ताजा केक तयार करून दिला. मेणबत्ती, सुरी आणि मजबूत बॉक्स सगळं नीट दिलं होतं, खूप छान वाटलं.`,
     ],
     hinglish: [
       (s, f) =>
         `Papa ke birthday ke liye${f.useBiz ? ` ${s.biz}` : ' idhr'} se chocolate truffle cake mangwaya tha aur swaad sach mai kadakkk tha. Sponge ekdm taaza aur naram tha, meetha bhi jyada nahi laga. Packing itni majboot thi ki ghar laate waqt icing bilkul nahi bigdi aur order bhi waqt pe mil gya.`,
       (s, f) =>
-        `Mummy-papa ki anniversary ke liye custom cake banwaya tha. Jaisa design phone pe dikhaya tha bilkul waisa hi bana ke diya. Upar naam bhi saaf likha tha aur ghar mai sabko flavour bhot acha laga. Counter ekdm saaf-suthra tha aur staff ne box sambhal ke pack kia.`,
+        `Mummy-papa ki anniversary ke liye${f.useBiz ? ` ${s.biz} se` : ''} custom cake banwaya tha. Jaisa design phone pe dikhaya tha bilkul waisa hi bana ke diya. Upar naam bhi saaf likha tha aur ghar mai sabko flavour bhot acha laga. Counter ekdm saaf-suthra tha aur staff ne box sambhal ke pack kia.`,
       (s, f) =>
-        `Beti ki birthday party pe${f.useArea ? ` ${s.area} mai` : ' idhr'} se cartoon wala cake aur pastries li thi. Cake katne se pehle hi taaza order mil gya aur bachchon ko swaad itna pasand aya ki ek piece bhi nahi bacha. Daam ke hisaab se ekdm paisa vasool rha.`,
+        `Beti ki birthday party pe${f.useBiz ? ` ${s.biz}` : ' idhr'}${f.useArea && f.useBiz ? ` (${s.area} mai)` : ''} se cartoon wala cake aur pastries li thi. Cake katne se pehle hi taaza order mil gya aur bachchon ko swaad itna pasand aya ki ek piece bhi nahi bacha. Daam ke hisaab se ekdm paisa vasool rha.`,
       (s, f) =>
-        `Idhr ki eggless pastry aur brownie khayi thi. Aksar cake purana lagta hai par idhr ka sponge ekdm halka aur taaza tha, cream bhi bhari nahi lagi. ${f.useOwner ? `${s.owner} ne khud dhyan dekar box pack karwaya.` : 'Staff ne bhot pyar se baat ki aur sahi salah di, majja aagaya.'}`,
+        `${f.useBiz ? `${s.biz} ki ` : 'Idhr ki '}eggless pastry aur brownie khayi thi. Aksar cake purana lagta hai par idhr ka sponge ekdm halka aur taaza tha, cream bhi bhari nahi lagi. ${f.useOwner ? `${s.owner} ne khud dhyan dekar box pack karwaya.` : 'Staff ne bhot pyar se baat ki aur sahi salah di, majja aagaya.'}`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} ke liye kai baar idhrich se cake mangwaya hai. Taaze cake ki mehek bahar se hi aati hai, packing ekdm safe milti hai aur har celebration ke liye sahi hai bhai.`,
+        `${f.useSeo && s.seo ? s.seo : s.service} ke liye kai baar${f.useBiz ? ` ${s.biz}` : ' idhrich'} se cake mangwaya hai. Taaze cake ki mehek bahar se hi aati hai, packing ekdm safe milti hai aur har celebration ke liye sahi hai bhai.`,
       (s, f) =>
-        `Achanak shaam ko surprise ke liye cake chahiye tha aur inhone adhe ghante mai taaza cake ready kar diya. Box ke saath knife aur candle bhi diya, aur swaad bhi ghar mai sabko jhakaas laga.`,
+        `Achanak shaam ko surprise ke liye cake chahiye tha aur${f.useBiz ? ` ${s.biz} par` : ''} inhone adhe ghante mai taaza cake ready kar diya. Box ke saath knife aur candle bhi diya, aur swaad bhi ghar mai sabko jhakaas laga.`,
     ],
   },
 
   cafe: {
     en: [
       (s, f) =>
-        `Dropped in${f.useBiz ? ` to ${s.biz}` : ''}${f.useArea ? ` around ${s.area}` : ''} for a cold coffee and grilled sandwich, and ended up staying two hours. Cozy seating, steady Wi-Fi for getting work done, and the brew had proper roasted flavour without too much sugar.`,
+        `Stepped into${f.useBiz ? ` ${s.biz}` : ' this cafe'}${f.useArea && f.useBiz ? ` around ${s.area}` : ''} thinking we'd just grab one cold coffee and grilled sandwich, and ended up staying two hours. Cozy seating, steady Wi-Fi, and the brew had proper roasted flavour without too much sugar.`,
       (s, f) =>
-        `Chill vibe with soft music where you can actually talk to friends without shouting. Cappuccino came out hot with nice foam, snacks were served crisp, and ${f.useOwner ? `${s.owner} made sure the table stayed comfortable.` : 'staff kept the table tidy without hovering.'}`,
+        `Chill vibe${f.useBiz ? ` at ${s.biz}` : ''} with soft music where you can actually talk to friends without shouting. Cappuccino came out hot with nice foam, snacks were served crisp, and ${f.useOwner ? `${s.owner} made sure the table stayed comfortable.` : 'staff kept the table tidy without hovering.'}`,
       (s, f) =>
-        `Great hangout spot for evening coffee${f.useSeo ? ` (${s.seo})` : ''}. Good natural light, power sockets near seats, reliable Wi-Fi, and quick service at the counter even when college folks dropped in.`,
+        `Cool hangout spot${f.useBiz ? ` — ${s.biz}` : ''} for evening coffee${f.useSeo && s.seo ? ` (${s.seo})` : ''}. Good natural light, power sockets near seats, reliable Wi-Fi, and quick service at the counter even when the evening crowd walked in.`,
       (s, f) =>
-        `Tried their hazelnut latte and cheese toast after work. Both came out fresh, portions were satisfying, and the relaxed ambience made it easy to unwind for a bit.`,
+        `Tried their hazelnut latte and cheese toast${f.useBiz ? ` at ${s.biz}` : ''} after work. Both came out fresh, portions were satisfying, and the relaxed ambience made it easy to unwind for a bit.`,
       (s, f) =>
         `Really liked the calm aesthetic and clean seating${f.useBiz ? ` at ${s.biz}` : ''}. Coffee tasted balanced, food didn't feel greasy, and pricing felt pocket-friendly for hanging out regularly.`,
       (s, f) =>
-        `Came with a laptop to catch up on emails and the quiet corner table plus stable Wi-Fi worked smoothly. Staff were polite about refilling water and didn't rush anyone to vacate.`,
+        `Brought my laptop${f.useBiz ? ` to ${s.biz}` : ''} to catch up on emails and the quiet corner table plus stable Wi-Fi worked smoothly. Staff were polite about refilling water and never rushed anyone to vacate.`,
     ],
     hi: [
       (s, f) =>
-        `दोस्तों के साथ शाम को${f.useBiz ? ` ${s.biz}` : ' यहाँ'}${f.useArea ? ` (${s.area})` : ''} में कोल्ड कॉफी और सैंडविच लेने आया था और माहौल इतना मस्त लगा कि दो घंटे आराम से बैठ गए। सीटिंग काफी आरामदायक है, वाईफाई भी बिना रुके चलता है और कॉफी का टेस्ट बिल्कुल बैलेंस था।`,
+        `दोस्तों के साथ शाम को${f.useBiz ? ` ${s.biz}` : ' यहाँ'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} में कोल्ड कॉफी और सैंडविच लेने आया था और माहौल इतना मस्त लगा कि दो घंटे आराम से बैठ गए। सीटिंग काफी आरामदायक है, वाईफाई भी बिना रुके चलता है और कॉफी का टेस्ट बिल्कुल बैलेंस था।`,
       (s, f) =>
-        `यहाँ की सबसे अच्छी बात इसकी चिल वाइब और हल्का म्यूजिक है, जहाँ बैठकर आराम से बात हो सकती है। कैपुचीनो गरम और बढ़िया फोम के साथ आई, फ्राइज़ और पास्ता भी क्रिस्पी थे। स्टाफ का व्यवहार बहुत अच्छा लगा और किसी ने उठने की जल्दी नहीं दिखाई।`,
+        `${f.useBiz ? `${s.biz} की ` : 'यहाँ की '}सबसे अच्छी बात इसकी चिल वाइब और हल्का म्यूजिक है, जहाँ बैठकर आराम से बात हो सकती है। कैपुचीनो गरम और बढ़िया फोम के साथ आई, फ्राइज़ और पास्ता भी क्रिस्पी थे। स्टाफ का व्यवहार बहुत अच्छा लगा और किसी ने उठने की जल्दी नहीं दिखाई।`,
       (s, f) =>
-        `ऑफिस का थोड़ा काम निपटाने लैपटॉप लेकर आया था। कोने वाली टेबल पर चार्जिंग सॉकेट और तेज़ वाईफाई दोनों मिल गए। ${f.useOwner ? `${s.owner} ने खुद पूछा कि कॉफी ठीक बनी है या नहीं।` : 'काउंटर पर स्टाफ बहुत जल्दी और प्यार से ऑर्डर दे देता है।'} वाइब एकदम शांत और साफ है।`,
+        `ऑफिस का थोड़ा काम निपटाने लैपटॉप लेकर${f.useBiz ? ` ${s.biz}` : ' यहाँ'} आया था। कोने वाली टेबल पर चार्जिंग सॉकेट और तेज़ वाईफाई दोनों मिल गए। ${f.useOwner ? `${s.owner} ने खुद पूछा कि कॉफी ठीक बनी है या नहीं।` : 'काउंटर पर स्टाफ बहुत जल्दी और प्यार से ऑर्डर दे देता है।'} वाइब एकदम शांत और साफ है।`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} के लिए ये कैफे बहुत सही लगा। मैंने हेज़लनट कॉफी और गार्लिक ब्रेड ट्राई की — दोनों फ्रेश थीं और ज़्यादा मीठी या ऑयली नहीं लगीं। दोस्तों के साथ हैंगआउट करने के लिए परफेक्ट जगह है।`,
+        `${f.useSeo && s.seo ? s.seo : s.service} के लिए${f.useBiz ? ` ${s.biz}` : ' ये कैफे'} बहुत सही लगा। मैंने हेज़लनट कॉफी और गार्लिक ब्रेड ट्राई की — दोनों फ्रेश थीं और ज़्यादा मीठी या ऑयली नहीं लगीं। दोस्तों के साथ हैंगआउट करने के लिए बढ़िया जगह है।`,
       (s, f) =>
         `छोटी सी पर बहुत साफ और सुंदर जगह है${f.useBiz ? ` (${s.biz})` : ''}। सीटिंग अरेंजमेंट आरामदायक है और कॉलेज या ऑफिस के बाद रिलैक्स होने के लिए बढ़िया माहौल मिलता है। दाम भी जेब के हिसाब से बिल्कुल सही हैं।`,
       (s, f) =>
-        `वीकेंड पर थोड़ी भीड़ थी फिर भी ऑर्डर समय पर आ गया। कोल्ड ब्रू की खुशबू और स्वाद दोनों असली कॉफी जैसे थे, न कि सिर्फ शक्कर वाला दूध। दोबारा पक्का आऊंगा।`,
+        `वीकेंड पर थोड़ी भीड़ थी फिर भी${f.useBiz ? ` ${s.biz} में` : ''} ऑर्डर समय पर आ गया। कोल्ड ब्रू की खुशबू और स्वाद दोनों असली कॉफी जैसे थे, न कि सिर्फ शक्कर वाला दूध। दोबारा पक्का आऊंगा।`,
     ],
     mr: [
       (s, f) =>
-        `मित्रांसोबत संध्याकाळी${f.useBiz ? ` ${s.biz}` : ' इथे'}${f.useArea ? ` (${s.area})` : ''} मध्ये कोल्ड कॉफी आणि सँडविच घ्यायला आलो होतो आणि इथली वाइब इतकी छान वाटली की दोन तास मस्त गप्पा मारत बसलो. बसायची सोय आरामदायी आहे, वायफायही फास्ट चालतो आणि कॉफीची चव एकदम कडक होती.`,
+        `मित्रांसोबत संध्याकाळी${f.useBiz ? ` ${s.biz}` : ' इथे'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} मध्ये कोल्ड कॉफी आणि सँडविच घ्यायला आलो होतो आणि इथली वाइब इतकी छान वाटली की दोन तास मस्त गप्पा मारत बसलो. बसायची सोय आरामदायी आहे, वायफायही फास्ट चालतो आणि कॉफीची चव एकदम कडक होती.`,
       (s, f) =>
-        `इथलं शांत वातावरण आणि हलकं म्युझिक खूप आवडलं, मित्रांसोबत निवांत बोलता येतं. गरमागरम कॅपुचिनो आणि पास्ता दोन्ही वेळेत आणि फ्रेश मिळाले. स्टाफ खूप मनमिळाऊ आहे आणि कितीही वेळ बसलं तरी अजिबात घाई करत नाही.`,
+        `${f.useBiz ? `${s.biz} मधलं ` : 'इथलं '}शांत वातावरण आणि हलकं म्युझिक खूप आवडलं, मित्रांसोबत निवांत बोलता येतं. गरमागरम कॅपुचिनो आणि पास्ता दोन्ही वेळेत आणि फ्रेश मिळाले. स्टाफ खूप मनमिळाऊ आहे आणि कितीही वेळ बसलं तरी अजिबात घाई करत नाही.`,
       (s, f) =>
-        `लॅपटॉपवर थोडं ऑफिसचं काम करण्यासाठी इथे आलो होतो. बसायच्या बाजूलाच चार्जिंग पॉईंट आणि उत्तम वायफाय मिळाला. ${f.useOwner ? `${s.owner} यांनी स्वतः कॉफी कशी झाली ते विचारलं.` : 'काउंटरवरचे लोक खूप समजूतदार आणि तत्पर आहेत.'} शांत कामासाठी एकदम मस्त जागा.`,
+        `लॅपटॉपवर थोडं ऑफिसचं काम करण्यासाठी${f.useBiz ? ` ${s.biz} मध्ये` : ' इथे'} आलो होतो. बसायच्या बाजूलाच चार्जिंग पॉईंट आणि उत्तम वायफाय मिळाला. ${f.useOwner ? `${s.owner} यांनी स्वतः कॉफी कशी झाली ते विचारलं.` : 'काउंटरवरचे लोक खूप समजूतदार आणि तत्पर आहेत.'} शांत कामासाठी एकदम मस्त जागा.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} साठी हा कॅफे खूप भारी वाटला. आम्ही हेझलनट कॉफी आणि गार्लिक ब्रेड घेतली होती — अजिबात तेलकट नव्हतं आणि चव एकदम ताजी होती. पॉकेट-फ्रेंडली दर आणि स्वच्छ जागा.`,
+        `${f.useSeo && s.seo ? s.seo : s.service} साठी${f.useBiz ? ` ${s.biz}` : ' हा कॅफे'} खूप भारी वाटला. आम्ही हेझलनट कॉफी आणि गार्लिक ब्रेड घेतली होती — अजिबात तेलकट नव्हतं आणि चव एकदम ताजी होती. पॉकेट-फ्रेंडली दर आणि स्वच्छ जागा.`,
       (s, f) =>
         `सुंदर इंटिरियर, स्वच्छ टेबलं आणि निवांत सीटिंग यामुळे${f.useBiz ? ` ${s.biz}` : ' इथे'} यायला नेहमी आवडतं. कॉलेज किंवा ऑफिसनंतर फ्रेश व्हायला हवं असेल तर नक्की येऊन बघा.`,
       (s, f) =>
-        `वीकेंडला थोडी गर्दी असूनही ऑर्डर फार वेळ न लावता मिळाली. कॉफीचा सुगंध आणि चव अगदी ओरिजिनल होती. पुन्हा नक्की येईन.`,
+        `वीकेंडला थोडी गर्दी असूनही${f.useBiz ? ` ${s.biz} मध्ये` : ''} ऑर्डर फार वेळ न लावता मिळाली. कॉफीचा सुगंध आणि चव अगदी ओरिजिनल होती. पुन्हा नक्की येईन.`,
     ],
     hinglish: [
       (s, f) =>
-        `Doston ke saath shaam ko${f.useBiz ? ` ${s.biz}` : ' idhr'}${f.useArea ? ` (${s.area})` : ''} pe cold coffee aur sandwich lene gaya tha aur vibe itni masttt lagi ki do ghante aaram se nikal gaye. Seating kaafi aaramdayak hai, wifi bina ruke chalta hai aur coffee ka swaad ekdm kadak tha.`,
+        `Doston ke saath shaam ko${f.useBiz ? ` ${s.biz}` : ' idhr'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} pe cold coffee aur sandwich lene gaya tha aur vibe itni masttt lagi ki do ghante aaram se nikal gaye. Seating kaafi aaramdayak hai, wifi bina ruke chalta hai aur coffee ka swaad ekdm kadak tha.`,
       (s, f) =>
-        `Idhr ki sabse achi baat yahan ka shaant mahaul aur halka music hai jahan baithkar aaram se baat ho sakti hai. Cappuccino garam aur bhari foam ke saath aayi, fries bhi ekdm taaza lage. Staff ka bartaav bhot acha rha aur kisi ne uthne ki jaldi nahi ki.`,
+        `${f.useBiz ? `${s.biz} ki ` : 'Idhr ki '}sabse achi baat yahan ka shaant mahaul aur halka music hai jahan baithkar aaram se baat ho sakti hai. Cappuccino garam aur bhari foam ke saath aayi, fries bhi ekdm taaza lage. Staff ka bartaav bhot acha rha aur kisi ne uthne ki jaldi nahi ki.`,
       (s, f) =>
-        `Laptop pe thoda kaam niptane idhr aya tha. Corner table pe charging plug aur bina ruke chalne wala wifi dono mil gya. ${f.useOwner ? `${s.owner} ne khud poocha ki coffee sahi bani hai ya nahi.` : 'Counter pe staff jaldi sunte hain aur muskura kar order dete hain.'} Chill karne aur kaam karne dono ke liye sahi jagah hai.`,
+        `Laptop pe thoda kaam niptane${f.useBiz ? ` ${s.biz}` : ' idhr'} aya tha. Corner table pe charging plug aur bina ruke chalne wala wifi dono mil gya. ${f.useOwner ? `${s.owner} ne khud poocha ki coffee sahi bani hai ya nahi.` : 'Counter pe staff jaldi sunte hain aur muskura kar order dete hain.'} Chill karne aur kaam karne dono ke liye sahi jagah hai.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} ke liye yeh jagah bhot pasand aayi. Hazelnut coffee aur garlic bread lia tha, bilkul taaza laga aur jyada meetha ya bhari nahi tha. Doston ke saath baithne ke liye jhakaas vibe aur daam bhi sahi hai.`,
+        `${f.useSeo && s.seo ? s.seo : s.service} ke liye${f.useBiz ? ` ${s.biz}` : ' yeh jagah'} bhot pasand aayi. Hazelnut coffee aur garlic bread lia tha, bilkul taaza laga aur jyada meetha ya bhari nahi tha. Doston ke saath baithne ke liye jhakaas vibe aur daam bhi sahi hai.`,
       (s, f) =>
         `Chhoti si par ekdm saaf-suthri aur pyari jagah hai${f.useBiz ? ` (${s.biz})` : ''}. Baithne ka hisaab kaafi sahi rakha hai aur shaam ko thakan utaarne ke liye mahaul ekdm shaant milta hai. Ab agli baar idhrich aane ka.`,
       (s, f) =>
-        `Weekend pe thodi bheed hone ke bawajood order waqt pe agaya. Coffee ki mehek aur swaad dono asli lage, sirf meetha doodh nahi tha. Sach mai... majja aagaya, dobara pakka aunga.`,
+        `Weekend pe thodi bheed hone ke bawajood${f.useBiz ? ` ${s.biz} mai` : ''} order waqt pe agaya. Coffee ki mehek aur swaad dono asli lage, sirf meetha doodh nahi tha. Sach mai majja aagaya, dobara pakka aunga.`,
     ],
   },
 
   fast_food: {
     en: [
       (s, f) =>
-        `Walked in starving after work${f.useBiz ? ` at ${s.biz}` : ''}${f.useArea ? ` around ${s.area}` : ''} and honestlyyyy their ${s.product || s.service} hit the spot. Served piping hot right off the grill, filling was superr generous, and if you are coming for the first time, you must try ${s.product || s.service}... ${f.useSeo && s.seo ? `Really glad we found this spot for ${s.seo}.` : 'Worth every bite.'}`,
+        `Walked up starving after work${f.useBiz ? ` to ${s.biz}` : ''}${f.useArea && f.useBiz ? ` around ${s.area}` : ''} and honestly their ${s.product || s.service} hit the spot. Served piping hot right off the grill, filling was superr generous, and that first bite genuinely fixed my mood... ${f.useSeo && s.seo ? `Solid pick for ${s.seo}.` : 'Worth every bite.'}`,
       (s, f) =>
-        `Came craving good ${f.useSeo && s.seo ? s.seo : s.service} and left with a big smile. ${f.useProduct && s.product ? `Seriously, do try the ${s.product} if it's your first visit — juicy, fresh, and not overly greasy at all.` : 'Everything tasted fresh and crisp rather than reheated.'} Packing was sturdy too so nothing leaked on the way home.`,
+        `Saw a small evening crowd${f.useBiz ? ` at ${s.biz}` : ''} and decided to try ${f.useSeo && s.seo ? s.seo : s.service} — totally understood why people queue up. ${f.useProduct && s.product ? `The ${s.product} came out juicy, well-spiced, and not overly greasy at all.` : 'Everything tasted fresh and crisp rather than reheated.'} Packing stayed neat on the way home too.`,
       (s, f) =>
-        `Honestly my new comfort spot${f.useBiz ? ` — ${s.biz}` : ''}${f.useArea ? ` in ${s.area}` : ''}. Even during evening rush, the counter stayed clean and orders came out fast. ${s.product ? `Go straight for the ${s.product} first, you won't regret it.` : ''} ${f.useSeo && s.seo ? `Easy go-to for ${s.seo}.` : ''}`,
+        `Honestly my new comfort bite spot${f.useBiz ? ` — ${s.biz}` : ''}${f.useArea && f.useBiz ? ` in ${s.area}` : ''}. Even during evening rush, the prep counter stayed clean and rolls moved fast. ${s.product ? `Go straight for the ${s.product} first.` : ''} ${f.useSeo && s.seo ? `Easy go-to for ${s.seo}.` : ''}`,
       (s, f) =>
-        `Stopped by with friends for quick bites${f.useBiz ? ` at ${s.biz}` : ''} and ended up ordering seconds of ${s.product || s.service}. Nice smoky flavour, crisp edges, and sauces felt balanced without drowning the taste. ${f.useSeo && s.seo ? `Reallyy happy with the ${s.seo} here.` : 'Will be back soon.'}`,
+        `Stopped in with friends for quick bites${f.useBiz ? ` at ${s.biz}` : ''} and ended up ordering seconds of ${s.product || s.service}. Nice smoky grill flavour, crisp wrap, and garlic mayo felt balanced without drowning the taste. ${f.useSeo && s.seo ? `Reallyy happy with the ${s.seo} here.` : 'Will be back soon.'}`,
       (s, f) =>
-        `Clean counter, warm folks behind the grill, and zero waiting drama. ${f.useProduct && s.product ? `If you're visiting for the first time, you must try their ${s.product} with a side of ${s.service}...` : `Enjoyed the ${s.service} thoroughly.`} ${f.useSeo && s.seo ? `Great find for ${s.seo}.` : 'Lifted my mood right away.'}`,
+        `Clean prep counter${f.useBiz ? ` at ${s.biz}` : ''}, warm folks behind the grill, and zero waiting drama. ${f.useProduct && s.product ? `Tried their ${s.product} fresh off the skewer...` : `Enjoyed the ${s.service} thoroughly.`} ${f.useSeo && s.seo ? `Great find for ${s.seo}.` : 'Lifted my mood right away.'}`,
       (s, f) =>
-        `Late evening hunger pangs brought me${f.useBiz ? ` to ${s.biz}` : ' here'} and they didn't disappoint one bit. Freshly prepared ${s.product || s.service}, hygienic prep area you can actually see, and superr welcoming service. ${f.useSeo && s.seo ? `Solid spot for ${s.seo}.` : 'Definitely coming again.'}`,
+        `Late evening hunger pangs brought me${f.useBiz ? ` to ${s.biz}` : ' here'} and they didn't disappoint one bit. Freshly prepared ${s.product || s.service}, hygienic counter you can actually see, and quick polite billing. ${f.useSeo && s.seo ? `Solid spot for ${s.seo}.` : 'Coming back again.'}`,
     ],
     hi: [
       (s, f) =>
-        `शाम को भूख लगने पर${f.useBiz ? ` ${s.biz}` : ' यहाँ'}${f.useArea ? ` (${s.area})` : ''} से ${s.product || s.service} ट्राई किया और सच में मजा आ गया... बिल्कुल गरमा-गरम और ताज़ा बना कर दिया। अगर आप पहली बार आ रहे हो तो ${s.product || s.service} जरूर ट्राई करना, स्वाद और क्वांटिटी दोनों लाजवाब हैं। ${f.useSeo && s.seo ? `${s.seo} के लिए एकदम सही जगह है।` : ''}`,
+        `शाम को तेज भूख लगने पर${f.useBiz ? ` ${s.biz}` : ' यहाँ'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} से ${s.product || s.service} ट्राई किया और सच में मजा आ गया... बिल्कुल गरमा-गरम ग्रिल से उतार कर ताज़ा बना दिया। स्वाद और फिलिंग दोनों लाजवाब हैं। ${f.useSeo && s.seo ? `${s.seo} के लिए एकदम सही जगह है।` : ''}`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} का मन कर रहा था और यहाँ आकर दिल खुश हो गया। ${f.useProduct && s.product ? `पहली बार विजिट कर रहे हैं तो ${s.product} तो बनता ही है — ` : ''}फिलिंग भरपूर थी और बिल्कुल भी ज़्यादा ऑयली नहीं लगा। पैकिंग भी इतनी साफ थी कि घर तक गरम रहा।`,
+        `${f.useSeo && s.seo ? s.seo : s.service} का मन कर रहा था और${f.useBiz ? ` ${s.biz}` : ' यहाँ'} आकर दिल खुश हो गया। ${f.useProduct && s.product ? `पहली बार आ रहे हैं तो ${s.product} जरूर लें — ` : ''}फिलिंग भरपूर थी और बिल्कुल भी ज़्यादा ऑयली नहीं लगा। पैकिंग भी इतनी साफ थी कि घर तक गरम रहा।`,
       (s, f) =>
-        `शाम के टाइम थोड़ी भीड़ थी फिर भी काउंटर पर सफाई और स्पीड दोनों बहुतत बढ़ियाा दिखी। ${s.product ? `${s.product} इतना स्वादिष्ट था कि एक ही बार में पूरा खत्म कर दिया।` : `${s.service} का स्वाद एकदम कमालल का था।`} ${f.useSeo && s.seo ? `${s.seo} के लिए अब यही अपनी पक्की जगह है।` : ''}`,
+        `शाम के टाइम थोड़ी भीड़ थी फिर भी${f.useBiz ? ` ${s.biz} के` : ''} काउंटर पर सफाई और स्पीड दोनों बहुत बढ़िया दिखी। ${s.product ? `${s.product} इतना स्वादिष्ट था कि एक ही बार में पूरा खत्म कर दिया।` : `${s.service} का स्वाद एकदम कमाल का था।`} ${f.useSeo && s.seo ? `${s.seo} के लिए अब यही अपनी पक्की जगह है।` : ''}`,
       (s, f) =>
-        `दोस्तों के साथ${f.useBiz ? ` ${s.biz}` : ' इधर'} कुछ हल्का खाने आया था और ${s.product || s.service} खाकर पूरा मूड फ्रेश हो गया भाईी। ${f.useOwner ? `${s.owner} खुद सबका ध्यान रखते हैं।` : 'स्टाफ बहुत मिलनसार है और जल्दी ऑर्डर दे देता है।'} पहली बार आओ तो यही ऑर्डर करना।`,
+        `दोस्तों के साथ${f.useBiz ? ` ${s.biz}` : ' इधर'} कुछ खाने आया था और ${s.product || s.service} खाकर पूरा मूड फ्रेश हो गया भाईी। ${f.useOwner ? `${s.owner} खुद सबका ध्यान रखते हैं।` : 'स्टाफ बहुत मिलनसार है और जल्दी ऑर्डर दे देता है।'} पहली बार आओ तो यही ऑर्डर करना।`,
       (s, f) =>
-        `काउंटर एकदम साफ-सुथरा था और सामने ही फ्रेश ग्रिल करके दे रहे थे। ${f.useProduct && s.product ? `मेरा सजेशन रहेगा कि पहली बार में ${s.product} जरूर लें...` : ''} सॉस और मसालों का बैलेंस बहुत अच्छा था। ${f.useSeo && s.seo ? `${s.seo} के लिए जरूर आएं।` : 'दोबारा पक्का आऊँगा।'}`,
+        `${f.useBiz ? `${s.biz} का ` : ''}काउंटर एकदम साफ-सुथरा था और सामने ही फ्रेश ग्रिल करके दे रहे थे। ${f.useProduct && s.product ? `पहली बार में ${s.product} जरूर ट्राई करें...` : ''} सॉस और मसालों का बैलेंस बहुत अच्छा था। ${f.useSeo && s.seo ? `${s.seo} के लिए जरूर आएं।` : 'दोबारा पक्का आऊँगा।'}`,
       (s, f) =>
-        `ऑफिस से लौटते वक्त काफी थक गया था, पर यहाँ का गरमा-गरम ${s.product || s.service} खाकर सारा दिन बन गया। दाम के हिसाब से क्वांटिटी बहुत अच्छी है और स्वाद एकदम मस्तत है।`,
+        `ऑफिस से लौटते वक्त काफी थक गया था, पर${f.useBiz ? ` ${s.biz}` : ' यहाँ'} का गरमा-गरम ${s.product || s.service} खाकर सारा दिन बन गया। दाम के हिसाब से क्वांटिटी बहुत अच्छी है और स्वाद एकदम मस्त है।`,
     ],
     mr: [
       (s, f) =>
-        `संध्याकाळी भूक लागली म्हणून${f.useBiz ? ` ${s.biz}` : ' इथे'}${f.useArea ? ` (${s.area})` : ''} मध्ये ${s.product || s.service} घेतलं आणि चव खाऊन खरंच खूपप छान वाटलं... अगदी गरमागरम आणि ताजं बनवून दिलं. पहिल्यांदाच येत असाल तर इथला ${s.product || s.service} नक्की ट्राय करा, क्वांटिटी आणि चव एकदम मस्तत आहे.`,
+        `संध्याकाळी भूक लागली म्हणून${f.useBiz ? ` ${s.biz}` : ' इथे'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} मध्ये ${s.product || s.service} घेतलं आणि पहिला घास घेताच खूप छान वाटलं... अगदी गरमागरम आणि ताजं बनवून दिलं. क्वांटिटी आणि चव एकदम मस्तत आहे.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} खाण्याची इच्छा होती आणि इथे येऊन मन अगदी तृप्त झालं. ${f.useProduct && s.product ? `पहिल्या भेटीत ${s.product} घ्यायला अजिबात विसरू नका — ` : ''}मसाले आणि फिलिंग अगदी परफेक्ट होती, अजिबात तेलकट नव्हतं. पार्सल पॅकिंगही मजबूत होतं.`,
+        `${f.useSeo && s.seo ? s.seo : s.service} खाण्याची इच्छा होती आणि${f.useBiz ? ` ${s.biz} मध्ये` : ' इथे'} येऊन मन अगदी तृप्त झालं. ${f.useProduct && s.product ? `पहिल्या भेटीत ${s.product} घ्यायला अजिबात विसरू नका — ` : ''}मसाले आणि गार्लिक मेयो अगदी परफेक्ट होते, अजिबात तेलकट नव्हतं. पार्सल पॅकिंगही मजबूत होतं.`,
       (s, f) =>
-        `संध्याकाळची गर्दी असूनही काउंटरवर स्वच्छता आणि ऑर्डरचा वेग दोन्ही खूप भारीचच होतं. ${s.product ? `${s.product} इतकं आवडलं की मित्रांनाही पुन्हा घेऊन येणार आहे.` : `${s.service} ची चव मनापासून आवडली.`} ${f.useSeo && s.seo ? `${s.seo} साठी नक्की भेट द्या.` : ''}`,
+        `संध्याकाळची गर्दी असूनही${f.useBiz ? ` ${s.biz} च्या` : ''} काउंटरवर स्वच्छता आणि ऑर्डरचा वेग दोन्ही खूप भारी होतं. ${s.product ? `${s.product} इतकं आवडलं की मित्रांनाही पुन्हा घेऊन येणार आहे.` : `${s.service} ची चव मनापासून आवडली.`} ${f.useSeo && s.seo ? `${s.seo} साठी नक्की भेट द्या.` : ''}`,
       (s, f) =>
         `मित्रांसोबत${f.useBiz ? ` ${s.biz}` : ' इथे'} स्नॅक्ससाठी आलो होतो आणि ${s.product || s.service} ने तर पूर्ण मूड फ्रेश केला. ${f.useOwner ? `${s.owner} स्वतः ग्राहकांची काळजी घेतात.` : 'स्टाफ खूप हसमुख आणि तत्पर आहे.'} पहिल्यांदा येत असाल तर आवर्जून ट्राय करा.`,
       (s, f) =>
-        `समोरच स्वच्छतेत ताजं बनवून देतात हे पाहून खूप छानन वाटलं. ${f.useProduct && s.product ? `${s.product} आणि सॉसेसचं कॉम्बिनेशन एकदमम झकास होतं... ` : ''}${f.useSeo && s.seo ? `${s.seo} साठी ही जागा` : 'दर आणि चव दोन्ही'} पैसा वसूल आहे.`,
+        `${f.useBiz ? `${s.biz} मध्ये ` : ''}समोरच स्वच्छतेत ताजं बनवून देतात हे पाहून खूप छान वाटलं. ${f.useProduct && s.product ? `${s.product} आणि सॉसेसचं कॉम्बिनेशन एकदम झकास होतं... ` : ''}${f.useSeo && s.seo ? `${s.seo} साठी ही जागा` : 'दर आणि चव दोन्ही'} पैसा वसूल आहे.`,
       (s, f) =>
-        `कामावरून थकून येताना इथला गरमागरम ${s.product || s.service} खाल्ला आणि एकदम छान वाटलं. भरपूर फिलिंग, ताजी चव आणि मनमिळाऊ सर्व्हिस — परत नक्की येईन.`,
+        `कामावरून थकून येताना${f.useBiz ? ` ${s.biz} मधला` : ' इथला'} गरमागरम ${s.product || s.service} खाल्ला आणि एकदम छान वाटलं. भरपूर फिलिंग, ताजी चव आणि मनमिळाऊ सर्व्हिस — परत नक्की येईन.`,
     ],
     hinglish: [
       (s, f) =>
-        `Shaam ko bhook lagi thi toh${f.useBiz ? ` ${s.biz}` : ' idhr'}${f.useArea ? ` (${s.area})` : ''} se ${s.product || s.service} try kia aur sach mai dil khush hogya yaar... ekdm garam aur taaza banakar diya. Agar pehli baar aa rhe ho toh ${s.product || s.service} zaroor try karna, swaad aur hisaab dono kadakkk hain.`,
+        `Shaam ko bhook lagi thi toh${f.useBiz ? ` ${s.biz}` : ' idhr'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} se ${s.product || s.service} try kia aur sach mai dil khush hogya yaar... ekdm garam aur taaza banakar diya. Agar pehli baar aa rhe ho toh ${s.product || s.service} zaroor try karna, swaad aur hisaab dono kadakkk hain.`,
       (s, f) =>
-        `${f.useSeo && s.seo ? s.seo : s.service} khane ka mann tha aur yaha aakar mood ekdm masttt hogya bhaiii. ${f.useProduct && s.product ? `Pehli baar aao toh ${s.product} pakka try karna... ` : ''}filling bharpoor thi aur bilkul tel wala nahi laga. Packing bhi itni sahi thi ki ghar tak garam rha.`,
+        `${f.useSeo && s.seo ? s.seo : s.service} khane ka mann tha aur${f.useBiz ? ` ${s.biz}` : ' yaha'} aakar mood ekdm masttt hogya bhai. ${f.useProduct && s.product ? `Pehli baar aao toh ${s.product} pakka try karna... ` : ''}filling bharpoor thi aur bilkul tel wala nahi laga. Packing bhi itni sahi thi ki ghar tak garam rha.`,
       (s, f) =>
-        `Shaam ko bheed hone ke baad bhi counter par safai aur kaam ki raftar dono bhottt sahi thi. ${s.product ? `${s.product} itna bhari laga ki agli baar doston ko bhi yahin laane wala hoon.` : `${s.service} ka swaad ekdm jhakaas tha.`} ${f.useSeo && s.seo ? `${s.seo} ke liye ekdm bhari jagah hai.` : ''}`,
+        `Shaam ko bheed hone ke baad bhi${f.useBiz ? ` ${s.biz} ke` : ''} counter par safai aur kaam ki raftar dono bhot sahi thi. ${s.product ? `${s.product} itna bhari laga ki agli baar doston ko bhi yahin laane wala hoon.` : `${s.service} ka swaad ekdm jhakaas tha.`} ${f.useSeo && s.seo ? `${s.seo} ke liye ekdm bhari jagah hai.` : ''}`,
       (s, f) =>
         `Doston ke saath${f.useBiz ? ` ${s.biz}` : ' idhr'} halka khane aya tha aur ${s.product || s.service} khakar majja aagaya. ${f.useOwner ? `${s.owner} khud sab par dhyan dete hain.` : 'Counter par sab log bhot pyaar se baat karte hain.'} Pehli baar aane walo ke liye yeh pakka sahi choice hai.`,
       (s, f) =>
-        `Saamne hi saaf-suthre counter par taaza banakar diya, dekhkar hi bharosa bangaya. ${f.useProduct && s.product ? `Meri maano toh pehli baar mai ${s.product} zaroor lena... ` : ''}${f.useSeo && s.seo ? `${s.seo} ke liye` : 'Swaad aur daam dono mai'} poora paisa vasool rha.`,
+        `${f.useBiz ? `${s.biz} par ` : ''}saamne hi saaf-suthre counter par taaza banakar diya, dekhkar hi bharosa bangaya. ${f.useProduct && s.product ? `Meri maano toh pehli baar mai ${s.product} zaroor lena... ` : ''}${f.useSeo && s.seo ? `${s.seo} ke liye` : 'Swaad aur daam dono mai'} poora paisa vasool rha.`,
       (s, f) =>
-        `Kaam ke baad thak kar idhr aya tha, par inka garam ${s.product || s.service} khakar saari thakan utar gayi yaar. Taaza swaad aur masttt mahaul — agli baar bhi idhrich aane ka.`,
+        `Kaam ke baad thak kar${f.useBiz ? ` ${s.biz}` : ' idhr'} aya tha, par inka garam ${s.product || s.service} khakar saari thakan utar gayi yaar. Taaza swaad aur mast mahaul — agli baar bhi idhrich aane ka.`,
     ],
   },
 };
@@ -1402,6 +1548,50 @@ export function normalizeEnglishSeoKeyword(
   return formatEnglishPhraseLower(stripSectorPhaseTokens(clean) || clean);
 }
 
+function normalizeHinglishSeoKeyword(raw: string): string {
+  const base = stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(raw)).replace(/\s+/g, ' ').trim();
+  if (!base) return '';
+  return base
+    .replace(/\s+\bin\s+([A-Za-z][A-Za-z0-9\s-]{1,})$/i, ' $1 mai')
+    .replace(/\s+\bnear\s+([A-Za-z][A-Za-z0-9\s-]{1,})$/i, ' $1 ke paas')
+    .replace(/\s+\baround\s+([A-Za-z][A-Za-z0-9\s-]{1,})$/i, ' $1 side')
+    .replace(/\band\b/gi, 'aur')
+    .replace(/\bfor\b/gi, 'ke liye')
+    .replace(/\bwith\b/gi, 'ke saath')
+    .replace(/\bthe\b/gi, '')
+    .replace(/\bsalon\b/gi, 'studio')
+    .replace(/\brestaurant\b/gi, 'outlet')
+    .replace(/\bhotel\b/gi, 'stay')
+    .replace(/\bplace\b/gi, 'jagah')
+    .replace(/\bfresh\b/gi, 'taaza')
+    .replace(/\btasty\b/gi, 'swaadisht')
+    .replace(/\bclean\b/gi, 'saaf')
+    .replace(/\bgood\b/gi, 'acha')
+    .replace(/\bnice\b/gi, 'bhari')
+    .replace(/\bservice\b/gi, 'kaam')
+    .replace(/\bservices\b/gi, 'kaam')
+    .replace(/\bquality\b/gi, 'gunvatta')
+    .replace(/\bprice\b/gi, 'daam')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeSeoKeywordForLanguage(
+  raw: string,
+  language: QualityReviewLanguage,
+  areaPool: string[],
+  servicePool: string[],
+  distinguishingArea?: string,
+): string {
+  if (language === 'en') {
+    return normalizeEnglishSeoKeyword(raw, areaPool, servicePool, distinguishingArea);
+  }
+  if (language === 'hinglish') {
+    return normalizeHinglishSeoKeyword(raw);
+  }
+  return stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(raw));
+}
+
 function getDistinguishingArea(locality?: string, city?: string, address?: string): string {
   const cleanLocality = stripSectorPhaseTokens(locality || '');
   if (cleanLocality) return cleanLocality;
@@ -1424,6 +1614,28 @@ function getDistinguishingArea(locality?: string, city?: string, address?: strin
     if (tokens.length > 0) return tokens[tokens.length - 1];
   }
   return cleanCity;
+}
+
+function pickPreferredNeighborhood(
+  areaPool: string[],
+  distinguishingArea: string,
+  city: string | undefined,
+  step: number,
+): { areaChoice: string; hasSpecificNeighborhood: boolean } {
+  const cleanCity = stripSectorPhaseTokens(city || '').toLowerCase();
+  const specificNeighborhoods = cleanCity
+    ? areaPool.filter((a) => a.toLowerCase() !== cleanCity)
+    : areaPool;
+  if (specificNeighborhoods.length > 0) {
+    return {
+      areaChoice: specificNeighborhoods[step % specificNeighborhoods.length],
+      hasSpecificNeighborhood: true,
+    };
+  }
+  return {
+    areaChoice: distinguishingArea || (areaPool.length > 0 ? areaPool[0] : ''),
+    hasSpecificNeighborhood: false,
+  };
 }
 
 export function selectContextualReadyDrafts(
@@ -1452,9 +1664,7 @@ export function selectContextualReadyDrafts(
 
   const seoPool = (Array.isArray(input.seoKeywords) ? input.seoKeywords : [])
     .map((k) =>
-      input.language === 'en'
-        ? normalizeEnglishSeoKeyword(k, areaPool, servicePool, distinguishingArea)
-        : stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(k)),
+      normalizeSeoKeywordForLanguage(k, input.language, areaPool, servicePool, distinguishingArea),
     )
     .filter((k) => k.length >= 3 && k.toLowerCase() !== cleanBiz.toLowerCase());
 
@@ -1484,7 +1694,12 @@ export function selectContextualReadyDrafts(
         : rawProd
       : '';
     const seo = seoPool.length > 0 ? seoPool[(seed + i) % seoPool.length] : '';
-    const areaChoice = areaPool.length > 0 ? areaPool[(seed + i) % areaPool.length] : '';
+    const { areaChoice, hasSpecificNeighborhood } = pickPreferredNeighborhood(
+      areaPool,
+      distinguishingArea,
+      input.city,
+      seed + i,
+    );
 
     // Mention owner/staff name in at most 1 draft and only occasionally (never forced in every draft)
     const allowOwnerThisCard =
@@ -1524,20 +1739,22 @@ export function selectContextualReadyDrafts(
         areaPool.some((a) => seo.toLowerCase().includes(a.toLowerCase())) ||
         seo.trim().split(/\s+/).length >= 3);
 
+    // Shop Name > City Name: only include area sparingly (max 1 card, and never bare city unless specific neighborhood exists)
     const allowAreaThisCard =
       !seoAlreadyHasPlace &&
       Boolean(areaChoice) &&
-      areaMentionsUsed < 2 &&
-      (i === 0 || i === 2 || i === 3);
+      hasSpecificNeighborhood &&
+      areaMentionsUsed < 1 &&
+      (i === 0 || i === 2);
     if (allowAreaThisCard) areaMentionsUsed += 1;
 
-    // Automatically populate business name on drafted reviews (always on cards 1..4)
-    const allowBizThisCard = i < 4 ? true : (i + seed) % 2 === 0;
+    // Give strong preference to the shop name on drafted reviews (always on cards 1..4, and whenever area is used)
+    const allowBizThisCard = allowAreaThisCard || (i < 4 ? true : (i + seed) % 2 === 0);
     const allowProductThisCard =
       Boolean(prod) &&
       (!allowSeoThisCard || prod.toLowerCase() !== seo.toLowerCase());
 
-    const rendered = builder(
+    const rawRendered = builder(
       {
         biz: cleanBiz,
         service: svc,
@@ -1558,6 +1775,13 @@ export function selectContextualReadyDrafts(
       .replace(/\s+/g, ' ')
       .replace(/\s+([.,!?])/g, '$1')
       .trim();
+
+    const rendered = enforceShopNameOverCity(rawRendered, {
+      businessName: cleanBiz,
+      city: input.city,
+      locality: distinguishingArea,
+      language: input.language,
+    });
 
     if (rendered && !drafts.includes(rendered)) {
       drafts.push(rendered);
@@ -1592,9 +1816,7 @@ export function getTrainingExemplarsFromBank(
     .filter(Boolean);
   const seoPool = (Array.isArray(input.seoKeywords) ? input.seoKeywords : [])
     .map((k) =>
-      input.language === 'en'
-        ? normalizeEnglishSeoKeyword(k, areaPool, servicePool, distinguishingArea)
-        : stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(k)),
+      normalizeSeoKeywordForLanguage(k, input.language, areaPool, servicePool, distinguishingArea),
     )
     .filter((k) => k.length >= 3 && k.toLowerCase() !== cleanBiz.toLowerCase());
 
@@ -1627,7 +1849,16 @@ export function getTrainingExemplarsFromBank(
       productPool.length > 0
         ? productPool[(seed + i) % productPool.length]
         : '';
-    const rendered = builder(
+    const { areaChoice, hasSpecificNeighborhood } = pickPreferredNeighborhood(
+      areaPool,
+      distinguishingArea,
+      input.city,
+      seed + i,
+    );
+    const useArea =
+      hasSpecificNeighborhood && Boolean(areaChoice) && i === 1 && !(seoPool.length > 0);
+    const useBiz = useArea || (i + seed) % 5 !== 4;
+    const rawRendered = builder(
       {
         biz: cleanBiz,
         service: input.language === 'en' ? formatEnglishPhraseLower(rawSvc) : rawSvc,
@@ -1638,13 +1869,13 @@ export function getTrainingExemplarsFromBank(
           : input.language === 'en'
             ? formatEnglishPhraseLower(rawSvc)
             : rawSvc,
-        area: areaPool.length > 0 ? areaPool[(seed + i) % areaPool.length] : '',
+        area: areaChoice,
         owner: cleanOwner,
         seo: seoPool.length > 0 ? seoPool[(seed + i) % seoPool.length] : '',
       },
       {
-        useBiz: (i + seed) % 3 !== 2,
-        useArea: areaPool.length > 0 && i % 2 === 0 && !(seoPool.length > 0 && i % 2 === 0),
+        useBiz,
+        useArea,
         useOwner: false,
         useSeo: seoPool.length > 0 && i % 2 === 0,
         useProduct: Boolean(rawProd),
@@ -1653,6 +1884,12 @@ export function getTrainingExemplarsFromBank(
       .replace(/\s+/g, ' ')
       .replace(/\s+([.,!?])/g, '$1')
       .trim();
+    const rendered = enforceShopNameOverCity(rawRendered, {
+      businessName: cleanBiz,
+      city: input.city,
+      locality: distinguishingArea,
+      language: input.language,
+    });
     if (rendered && !exemplars.includes(rendered)) {
       exemplars.push(rendered);
     }
@@ -1662,7 +1899,7 @@ export function getTrainingExemplarsFromBank(
 
 /**
  * Builds a large, deduplicated contextual review pool (~75-95 unique reviews per language)
- * combining business referenceReviews, domain-specific templates (Salon/Bakery/Cafe/Fast Food),
+ * combining business referenceReviews, domain-specific templates (Salon/Men's Salon/Clothing/Bakery/Cafe/Fast Food),
  * all PATTERN_BANKS rounds (with signature products + SEO + human emotion), and all 55+ language-bank templates.
  */
 export function buildBackendPoolReviewsForLanguage(
@@ -1692,19 +1929,25 @@ export function buildBackendPoolReviewsForLanguage(
     .filter(Boolean);
   const seoPool = (Array.isArray(input.seoKeywords) ? input.seoKeywords : [])
     .map((k) =>
-      input.language === 'en'
-        ? normalizeEnglishSeoKeyword(k, areaPool, servicePool, distinguishingArea)
-        : stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(k)),
+      normalizeSeoKeywordForLanguage(k, input.language, areaPool, servicePool, distinguishingArea),
     )
     .filter((k) => k.length >= 3 && k.toLowerCase() !== cleanBiz.toLowerCase());
 
   const seen = new Set<string>();
   const pool: string[] = [];
   const pushUnique = (rawText: string) => {
-    const cleaned = stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(rawText))
-      .replace(/\s+/g, ' ')
-      .replace(/\s+([.,!?])/g, '$1')
-      .trim();
+    const cleaned = enforceShopNameOverCity(
+      stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(rawText))
+        .replace(/\s+/g, ' ')
+        .replace(/\s+([.,!?])/g, '$1')
+        .trim(),
+      {
+        businessName: cleanBiz,
+        city: input.city,
+        locality: distinguishingArea,
+        language: input.language,
+      },
+    );
     if (cleaned.length < 18) return;
     const key = cleaned.toLowerCase();
     if (!seen.has(key)) {
@@ -1722,7 +1965,7 @@ export function buildBackendPoolReviewsForLanguage(
     }
   }
 
-  // 2. Priority-domain specialized reviews (Salon, Cake Shop/Bakery, Cafe, Fast Food) rendered with products + SEO
+  // 2. Priority-domain specialized reviews rendered with products + SEO + shop-name priority
   const baseSeed = Math.max(1, Math.round(input.seed ?? 1));
   const domainPassCount = productPool.length > 1 ? domainBank.length * 2 : domainBank.length;
   for (let dIdx = 0; dIdx < domainPassCount; dIdx += 1) {
@@ -1747,7 +1990,12 @@ export function buildBackendPoolReviewsForLanguage(
         : rawProd
       : '';
     const seo = seoPool.length > 0 ? seoPool[(dIdx + baseSeed) % seoPool.length] : '';
-    const areaChoice = areaPool.length > 0 ? areaPool[(dIdx + baseSeed) % areaPool.length] : '';
+    const { areaChoice, hasSpecificNeighborhood } = pickPreferredNeighborhood(
+      areaPool,
+      distinguishingArea,
+      input.city,
+      dIdx + baseSeed,
+    );
     const seoAlreadyHasPlace =
       Boolean(seo) &&
       (/\bin\b|\bat\b|\bnear\b|\baround\b/i.test(seo) ||
@@ -1759,6 +2007,9 @@ export function buildBackendPoolReviewsForLanguage(
       /\b(?:salon|parlour|parlor|spa|clinic|hospital|hotel|residency|resort|restaurant|cafe|bistro|bakery|dhaba|kitchen|eatery|shop|store|mart|emporium|showroom|center|centre|studio|gym|academy|institute|school|garage|workshop|dealership|agency|consultancy|stay|spot|corner)$/i.test(
         seo.replace(/\s+\b(?:in|at|near|around|across)\b\s+.+$/i, '').trim(),
       );
+    const useArea =
+      !seoAlreadyHasPlace && hasSpecificNeighborhood && Boolean(areaChoice) && dIdx % 6 === 0;
+    const useBiz = useArea || dIdx % 6 !== 5;
     const rendered = domainBank[(dIdx + baseSeed - 1) % domainBank.length](
       {
         biz: cleanBiz,
@@ -1770,8 +2021,8 @@ export function buildBackendPoolReviewsForLanguage(
         seoIsPlace,
       },
       {
-        useBiz: dIdx % 4 !== 3,
-        useArea: !seoAlreadyHasPlace && Boolean(areaChoice) && dIdx % 5 === 0,
+        useBiz,
+        useArea,
         useOwner: Boolean(cleanOwner) && dIdx % 6 === 0,
         useSeo: Boolean(seo) && dIdx % 4 !== 3,
         useProduct: Boolean(prod),
@@ -1816,12 +2067,20 @@ export function buildBackendPoolReviewsForLanguage(
         : rawProd
       : '';
     const seo = seoPool.length > 0 ? seoPool[(i + baseSeed) % seoPool.length] : '';
-    const areaChoice = areaPool.length > 0 ? areaPool[(i + baseSeed) % areaPool.length] : '';
+    const { areaChoice, hasSpecificNeighborhood } = pickPreferredNeighborhood(
+      areaPool,
+      distinguishingArea,
+      input.city,
+      i + baseSeed,
+    );
     const seoAlreadyHasPlace =
       Boolean(seo) &&
       (/\bin\b|\bat\b|\bnear\b|\baround\b/i.test(seo) ||
         areaPool.some((a) => seo.toLowerCase().includes(a.toLowerCase())) ||
         seo.trim().split(/\s+/).length >= 3);
+    const useArea =
+      !seoAlreadyHasPlace && hasSpecificNeighborhood && Boolean(areaChoice) && i % 8 === 0;
+    const useBiz = useArea || (i + baseSeed) % 6 !== 5;
     const rendered = bank[idx](
       {
         biz: cleanBiz,
@@ -1832,8 +2091,8 @@ export function buildBackendPoolReviewsForLanguage(
         seo,
       },
       {
-        useBiz: (i + baseSeed) % 4 !== 3,
-        useArea: !seoAlreadyHasPlace && Boolean(areaChoice) && i % 5 === 0,
+        useBiz,
+        useArea,
         useOwner: Boolean(cleanOwner) && i % 9 === 1,
         useSeo: Boolean(seo) && i % 5 !== 4,
         useProduct: Boolean(prod),
@@ -1890,18 +2149,24 @@ export function buildBucketedBackendPoolsForLanguage(
     .filter(Boolean);
   const seoPool = (Array.isArray(input.seoKeywords) ? input.seoKeywords : [])
     .map((k) =>
-      input.language === 'en'
-        ? normalizeEnglishSeoKeyword(k, areaPool, servicePool, distinguishingArea)
-        : stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(k)),
+      normalizeSeoKeywordForLanguage(k, input.language, areaPool, servicePool, distinguishingArea),
     )
     .filter((k) => k.length >= 3 && k.toLowerCase() !== cleanBiz.toLowerCase());
 
   const seen = new Set<string>();
   const pushToBucket = (tier: ReviewQualityTier, rawText: string) => {
-    const cleaned = stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(rawText))
-      .replace(/\s+/g, ' ')
-      .replace(/\s+([.,!?])/g, '$1')
-      .trim();
+    const cleaned = enforceShopNameOverCity(
+      stripSectorPhaseTokens(sanitizePhraseNoSuperlatives(rawText))
+        .replace(/\s+/g, ' ')
+        .replace(/\s+([.,!?])/g, '$1')
+        .trim(),
+      {
+        businessName: cleanBiz,
+        city: input.city,
+        locality: distinguishingArea,
+        language: input.language,
+      },
+    );
     if (cleaned.length < 18) return;
     const key = cleaned.toLowerCase();
     if (seen.has(key)) return;
@@ -1929,7 +2194,12 @@ export function buildBucketedBackendPoolsForLanguage(
         : rawProd
       : '';
     const seo = seoPool.length > 0 ? seoPool[step % seoPool.length] : '';
-    const areaChoice = areaPool.length > 0 ? areaPool[step % areaPool.length] : '';
+    const { areaChoice, hasSpecificNeighborhood } = pickPreferredNeighborhood(
+      areaPool,
+      distinguishingArea,
+      input.city,
+      step,
+    );
     const seoHeadBeforeLocation = seo
       .replace(/\s+\b(?:in|at|near|around|across)\b\s+.+$/i, '')
       .trim();
@@ -1945,6 +2215,10 @@ export function buildBucketedBackendPoolsForLanguage(
         areaPool.some((a) => seo.toLowerCase().includes(a.toLowerCase())) ||
         seo.trim().split(/\s+/).length >= 3);
 
+    const useArea =
+      !seoAlreadyHasPlace && hasSpecificNeighborhood && Boolean(areaChoice) && step % 8 === 0;
+    const useBiz = useArea || step % 8 !== 7;
+
     return {
       ctx: {
         biz: cleanBiz,
@@ -1956,8 +2230,8 @@ export function buildBucketedBackendPoolsForLanguage(
         seoIsPlace,
       },
       opts: {
-        useBiz: step % 5 !== 4,
-        useArea: !seoAlreadyHasPlace && Boolean(areaChoice) && step % 5 === 0,
+        useBiz,
+        useArea,
         useOwner: Boolean(cleanOwner) && step % 7 === 1,
         useSeo: Boolean(seo) && step % 3 !== 2,
         useProduct: Boolean(prod),
@@ -1976,6 +2250,16 @@ export function buildBucketedBackendPoolsForLanguage(
     });
   }
 
+  // Front-load Domain-specialized templates (Cafés, Shawarma, Clothing, Women's Salon, Men's Salon, Bakery) with shop name anchored
+  const domainRuns = productPool.length > 1 ? domainBank.length * 2 : domainBank.length;
+  for (let d = 0; d < domainRuns; d += 1) {
+    const builder = domainBank[(d + baseSeed) % domainBank.length];
+    const { ctx, opts } = makeCtx(d + baseSeed * 5);
+    const tier: ReviewQualityTier =
+      d % 3 === 0 ? 'excellent' : d % 3 === 1 ? 'very_good' : 'good';
+    pushToBucket(tier, builder(ctx, { ...opts, useBiz: true }));
+  }
+
   // Excellent tier: balanced / glowing natural highlights
   const excRuns = Math.max(12, patternBank.professional.length * 2);
   for (let i = 0; i < excRuns; i += 1) {
@@ -1989,17 +2273,7 @@ export function buildBucketedBackendPoolsForLanguage(
   for (let i = 0; i < detRuns; i += 1) {
     const builder = patternBank.detailed[(i + baseSeed) % patternBank.detailed.length];
     const { ctx, opts } = makeCtx(i + baseSeed * 3);
-    pushToBucket(i % 2 === 0 ? 'very_good' : 'good', builder(ctx, opts));
-  }
-
-  // Domain-specialized templates distributed evenly across excellent / very_good / good
-  const domainRuns = productPool.length > 1 ? domainBank.length * 2 : domainBank.length;
-  for (let d = 0; d < domainRuns; d += 1) {
-    const builder = domainBank[(d + baseSeed) % domainBank.length];
-    const { ctx, opts } = makeCtx(d + baseSeed * 5);
-    const tier: ReviewQualityTier =
-      d % 3 === 0 ? 'excellent' : d % 3 === 1 ? 'very_good' : 'good';
-    pushToBucket(tier, builder(ctx, opts));
+    pushToBucket(i % 2 === 0 ? 'very_good' : 'good', builder(ctx, { ...opts, useBiz: opts.useArea || i % 7 !== 6 }));
   }
 
   // Average & Poor tiers: dedicated honest mixed / critical reviews (12+ variations each)
@@ -2007,14 +2281,15 @@ export function buildBucketedBackendPoolsForLanguage(
   for (let i = 0; i < avgRuns; i += 1) {
     const builder = patternBank.average[(i + baseSeed) % patternBank.average.length];
     const { ctx, opts } = makeCtx(i + baseSeed * 2);
-    pushToBucket('average', builder(ctx, { ...opts, useBiz: i % 3 !== 2 }));
+    pushToBucket('average', builder(ctx, { ...opts, useBiz: opts.useArea || i % 6 !== 5 }));
   }
 
+  // Poor tier also prefers mentioning shop name rather than bare city
   const poorRuns = Math.max(12, patternBank.poor.length * 3);
   for (let i = 0; i < poorRuns; i += 1) {
     const builder = patternBank.poor[(i + baseSeed) % patternBank.poor.length];
     const { ctx, opts } = makeCtx(i + baseSeed * 4);
-    pushToBucket('poor', builder(ctx, { ...opts, useBiz: i % 2 === 0 }));
+    pushToBucket('poor', builder(ctx, { ...opts, useBiz: opts.useArea || i % 5 !== 4 }));
   }
 
   // Language bank overflow for extra depth across excellent / very_good / good

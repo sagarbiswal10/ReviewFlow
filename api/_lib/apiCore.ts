@@ -61,6 +61,10 @@ import {
   type SpokenEmotionType,
   type VoiceAcousticMetrics,
 } from './voiceReviewService.js';
+import {
+  buildMasterTeacherPrompt,
+  enforceShopNameOverCity,
+} from './categoryReviewTeacher.js';
 
 export type ReviewStyle = 'short' | 'detailed' | 'professional';
 
@@ -1642,7 +1646,7 @@ export async function processGenerateSeoKeywords(
   }
 }
 
-const REVIEW_POOL_ENGINE_VERSION = 9;
+const REVIEW_POOL_ENGINE_VERSION = 10;
 
 const REVIEW_QUALITY_TIERS: readonly ReviewQualityTier[] = [
   'excellent',
@@ -1953,13 +1957,18 @@ function isGeneratedReviewValidForPoolLanguage(
 function buildIndianMasterPromptGuidance(input: {
   language: ReviewLanguage;
   category?: string;
+  subcategoryName?: string;
   businessName?: string;
   servicesOffered?: string[];
   productsOffered?: string[];
+  locality?: string;
+  city?: string;
   mode: 'pool' | 'guided';
+  includeStorylineHint?: boolean;
 }): string {
   const haystack = [
     input.category || '',
+    input.subcategoryName || '',
     input.businessName || '',
     ...(input.servicesOffered || []),
     ...(input.productsOffered || []),
@@ -1971,50 +1980,70 @@ function buildIndianMasterPromptGuidance(input: {
     'General local business details: real spoken phrasing around timely work, staff behaviour, cleanliness, pricing clarity, emotional comfort, and honest result without exaggeration.';
   if (/\b(shawarma|roll|rolls|wrap|wraps|momos|burger|burgers|fries|vada pav|chaat|frankie|fast food|street food|kebab|biryani|tikka|snack bar|food truck)\b/.test(haystack)) {
     domainCue =
-      'Priority Domain (Fast Food / Street Food / Shawarma & Quick Bites): highlight piping-hot freshness right off the grill/pan, juicy balanced sauces/filling, clean prep counter, pocket-friendly portion size, and warm casual recommendations like "if you are coming for the first time, you must try [menu item]".';
+      'Priority Domain (Fast Food / Street Food / Shawarma & Quick Bites): highlight piping-hot freshness right off the grill/pan, juicy balanced sauces/filling, clean prep counter, pocket-friendly portion size, and warm casual recommendations anchored to the shop name.';
+  } else if (/\b(clothing|apparel|garment|garments|menswear|womenswear|boutique|saree|sarees|lehenga|kurti|kurta|ethnic wear|readymade|fashion|denim|jeans|textile)\b/.test(haystack)) {
+    domainCue =
+      'Priority Domain (Clothing & Apparel Store): highlight breathable fabric comfort, sharp fitting/alterations, fresh collection across sizes, neat trial rooms, and patient zero-pressure staff — NEVER use food words ("dishes", "tasty", "delicious").';
+  } else if (/\b(men's salon|mens salon|barber|barbershop|gents parlour|gents salon|beard trim|low fade|skin fade)\b/.test(haystack)) {
+    domainCue =
+      "Priority Domain (Men's Hair Salon & Barbershop): highlight clean fade blending, sharp beard trim line-up, barber checking length in the mirror midway instead of rushing, sanitized clippers/capes, and fair transparent rates.";
   } else if (/\b(cake|cakes|bakery|bake|pastry|pastries|patisserie|confection|cupcake|dessert|mithai)\b/.test(haystack)) {
     domainCue =
       input.language === 'en'
         ? 'Priority Domain (Cake Shop / Bakery): highlight taste, fresh sponge texture, custom finish, neat sturdy packing, timely pickup/delivery, and celebration feel if relevant.'
         : 'Priority Domain (Cake Shop / Bakery): capture warm emotional celebration context cleanly — mention taste/swaad, sponge freshness, custom design/finish, sturdy neat packing, timely delivery/pickup, and occasion where natural.';
-  } else if (/\b(cafe|coffee|espresso|bistro|roast|cappuccino|latte|chai)\b/.test(haystack)) {
+  } else if (/\b(cafe|café|coffee|espresso|bistro|roast|cappuccino|latte|chai)\b/.test(haystack)) {
     domainCue =
-      'Priority Domain (Cafe / Coffee Shop): capture genuine hangout details — coffee aroma/taste, cozy seating, chill ambiance/vibe, snacks/food, stable Wi-Fi, and friendly counter staff without rushing customers.';
+      'Priority Domain (Cafe / Coffee Shop): capture genuine hangout emotion — real roasted coffee aroma/taste (not overly sugary milk), cozy seating, chill playlist/vibe where you lose track of time, crisp hot snacks, and courteous staff who never rush your table.';
   } else if (/\b(salon|parlour|parlor|bridal|makeup|haircut|keratin|facial|manicure|pedicure|beauty|unisex|spa|botox|nanoplastia|grooming)\b/.test(haystack)) {
     domainCue =
-      'Priority Domain (Salon / Beauty Parlour): capture authentic grooming details only when confirmed — Hair Services (Haircut & Styling, Hair Coloring, Hair Wash & Care, Men\'s Grooming), Hair Treatments (Hair Botox, NanoPlastia, Kerasmooth, Hair Protein Treatment, Dandruff Treatment), Skin Services (Facial & Skin Care, Hydra Facial, Korean Facial, Tightening & Brightening Facial), products (Argan, L\'Oréal, Glazone, W1, Serenite ONLY if mentioned), hygiene, and staff behaviour — NEVER combine unrelated services or invent results.';
+      'Priority Domain (Salon / Beauty Parlour): capture authentic mirror-moment relief & care only when confirmed — Hair Services (Haircut & Styling, Hair Coloring, Hair Wash & Care), Hair Treatments (Hair Botox, NanoPlastia, Kerasmooth), Skin Services (Facial & Skin Care, Hydra Facial), clean towels/brushes, and stylists who listen without pushing expensive packages — NEVER combine unrelated services or invent results.';
   }
 
   const languageToneRule =
     input.language === 'hi'
       ? [
           'NATURAL LOCAL HINDI REVIEW GENERATION ENGINE (Devanagari script ONLY, ZERO emojis, ZERO Roman English sentences):',
-          '- Write like an ordinary Indian customer typing Hindi on their phone — emotionally warm, personal, relatable, conversational, NEVER textbook/literary Hindi ("अत्यंत", "अत्यधिक", "पुनः आऊँगा", "कार्यप्रणाली", "अनुशासन", "नियमित मानकों", "मार्गदर्शन") or ad copy.',
-          '- Preferred natural vocabulary (use according to customer personality without forcing slang): बहुत अच्छा, एकदम बढ़िया, मस्त, जबरदस्त, गजब, क्या बात है, मजा आ गया, दिल खुश कर दिया, पैसा वसूल, बढ़िया काम, सही में, अपना, इधर, उधर, बार बार, अच्छा लगा, कमाल कर दिया, झकास (plus natural Hindi terms matching the business category/products).',
-          '- Natural phone typing patterns: use "..." occasionally for pauses, Hindi danda "।" or light casual sentence endings, and occasional natural stretched words ("मस्तत", "बढ़ियाा", "बहुतत", "भाईी", "कमालल") sparingly where tone fits ("क्या काम किया है भाईी", "अब तो इधर ही आने का"). Never overuse them.',
-          '- Customer relationship awareness: adapt naturally when First-time / Occasional / Regular / Long-time / Monthly / Friends & Family is indicated — NEVER force customer type or repeatedly open with "पहली बार आया था।".',
+          '- Write like an ordinary Indian customer typing Hindi on their phone — emotionally warm, cool, personal, relatable, conversational, NEVER textbook/literary Hindi ("अत्यंत", "अत्यधिक", "पुनः आऊँगा", "कार्यप्रणाली", "अनुशासन", "नियमित मानकों", "मार्गदर्शन") or ad copy.',
+          '- Preferred natural vocabulary (use according to customer personality without forcing slang): बहुत अच्छा, एकदम बढ़िया, मस्त, जबरदस्त, गजब, क्या बात है, मजा आ गया, दिल खुश हो गया, पैसा वसूल, बढ़िया काम, सही में, सुकून मिला, इधर, अच्छा लगा, झकास.',
+          '- Light phone typing patterns: use "..." occasionally for pauses, Hindi danda "।", and at most ONE gentle stretched word ("मस्तत", "बढ़ियाा", "बहुतत", "भाईी") occasionally in upbeat positive reviews — NEVER stack 2-3 stretched words in one review!',
+          '- Customer relationship awareness: adapt naturally without repeatedly opening with "पहली बार आया था।".',
         ].join(' ')
       : input.language === 'mr'
-        ? 'Marathi (Devanagari): Write natural everyday spoken Marathi used in Pune/Mumbai with genuine emotional warmth (conversational flow like "मस्त जमून आलं", "मनापासून आवडलं", "अजिबात घाई केली नाही", "थोडं थांबावं लागलं", "परत नक्की येईन", plus natural Devanagari loanwords). Include natural phone-typing quirks sparingly where fitting: "..." pauses and occasional stretched words ("खूपप", "मस्तत", "छानन", "एकदमम", "भारीचच") — NEVER stiff textbook Marathi like "व्यावसायिक शिस्त", "प्रकर्षाने जाणवतात", or "संपूर्ण प्रक्रियेत".'
+        ? 'Marathi (Devanagari): Write natural everyday spoken Marathi used in Pune/Mumbai with genuine emotional warmth ("मस्त जमून आलं", "मनापासून आवडलं", "अजिबात घाई केली नाही", "थोडं थांबावं लागलं", "परत नक्की येईन", plus natural Devanagari loanwords). Keep phone-typing quirks light: occasional "..." pause and at most ONE light stretched word ("खूपप", "मस्तत", "छानन", "एकदमम") occasionally — NEVER stack multiple stretches and NEVER write stiff textbook Marathi like "व्यावसायिक शिस्त" or "प्रकर्षाने जाणवतात".'
         : input.language === 'hinglish'
           ? [
               'MUMBAI / MAHARASHTRA HINGLISH REVIEW ENGINE (Roman script, ZERO Devanagari, ZERO emojis):',
-              '- Write like ordinary Mumbai/Maharashtra customers texting on WhatsApp — emotionally relatable, conversational, personal, simple, NEVER corporate marketing or robotic textbook sentences.',
-              '- Natural vocabulary & texting spelling variations (use genuinely without forcing slang): bhot/bohot, ekdm, hogya, agaya, rha, acha, muje, kia, idhr/idhrich, bhai, yaar, arey, kadak, jhakaas, mast, bhari, majja aagaya, paisa vasool, sahi hai, sach mai, bilkul, dil khush hogya.',
-              '- Occasional stretched words (masttt, bhaiii, bhottt, kadakkk, sahi haiii) and natural pauses ("Sach mai...", "Ek baat hai...", "Arey...") where appropriate.',
-              '- Informal spoken grammar ("Staff ne ache se samjhaya.", "Jaisa bola tha waisa hi kiya.", "Ab next time idhrich aane ka.") — mix short & medium sentences without repeating the same pattern.',
+              '- Write like ordinary Mumbai/Maharashtra customers texting on WhatsApp — cool, emotionally relatable, conversational, personal, simple, NEVER corporate marketing or robotic textbook sentences.',
+              '- Natural vocabulary (use genuinely without forcing slang): bhot/bohot, ekdm, hogya, agaya, rha, acha, muje, kia, idhr/idhrich, bhai, yaar, kadak, jhakaas, mast, bhari, majja aagaya, paisa vasool, sahi hai, sach mai, bilkul, dil khush hogya.',
+              '- Light human touch: occasional "..." pause and at most ONE light stretched word (masttt, bhottt, kadakkk) in some upbeat positive reviews — NEVER stack multiple stretched words in the same review.',
+              '- Informal spoken grammar ("Staff ne ache se samjhaya.", "Jaisa bola tha waisa hi kia.", "Agli baar bhi idhrich aane ka.") — mix short & medium sentences naturally.',
             ].join(' ')
-          : 'English (Natural & Pure): Write clear, authentic everyday English like a real local customer leaving an honest Google review — grounded directly in what they ordered or experienced, ZERO Hinglish/Hindi words ("yaar", "bhai", "mast", "accha", "bhot"), ZERO artificial typos, ZERO corporate PR clichés.';
+          : 'English (Cool, Emotional & Pure): Write clear, cool, emotionally genuine everyday English like a real local customer leaving a nice Google review right after scanning a QR code — ZERO Hinglish/Hindi words ("yaar", "bhai", "mast", "accha", "bhot"), keep human touches subtle (at most 1 gentle quirk, never heavy stacked typos), ZERO corporate PR clichés.';
+
+  const masterTeacherCurriculum = buildMasterTeacherPrompt({
+    businessName: input.businessName || 'the shop',
+    category: input.category,
+    subcategoryName: input.subcategoryName,
+    servicesOffered: input.servicesOffered,
+    productsOffered: input.productsOffered,
+    locality: input.locality,
+    city: input.city,
+    language: input.language,
+    mode: input.mode,
+    includeStorylineHint: input.includeStorylineHint,
+  });
 
   const groundingClause =
     input.mode === 'guided'
       ? 'GUIDED MODE FACTUAL GUARDRAIL: Stick faithfully to customer-provided answers, written note, and confirmed business profile offerings/products — you MAY recommend a configured Signature Product from the business profile when customer sentiment is positive and matches the visit, NEVER invent unmentioned staff interactions/names, fake discounts, or made-up prices.'
-      : 'POOL DIVERSITY GOAL: Mix crisp Short (20-35w), Medium (35-60w), and Rich Detailed (60-90w) reviews naturally with genuine human emotion, Signature Product first-time recommendations, and clean local SEO keywords so Google never sees repeated templates or AI patterns.';
+      : 'POOL DIVERSITY GOAL: Mix crisp cool Short (20-35w), emotional Medium (35-60w), and storyline-infused Detailed (60-90w) reviews naturally with category-authentic SEO keywords anchored to the shop name so customers love reading and posting them.';
 
   return [
-    'MASTER PROMPT — INDIAN LOCAL CUSTOMER REVIEW VOICE (Mumbai / Pune / Delhi / Bangalore style):',
+    'MASTER PROMPT — INDIAN LOCAL CUSTOMER REVIEW VOICE (Mumbai / Pune / Delhi / Bengaluru style):',
     languageToneRule,
     domainCue,
+    masterTeacherCurriculum,
     groundingClause,
   ].join('\n');
 }
@@ -2049,10 +2078,18 @@ async function generateFreshReviewPoolBatchForLanguage(input: {
   const seenHashes = new Set<string>(input.usedHashSet);
 
   const pushUnique = (raw: string) => {
-    const clean = stripSectorPhaseTokens(raw)
-      .trim()
-      .replace(/^["']|["']$/g, '')
-      .replace(/\s+/g, ' ');
+    const clean = enforceShopNameOverCity(
+      stripSectorPhaseTokens(raw)
+        .trim()
+        .replace(/^["']|["']$/g, '')
+        .replace(/\s+/g, ' '),
+      {
+        businessName: input.businessName,
+        city: input.city,
+        locality: input.locality,
+        language: input.language,
+      },
+    );
     if (!isGeneratedReviewValidForPoolLanguage(clean, input.language)) return;
     const h = hashReviewPoolText(clean);
     if (!seenHashes.has(h)) {
@@ -2074,38 +2111,43 @@ async function generateFreshReviewPoolBatchForLanguage(input: {
               : 'English (Natural conversational Indian-English)';
 
       const poolSystem = [
-        `You are an expert Indian local review writer generating a fresh batch of 15 DISTINCT, emotionally engaging, warm, completely undetectable human-sounding Google reviews strictly in ${langLabel}.`,
-        'WRITING STYLE PRIORITY: Genuine customer emotion & real-life moment > Signature item recommendations > Natural spoken language + subtle phone-typing quirks > Clean local SEO placement.',
+        `You are a master Indian local review teacher & writer generating a fresh batch of 15 DISTINCT, cool, emotionally engaging, warm human-sounding Google reviews strictly in ${langLabel}.`,
+        'WRITING STYLE PRIORITY: Cool genuine customer emotion & selective mini-storylines > Shop Name priority (NEVER replace shop name with city name) > Signature item highlights > Light subtle human phone-typing touch (max 1 per casual positive review) > Category-authentic SEO placement.',
         buildIndianMasterPromptGuidance({
           language: input.language,
           category: input.category,
+          subcategoryName: input.subcategoryName,
           businessName: input.businessName,
           servicesOffered: input.servicesOffered,
           productsOffered: input.productsOffered,
+          locality: input.locality,
+          city: input.city,
           mode: 'pool',
         }),
         input.aiInstructions ? `SUBCATEGORY AI VOICE GUIDANCE: ${input.aiInstructions}` : '',
         input.language === 'hi' || input.language === 'hinglish'
-          ? 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 Balanced 30-50w positive reviews, ~6 Detailed 55-90w emotionally relatable positive reviews with specific product/menu items, ~3 Average polite professional reviews, ~2 Short 1-2 sentence constructive poor reviews). Vary customer perspectives cleanly — zero emojis and never repeatedly start with "पहली बार आया था".'
-          : 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 Balanced 28-48w positive reviews, ~6 Detailed 55-90w rich positive reviews, ~3 Average polite professional 25-42w reviews, ~2 Short 12-24w honest constructive poor reviews).',
-        'ANTI-AI DETECTION, PRODUCT & SEO RULES:',
-        '1. Sound like genuine Mumbai/Maharashtra/Indian customers sharing a real relatable moment (e.g., after work craving, hangout with friends, first-time discovery). Mix creative, varied phone-typing imperfections across different reviews — e.g. different stretched words ("reallly", "reeally", "taasty", "freeesh", "soo", "suuper", "niice"), dropped apostrophes ("didnt", "wasnt"), occasional lowercase "i", and "..." pauses — NEVER repeating the same stretch word or opening twice!',
-        '2. NEVER use stiff PR or AI clichés ("nothing felt rushed", "warm without being pushy", "walked out feeling pleased", "from start to finish", "exceptional", "seamless", "highly recommended", "must visit", "must-visit").',
-        '3. MANDATORY OFFERING & BESTSELLER WEAVING: In at least 11 of 15 reviews, name a specific configured Product/Menu Item or Service from the prompt naturally — and in at least 7 positive reviews include a warm first-timer recommendation like "you must try [item] if you are coming for the first time" (adapted naturally in target language). When pairing an item with neighborhood, attach location to the business ("... for [item] at [business] in [area]"), NEVER "[item] in [area]" directly.',
-        '4. SEO PLACEMENT: Weave at least 1 relevant SEO keyword naturally into at least 11 of the 15 positive reviews (never stuffed awkwardly into Sentence 1).',
+          ? 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 Cool Balanced 30-50w positive reviews, ~6 Detailed 55-90w emotionally relatable positive reviews where ~3-4 weave a natural real-life storyline, ~3 Average polite professional reviews, ~2 Short 1-2 sentence constructive poor reviews). Vary customer perspectives cleanly — zero emojis and never repeatedly start with "पहली बार आया था".'
+          : 'Return ONLY valid JSON: {"reviews": [string, ...]} containing 15 distinct reviews (mixing ~4 Cool Balanced 28-48w positive reviews, ~6 Detailed 55-90w emotionally warm positive reviews where ~3-4 weave a relatable mini-storyline, ~3 Average polite professional 25-42w reviews, ~2 Short 12-24w honest constructive poor reviews).',
+        'ANTI-AI DETECTION, SHOP NAME PRIORITY & LIGHT HUMAN TOUCH RULES:',
+        '1. Sound cool, effortless, and genuinely emotional so a customer scanning the QR code smiles and wants to post it. Keep human phone-typing touches LIGHT ("do NOT remove human errors, make them a little less"): in ~half of casual positive reviews include at most ONE subtle touch (e.g. a soft "..." pause, casual contraction, or 1 gentle 2-letter stretch like "reallyy" or "superr"), leaving the other half clean — NEVER stack multiple stretched words or ugly typos in one review, and keep Average/Poor/Professional reviews 100% typo-free!',
+        '2. NEVER use stiff PR or AI clichés ("nothing felt rushed", "warm without being pushy", "walked out feeling pleased", "from start to finish", "exceptional", "seamless", "highly recommended", "must visit", "must-visit", "dropped by", "dropped in").',
+        `3. SHOP NAME > CITY NAME & OFFERING WEAVING: Mention the shop name "${input.businessName}" naturally in at least 12 of 15 reviews, and NEVER omit "${input.businessName}" to forcefully insert the city name "${input.city || ''}"! Only mention neighborhood "${input.locality || ''}" occasionally (max 3 of 15 reviews) and ALWAYS attached to "${input.businessName}" ("at ${input.businessName} in ${input.locality || 'the area'}"). Name a specific configured Product/Service naturally in at least 11 of 15 reviews.`,
+        '4. SEO PLACEMENT: Weave 1 category-relevant SEO keyword naturally into positive reviews anchored to the shop name (never stuffed into Sentence 1).',
         '5. NEVER write "best", "top-rated", "number one", "#1", or generic sector/phase/block numbers like "Sector 19" or "Phase 2". No hashtags, quotes, bullet lists, or emojis.',
       ]
         .filter(Boolean)
         .join('\n');
 
       const poolPrompt = [
-        `Business: ${input.businessName}${input.category ? ` (${input.category}${input.subcategoryName ? ` · ${input.subcategoryName}` : ''})` : ''}`,
+        `Shop Name (Primary Anchor — give clear preference over city name): ${input.businessName}${input.category ? ` (${input.category}${input.subcategoryName ? ` · ${input.subcategoryName}` : ''})` : ''}`,
         `Generation Round: #${input.generationRound} (must produce completely fresh phrasing not repeating earlier batches)`,
-        input.locationSummary ? `Neighborhood/City: ${input.locationSummary}` : '',
+        input.locality
+          ? `Optional Neighborhood (mention in at most 2-3 reviews & ALWAYS with "${input.businessName}"): ${input.locality}`
+          : '',
         input.ownerName ? `Owner/Staff (optional, max 2 reviews): ${input.ownerName}` : '',
         input.servicesOffered.length > 0 ? `Services / Ordering Modes: ${input.servicesOffered.join(', ')}` : '',
-        input.productsOffered.length > 0 ? `Most-Selling Products / Signature Menu Items (use automatically inside reviews!): ${input.productsOffered.join(', ')}` : '',
-        input.seoKeywords.length > 0 ? `Target Local SEO Keywords (weave naturally into positive reviews): ${input.seoKeywords.slice(0, 10).join(', ')}` : '',
+        input.productsOffered.length > 0 ? `Featured Products / Menu / Catalogue Items: ${input.productsOffered.join(', ')}` : '',
+        input.seoKeywords.length > 0 ? `Target Category SEO Keywords (weave 1 naturally anchored to "${input.businessName}"): ${input.seoKeywords.slice(0, 10).join(', ')}` : '',
         input.businessDescription ? `About Business: ${input.businessDescription}` : '',
         input.businessHighlights ? `Business Notes: ${input.businessHighlights}` : '',
       ]
@@ -2225,10 +2267,18 @@ async function generateFreshReviewsForTierWithAi(
   const seenHashes = new Set<string>(input.usedHashSet);
 
   const pushUnique = (raw: string) => {
-    const clean = stripSectorPhaseTokens(raw)
-      .trim()
-      .replace(/^["']|["']$/g, '')
-      .replace(/\s+/g, ' ');
+    const clean = enforceShopNameOverCity(
+      stripSectorPhaseTokens(raw)
+        .trim()
+        .replace(/^["']|["']$/g, '')
+        .replace(/\s+/g, ' '),
+      {
+        businessName: input.businessName,
+        city: input.city,
+        locality: input.locality,
+        language: input.language,
+      },
+    );
     if (!isGeneratedReviewValidForPoolLanguage(clean, input.language)) return;
     const h = hashReviewPoolText(clean);
     if (!seenHashes.has(h)) {
@@ -2275,44 +2325,47 @@ async function generateFreshReviewsForTierWithAi(
 
       const tierSpec =
         tier === 'excellent'
-          ? `10 DISTINCT EXCELLENT BALANCED 5-star reviews (25-48 words each, enthusiastic natural emotion + creative varied phone-typing quirks like different letter stretches "reallly"/"reeally"/"soo"/"freeesh"/"taasty", missing apostrophes, casual "..." pauses — never repeat the same quirk!). Mention featured ${offeringPairLabel} and business name naturally.`
+          ? `10 DISTINCT EXCELLENT BALANCED 5-star reviews (25-48 words each, cool natural customer emotion + at most 1 light phone-typing touch in ~half the drafts like a soft "..." pause or 1 gentle 2-letter stretch "reallyy"/"superr", never stacked typos!). Mention featured ${offeringPairLabel} and shop name "${input.businessName}" naturally.`
           : tier === 'very_good'
-            ? `10 DISTINCT VERY GOOD DETAILED 4.5-5 star reviews (55-85 words each, storytelling from a real moment + creative varied human typing quirks & different openings on every single review). Recommend a standout ${singleOfferingLabel} for first-timers.`
+            ? `10 DISTINCT VERY GOOD DETAILED 4.5-5 star reviews (55-85 words each — in ~4-5 reviews weave a cool, relatable real-life mini-storyline from walking in to walking out, with genuine emotion, max 1 light typing quirk, & different openings on every single review). Recommend a standout ${singleOfferingLabel} at "${input.businessName}".`
             : tier === 'good'
-              ? '10 DISTINCT GOOD DETAILED 4 star positive reviews (52-80 words each, grounded warm feedback highlighting a specific item & staff vibe, subtle everyday texting quirks — distinct angles & different sentence starters on all 10).'
+              ? `10 DISTINCT GOOD DETAILED 4 star positive reviews (52-80 words each, warm grounded feedback highlighting a specific ${singleOfferingLabel}, staff vibe at "${input.businessName}", optional natural storyline in 3-4 reviews, max 1 subtle texting quirk — distinct angles & different sentence starters on all 10).`
               : tier === 'average'
-                ? '10 DISTINCT AVERAGE 3-star mixed/balanced polite reviews (24-44 words each — decent overall with mild practical room to improve, honest everyday wording without sounding harsh or promotional).'
-                : `10 DISTINCT POOR 1-2 star short honest reviews (12-26 words each — direct practical disappointment about ${isFoodCategory ? 'taste, wait time, or value' : isRetailCategory ? 'fitting, quality, wait time, or pricing' : 'service quality, wait time, or value'}, polite & believable with zero abuse).`;
+                ? `10 DISTINCT AVERAGE 3-star mixed/balanced polite reviews (24-44 words each — decent overall at "${input.businessName}" with mild practical room to improve, 100% clean typo-free everyday wording without sounding harsh or promotional).`
+                : `10 DISTINCT POOR 1-2 star short honest reviews (12-26 words each — direct practical disappointment at "${input.businessName}" about ${isFoodCategory ? 'taste, wait time, or value' : isRetailCategory ? 'fitting, quality, wait time, or pricing' : 'service quality, wait time, or value'}, 100% typo-free, polite & believable).`;
 
       const tierSystem = [
-        `You are refilling ONLY the "${tier.toUpperCase()}" bucket for a business strictly in ${langLabel}.`,
+        `You are refilling ONLY the "${tier.toUpperCase()}" bucket for "${input.businessName}" strictly in ${langLabel}.`,
         'Return ONLY valid JSON: {"reviews": [string, ...]} containing exactly 10 COMPLETELY DIFFERENT reviews for this single experience tier.',
         `TIER REQUIREMENT: ${tierSpec}`,
         buildIndianMasterPromptGuidance({
           language: input.language,
           category: input.category,
+          subcategoryName: input.subcategoryName,
           businessName: input.businessName,
           servicesOffered: input.servicesOffered,
           productsOffered: input.productsOffered,
+          locality: input.locality,
+          city: input.city,
           mode: 'pool',
         }),
         input.aiInstructions ? `SUBCATEGORY AI VOICE GUIDANCE: ${input.aiInstructions}` : '',
-        'STRICT ANTI-AI & UNIQUENESS RULES:',
-        '1. Invent fresh sentence structures — zero repetitive openings ("Came here", "Visited", "I really liked" repeated). Vary creative typing quirks across reviews (never use the exact same stretched spelling twice in the batch!).',
-        `2. When mentioning a neighborhood/city with a ${singleOfferingLabel}, ALWAYS pair it with the business ("at [business] in [area]"), NEVER write "[item] in [area]" awkwardly. Only mention the neighborhood in 2-3 out of 10 reviews.`,
+        'STRICT ANTI-AI, SHOP-NAME PRIORITY & UNIQUENESS RULES:',
+        '1. Invent fresh sentence structures — zero repetitive openings ("Came here", "Visited", "Dropped by", "I really liked" repeated). Keep human errors light (max 1 subtle touch per positive review; zero on average/poor).',
+        `2. SHOP NAME > CITY NAME: Give clear preference to "${input.businessName}" over city name "${input.city || ''}". NEVER omit "${input.businessName}" to write "in ${input.city || 'the city'}"! Only mention neighborhood "${input.locality || ''}" in at most 2 out of 10 reviews and ALWAYS paired with "${input.businessName}".`,
         '3. Zero emojis, hashtags, bullet points, or sector/phase/block numbers. Never use "best", "top-rated", "number one", "#1", "must-visit", or corporate AI clichés.',
       ]
         .filter(Boolean)
         .join('\n');
 
       const tierPrompt = [
-        `Business: ${input.businessName}${input.category ? ` (${input.category}${input.subcategoryName ? ` · ${input.subcategoryName}` : ''})` : ''}`,
+        `Shop Name (Primary Anchor): ${input.businessName}${input.category ? ` (${input.category}${input.subcategoryName ? ` · ${input.subcategoryName}` : ''})` : ''}`,
         `Target Exhausted Bucket: ${tier} (Refill Round #${input.generationRound})`,
-        input.locationSummary ? `Neighborhood/City (mention sparingly): ${input.locationSummary}` : '',
+        input.locality ? `Optional Neighborhood (mention in max 2 reviews & ALWAYS with "${input.businessName}"): ${input.locality}` : '',
         input.ownerName ? `Owner/Staff (optional, max 1-2 reviews): ${input.ownerName}` : '',
         input.productsOffered.length > 0 ? `${catalogHeadingLabel}: ${input.productsOffered.join(', ')}` : '',
         input.servicesOffered.length > 0 ? `Services: ${input.servicesOffered.join(', ')}` : '',
-        input.seoKeywords.length > 0 ? `SEO Keywords (for positive tiers): ${input.seoKeywords.slice(0, 8).join(', ')}` : '',
+        input.seoKeywords.length > 0 ? `SEO Keywords (for positive tiers, anchor to "${input.businessName}"): ${input.seoKeywords.slice(0, 8).join(', ')}` : '',
         input.businessDescription ? `About: ${input.businessDescription}` : '',
       ]
         .filter(Boolean)
@@ -3653,49 +3706,52 @@ async function processGenerateReviewCore(
               : 'Naturally mention the business category/service in drafts 1, 2, and 3 without superlatives like "best", "top-rated", "number one", or "most popular".';
 
           const batchSystem = [
-            'You are an expert Indian local review writer generating 5 natural, emotionally resonant, completely undetectable everyday customer reviews in a STRICT 5-slot order.',
-            'WRITING STYLE PRIORITY: Genuine customer emotion & relatable experience > Signature item recommendation > Natural spoken language + subtle phone-typing quirks > Local SEO placement.',
+            'You are a master Indian local review writer generating 5 cool, emotionally resonant, warm customer reviews in a STRICT 5-slot order.',
+            'WRITING STYLE PRIORITY: Genuine customer emotion & selective storyline > Shop Name priority (NEVER replace shop name with city name) > Signature item highlight > Light subtle human phone-typing touch (max 1 per positive review) > Category-authentic SEO placement.',
             buildIndianMasterPromptGuidance({
               language,
               category,
+              subcategoryName,
               businessName,
               servicesOffered,
               productsOffered,
+              locality,
+              city,
               mode: 'pool',
             }),
             'Return ONLY valid JSON: {"drafts": [string, string, string, string, string]} with EXACTLY 5 drafts in this EXACT order:',
             language === 'hi' || language === 'hinglish'
-              ? `- Slot 1 (index 0): EXCELLENT BALANCED review (28-48 words, warm balanced ${language === 'hi' ? 'Hindi' : 'Mumbai Hinglish'}) naming a bestselling Product/Service, "${businessName}", and weaving 1 relevant SEO keyword naturally.`
-              : `- Slot 1 (index 0): EXCELLENT BALANCED review (28-48 words, warm 2-3 sentence balanced tone) naming a bestselling Product/Service, "${businessName}", and weaving 1 relevant SEO keyword naturally.`,
+              ? `- Slot 1 (index 0): EXCELLENT BALANCED review (28-48 words, cool warm balanced ${language === 'hi' ? 'Hindi' : 'Mumbai Hinglish'}) naming a featured Product/Service, "${businessName}", and weaving 1 relevant SEO keyword naturally.`
+              : `- Slot 1 (index 0): EXCELLENT BALANCED review (28-48 words, cool warm 2-3 sentence tone) naming a featured Product/Service, "${businessName}", and weaving 1 relevant SEO keyword naturally.`,
             language === 'hi' || language === 'hinglish'
-              ? `- Slot 2 (index 1): VERY GOOD DETAILED review (55-85 words, emotionally relatable phone-typed ${language === 'hi' ? 'Hindi' : 'Mumbai Hinglish'}) mentioning "${businessName}", recommending a top Product/Service ("pehli baar aao toh ... zaroor try karna" / "पहली बार आ रहे हो तो ... जरूर ट्राई करना") + 1 SEO keyword.`
-              : `- Slot 2 (index 1): VERY GOOD DETAILED review (55-85 words, emotionally warm detailed experience) mentioning "${businessName}", recommending a top Product/Service + 1 SEO keyword.`,
+              ? `- Slot 2 (index 1): VERY GOOD DETAILED review (55-85 words, emotionally relatable phone-typed ${language === 'hi' ? 'Hindi' : 'Mumbai Hinglish'} weaving a natural mini-storyline) mentioning "${businessName}", highlighting a top Product/Service + 1 SEO keyword.`
+              : `- Slot 2 (index 1): VERY GOOD DETAILED review (55-85 words, emotionally warm detailed experience with a relatable mini-storyline) mentioning "${businessName}", highlighting a top Product/Service + 1 SEO keyword.`,
             language === 'hi' || language === 'hinglish'
               ? `- Slot 3 (index 2): GOOD DETAILED review (55-85 words, distinct angle & different opening from Slot 2, natural spoken ${language === 'hi' ? 'Hindi' : 'Mumbai Hinglish'}) mentioning "${businessName}", a top Product/Service + 1 relevant SEO keyword naturally.`
-              : `- Slot 3 (index 2): GOOD DETAILED review (55-85 words, distinct angle & different opening from Slot 2, conversational + subtle phone-typing quirk) mentioning "${businessName}", a top Product/Service + 1 relevant SEO keyword naturally.`,
-            '- Slot 4 (index 3): AVERAGE PROFESSIONAL 3-star review (25-42 words, polite balanced professional tone — decent overall with mild room to improve, no invented drama).',
-            '- Slot 5 (index 4): POOR SHORT 1-2 star review (12-24 words, short direct honest constructive disappointment with hope it improves next time).',
+              : `- Slot 3 (index 2): GOOD DETAILED review (55-85 words, distinct angle & different opening from Slot 2, conversational + at most 1 subtle phone-typing quirk) mentioning "${businessName}", a top Product/Service + 1 relevant SEO keyword naturally.`,
+            `- Slot 4 (index 3): AVERAGE PROFESSIONAL 3-star review (25-42 words, polite balanced professional tone at "${businessName}" — decent overall with mild room to improve, 100% typo-free).`,
+            `- Slot 5 (index 4): POOR SHORT 1-2 star review (12-24 words, short direct honest constructive disappointment at "${businessName}", 100% typo-free).`,
             `Target Language: ${langLabel}.`,
-            'HUMAN-LIKE WRITING & NATURALNESS REFINEMENT RULES (FOLLOW STRICTLY):',
-            `1. Every draft MUST strictly be in ${langLabel}. Sound like real customers — relatable emotion, conversational warmth, subtle human typing quirks ("...", contractions, occasional light stretched word), NEVER bookish or corporate PR.`,
-            '2. AVOID predictable storytelling templates. Mix direct casual thoughts cleanly.',
-            '3. NEVER start repeatedly with "Came here", "Visited", "Had an experience", "Got my", or "पहली बार आया था". Never insert location SEO keywords awkwardly or force them into Sentence 1.',
+            'HUMAN-LIKE WRITING & SHOP-NAME PRIORITY RULES (FOLLOW STRICTLY):',
+            `1. Every draft MUST strictly be in ${langLabel}. Sound cool, emotionally real, and nice to read on a phone — keep human typing quirks LIGHT (at most 1 subtle "..." pause or 1 gentle stretch on positive drafts; zero on Slots 4 & 5), NEVER bookish or corporate PR.`,
+            '2. Mix natural mini-storyline openings on Slot 2 (why they walked in -> what stood out -> how they felt walking out) with direct crisp thoughts on Slot 1.',
+            '3. NEVER start repeatedly with "Came here", "Visited", "Dropped by", "Dropped in", "Had an experience", "Got my", or "पहली बार आया था". Never insert location SEO keywords into Sentence 1.',
             '4. STRICTLY FORBIDDEN TEMPLATE PHRASES: NEVER use "nothing felt rushed", "warm without being pushy", "walked out feeling pleased", "everything was simple and clear", "kept everything simple and clear", "no complaints at all", "Had an amazing experience", "seamless", "well-coordinated", "well-organized process", "from start to finish", "exceptional", "clear guidance", "stood out nicely", "highly recommended", "must visit", "must-visit", "a perfect blend", "truly exceeded my expectations", or "everything was perfect". Zero emojis or emoticons.',
-            `5. Use business name "${businessName}" naturally in 3-4 out of 5 drafts (never force or repeat it).`,
+            `5. SHOP NAME > CITY NAME: Give clear preference to "${businessName}" (use naturally in 4-5 out of 5 drafts; never repeat "${businessName}" twice in one draft, and NEVER omit "${businessName}" to insert city name "${city || ''}" instead!).`,
             ownerName
               ? `6. Only use "${ownerName}" lightly in at most 1 draft with simple conversational wording — NEVER invent other staff names or fake prices.`
               : '6. Do NOT invent any owner or staff names or fake service prices.',
-            locationSummary
-              ? `7. Only mention neighborhood/city ("${locationSummary}") when natural; NEVER write street, sector, phase, or block numbers like "Sector 19" or "Phase 2" anywhere, and never double locations with an SEO keyword.`
-              : '7. Never force address strings or any sector/phase/block numbers like "Sector 19".',
+            locality
+              ? `7. Only mention neighborhood "${locality}" sparingly (at most 1 draft) and ALWAYS paired with "${businessName}"; NEVER write standalone city "${city || ''}" or sector/phase/block numbers like "Sector 19".`
+              : '7. Do NOT insert standalone city names or any sector/phase/block numbers like "Sector 19".',
             `8. ${seoHint} Never use "best", "cheapest", "top-rated", or "number one".`,
           ].join('\n');
 
           const batchPrompt = [
-            `Business: ${businessName}${category ? ` (${category})` : ''}`,
-            locationSummary ? `Area/City: ${locationSummary}` : '',
+            `Shop Name (Primary Anchor): ${businessName}${category ? ` (${category})` : ''}`,
+            locality ? `Optional Neighborhood (pair ONLY with "${businessName}"): ${locality}` : '',
             servicesOffered.length > 0 ? `Services / Ordering Styles: ${servicesOffered.join(', ')}` : '',
-            productsOffered.length > 0 ? `Most-Selling Products / Menu Items (highlight automatically!): ${productsOffered.join(', ')}` : '',
+            productsOffered.length > 0 ? `Featured Products / Menu Items: ${productsOffered.join(', ')}` : '',
             businessHighlights ? `Business Notes: ${businessHighlights}` : '',
             `Variation Seed: ${variationSeed} (Pool Round #${pool.generationRound})`,
             `Trained Human Style Samples:\n${referenceStylePatterns.map((s, i) => `- ${i + 1}: "${s}"`).join('\n')}`,
@@ -3733,7 +3789,14 @@ async function processGenerateReviewCore(
           const parsed = JSON.parse(aiRaw.text || '{}') as { drafts?: unknown };
           const rawAiList = Array.isArray(parsed.drafts)
             ? parsed.drafts.map((d) =>
-                typeof d === 'string' ? d.trim().replace(/^["']|["']$/g, '') : '',
+                typeof d === 'string'
+                  ? enforceShopNameOverCity(d.trim().replace(/^["']|["']$/g, ''), {
+                      businessName,
+                      city,
+                      locality,
+                      language,
+                    })
+                  : '',
               )
             : [];
 
@@ -4035,14 +4098,16 @@ async function processGenerateReviewCore(
       '';
 
     const identityLines = [
-      `Business Name: ${businessName}${category ? ` (${category}${subcategoryName ? ` · ${subcategoryName}` : ''})` : ''}`,
-      locationSummary ? `Area / City (NEVER add sector/phase/block numbers): ${locationSummary}` : '',
+      `Shop Name (Primary Anchor — prefer over city name): ${businessName}${category ? ` (${category}${subcategoryName ? ` · ${subcategoryName}` : ''})` : ''}`,
+      locality
+        ? `Optional Neighborhood (mention ONLY occasionally & ALWAYS paired with "${businessName}", never standalone city "${city || ''}"): ${locality}`
+        : '',
       ownerName
         ? `Shop Owner Name (OPTIONAL context): ${ownerName} — ONLY mention ${ownerName} if the customer's answers or written note explicitly say ${ownerName} personally helped or assisted them.`
         : '',
       servicesOffered.length > 0 ? `Services / Ordering Formats: ${servicesOffered.join(', ')}` : '',
       productsOffered.length > 0
-        ? `Most-Selling Menu Items / Products (pick 1 matching item automatically when feedback is positive): ${productsOffered.join(', ')}`
+        ? `Featured Menu Items / Products (pick 1 matching item naturally when feedback is positive): ${productsOffered.join(', ')}`
         : '',
       businessDescription ? `About Business: ${businessDescription}` : '',
       customAttributesSummary ? `Profile Details: ${customAttributesSummary}` : '',
@@ -4123,7 +4188,8 @@ async function processGenerateReviewCore(
       lengthTier: resolvedLengthTier,
       honorExplicitLength: Boolean(body.rotateStyle),
     });
-    const allowBusinessNameInMain = variationSeed % 3 === 0;
+    // Give strong preference (75%) to mentioning the shop name naturally in main draft rather than omitting it for a city name
+    const allowBusinessNameInMain = variationSeed % 4 !== 3;
     const allowCasualEmojis =
       language === 'en' && (!customerVoice.starRating || customerVoice.starRating >= 4);
 
@@ -4168,22 +4234,27 @@ async function processGenerateReviewCore(
       buildIndianMasterPromptGuidance({
         language,
         category,
+        subcategoryName,
         businessName,
         servicesOffered,
         productsOffered,
+        locality,
+        city,
         mode: 'guided',
+        includeStorylineHint:
+          resolvedLengthTier === 'detailed' || resolvedLengthTier === 'medium',
       }),
       `STRICT GROUNDING: Cover the selected feedback points naturally (${hasRichMultiOptions ? 'weave all selected points without list repetition' : 'keep length matched to info provided'}). ${customerVoice.hasPositivePoints && !customerVoice.hasNegativePoints && productsOffered.length > 0 && (!customerVoice.starRating || customerVoice.starRating >= 4) ? 'Only if positive and natural, you may mention an item the customer actually picked or a configured item without forcing it.' : ''}`,
       body.rotateStyle
         ? `DRAFT PAIR RULE: Return 2 genuinely DIFFERENT drafts in \`drafts\`.
-- drafts[0] STRICTLY matches requested style="${style}" (${style === 'short' ? '14-28 words, 1-2 short direct sentences' : style === 'professional' ? '28-50 words, clear polite tone, ZERO emojis' : '55-88 words, rich personal take without fake story'}).
+- drafts[0] STRICTLY matches requested style="${style}" (${style === 'short' ? '14-28 words, 1-2 cool crisp direct sentences' : style === 'professional' ? '28-50 words, clear polite tone, ZERO emojis' : '55-88 words, rich emotional personal take — weave a natural 1-line storyline if positive without inventing fake claims'}).
 - drafts[0] ${body.personaDirective || ''}
 - drafts[1] ${body.alternatePersonaDirective || ''}
-- drafts[1] STRICTLY matches contrasting style="${body.alternateStyleHint || 'professional'}" (${(body.alternateStyleHint || 'professional') === 'short' ? '14-28 words, crisp casual punch with natural emojis like 😋😋 if positive' : (body.alternateStyleHint || 'professional') === 'professional' ? '28-50 words, clean polite tone, ZERO emojis' : '55-88 words, detailed without fake story'}).
+- drafts[1] STRICTLY matches contrasting style="${body.alternateStyleHint || 'professional'}" (${(body.alternateStyleHint || 'professional') === 'short' ? '14-28 words, crisp casual punch with natural emojis like 😋 if positive' : (body.alternateStyleHint || 'professional') === 'professional' ? '28-50 words, clean polite tone, ZERO emojis' : '55-88 words, detailed emotional take without fake claims'}).
 - The two drafts MUST clearly differ in length (one short, one longer). Never return two drafts of similar length.
 - Write like a real customer, never like an ad: NEVER use professionalism, highly experienced, premium, efficient, exceptional, top-notch, seamless, impeccable, hospitality, maintains.
-- NEVER use the business name in BOTH drafts; usually omit the business name in drafts[0] (and omit from both if cleaner).`
-        : 'DRAFT 2 RULE: Return 2 complete independently written drafts in `drafts` with varied structure, opening, and wording while keeping exact customer facts and star rating sentiment.',
+- SHOP NAME > CITY NAME: Prefer mentioning "${businessName}" naturally once in drafts[0] (NEVER repeat "${businessName}" twice in one draft, and NEVER omit "${businessName}" to forcefully write a city name like "${city || 'the city'}" instead!).`
+        : 'DRAFT 2 RULE: Return 2 complete independently written drafts in `drafts` with varied structure, opening, and wording while keeping exact customer facts, shop-name priority over city name, and star rating sentiment.',
     ].join('\n');
 
     const reviewResponseSchema = {
@@ -4377,6 +4448,13 @@ async function processGenerateReviewCore(
         }
       }
 
+      finalFallbackText = enforceShopNameOverCity(finalFallbackText, {
+        businessName,
+        city,
+        locality,
+        language,
+      });
+
       recordAcceptedBusinessDraft({
         businessId,
         reviewText: finalFallbackText,
@@ -4393,21 +4471,29 @@ async function processGenerateReviewCore(
         .slice(0, 1)
         .map(
           (altStyle, idx) =>
-            composeGroundedFallbackReview({
-              businessName,
-              category,
-              subcategoryName,
-              businessDescription,
-              responses,
-              additionalComments,
-              style: altStyle,
-              language,
-              variationSeed: variationSeed + idx + 1,
-              servicesOffered,
-              productsOffered,
-              seoKeywords: promptSeoKeywords,
-              selectedOptionCount,
-            }).reviewText,
+            enforceShopNameOverCity(
+              composeGroundedFallbackReview({
+                businessName,
+                category,
+                subcategoryName,
+                businessDescription,
+                responses,
+                additionalComments,
+                style: altStyle,
+                language,
+                variationSeed: variationSeed + idx + 1,
+                servicesOffered,
+                productsOffered,
+                seoKeywords: promptSeoKeywords,
+                selectedOptionCount,
+              }).reviewText,
+              {
+                businessName,
+                city,
+                locality,
+                language,
+              },
+            ),
         )
         .filter((txt, idx, arr) => txt && txt !== finalFallbackText && arr.indexOf(txt) === idx);
       const fallbackQuality = validateReviewQuality({
@@ -4638,19 +4724,39 @@ async function processGenerateReviewCore(
                 .filter((d): d is { text: string; style?: string; length?: string } => Boolean(d && d.text.trim()))
             : [];
           const chosen = parsed[style];
-          parsedText =
+          const rawChosenText =
             (structuredDrafts[0]?.text ? structuredDrafts[0].text.trim() : '') ||
             (typeof parsed.review === 'string' ? parsed.review.trim() : '') ||
             (typeof chosen === 'string' ? chosen.trim() : '');
+          parsedText = enforceShopNameOverCity(rawChosenText, {
+            businessName,
+            city,
+            locality,
+            language,
+          });
           if (structuredDrafts.length > 1) {
             parsedAlternates = structuredDrafts
               .slice(1)
-              .map((d) => d.text.trim())
+              .map((d) =>
+                enforceShopNameOverCity(d.text.trim(), {
+                  businessName,
+                  city,
+                  locality,
+                  language,
+                }),
+              )
               .filter(Boolean);
           } else if (Array.isArray(parsed.alternates)) {
             parsedAlternates = parsed.alternates
               .filter((a): a is string => typeof a === 'string' && a.trim().length > 0)
-              .map((a) => a.trim())
+              .map((a) =>
+                enforceShopNameOverCity(a.trim(), {
+                  businessName,
+                  city,
+                  locality,
+                  language,
+                }),
+              )
               .slice(0, 3);
           }
           if (typeof parsed.writingStyle === 'string' && parsed.writingStyle.trim()) {

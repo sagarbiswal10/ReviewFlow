@@ -110,16 +110,16 @@ export function applySpaceBeforeCommaQuirk(text: string, seed: number): string {
 const STRETCH_WORDS: Array<[RegExp, string]> = [
   [/\breally\b/i, 'reallyy'],
   [/\bgood\b/i, 'goood'],
-  [/\bnice\b/i, 'niiiice'],
+  [/\bnice\b/i, 'niice'],
   [/\bsuper\b/i, 'superr'],
-  [/\bloved\b/i, 'loveedd'],
+  [/\bloved\b/i, 'loveed'],
   [/\bso\b/i, 'sooo'],
 ];
 
 /** Adds one subtle casual phone-typing stretch ("reallyy") or "..." pause when none exists yet. */
 export function applyPhoneStretchOrPause(text: string, seed: number): string {
   if (!text) return text;
-  if (/(?:\.\.\.|sooo|reallyy|goood|niiiice|superr|loveedd|masttt|bhottt|खूपप|मस्तत)/i.test(text)) {
+  if (/(?:\.\.\.|sooo|reallyy|goood|niice|niiiice|superr|loveed|loveedd|masttt|bhottt|खूपप|मस्तत)/i.test(text)) {
     return text;
   }
   const offset = seed % STRETCH_WORDS.length;
@@ -148,21 +148,21 @@ export function appendPositiveEmoji(text: string, seed: number, category?: strin
 }
 
 /**
- * Applies human typing touches. Chance gates (deterministic from seed):
- *  - comma quirk ("sagar , biswal"): ~40% of casual reviews
- *  - casual stretch / "..." pause: ~45% of positive casual reviews
- *  - positive emoji (single or repeated): ~35% of positive casual reviews
+ * Applies light human typing touches. Chance gates (deterministic from seed):
+ *  - comma quirk ("sagar , biswal"): ~26% of casual reviews
+ *  - casual stretch / "..." pause: ~30% of positive casual reviews
+ *  - positive emoji (single or repeated): ~28% of positive casual reviews
  */
 export function applyHumanTouches(text: string, options: HumanTouchOptions): string {
   let out = text;
   const seed = options.seed >>> 0;
-  if (!options.disableCommaQuirk && seed % 100 < 40) {
+  if (!options.disableCommaQuirk && seed % 100 < 26) {
     out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
   }
-  if (!options.disableCommaQuirk && isPositive(options.sentiment) && (seed >>> 5) % 100 < 45) {
+  if (!options.disableCommaQuirk && isPositive(options.sentiment) && (seed >>> 5) % 100 < 30) {
     out = applyPhoneStretchOrPause(out, seed >>> 6);
   }
-  if (!options.disableEmoji && isPositive(options.sentiment) && (seed >>> 7) % 100 < 35) {
+  if (!options.disableEmoji && isPositive(options.sentiment) && (seed >>> 7) % 100 < 28) {
     out = appendPositiveEmoji(out, seed >>> 4, options.category);
   }
   return out;
@@ -180,7 +180,12 @@ export type ReviewPersona =
   | 'crisp_emoji'
   | 'clean_natural';
 
-const CASUAL_PERSONAS: ReviewPersona[] = ['casual_tuta_futa', 'crisp_emoji', 'casual_typo'];
+const CASUAL_PERSONAS: ReviewPersona[] = [
+  'crisp_emoji',
+  'casual_typo',
+  'casual_tuta_futa',
+  'clean_natural',
+];
 
 interface BusinessHumanMemory {
   personas: ReviewPersona[];
@@ -240,15 +245,15 @@ export function pickPersona(
 export function personaDirective(persona: ReviewPersona): string {
   switch (persona) {
     case 'casual_tuta_futa':
-      return 'Voice: first-time / beginner English speaker (tuta-futa English). Very simple words, short broken clauses, small natural grammar slips such as missing "the"/"is"/"was", "taste very good", "staff also nice", "price ok". Still readable and honest. NO Hindi/Hinglish words, NO fancy vocabulary, NO polished transitions.';
+      return 'Voice: everyday Indian customer speaking simple casual English (light tuta-futa rhythm). Simple words, short direct clauses, at most 1 gentle natural grammar slip (e.g. "taste really good", "staff also polite and helpful"). Keep it cool, clear, and readable — NO Hindi/Hinglish words, NO messy broken gibberish.';
     case 'casual_typo':
-      return 'Voice: ordinary person typing fast on a phone. Casual, lowercase-ish feel allowed, contractions without apostrophes (didnt, its) and at most one small typo. Do NOT stretch letters (no "reallyyy"/"sooo").';
+      return 'Voice: cool, natural customer typing on a phone with genuine emotion. Relaxed contractions, conversational rhythm, zero corporate polish. Do NOT add typos or stretched letters yourself (the app adds 1 subtle phone-typing touch automatically).';
     case 'crisp_emoji':
-      return 'Voice: punchy casual everyday English, quick and direct like a phone message. Emojis will be added later, so do not include any yourself.';
+      return 'Voice: cool, upbeat everyday customer sharing what they genuinely loved, quick and magnetic like a friend recommending a spot. Emojis will be added later, so do not include any yourself.';
     case 'clean_professional':
-      return 'Voice: a normal customer writing neatly and politely, NOT corporate or advertising. Plain everyday words that say what actually happened (e.g. "haircut came out neat", "they explained the treatment properly"). NEVER use: professionalism, highly experienced, premium, efficient, exceptional, top-notch, seamless, impeccable, hospitality, maintains, state-of-the-art. ZERO typos, ZERO emojis.';
+      return 'Voice: a normal customer writing neatly, warmly, and politely, NOT corporate or advertising. Plain everyday words that say what actually happened (e.g. "haircut came out neat", "they explained the options clearly"). NEVER use: professionalism, highly experienced, premium, efficient, exceptional, top-notch, seamless, impeccable, hospitality, maintains, state-of-the-art. ZERO typos, ZERO emojis.';
     default:
-      return 'Voice: relaxed, natural, grammatically normal customer. No deliberate typos, no emojis.';
+      return 'Voice: cool, relaxed, emotionally genuine customer writing smoothly in natural everyday language. No deliberate typos, no emojis.';
   }
 }
 
@@ -279,21 +284,37 @@ const KNOWN_STRETCH_BASES = [
 ];
 
 const IRREGULAR_STRETCH_MAP: Record<string, string> = {
+  reallyy: 'really',
   reeally: 'really',
   realyyy: 'really',
   reallly: 'really',
+  tastyy: 'tasty',
   taasty: 'tasty',
+  happyy: 'happy',
   haappy: 'happy',
+  freshh: 'fresh',
   freeesh: 'fresh',
+  superr: 'super',
   suuper: 'super',
+  greatt: 'great',
   greeat: 'great',
+  loveed: 'loved',
+  lovedd: 'loved',
   looved: 'loved',
+  veryy: 'very',
+  verry: 'very',
   veery: 'very',
+  yummyy: 'yummy',
   yuummy: 'yummy',
+  bestt: 'best',
   beest: 'best',
   niice: 'nice',
   nicee: 'nice',
   goodd: 'good',
+  soo: 'so',
+  amazingg: 'amazing',
+  honestlyy: 'honestly',
+  honestlly: 'honestly',
 };
 
 /** Collapses an over-used stretched word ("reallyyyy" -> "really") so it cools down. */
@@ -317,7 +338,15 @@ export function collapseStretchedWords(text: string, onlyTokens?: Set<string>): 
 }
 
 function stretchTokens(text: string): string[] {
-  return (text.match(/\b[\p{L}]*([\p{L}])\1{2,}[\p{L}]*\b/gu) || []).map((w) => w.toLowerCase());
+  const words = text.match(/\b[\p{L}]+\b/gu) || [];
+  const found: string[] = [];
+  for (const w of words) {
+    const lower = w.toLowerCase();
+    if (IRREGULAR_STRETCH_MAP[lower] || /([\p{L}])\1{2,}/u.test(lower)) {
+      found.push(lower);
+    }
+  }
+  return found;
 }
 
 interface ErrorRule {
@@ -328,22 +357,22 @@ interface ErrorRule {
 }
 
 const ERROR_BANK: ErrorRule[] = [
-  { id: 'str_really', pattern: /\breally\b/i, replace: ['reallyy', 'reallly', 'reeally', 'realyyy', 'reallyyy'], group: 'stretch' },
-  { id: 'str_good', pattern: /\bgood\b/i, replace: ['goood', 'gooood', 'goodd', 'gooodd'], group: 'stretch' },
-  { id: 'str_nice', pattern: /\bnice\b/i, replace: ['niice', 'niiice', 'nicee', 'niiiice'], group: 'stretch' },
-  { id: 'str_so', pattern: /\bso\b/i, replace: ['soo', 'sooo', 'soooo'], group: 'stretch' },
-  { id: 'str_very', pattern: /\bvery\b/i, replace: ['veryy', 'verry', 'veryyy', 'veery'], group: 'stretch' },
-  { id: 'str_tasty', pattern: /\btasty\b/i, replace: ['tastyy', 'taasty', 'tastyyy'], group: 'stretch' },
-  { id: 'str_great', pattern: /\bgreat\b/i, replace: ['greatt', 'greeat', 'greattt'], group: 'stretch' },
+  { id: 'str_really', pattern: /\breally\b/i, replace: ['reallyy', 'reallly', 'reeally'], group: 'stretch' },
+  { id: 'str_good', pattern: /\bgood\b/i, replace: ['goood', 'goodd'], group: 'stretch' },
+  { id: 'str_nice', pattern: /\bnice\b/i, replace: ['niice', 'niiice', 'nicee'], group: 'stretch' },
+  { id: 'str_so', pattern: /\bso\b/i, replace: ['soo', 'sooo'], group: 'stretch' },
+  { id: 'str_very', pattern: /\bvery\b/i, replace: ['veryy', 'verry', 'veery'], group: 'stretch' },
+  { id: 'str_tasty', pattern: /\btasty\b/i, replace: ['tastyy', 'taasty'], group: 'stretch' },
+  { id: 'str_great', pattern: /\bgreat\b/i, replace: ['greatt', 'greeat'], group: 'stretch' },
   { id: 'str_love', pattern: /\bloved\b/i, replace: ['loveed', 'looved', 'lovedd'], group: 'stretch' },
-  { id: 'str_too', pattern: /\btoo\b/i, replace: ['tooo', 'toooo'], group: 'stretch' },
-  { id: 'str_yummy', pattern: /\byummy\b/i, replace: ['yummmy', 'yummyy', 'yuummy'], group: 'stretch' },
-  { id: 'str_happy', pattern: /\bhappy\b/i, replace: ['happyy', 'haappy', 'happyyy'], group: 'stretch' },
-  { id: 'str_fresh', pattern: /\bfresh\b/i, replace: ['freshh', 'freeesh', 'freshhh'], group: 'stretch' },
-  { id: 'str_best', pattern: /\bbest\b/i, replace: ['bestt', 'beest'], group: 'stretch' },
-  { id: 'str_amazing', pattern: /\bamazing\b/i, replace: ['amazingg', 'amaziiing'], group: 'stretch' },
-  { id: 'str_super', pattern: /\bsuper\b/i, replace: ['superr', 'suuper', 'superrr'], group: 'stretch' },
-  { id: 'str_honestly', pattern: /\bhonestly\b/i, replace: ['honestlyy', 'honestlly', 'honestlyyy'], group: 'stretch' },
+  { id: 'str_too', pattern: /\btoo\b/i, replace: ['tooo'], group: 'stretch' },
+  { id: 'str_yummy', pattern: /\byummy\b/i, replace: ['yummyy', 'yuummy'], group: 'stretch' },
+  { id: 'str_happy', pattern: /\bhappy\b/i, replace: ['happyy', 'haappy'], group: 'stretch' },
+  { id: 'str_fresh', pattern: /\bfresh\b/i, replace: ['freshh', 'freeesh'], group: 'stretch' },
+  { id: 'str_best', pattern: /\bbest\b/i, replace: ['bestt'], group: 'stretch' },
+  { id: 'str_amazing', pattern: /\bamazing\b/i, replace: ['amazingg'], group: 'stretch' },
+  { id: 'str_super', pattern: /\bsuper\b/i, replace: ['superr', 'suuper'], group: 'stretch' },
+  { id: 'str_honestly', pattern: /\bhonestly\b/i, replace: ['honestlyy'], group: 'stretch' },
   {
     id: 'pause_dots',
     pattern: /^([^.!?]{12,}?)\.\s+(?=\S)/,
@@ -362,8 +391,6 @@ const ERROR_BANK: ErrorRule[] = [
   { id: 'ty_experience', pattern: /\bexperience\b/i, replace: 'experiance', group: 'typo' },
   { id: 'ty_because', pattern: /\bbecause\b/i, replace: 'becuase', group: 'typo' },
   { id: 'ty_really', pattern: /\breally\b/i, replace: 'realy', group: 'typo' },
-  { id: 'ty_the', pattern: /\bthe\b(?=[^.]{6,})/, replace: 'teh', group: 'typo' },
-  { id: 'ty_too', pattern: /\bdefinite/i, replace: 'definit', group: 'typo' },
   {
     id: 'case_i',
     pattern: /\bI\b(?=\s+(?:was|had|tried|ordered|loved|liked|will|would|got|went|came))/,
@@ -394,7 +421,7 @@ function pickRuleVariant(rule: ErrorRule, match: string, mem: BusinessHumanMemor
   return { value: shaped, variantKey: rule.id };
 }
 
-/** Applies 1-2 human errors the business has NOT used in its last few reviews. */
+/** Applies 1 subtle human error the business has NOT used in its last few reviews. */
 export function applyCooledHumanErrors(
   text: string,
   businessId: string,
@@ -436,8 +463,8 @@ export function applyCooledHumanErrors(
 
 /**
  * Ensures pooled instant reviews do not repeat the same stretched word spelling
- * across users for a business, swapping repeated stretches with fresh unseen
- * human-typing variants on casual positive slots.
+ * across users for a business, capping at max 1 subtle human touch on ~half of
+ * casual positive drafts while keeping the rest crisp and clean.
  */
 export function diversifyPooledDraftHumanErrors(
   text: string,
@@ -457,13 +484,22 @@ export function diversifyPooledDraftHumanErrors(
     return collapseStretchedWords(out);
   }
 
-  const incomingStretches = stretchTokens(out);
+  let incomingStretches = stretchTokens(out);
+  // Cap at max 1 stretched word per review so drafts never look over-stretched
+  if (incomingStretches.length > 1) {
+    out = collapseStretchedWords(out, new Set(incomingStretches.slice(1)));
+    incomingStretches = stretchTokens(out);
+  }
+
+  const hSeed = hashString(`${businessId}:pool:${seed}`);
   const hasRepeatedStretch = incomingStretches.some((tok) => recentStretches.has(tok));
   if (hasRepeatedStretch) {
     out = collapseStretchedWords(out, recentStretches);
-    out = applyCooledHumanErrors(out, businessId, seed, 1, ['stretch', 'typo', 'apostrophe']);
-  } else if (incomingStretches.length === 0 && (seed >>> 2) % 100 < 55) {
-    out = applyCooledHumanErrors(out, businessId, seed, 1, ['stretch', 'apostrophe', 'pause']);
+    if (hSeed % 100 < 60) {
+      out = applyCooledHumanErrors(out, businessId, hSeed, 1, ['stretch', 'apostrophe', 'pause']);
+    }
+  } else if (incomingStretches.length === 0 && hSeed % 100 < 52) {
+    out = applyCooledHumanErrors(out, businessId, hSeed, 1, ['stretch', 'apostrophe', 'pause']);
   }
 
   for (const tok of stretchTokens(out)) {
@@ -475,31 +511,40 @@ export function diversifyPooledDraftHumanErrors(
 const EMOJI_POOL = ['🔥', '👌', '😍', '🙌', '❤️', '👍', '✨', '💯', '😊', '🥰', '👏', '🤩'];
 const FOOD_EMOJI_POOL = ['😋', '🔥', '👌', '😍', '🤤', '🙌', '❤️', '👍', '💯', '🍽️'];
 
-/** Builds an emoji tail: same emoji repeated 1-5x, or 2-3 different emojis. Avoids recently used emojis. */
+/** Builds a cool, natural emoji tail (mostly 1-2x or a 2-emoji pair, rarely 3-4x). Avoids recent emojis. */
 export function buildEmojiTail(businessId: string, seed: number, category?: string): string {
   const mem = memoryFor(businessId);
   const pool = category && FOOD_CATEGORY_PATTERN.test(category) ? FOOD_EMOJI_POOL : EMOJI_POOL;
   const fresh = pool.filter((e) => !mem.emojis.includes(e));
   const source = fresh.length >= 3 ? fresh : pool;
-  const pick = (i: number) => source[(seed + i * 5) % source.length];
-  const mode = (seed >>> 3) % 8; // 0-4 repeat counts 1..5, 5 combo2, 6 combo3, 7 repeat x4
+  const h = hashString(`${businessId}:emoji:${seed}`);
+  const pick = (i: number) => source[(h + i * 5) % source.length];
+  const mode = (h >>> 3) % 8;
   let tail: string;
   let used: string[];
-  if (mode <= 4) {
-    tail = pick(0).repeat(mode + 1);
+  if (mode <= 1) {
+    // Clean single emoji (25%)
+    tail = pick(0);
     used = [pick(0)];
-  } else if (mode === 7) {
-    tail = pick(0).repeat(4);
+  } else if (mode <= 4) {
+    // Classic authentic double repeat like "😋😋" or "🔥🔥" (37.5%)
+    tail = pick(0).repeat(2);
+    used = [pick(0)];
+  } else if (mode === 5) {
+    // Cool 2-emoji combo like "🔥👌" (12.5%)
+    const first = pick(0);
+    let second = pick(1);
+    if (second === first) second = source[(h + 1) % source.length];
+    tail = `${first}${second}`;
+    used = [first, second];
+  } else if (mode === 6) {
+    // Occasional 3x repeat (12.5%)
+    tail = pick(0).repeat(3);
     used = [pick(0)];
   } else {
-    const n = mode === 5 ? 2 : 3;
-    const set: string[] = [];
-    for (let i = 0; set.length < n && i < source.length * 2; i += 1) {
-      const e = pick(i);
-      if (!set.includes(e)) set.push(e);
-    }
-    tail = set.join('');
-    used = set;
+    // Rare excited 4x burst (12.5%)
+    tail = pick(0).repeat(4);
+    used = [pick(0)];
   }
   for (const e of used) pushBounded(mem.emojis, e, MEMORY_LIMITS.emojis);
   return tail;
@@ -539,12 +584,13 @@ export interface PersonaTouchOptions {
 }
 
 /**
- * Applies human touches strictly according to the persona. Clean personas get
- * nothing artificial. Overused stretched words are collapsed to cool down.
+ * Applies light human touches strictly according to the persona (max 1 subtle error on
+ * casual personas so drafts stay cool and readable). Clean personas get nothing artificial.
  */
 export function applyPersonaTouches(text: string, options: PersonaTouchOptions): string {
   const { persona, businessId, sentiment, category } = options;
   const seed = options.seed >>> 0;
+  const hSeed = hashString(`${businessId}:persona:${seed}`);
   const mem = memoryFor(businessId);
   let out = text;
 
@@ -564,23 +610,23 @@ export function applyPersonaTouches(text: string, options: PersonaTouchOptions):
   const neutralOrNegative = !positive && sentiment !== undefined;
 
   if (persona === 'casual_typo') {
-    // Phone typing: stretch/pause + typo/apostrophe slips, all from the cooled bank.
-    out = applyCooledHumanErrors(out, businessId, seed, (seed >>> 4) % 3 === 0 ? 3 : 2);
-    if ((seed >>> 8) % 100 < 45) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
+    // 1 subtle cooled human touch (never 2-3 stacked typos!) + rare comma quirk
+    out = applyCooledHumanErrors(out, businessId, seed, 1);
+    if ((hSeed >>> 8) % 100 < 18) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
   } else if (persona === 'casual_tuta_futa') {
-    if ((seed >>> 6) % 100 < 55) {
+    if ((hSeed >>> 6) % 100 < 32) {
       out = applyCooledHumanErrors(out, businessId, seed, 1, ['stretch', 'pause', 'apostrophe']);
     }
-    if ((seed >>> 8) % 100 < 40) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
+    if ((hSeed >>> 8) % 100 < 16) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
   } else if (persona === 'crisp_emoji') {
-    if ((seed >>> 6) % 100 < 60) {
+    if ((hSeed >>> 6) % 100 < 30) {
       out = applyCooledHumanErrors(out, businessId, seed, 1, ['stretch', 'pause']);
     }
-    if ((seed >>> 8) % 100 < 30) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
+    if ((hSeed >>> 8) % 100 < 12) out = applySpaceBeforeCommaQuirk(out, seed >>> 2);
   }
 
   const wantsEmoji =
-    persona === 'crisp_emoji' || (persona === 'casual_tuta_futa' && (seed >>> 10) % 100 < 55);
+    persona === 'crisp_emoji' || (persona === 'casual_tuta_futa' && (hSeed >>> 10) % 100 < 40);
   if (wantsEmoji && !neutralOrNegative) {
     out = out.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').trimEnd();
     out = `${out} ${buildEmojiTail(businessId, seed >>> 3, category)}`;
