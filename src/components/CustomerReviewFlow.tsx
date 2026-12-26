@@ -3113,8 +3113,12 @@ export function CustomerReviewFlow({
     );
   };
 
-  const outerShellClass =
-    activeTemplate === 'emoji_checklist_dark'
+  const isVoiceGlassActive =
+    reviewFlowMode === 'voice_review' || (isVoiceAllowedForPackage && showVoiceOverlay);
+
+  const outerShellClass = isVoiceGlassActive
+    ? 'min-h-screen rf-voice-canvas text-white flex flex-col relative overflow-x-hidden'
+    : activeTemplate === 'emoji_checklist_dark'
       ? 'min-h-screen bg-[#0B1221] text-slate-100 flex flex-col relative overflow-x-hidden'
       : activeTemplate === 'obsidian_cyber_3d'
         ? 'min-h-screen bg-[#060812] text-slate-100 flex flex-col relative overflow-x-hidden cyber-3d-grid'
@@ -3130,8 +3134,9 @@ export function CustomerReviewFlow({
                   ? 'min-h-screen bg-[#F0FDFA] text-slate-900 flex flex-col relative overflow-x-hidden'
                   : 'min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col relative overflow-x-hidden';
 
-  const headerClass =
-    activeTemplate === 'obsidian_cyber_3d'
+  const headerClass = isVoiceGlassActive
+    ? 'sticky top-0 z-30 bg-[#0D0D0F]/70 backdrop-blur-xl border-b border-white/10'
+    : activeTemplate === 'obsidian_cyber_3d'
       ? 'sticky top-0 z-30 bg-[#060812]/90 backdrop-blur-xl border-b border-cyan-500/25'
       : isDarkTemplate
         ? 'sticky top-0 z-30 bg-[#0B1221]/95 backdrop-blur-md border-b border-slate-800/80'
@@ -4975,7 +4980,7 @@ export function CustomerReviewFlow({
     <div
       className={outerShellClass}
       style={
-        formBackgroundColor
+        !isVoiceGlassActive && formBackgroundColor
           ? { backgroundColor: formBackgroundColor, backgroundImage: 'none' }
           : undefined
       }
@@ -4995,8 +5000,8 @@ export function CustomerReviewFlow({
                   }
                 }}
                 className={`min-h-[40px] min-w-[40px] -ml-2 flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
-                  isDarkTemplate
-                    ? 'text-slate-300 hover:text-white hover:bg-slate-800'
+                  isDarkTemplate || isVoiceGlassActive
+                    ? 'text-white/75 hover:text-white hover:bg-white/10'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
                 aria-label={step === 'draft' ? 'Back to Step 1 Questions' : 'Back'}
@@ -5013,14 +5018,14 @@ export function CustomerReviewFlow({
             <div className="min-w-0">
               <p
                 className={`text-sm font-semibold truncate ${
-                  isDarkTemplate ? 'text-white' : 'text-slate-900'
+                  isDarkTemplate || isVoiceGlassActive ? 'text-white' : 'text-slate-900'
                 }`}
               >
                 {profile.name}
               </p>
               <p
                 className={`text-xs truncate ${
-                  isDarkTemplate ? 'text-slate-400' : 'text-slate-500'
+                  isDarkTemplate || isVoiceGlassActive ? 'text-white/55' : 'text-slate-500'
                 }`}
               >
                 {profile.category}
@@ -5030,13 +5035,13 @@ export function CustomerReviewFlow({
 
           <div
             className={`flex items-center gap-2.5 shrink-0 text-xs ${
-              isDarkTemplate ? 'text-slate-400' : 'text-slate-500'
+              isDarkTemplate || isVoiceGlassActive ? 'text-white/60' : 'text-slate-500'
             }`}
           >
             {isPreview && (
               <span
                 className={`font-medium whitespace-nowrap ${
-                  isDarkTemplate ? 'text-amber-400' : 'text-amber-700'
+                  isDarkTemplate || isVoiceGlassActive ? 'text-amber-400' : 'text-amber-700'
                 }`}
               >
                 Preview
@@ -5115,11 +5120,7 @@ export function CustomerReviewFlow({
                 <button
                   type="button"
                   onClick={() => setShowVoiceOverlay(false)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
-                    isDarkTemplate
-                      ? 'border-slate-700 bg-[#131C31] text-slate-200 hover:bg-slate-800'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white/85 text-xs font-semibold cursor-pointer backdrop-blur-md transition-colors"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Standard Form</span>
@@ -5158,12 +5159,14 @@ export function CustomerReviewFlow({
               <div
                 role="tablist"
                 aria-label="Instant Review Mode Switcher"
-                className={`grid grid-cols-2 gap-1.5 sm:gap-2 p-1.5 rounded-2xl border ${
-                  isDarkTemplate
-                    ? 'bg-[#131C31]/90 border-slate-800'
-                    : activeTemplate === 'neo_brutal_3d'
-                      ? 'bg-white border-2 border-slate-900 shadow-[4px_4px_0px_#0F172A]'
-                      : 'bg-white border-slate-200/90 shadow-sm'
+                className={`grid grid-cols-2 gap-1.5 sm:gap-2 p-1.5 rounded-full border ${
+                  isVoiceGlassActive
+                    ? 'bg-white/[0.06] border-white/15 backdrop-blur-xl'
+                    : isDarkTemplate
+                      ? 'bg-[#131C31]/90 border-slate-800'
+                      : activeTemplate === 'neo_brutal_3d'
+                        ? 'bg-white border-2 border-slate-900 shadow-[4px_4px_0px_#0F172A]'
+                        : 'bg-white border-slate-200/90 shadow-sm'
                 }`}
               >
                 <button
@@ -5171,16 +5174,18 @@ export function CustomerReviewFlow({
                   role="tab"
                   aria-selected={!showVoiceOverlay}
                   onClick={() => setShowVoiceOverlay(false)}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                     !showVoiceOverlay
                       ? isDarkTemplate
                         ? 'bg-blue-600 text-white shadow-sm'
                         : activeTemplate === 'neo_brutal_3d'
                           ? 'bg-slate-900 text-yellow-300 border-2 border-slate-900'
                           : 'text-white shadow-sm'
-                      : isDarkTemplate
-                        ? 'text-slate-300 hover:bg-slate-800/70'
-                        : 'text-slate-600 hover:bg-slate-100'
+                      : isVoiceGlassActive
+                        ? 'text-white/65 hover:text-white hover:bg-white/[0.08]'
+                        : isDarkTemplate
+                          ? 'text-slate-300 hover:bg-slate-800/70'
+                          : 'text-slate-600 hover:bg-slate-100'
                   }`}
                   style={
                     !showVoiceOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
@@ -5196,22 +5201,13 @@ export function CustomerReviewFlow({
                   role="tab"
                   aria-selected={showVoiceOverlay}
                   onClick={() => setShowVoiceOverlay(true)}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                     showVoiceOverlay
-                      ? isDarkTemplate
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : activeTemplate === 'neo_brutal_3d'
-                          ? 'bg-slate-900 text-yellow-300 border-2 border-slate-900'
-                          : 'text-white shadow-sm'
+                      ? 'bg-gradient-to-r from-[#FF3D8B] to-[#2454FF] text-white shadow-[0_6px_20px_-4px_rgba(255,61,139,0.55)]'
                       : isDarkTemplate
                         ? 'text-slate-300 hover:bg-slate-800/70'
                         : 'text-slate-600 hover:bg-slate-100'
                   }`}
-                  style={
-                    showVoiceOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
-                      ? { backgroundColor: templateAccentColor }
-                      : undefined
-                  }
                 >
                   <Mic className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">Voice Review</span>

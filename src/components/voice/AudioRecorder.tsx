@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AudioLines,
+  Check,
   ExternalLink,
+  Keyboard,
   Loader2,
   Mic,
   Pause,
   Play,
-  RotateCcw,
-  ShieldCheck,
   Square,
-  Volume2,
 } from 'lucide-react';
 import type { ReviewLanguage } from '../../types';
 import {
@@ -22,6 +22,7 @@ import {
   buildAndroidChromeIntentUrl,
   detectMobileMicEnvironment,
 } from '../../utils/voiceEmotionPure';
+import { VoiceOrb } from './VoiceOrb';
 
 export type RecordingLifecycleStatus =
   | 'ready'
@@ -67,6 +68,8 @@ interface AudioRecorderProps {
   status: RecordingLifecycleStatus;
   primaryColor: string;
   isDarkTemplate?: boolean;
+  centerTitle?: string;
+  liveTranscript?: string;
   /** Automatically stop recording and compose review after natural silence pause once customer has spoken */
   autoStopOnSilence?: boolean;
   onStatusChange: (status: RecordingLifecycleStatus) => void;
@@ -98,8 +101,10 @@ function formatTimer(seconds: number): string {
 export function AudioRecorder({
   language,
   status,
-  primaryColor,
-  isDarkTemplate = false,
+  primaryColor: _primaryColor,
+  isDarkTemplate: _isDarkTemplate = false,
+  centerTitle = 'Share Your Experience',
+  liveTranscript = '',
   autoStopOnSilence = true,
   onStatusChange,
   onLiveTranscriptChange,
@@ -714,286 +719,222 @@ export function AudioRecorder({
     }
   };
 
-  const statusMeta: Record<RecordingLifecycleStatus, { label: string; dot: string; chip: string }> = {
-    ready: {
-      label: 'Tap mic & just speak',
-      dot: 'bg-slate-400',
-      chip: isDarkTemplate
-        ? 'border-slate-700 bg-slate-800/80 text-slate-200'
-        : 'border-slate-200 bg-slate-100 text-slate-700',
-    },
-    listening: {
-      label: pauseDetected
-        ? 'Finished speaking — generating your review...'
-        : 'Listening · Auto-generates when you finish',
-      dot: pauseDetected ? 'bg-emerald-500 animate-ping' : 'bg-rose-500 animate-pulse',
-      chip: pauseDetected
-        ? isDarkTemplate
-          ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-200'
-          : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-        : isDarkTemplate
-          ? 'border-rose-500/40 bg-rose-950/50 text-rose-200'
-          : 'border-rose-200 bg-rose-50 text-rose-700',
-    },
-    paused: {
-      label: 'Paused',
-      dot: 'bg-amber-400',
-      chip: isDarkTemplate
-        ? 'border-amber-500/40 bg-amber-950/50 text-amber-200'
-        : 'border-amber-200 bg-amber-50 text-amber-800',
-    },
-    processing: {
-      label: 'Understanding speech & emotion...',
-      dot: 'bg-indigo-500 animate-pulse',
-      chip: isDarkTemplate
-        ? 'border-indigo-500/40 bg-indigo-950/50 text-indigo-200'
-        : 'border-indigo-200 bg-indigo-50 text-indigo-800',
-    },
-    transcription_ready: {
-      label: 'Speech captured',
-      dot: 'bg-emerald-500',
-      chip: isDarkTemplate
-        ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-200'
-        : 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    },
-  };
-
-  const badge = statusMeta[status];
   const isRecordingActive = status === 'listening' || status === 'paused';
+  const liveEnergy =
+    status === 'listening' && waveformBars.length > 0
+      ? Math.round(waveformBars.reduce((acc, v) => acc + v, 0) / waveformBars.length)
+      : 0;
+  const orbState =
+    status === 'processing'
+      ? 'processing'
+      : status === 'listening'
+        ? 'listening'
+        : status === 'paused'
+          ? 'paused'
+          : 'ready';
 
   return (
-    <div className="space-y-4">
-      {/* Status + Live Vocal Emotion Indicator + Timer Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-semibold ${badge.chip}`}
-          >
-            <span className={`w-2 h-2 rounded-full ${badge.dot}`} />
-            <span>{badge.label}</span>
-          </span>
+    <div className="flex flex-col items-center justify-between gap-7 sm:gap-9 pt-2 sm:pt-4">
+      {/* Center 3D Glassmorphic Voice Orb */}
+      <div className="flex flex-col items-center text-center gap-5 sm:gap-6">
+        <VoiceOrb
+          state={orbState}
+          energyLevel={liveEnergy}
+          size="lg"
+          disabled={status === 'processing'}
+          ariaLabel={isRecordingActive ? 'Stop recording' : 'Start voice recording'}
+          onClick={isRecordingActive ? handleStopRecording : handleStartRecording}
+        />
 
-          {isRecordingActive && (
+        {status === 'listening' ? (
+          <div className="flex flex-col items-center gap-2.5">
+            <div className="inline-flex items-center gap-2.5 text-sm sm:text-base font-medium text-white/90">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  pauseDetected ? 'bg-[#FACC15] animate-ping' : 'bg-[#FF3D8B] animate-pulse'
+                }`}
+              />
+              <span>{pauseDetected ? 'Finished speaking...' : 'Listening...'}</span>
+              <span className="font-mono text-xs text-white/50 tabular-nums">
+                {formatTimer(elapsedSec)}
+              </span>
+            </div>
+
             <span
               aria-live="polite"
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold transition-all ${
-                isDarkTemplate
-                  ? 'border-indigo-500/40 bg-indigo-950/40 text-indigo-200'
-                  : 'border-indigo-200 bg-indigo-50 text-indigo-800'
-              }`}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] border border-white/15 text-[11px] font-medium text-white/80 backdrop-blur-md"
             >
               <span>{liveEmotion.emoji}</span>
               <span>{liveEmotion.label}</span>
             </span>
-          )}
-        </div>
-
-        <span
-          className={`font-mono text-xs sm:text-sm font-semibold tabular-nums ${
-            isDarkTemplate ? 'text-slate-300' : 'text-slate-600'
-          }`}
-        >
-          {formatTimer(elapsedSec)} / {formatTimer(MAX_RECORDING_SECONDS)}
-        </span>
+          </div>
+        ) : status === 'paused' ? (
+          <div className="inline-flex items-center gap-2 text-sm sm:text-base font-medium text-white/80">
+            <span className="w-2 h-2 rounded-full bg-[#FACC15]" />
+            <span>Paused</span>
+            <span className="font-mono text-xs text-white/50 tabular-nums">
+              {formatTimer(elapsedSec)}
+            </span>
+          </div>
+        ) : status === 'processing' ? (
+          <p className="text-sm sm:text-base font-medium text-white/80 tracking-tight">
+            Processing...
+          </p>
+        ) : (
+          <h1 className="font-display text-2xl sm:text-[32px] font-bold tracking-tight text-white leading-tight max-w-xs">
+            {centerTitle}
+          </h1>
+        )}
       </div>
 
-      {/* Interactive Mic + Real-time Waveform Stage */}
-      <div
-        className={`rounded-2xl border p-5 sm:p-6 flex flex-col items-center gap-5 ${
-          isDarkTemplate
-            ? 'border-slate-800 bg-[#0B1221]/90'
-            : 'border-slate-200/90 bg-slate-50/70'
-        }`}
-      >
-        <div className="relative flex items-center justify-center">
-          {status === 'listening' && (
-            <span
-              className="absolute w-24 h-24 rounded-full animate-ping opacity-25"
-              style={{ backgroundColor: primaryColor }}
-            />
-          )}
-          <button
-            type="button"
-            disabled={status === 'processing'}
-            onClick={isRecordingActive ? handleStopRecording : handleStartRecording}
-            aria-label={isRecordingActive ? 'Stop recording' : 'Start voice recording'}
-            style={{
-              backgroundColor: status === 'listening' ? '#E11D48' : primaryColor,
-            }}
-            className="relative w-20 h-20 rounded-full text-white shadow-lg flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 cursor-pointer disabled:opacity-60"
-          >
-            {status === 'processing' ? (
-              <Loader2 className="w-8 h-8 animate-spin" />
-            ) : isRecordingActive ? (
-              <Square className="w-7 h-7 fill-current" />
-            ) : (
-              <Mic className="w-8 h-8" />
-            )}
-          </button>
-        </div>
-
-        {/* 24-Bar Audio Waveform */}
+      {/* Live Speech Translucent Glass Bubble */}
+      {status === 'listening' && liveTranscript.trim() && (
         <div
-          aria-label="Audio level waveform"
-          className="w-full max-w-sm h-12 flex items-center justify-center gap-1 px-2"
+          aria-live="polite"
+          className="w-full max-w-md rf-voice-glass-card rounded-2xl px-4 py-3 text-sm text-white/90 leading-relaxed text-center"
         >
-          {waveformBars.map((heightPct, idx) => (
-            <div
-              key={idx}
-              className="flex-1 rounded-full transition-all duration-75"
-              style={{
-                height: `${status === 'listening' ? heightPct : status === 'paused' ? 20 : 14}%`,
-                backgroundColor:
-                  status === 'listening'
-                    ? primaryColor
-                    : isDarkTemplate
-                      ? '#334155'
-                      : '#CBD5E1',
-                opacity: status === 'listening' ? 0.9 : 0.65,
-              }}
-            />
-          ))}
+          &ldquo;{liveTranscript.trim()}&rdquo;
         </div>
+      )}
 
-        {/* Recording Controls */}
+      {/* Bottom Frosted Liquid-Glass Capsule */}
+      <div className="w-full max-w-md space-y-3">
         {isRecordingActive ? (
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleTogglePause}
-              className={`min-h-[42px] px-4 py-2 rounded-xl border text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                isDarkTemplate
-                  ? 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
-                  : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-100'
-              }`}
+          <div className="rf-voice-pill rounded-full px-3.5 py-2.5 flex items-center gap-3">
+            {/* 24-Bar Chromatic Waveform */}
+            <div
+              aria-label="Audio level waveform"
+              className="flex-1 h-8 flex items-center gap-[3px] px-1.5"
             >
-              {status === 'paused' ? (
-                <>
-                  <Play className="w-4 h-4" />
-                  <span>Resume</span>
-                </>
-              ) : (
-                <>
-                  <Pause className="w-4 h-4" />
-                  <span>Pause</span>
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={handleStopRecording}
-              className="min-h-[42px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Square className="w-3.5 h-3.5 fill-current" />
-              <span>Done Speaking</span>
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
-            {status === 'transcription_ready' && (
+              {waveformBars.map((heightPct, idx) => (
+                <div
+                  key={idx}
+                  className="flex-1 rounded-full transition-all duration-75"
+                  style={{
+                    height: `${status === 'listening' ? heightPct : 22}%`,
+                    background:
+                      status === 'listening'
+                        ? 'linear-gradient(180deg, #FF3D8B 0%, #2454FF 100%)'
+                        : 'rgba(255, 255, 255, 0.25)',
+                    opacity: status === 'listening' ? 0.95 : 0.55,
+                  }}
+                />
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={handleStartRecording}
-                className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                  isDarkTemplate
-                    ? 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                }`}
+                onClick={handleTogglePause}
+                aria-label={status === 'paused' ? 'Resume' : 'Pause'}
+                className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Record Again</span>
+                {status === 'paused' ? (
+                  <Play className="w-4 h-4 fill-current ml-0.5" />
+                ) : (
+                  <Pause className="w-4 h-4" />
+                )}
               </button>
-            )}
-          </div>
-        )}
 
-        <p className={`text-[11px] text-center flex items-center gap-1.5 ${isDarkTemplate ? 'text-slate-400' : 'text-slate-500'}`}>
-          <Volume2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Just speak and pause — your review generates automatically without extra clicks.</span>
-        </p>
-
-        {/* Explicit Allow Microphone button when browser hasn't granted mic yet (great for Android Chrome) */}
-        {!isRecordingActive && status !== 'processing' && !micError && micPermissionState === 'prompt' && (
-          <div
-            className={`w-full rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
-              isDarkTemplate
-                ? 'border-teal-500/40 bg-teal-950/30 text-teal-100'
-                : 'border-teal-200 bg-teal-50/70 text-teal-950'
-            }`}
-          >
-            <div className="flex items-start gap-2 text-xs leading-relaxed">
-              <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-teal-600" />
-              <span>
-                <strong>Mic Permission Needed:</strong> Tap <strong>Allow Microphone</strong> and choose <strong>Allow</strong> when your phone asks.
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleStartRecording}
-              style={{ backgroundColor: primaryColor }}
-              className="px-3.5 py-2 rounded-lg text-white text-xs font-semibold shrink-0 cursor-pointer hover:opacity-95"
-            >
-              Allow Microphone &amp; Speak
-            </button>
-          </div>
-        )}
-      </div>
-
-      {(micError || (!isRecordingActive && micPermissionState === 'denied')) && (
-        <div
-          role="alert"
-          className={`rounded-xl border p-3.5 text-xs sm:text-sm space-y-2.5 ${
-            isDarkTemplate
-              ? 'border-rose-500/40 bg-rose-950/40 text-rose-200'
-              : 'border-rose-200 bg-rose-50 text-rose-800'
-          }`}
-        >
-          <div className="flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="font-semibold">
-                {micError || 'Microphone is turned off on your browser/phone.'}
-              </p>
-              {mobileEnv.isAndroid && (
-                <p className="text-[11px] opacity-90 leading-relaxed">
-                  Android tip: Tap the <strong>Lock / Settings icon</strong> at the top-left of Chrome → <strong>Permissions</strong> → enable <strong>Microphone</strong>, then tap <strong>Check &amp; Allow Mic</strong>.
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2 pl-6">
-            <button
-              type="button"
-              onClick={handleStartRecording}
-              className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer hover:bg-rose-700"
-            >
-              Check &amp; Allow Mic
-            </button>
-            {mobileEnv.isAndroid && mobileEnv.isInAppWebView && typeof window !== 'undefined' && (
-              <a
-                href={buildAndroidChromeIntentUrl(window.location.href)}
-                className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+              <button
+                type="button"
+                onClick={handleStopRecording}
+                aria-label="Done Speaking"
+                className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#FF3D8B] to-[#2454FF] text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
               >
-                <span>Open in Chrome</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
+                {status === 'paused' ? (
+                  <Check className="w-4 h-4 stroke-[2.5]" />
+                ) : (
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                )}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="rf-voice-pill rounded-full p-1.5 pl-2.5 flex items-center gap-2">
             {onSwitchToManualType && (
               <button
                 type="button"
                 onClick={onSwitchToManualType}
-                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-                  isDarkTemplate
-                    ? 'border-slate-700 bg-slate-900 text-slate-200'
-                    : 'border-rose-200 bg-white text-rose-900'
-                }`}
+                aria-label="Type instead"
+                title="Type instead"
+                className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 text-white/65 hover:text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
               >
-                Type Experience Instead
+                <Keyboard className="w-4 h-4" />
               </button>
             )}
+
+            <button
+              type="button"
+              disabled={status === 'processing'}
+              onClick={handleStartRecording}
+              className="flex-1 min-h-[44px] flex items-center justify-between gap-3 pl-2 pr-1 text-left cursor-pointer disabled:opacity-60"
+            >
+              <span className="text-sm text-white/65 truncate">
+                {status === 'processing'
+                  ? 'Processing...'
+                  : 'Tell us about your experience...'}
+              </span>
+              <span
+                className="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0 shadow-md transition-transform group-hover:scale-105"
+                style={{
+                  background:
+                    'linear-gradient(135deg, rgba(255, 61, 139, 0.9) 0%, rgba(36, 84, 255, 0.95) 100%)',
+                  boxShadow: '0 4px 16px rgba(36, 84, 255, 0.45)',
+                }}
+              >
+                {status === 'processing' ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <AudioLines className="w-4 h-4" />
+                )}
+              </span>
+            </button>
           </div>
-        </div>
-      )}
+        )}
+
+        {(micError || (!isRecordingActive && micPermissionState === 'denied')) && (
+          <div
+            role="alert"
+            className="rf-voice-glass-card rounded-2xl p-3.5 text-xs text-white/85 space-y-2.5 border-[#FF3D8B]/40"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#FF3D8B]" />
+              <p className="leading-relaxed">
+                {micError || 'Microphone access is off.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 pl-6">
+              <button
+                type="button"
+                onClick={handleStartRecording}
+                className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#FF3D8B] to-[#2454FF] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Mic className="w-3.5 h-3.5" />
+                <span>Allow Mic</span>
+              </button>
+              {mobileEnv.isAndroid && mobileEnv.isInAppWebView && typeof window !== 'undefined' && (
+                <a
+                  href={buildAndroidChromeIntentUrl(window.location.href)}
+                  className="px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <span>Open in Chrome</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+              {onSwitchToManualType && (
+                <button
+                  type="button"
+                  onClick={onSwitchToManualType}
+                  className="px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-white/85 text-xs font-semibold cursor-pointer hover:bg-white/15"
+                >
+                  Type
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

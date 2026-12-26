@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Globe, MapPin, Mic } from 'lucide-react';
 import type {
   FormTemplateId,
   PackageTier,
@@ -50,8 +49,8 @@ export function VoiceReviewPage({
   profile,
   language,
   onLanguageChange,
-  activeTemplate = 'classic_cards',
-  isDarkTemplate = false,
+  activeTemplate: _activeTemplate = 'classic_cards',
+  isDarkTemplate: _isDarkTemplate = false,
   isPreview = false,
   showBusinessHeader = true,
   visitorId,
@@ -87,7 +86,6 @@ export function VoiceReviewPage({
 
   const loggedSessionRef = useRef(false);
   const primaryColor = profile.branding?.primaryColor || '#0F766E';
-  const locationText = [profile.locality, profile.city].filter(Boolean).join(', ') || profile.address || '';
 
   useEffect(() => {
     if (loggedSessionRef.current || isPreview) return;
@@ -309,113 +307,58 @@ export function VoiceReviewPage({
     });
   };
 
-  const isBrutal = activeTemplate === 'neo_brutal_3d';
-  const cardSurface = isBrutal
-    ? 'rounded-2xl bg-white border-2 border-slate-900 shadow-[6px_6px_0px_#0F172A] p-5 sm:p-7 text-slate-950'
-    : isDarkTemplate
-      ? 'rounded-2xl bg-[#131C31] border border-slate-800 p-5 sm:p-7 text-slate-100'
-      : 'rounded-2xl bg-white border border-slate-200 shadow-xs p-5 sm:p-7 text-slate-900';
-
   return (
     <div className="space-y-4">
-      <div className={cardSurface}>
-        {/* Step 1: Business Landing Header */}
+      <div
+        aria-label="Tell us about your experience"
+        className="rf-voice-stage relative rounded-[32px] p-5 sm:p-8 text-white overflow-hidden"
+      >
+        {/* Minimal Business Identity (only when standalone) */}
         {showBusinessHeader && (
-          <div className="flex items-start justify-between gap-3 pb-4 mb-4 border-b border-slate-200/70">
-            <div className="flex items-center gap-3 min-w-0">
-              <BusinessLogo
-                src={profile.logoDataUrl}
-                name={profile.name}
-                primaryColor={primaryColor}
-                sizeClass="w-11 h-11"
-              />
-              <div className="min-w-0">
-                <p className={`text-base font-bold truncate ${isDarkTemplate ? 'text-white' : 'text-slate-900'}`}>
-                  {profile.name}
-                </p>
-                <div className={`flex flex-wrap items-center gap-2 text-xs mt-0.5 ${isDarkTemplate ? 'text-slate-400' : 'text-slate-500'}`}>
-                  <span>{profile.subcategoryName || profile.category}</span>
-                  {locationText && (
-                    <span className="inline-flex items-center gap-1 truncate">
-                      <MapPin className="w-3 h-3 shrink-0" />
-                      {locationText}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-            <span
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-white shrink-0"
-              style={{ backgroundColor: primaryColor }}
-            >
-              <Mic className="w-3 h-3" />
-              <span>Voice Review</span>
-            </span>
+          <div className="flex items-center justify-center gap-2.5 pb-4 mb-2 border-b border-white/10">
+            <BusinessLogo
+              src={profile.logoDataUrl}
+              name={profile.name}
+              primaryColor={primaryColor}
+              sizeClass="w-8 h-8"
+            />
+            <p className="text-sm font-semibold text-white/90 truncate">{profile.name}</p>
           </div>
         )}
 
-        {/* Heading + Language Selector */}
-        <div className="space-y-4">
-          <div>
-            <h1 className="font-display text-2xl sm:text-[26px] font-bold tracking-tight">
-              Share Your Experience
-            </h1>
-            <p className={`text-sm sm:text-base mt-1 ${isDarkTemplate ? 'text-slate-300' : 'text-slate-600'}`}>
-              Just speak naturally and pause — we&apos;ll sense your emotion and create your review automatically.
-            </p>
+        {/* Minimal Floating Glass Language Pills */}
+        {allowedLanguages.length > 1 && onLanguageChange && (
+          <div className="flex flex-wrap items-center justify-center gap-1.5 pb-4">
+            {LANGUAGE_PILLS.filter((l) => allowedLanguages.includes(l.id)).map((l) => {
+              const active = effectiveLang === l.id;
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => onLanguageChange(l.id)}
+                  className={`px-3.5 py-1.5 rounded-full border text-xs font-medium cursor-pointer transition-all backdrop-blur-md ${
+                    active
+                      ? 'bg-white/15 text-white border-[#FF3D8B]/70 shadow-[0_0_20px_-4px_rgba(255,61,139,0.55)]'
+                      : 'bg-white/[0.04] border-white/10 text-white/60 hover:text-white hover:bg-white/[0.09]'
+                  }`}
+                >
+                  {l.label}
+                </button>
+              );
+            })}
           </div>
-
-          {allowedLanguages.length > 1 && onLanguageChange && (
-            <div className="space-y-2">
-              <div className={`flex items-center gap-1.5 text-xs font-semibold ${isDarkTemplate ? 'text-slate-300' : 'text-slate-600'}`}>
-                <Globe className="w-3.5 h-3.5" style={{ color: primaryColor }} />
-                <span>Review Language</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {LANGUAGE_PILLS.filter((l) => allowedLanguages.includes(l.id)).map((l) => {
-                  const active = effectiveLang === l.id;
-                  return (
-                    <button
-                      key={l.id}
-                      type="button"
-                      onClick={() => onLanguageChange(l.id)}
-                      style={
-                        active
-                          ? {
-                              borderColor: primaryColor,
-                              backgroundColor: isDarkTemplate ? `${primaryColor}30` : `${primaryColor}14`,
-                            }
-                          : undefined
-                      }
-                      className={`px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
-                        active
-                          ? isDarkTemplate
-                            ? 'text-white'
-                            : 'text-slate-900'
-                          : isDarkTemplate
-                            ? 'border-slate-700 bg-[#0F172A] text-slate-300'
-                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      {l.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
+        )}
 
         {/* Main Stage */}
-        <div className="mt-6">
+        <div>
           {isGenerating ? (
             <ReviewGenerationLoader
               primaryColor={primaryColor}
-              isDarkTemplate={isDarkTemplate}
+              isDarkTemplate
               label={
-                liveEmotionLabel
-                  ? `Crafting your review with ${liveEmotionLabel.toLowerCase()}...`
-                  : 'Turning your spoken words and emotion into a natural review...'
+                liveEmotionLabel && !liveEmotionLabel.toLowerCase().includes('listening')
+                  ? liveEmotionLabel
+                  : 'Crafting review...'
               }
             />
           ) : generatedReview ? (
@@ -425,7 +368,7 @@ export function VoiceReviewPage({
               businessName={profile.name}
               googleReviewUrl={profile.googleReviewUrl}
               primaryColor={primaryColor}
-              isDarkTemplate={isDarkTemplate}
+              isDarkTemplate
               isPreview={isPreview}
               isRegenerating={isGenerating}
               emotionLabel={detectedEmotionLabel}
@@ -443,73 +386,49 @@ export function VoiceReviewPage({
               onRecordAgain={handleRecordAgain}
               onCopiedAndContinue={handleCopiedAndContinue}
             />
-          ) : (
-            <div className="space-y-5">
-              <div className="space-y-1">
-                <h2 className={`text-base sm:text-lg font-bold ${isDarkTemplate ? 'text-white' : 'text-slate-900'}`}>
-                  Tell us about your experience
-                </h2>
-                <p className={`text-xs sm:text-sm leading-relaxed ${isDarkTemplate ? 'text-slate-300' : 'text-slate-600'}`}>
-                  Tap the mic, speak naturally about what you tried, liked or disliked, and pause when finished — your review appears automatically.
-                </p>
-              </div>
-
-              <AudioRecorder
+          ) : showManualEditorFallback && recordingStatus !== 'listening' ? (
+            <div className="space-y-5 pt-2">
+              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-white text-center">
+                Share Your Experience
+              </h1>
+              <TranscriptEditor
+                transcript={transcript}
                 language={effectiveLang}
-                status={recordingStatus}
                 primaryColor={primaryColor}
-                isDarkTemplate={isDarkTemplate}
-                autoStopOnSilence
-                onStatusChange={setRecordingStatus}
-                onLiveTranscriptChange={(live) => setTranscript(live)}
-                onLiveEmotionChange={(emo) => setLiveEmotionLabel(emo.label)}
-                onRecordingComplete={handleRecordingComplete}
-                onRecordingStarted={() => {
-                  setErrorMsg(null);
-                  setShowManualEditorFallback(false);
-                }}
-                onResetTranscript={() => {
-                  setTranscript('');
+                isDarkTemplate
+                isBusy={recordingStatus === 'processing'}
+                errorMsg={errorMsg}
+                onChangeTranscript={(val) => {
+                  setTranscript(val);
                   setErrorMsg(null);
                 }}
-                onSwitchToManualType={() => setShowManualEditorFallback(true)}
+                onConfirmAndGenerate={handleManualFallbackGenerate}
+                onRecordAgain={handleRecordAgain}
               />
-
-              {/* Live floating caption while speaking — zero clicks required */}
-              {recordingStatus === 'listening' && transcript.trim() && (
-                <div
-                  aria-live="polite"
-                  className={`rounded-2xl border px-4 py-3 text-sm leading-relaxed ${
-                    isDarkTemplate
-                      ? 'border-slate-700 bg-[#0B1221] text-slate-100'
-                      : 'border-slate-200 bg-slate-50 text-slate-800'
-                  }`}
-                >
-                  <span className="text-[11px] font-semibold uppercase tracking-wide opacity-60 block mb-1">
-                    Live Speech
-                  </span>
-                  <span>&ldquo;{transcript}&rdquo;</span>
-                </div>
-              )}
-
-              {/* Manual editor only appears as fallback if mic denied, speech too short, or user clicked Type Instead */}
-              {showManualEditorFallback && recordingStatus !== 'listening' && (
-                <TranscriptEditor
-                  transcript={transcript}
-                  language={effectiveLang}
-                  primaryColor={primaryColor}
-                  isDarkTemplate={isDarkTemplate}
-                  isBusy={recordingStatus === 'processing'}
-                  errorMsg={errorMsg}
-                  onChangeTranscript={(val) => {
-                    setTranscript(val);
-                    setErrorMsg(null);
-                  }}
-                  onConfirmAndGenerate={handleManualFallbackGenerate}
-                  onRecordAgain={handleRecordAgain}
-                />
-              )}
             </div>
+          ) : (
+            <AudioRecorder
+              language={effectiveLang}
+              status={recordingStatus}
+              primaryColor={primaryColor}
+              isDarkTemplate
+              centerTitle="Share Your Experience"
+              liveTranscript={transcript}
+              autoStopOnSilence
+              onStatusChange={setRecordingStatus}
+              onLiveTranscriptChange={(live) => setTranscript(live)}
+              onLiveEmotionChange={(emo) => setLiveEmotionLabel(emo.label)}
+              onRecordingComplete={handleRecordingComplete}
+              onRecordingStarted={() => {
+                setErrorMsg(null);
+                setShowManualEditorFallback(false);
+              }}
+              onResetTranscript={() => {
+                setTranscript('');
+                setErrorMsg(null);
+              }}
+              onSwitchToManualType={() => setShowManualEditorFallback(true)}
+            />
           )}
         </div>
       </div>
