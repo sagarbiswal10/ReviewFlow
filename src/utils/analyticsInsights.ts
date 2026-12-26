@@ -64,6 +64,7 @@ export interface VoiceAnalyticsMetrics {
   avgGenerationMs: number;
   p95GenerationMs: number;
   languages: Array<{ code: ReviewLanguage; label: string; count: number }>;
+  emotions: Array<{ key: string; label: string; count: number }>;
 }
 
 export interface BusinessAnalyticsInsights {
@@ -687,6 +688,15 @@ export function computeBusinessAnalyticsInsights(
     ['mr', 0],
     ['hinglish', 0],
   ]);
+  const VOICE_EMOTION_LABELS: Record<string, string> = {
+    excited_delighted: 'Excited & Happy',
+    warm_grateful: 'Warm & Grateful',
+    calm_satisfied: 'Calm & Satisfied',
+    mixed_honest: 'Mixed & Honest',
+    disappointed_frustrated: 'Frustrated / Disappointed',
+    neutral_factual: 'Neutral & Direct',
+  };
+  const voiceEmotionCounts = new Map<string, number>();
 
   for (const ev of periodEvents) {
     const highlights = Array.isArray(ev.selectedHighlights) ? ev.selectedHighlights : [];
@@ -713,6 +723,13 @@ export function computeBusinessAnalyticsInsights(
       voiceLangCounts.set(evLang, (voiceLangCounts.get(evLang) || 0) + 1);
       if (highlights.includes('voice-ai-fallback')) {
         voiceAiFailures += 1;
+      }
+      for (const h of highlights) {
+        const emoMatch = h.match(/^voice-emotion:([a-z0-9_]+)$/i);
+        if (emoMatch) {
+          const emoKey = emoMatch[1].toLowerCase();
+          voiceEmotionCounts.set(emoKey, (voiceEmotionCounts.get(emoKey) || 0) + 1);
+        }
       }
     } else if (ev.eventType === 'copy_redirect') {
       voiceCopiedAndClicks += 1;
@@ -768,6 +785,13 @@ export function computeBusinessAnalyticsInsights(
       label: LANG_DISPLAY_LABELS[code],
       count: voiceLangCounts.get(code) || 0,
     })),
+    emotions: Array.from(voiceEmotionCounts.entries())
+      .map(([key, count]) => ({
+        key,
+        label: VOICE_EMOTION_LABELS[key] || key,
+        count,
+      }))
+      .sort((a, b) => b.count - a.count),
   };
 
   return {

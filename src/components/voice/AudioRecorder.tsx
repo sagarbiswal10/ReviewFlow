@@ -24,6 +24,7 @@ import {
   detectMobileMicEnvironment,
 } from '../../utils/voiceEmotionPure';
 import { VoiceOrb } from './VoiceOrb';
+import { primeVoiceSpeechSynthesis } from '../../utils/voiceSpeechResponse';
 
 export type RecordingLifecycleStatus =
   | 'ready'
@@ -71,6 +72,7 @@ interface AudioRecorderProps {
   isDarkTemplate?: boolean;
   centerTitle?: string;
   liveTranscript?: string;
+  autoStartTrigger?: number;
   /** Automatically stop recording and compose review after natural silence pause once customer has spoken */
   autoStopOnSilence?: boolean;
   onStatusChange: (status: RecordingLifecycleStatus) => void;
@@ -106,6 +108,7 @@ export function AudioRecorder({
   isDarkTemplate: _isDarkTemplate = false,
   centerTitle = 'Share Your Experience',
   liveTranscript = '',
+  autoStartTrigger = 0,
   autoStopOnSilence = true,
   onStatusChange,
   onLiveTranscriptChange,
@@ -601,7 +604,8 @@ export function AudioRecorder({
     });
     onResetTranscript?.();
 
-    // Unlock Web Audio synchronously within the user tap gesture (required for iOS Safari / Code Scanner)
+    // Unlock Web Audio and Speech Synthesis synchronously within the user tap gesture (iOS Safari / Code Scanner)
+    primeVoiceSpeechSynthesis();
     let unlockedCtx: AudioContext | null = null;
     try {
       const AudioCtxCtor =
@@ -701,6 +705,17 @@ export function AudioRecorder({
     }
   };
 
+  const lastAutoTriggerRef = useRef(0);
+  useEffect(() => {
+    if (autoStartTrigger > 0 && autoStartTrigger !== lastAutoTriggerRef.current) {
+      lastAutoTriggerRef.current = autoStartTrigger;
+      if (status === 'ready' || status === 'transcription_ready') {
+        void handleStartRecording();
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStartTrigger]);
+
   const handleTogglePause = () => {
     if (status === 'listening') {
       isPausedRef.current = true;
@@ -785,13 +800,7 @@ export function AudioRecorder({
                 </span>
               </div>
 
-              <span
-                aria-live="polite"
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/70 border border-white/90 text-[11px] font-medium text-[#111114]/75 backdrop-blur-md shadow-xs"
-              >
-                <span>{liveEmotion.emoji}</span>
-                <span>{liveEmotion.label}</span>
-              </span>
+              <span className="sr-only">{liveEmotion.label}</span>
             </motion.div>
           ) : status === 'paused' ? (
             <motion.div

@@ -508,6 +508,27 @@ export function BusinessInsightsPanel({
           ))}
         </div>
 
+        {insights.voiceMetrics.emotions.length > 0 && (
+          <div className="space-y-2 pt-1">
+            <p className={`text-[11px] font-semibold ${ui.textSecondary}`}>
+              Detected Customer Voice Emotions
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {insights.voiceMetrics.emotions.map((emo) => (
+                <span
+                  key={emo.key}
+                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${ui.subtleSurface} ${ui.textPrimary}`}
+                >
+                  <span>{emo.label}</span>
+                  <span className="font-mono text-[11px] font-bold tabular-nums opacity-70">
+                    {emo.count}
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         <p className={`text-[11px] ${ui.textSecondary}`}>
           Note: Copied reviews and Google review link clicks indicate customer handoff only and do not confirm that a review was published on Google.
         </p>

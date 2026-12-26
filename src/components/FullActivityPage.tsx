@@ -556,7 +556,24 @@ export function FullActivityPage({
                       </td>
                       <td className={`py-3 px-4 max-w-xs truncate ${textMuted}`}>
                         {ev.selectedHighlights?.length
-                          ? ev.selectedHighlights.slice(0, 3).join(' · ')
+                          ? ev.selectedHighlights
+                              .filter((h) => !/^voice-(?:review|session|recorded|transcribed|gen-ms:|rec-ms:)/i.test(h))
+                              .map((h) => {
+                                const m = h.match(/^voice-emotion:(.+)$/i);
+                                if (!m) return h;
+                                const key = m[1];
+                                const map: Record<string, string> = {
+                                  excited_delighted: 'Excited & Happy',
+                                  warm_grateful: 'Warm & Grateful',
+                                  calm_satisfied: 'Calm & Satisfied',
+                                  mixed_honest: 'Mixed & Honest',
+                                  disappointed_frustrated: 'Frustrated / Disappointed',
+                                  neutral_factual: 'Neutral & Direct',
+                                };
+                                return map[key] || key;
+                              })
+                              .slice(0, 3)
+                              .join(' · ') || ev.sentiment || '—'
                           : ev.sentiment || '—'}
                       </td>
                       <td className={`py-3 px-6 text-right font-mono tabular-nums whitespace-nowrap ${textMuted}`}>

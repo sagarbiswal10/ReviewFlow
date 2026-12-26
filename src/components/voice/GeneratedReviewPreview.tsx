@@ -14,6 +14,7 @@ import type { ReviewLanguage } from '../../types';
 import { copyToClipboard } from '../../utils/clipboard';
 import { sanitizeExternalUrl } from '../../utils/urlAndAuth';
 import { GooglePasteGuideModal } from '../GooglePasteGuideModal';
+import { stopVoiceResponse } from '../../utils/voiceSpeechResponse';
 import { VoiceOrb } from './VoiceOrb';
 
 interface GeneratedReviewPreviewProps {
@@ -27,10 +28,13 @@ interface GeneratedReviewPreviewProps {
   isRegenerating?: boolean;
   emotionLabel?: string;
   spokenTranscript?: string;
+  assistantMessage?: string;
+  isAssistantSpeaking?: boolean;
   onChangeReviewText: (next: string) => void;
   onUpdateSpokenTranscript?: (nextTranscript: string) => void;
   onRegenerateWording: () => void;
   onRecordAgain: () => void;
+  onInterruptAndSpeakMore?: () => void;
   onCopiedAndContinue?: (finalText: string) => void;
 }
 
@@ -42,12 +46,15 @@ export function GeneratedReviewPreview({
   primaryColor,
   isPreview = false,
   isRegenerating = false,
-  emotionLabel,
+  emotionLabel: _emotionLabel,
   spokenTranscript,
+  assistantMessage,
+  isAssistantSpeaking = false,
   onChangeReviewText,
   onUpdateSpokenTranscript,
   onRegenerateWording,
   onRecordAgain,
+  onInterruptAndSpeakMore,
   onCopiedAndContinue,
 }: GeneratedReviewPreviewProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -60,6 +67,7 @@ export function GeneratedReviewPreview({
   const safeGoogleUrl = sanitizeExternalUrl(googleReviewUrl || '', '');
 
   const handleCopyReview = async () => {
+    stopVoiceResponse();
     setCopyError(null);
     const clean = reviewText.trim();
     if (!clean) return;
@@ -74,6 +82,7 @@ export function GeneratedReviewPreview({
   };
 
   const handleContinueToGoogle = () => {
+    stopVoiceResponse();
     if (!safeGoogleUrl || isPreview) return;
     if (typeof window !== 'undefined') {
       window.open(safeGoogleUrl, '_blank', 'noopener,noreferrer');
@@ -81,6 +90,7 @@ export function GeneratedReviewPreview({
   };
 
   const handleFocusEdit = () => {
+    stopVoiceResponse();
     const el = textareaRef.current;
     if (!el) return;
     el.focus();
@@ -88,22 +98,44 @@ export function GeneratedReviewPreview({
     el.setSelectionRange(len, len);
   };
 
+  const handleSpeakMore = () => {
+    stopVoiceResponse();
+    if (onInterruptAndSpeakMore) {
+      onInterruptAndSpeakMore();
+    } else {
+      onRecordAgain();
+    }
+  };
+
   return (
     <div className="flex-1 flex flex-col justify-between gap-4 w-full max-w-md mx-auto">
       <div className="space-y-4 my-auto py-2">
-        {/* Minimal Header + Small Pearlescent Orb */}
-        <div className="flex flex-col items-center text-center gap-2.5">
-          <VoiceOrb state="ready" size="sm" />
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#111114]">
-              Your Review Is Ready!
-            </h2>
-            {emotionLabel && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/75 border border-white/95 text-[11px] font-medium text-[#111114]/75 shadow-xs">
-                {emotionLabel}
-              </span>
-            )}
-          </div>
+        {/* Minimal Header + Interactive Pearlescent Orb */}
+        <div className="flex flex-col items-center text-center gap-2">
+          <VoiceOrb
+            state={isAssistantSpeaking ? 'listening' : 'ready'}
+            energyLevel={isAssistantSpeaking ? 48 : 0}
+            size="sm"
+            onClick={handleSpeakMore}
+            ariaLabel="Interrupt or speak more about your experience"
+          />
+          <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#111114]">
+            Your Review Is Ready!
+          </h2>
+          {assistantMessage && (
+            <p
+              aria-live="polite"
+              className="text-xs sm:text-sm text-[#111114]/70 leading-relaxed max-w-sm"
+            >
+              {assistantMessage}
+            </p>
+          )}
+          {isAssistantSpeaking && (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#FF3D8B]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#FF3D8B] animate-ping" />
+              <span>Tap orb to add more</span>
+            </span>
+          )}
         </div>
 
         {/* Floating Frosted Glass Review Card */}
@@ -234,7 +266,10 @@ export function GeneratedReviewPreview({
         <button
           type="button"
           disabled={isRegenerating}
-          onClick={onRegenerateWording}
+          onClick={() => {
+            stopVoiceResponse();
+            onRegenerateWording();
+          }}
           aria-label="Regenerate Wording"
           title="Retry"
           className="w-11 h-11 rounded-full bg-white/75 hover:bg-white border border-black/[0.08] text-[#111114] flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 shrink-0"
@@ -244,9 +279,9 @@ export function GeneratedReviewPreview({
 
         <button
           type="button"
-          onClick={onRecordAgain}
-          aria-label="Record Again"
-          title="Record again"
+          onClick={handleSpeakMore}
+          aria-label="Speak more or record again"
+          title="Speak more"
           className="w-11 h-11 rounded-full bg-white/75 hover:bg-white border border-black/[0.08] text-[#111114] flex items-center justify-center cursor-pointer transition-colors shrink-0"
         >
           <Mic className="w-4 h-4 text-[#FF3D8B]" />

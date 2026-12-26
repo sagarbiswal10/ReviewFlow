@@ -16,6 +16,11 @@ import { AudioRecorder, type RecordingLifecycleStatus } from './voice/AudioRecor
 import { TranscriptEditor } from './voice/TranscriptEditor';
 import { ReviewGenerationLoader } from './voice/ReviewGenerationLoader';
 import { GeneratedReviewPreview } from './voice/GeneratedReviewPreview';
+import {
+  buildVoiceThankYouResponse,
+  speakVoiceResponse,
+  stopVoiceResponse,
+} from '../utils/voiceSpeechResponse';
 
 export interface VoiceAnalyticsEventPayload {
   eventType: 'form_start' | 'generate' | 'copy_redirect';
@@ -69,23 +74,34 @@ export function VoiceReviewPage({
 
   const [recordingStatus, setRecordingStatus] = useState<RecordingLifecycleStatus>('ready');
   const [transcript, setTranscript] = useState('');
+  const [liveSpeakingText, setLiveSpeakingText] = useState('');
   const [showManualEditorFallback, setShowManualEditorFallback] = useState(false);
   const [speechDurationMs, setSpeechDurationMs] = useState(0);
   const [recordingDurationMs, setRecordingDurationMs] = useState(0);
   const [lastAcoustics, setLastAcoustics] = useState<ClientVoiceAcousticMetrics | undefined>(undefined);
-  const [liveEmotionLabel, setLiveEmotionLabel] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [generatedReview, setGeneratedReview] = useState('');
-  const [detectedEmotionLabel, setDetectedEmotionLabel] = useState<string>('');
+  const [assistantMessage, setAssistantMessage] = useState('');
+  const [isAssistantSpeaking, setIsAssistantSpeaking] = useState(false);
+  const [isAppendingSpeech, setIsAppendingSpeech] = useState(false);
+  const [autoStartTrigger, setAutoStartTrigger] = useState(0);
+
   const [lastSentiment, setLastSentiment] = useState<'positive' | 'neutral' | 'mixed' | 'negative'>('positive');
   const [lastStarRating, setLastStarRating] = useState<number>(5);
   const [lastMentionedItems, setLastMentionedItems] = useState<string[]>([]);
   const [variationSeed, setVariationSeed] = useState(1);
 
+  const baseTranscriptRef = useRef('');
   const loggedSessionRef = useRef(false);
   const primaryColor = profile.branding?.primaryColor || '#0F766E';
+
+  useEffect(() => {
+    return () => {
+      stopVoiceResponse();
+    };
+  }, []);
 
   useEffect(() => {
     if (loggedSessionRef.current || isPreview) return;
@@ -98,12 +114,28 @@ export function VoiceReviewPage({
     });
   }, [effectiveLang, isPreview, onAnalyticsEvent]);
 
+  const speakThankYouReply = (sentiment: 'positive' | 'neutral' | 'mixed' | 'negative') => {
+    const reply = buildVoiceThankYouResponse({
+      businessName: profile.name,
+      sentiment,
+      language: effectiveLang,
+    });
+    setAssistantMessage(reply);
+    speakVoiceResponse({
+      text: reply,
+      language: effectiveLang,
+      onStart: () => setIsAssistantSpeaking(true),
+      onEnd: () => setIsAssistantSpeaking(false),
+    });
+  };
+
   const runReviewGeneration = async (params: {
     targetTranscript: string;
     nextSeed: number;
     sttDurationMs?: number;
     recDurationMs?: number;
     acoustics?: ClientVoiceAcousticMetrics;
+    shouldSpeakReply?: boolean;
   }) => {
     setErrorMsg(null);
     setIsGenerating(true);
@@ -128,11 +160,14 @@ export function VoiceReviewPage({
       }
 
       setGeneratedReview(res.review);
-      setDetectedEmotionLabel(res.emotionLabel || liveEmotionLabel);
       setLastSentiment(res.sentiment);
       setLastStarRating(res.starRating);
       setLastMentionedItems(res.mentionedItems);
       setShowManualEditorFallback(false);
+
+      if (params.shouldSpeakReply !== false) {
+        speakThankYouReply(res.sentiment);
+      }
 
       if (!isPreview) {
         const activeRecMs = params.recDurationMs ?? recordingDurationMs;
@@ -174,7 +209,7 @@ export function VoiceReviewPage({
     const recMs = Math.max(1000, Math.round(result.durationSec * 1000));
     setRecordingDurationMs(recMs);
     setLastAcoustics(result.acoustics);
-    setLiveEmotionLabel(result.liveEmotion.label);
+    setLiveSpeakingText('');
 
     if (!isPreview) {
       onAnalyticsEvent?.({
@@ -185,9 +220,20 @@ export function VoiceReviewPage({
       });
     }
 
+    const previousBase = baseTranscriptRef.current.trim();
+    const mergeTranscript = (incoming: string) => {
+      const cleanIncoming = incoming.trim();
+      if (!previousBase) return cleanIncoming;
+      if (!cleanIncoming) return previousBase;
+      return `${previousBase}. ${cleanIncoming}`.replace(/\s+/g, ' ').trim();
+    };
+
     const liveTrimmed = result.liveTranscript.trim();
     if (liveTrimmed) {
-      setTranscript(liveTrimmed);
+      const combinedTranscript = mergeTranscript(liveTrimmed);
+      baseTranscriptRef.current = '';
+      setIsAppendingSpeech(false);
+      setTranscript(combinedTranscript);
       setSpeechDurationMs(0);
       setRecordingStatus('transcription_ready');
       if (!isPreview) {
@@ -201,16 +247,19 @@ export function VoiceReviewPage({
       // Immediately generate the review without making the user click Generate!
       setVariationSeed(1);
       await runReviewGeneration({
-        targetTranscript: liveTrimmed,
+        targetTranscript: combinedTranscript,
         nextSeed: 1,
         sttDurationMs: 0,
         recDurationMs: recMs,
         acoustics: result.acoustics,
+        shouldSpeakReply: true,
       });
       return;
     }
 
     if (!result.hadAudioSignal && !result.audioBlob) {
+      baseTranscriptRef.current = '';
+      setIsAppendingSpeech(false);
       setRecordingStatus('ready');
       setErrorMsg('No speech was detected. Tap the microphone and speak clearly, or type a quick note below.');
       setShowManualEditorFallback(true);
@@ -231,7 +280,10 @@ export function VoiceReviewPage({
       setSpeechDurationMs(sttRes.speechDurationMs);
 
       if (sttRes.ok && sttRes.transcript) {
-        setTranscript(sttRes.transcript);
+        const combinedTranscript = mergeTranscript(sttRes.transcript);
+        baseTranscriptRef.current = '';
+        setIsAppendingSpeech(false);
+        setTranscript(combinedTranscript);
         setRecordingStatus('transcription_ready');
         onAnalyticsEvent?.({
           eventType: 'form_start',
@@ -242,15 +294,18 @@ export function VoiceReviewPage({
         // Immediately generate the review hands-free!
         setVariationSeed(1);
         await runReviewGeneration({
-          targetTranscript: sttRes.transcript,
+          targetTranscript: combinedTranscript,
           nextSeed: 1,
           sttDurationMs: sttRes.speechDurationMs,
           recDurationMs: recMs,
           acoustics: result.acoustics,
+          shouldSpeakReply: true,
         });
         return;
       }
 
+      baseTranscriptRef.current = '';
+      setIsAppendingSpeech(false);
       setRecordingStatus('ready');
       setErrorMsg(
         sttRes.errorMessage ||
@@ -260,32 +315,43 @@ export function VoiceReviewPage({
       return;
     }
 
+    baseTranscriptRef.current = '';
+    setIsAppendingSpeech(false);
     setRecordingStatus('ready');
     setShowManualEditorFallback(true);
     setErrorMsg('Microphone speech was empty — tap the mic to try again or type your experience below.');
   };
 
   const handleManualFallbackGenerate = () => {
+    stopVoiceResponse();
     setVariationSeed(1);
     void runReviewGeneration({
       targetTranscript: transcript,
       nextSeed: 1,
+      shouldSpeakReply: true,
     });
   };
 
   const handleRegenerateWording = () => {
+    stopVoiceResponse();
     const nextSeed = variationSeed + 1;
     setVariationSeed(nextSeed);
     void runReviewGeneration({
       targetTranscript: transcript,
       nextSeed,
+      shouldSpeakReply: false,
     });
   };
 
   const handleRecordAgain = () => {
+    stopVoiceResponse();
+    baseTranscriptRef.current = '';
+    setIsAssistantSpeaking(false);
+    setIsAppendingSpeech(false);
+    setAssistantMessage('');
     setGeneratedReview('');
-    setDetectedEmotionLabel('');
     setTranscript('');
+    setLiveSpeakingText('');
     setShowManualEditorFallback(false);
     setRecordingStatus('ready');
     setErrorMsg(null);
@@ -293,7 +359,22 @@ export function VoiceReviewPage({
     setRecordingDurationMs(0);
   };
 
+  const handleInterruptAndSpeakMore = () => {
+    stopVoiceResponse();
+    setIsAssistantSpeaking(false);
+    baseTranscriptRef.current = transcript.trim();
+    setIsAppendingSpeech(Boolean(baseTranscriptRef.current));
+    setGeneratedReview('');
+    setAssistantMessage('');
+    setLiveSpeakingText('');
+    setShowManualEditorFallback(false);
+    setRecordingStatus('ready');
+    setErrorMsg(null);
+    setAutoStartTrigger((n) => n + 1);
+  };
+
   const handleCopiedAndContinue = () => {
+    stopVoiceResponse();
     if (isPreview) return;
     onAnalyticsEvent?.({
       eventType: 'copy_redirect',
@@ -335,7 +416,10 @@ export function VoiceReviewPage({
                 <button
                   key={l.id}
                   type="button"
-                  onClick={() => onLanguageChange(l.id)}
+                  onClick={() => {
+                    stopVoiceResponse();
+                    onLanguageChange(l.id);
+                  }}
                   className={`px-3.5 py-1.5 rounded-full border text-xs font-medium cursor-pointer transition-all backdrop-blur-md ${
                     active
                       ? 'bg-white/95 text-[#111114] border-[#FF3D8B]/45 shadow-[0_6px_18px_-6px_rgba(255,61,139,0.35)]'
@@ -355,11 +439,7 @@ export function VoiceReviewPage({
             <ReviewGenerationLoader
               primaryColor={primaryColor}
               isDarkTemplate={false}
-              label={
-                liveEmotionLabel && !liveEmotionLabel.toLowerCase().includes('listening')
-                  ? liveEmotionLabel
-                  : 'Crafting review...'
-              }
+              label="Crafting review..."
             />
           ) : generatedReview ? (
             <GeneratedReviewPreview
@@ -371,8 +451,9 @@ export function VoiceReviewPage({
               isDarkTemplate={false}
               isPreview={isPreview}
               isRegenerating={isGenerating}
-              emotionLabel={detectedEmotionLabel}
               spokenTranscript={transcript}
+              assistantMessage={assistantMessage}
+              isAssistantSpeaking={isAssistantSpeaking}
               onChangeReviewText={setGeneratedReview}
               onUpdateSpokenTranscript={(corrected) => {
                 setTranscript(corrected);
@@ -380,10 +461,12 @@ export function VoiceReviewPage({
                 void runReviewGeneration({
                   targetTranscript: corrected,
                   nextSeed: 1,
+                  shouldSpeakReply: true,
                 });
               }}
               onRegenerateWording={handleRegenerateWording}
               onRecordAgain={handleRecordAgain}
+              onInterruptAndSpeakMore={handleInterruptAndSpeakMore}
               onCopiedAndContinue={handleCopiedAndContinue}
             />
           ) : showManualEditorFallback && recordingStatus !== 'listening' ? (
@@ -412,22 +495,29 @@ export function VoiceReviewPage({
               status={recordingStatus}
               primaryColor={primaryColor}
               isDarkTemplate={false}
-              centerTitle="Share Your Experience"
-              liveTranscript={transcript}
+              centerTitle={isAppendingSpeech ? 'Tell me more...' : 'Share Your Experience'}
+              liveTranscript={liveSpeakingText}
+              autoStartTrigger={autoStartTrigger}
               autoStopOnSilence
               onStatusChange={setRecordingStatus}
-              onLiveTranscriptChange={(live) => setTranscript(live)}
-              onLiveEmotionChange={(emo) => setLiveEmotionLabel(emo.label)}
+              onLiveTranscriptChange={(live) => setLiveSpeakingText(live)}
               onRecordingComplete={handleRecordingComplete}
               onRecordingStarted={() => {
+                stopVoiceResponse();
                 setErrorMsg(null);
                 setShowManualEditorFallback(false);
               }}
               onResetTranscript={() => {
-                setTranscript('');
+                setLiveSpeakingText('');
+                if (!isAppendingSpeech) {
+                  setTranscript('');
+                }
                 setErrorMsg(null);
               }}
-              onSwitchToManualType={() => setShowManualEditorFallback(true)}
+              onSwitchToManualType={() => {
+                stopVoiceResponse();
+                setShowManualEditorFallback(true);
+              }}
             />
           )}
         </div>
