@@ -308,27 +308,27 @@ export function VoiceReviewPage({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex-1 flex flex-col">
       <div
         aria-label="Tell us about your experience"
-        className="rf-voice-stage relative rounded-[32px] p-5 sm:p-8 text-white overflow-hidden"
+        className="rf-voice-stage flex-1 flex flex-col justify-between text-[#111114]"
       >
         {/* Minimal Business Identity (only when standalone) */}
         {showBusinessHeader && (
-          <div className="flex items-center justify-center gap-2.5 pb-4 mb-2 border-b border-white/10">
+          <div className="flex items-center justify-center gap-2.5 pb-3 border-b border-black/[0.06]">
             <BusinessLogo
               src={profile.logoDataUrl}
               name={profile.name}
               primaryColor={primaryColor}
               sizeClass="w-8 h-8"
             />
-            <p className="text-sm font-semibold text-white/90 truncate">{profile.name}</p>
+            <p className="text-sm font-semibold text-[#111114] truncate">{profile.name}</p>
           </div>
         )}
 
-        {/* Minimal Floating Glass Language Pills */}
+        {/* Minimal Floating Frosted Language Pills */}
         {allowedLanguages.length > 1 && onLanguageChange && (
-          <div className="flex flex-wrap items-center justify-center gap-1.5 pb-4">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 pb-2">
             {LANGUAGE_PILLS.filter((l) => allowedLanguages.includes(l.id)).map((l) => {
               const active = effectiveLang === l.id;
               return (
@@ -338,8 +338,8 @@ export function VoiceReviewPage({
                   onClick={() => onLanguageChange(l.id)}
                   className={`px-3.5 py-1.5 rounded-full border text-xs font-medium cursor-pointer transition-all backdrop-blur-md ${
                     active
-                      ? 'bg-white/15 text-white border-[#FF3D8B]/70 shadow-[0_0_20px_-4px_rgba(255,61,139,0.55)]'
-                      : 'bg-white/[0.04] border-white/10 text-white/60 hover:text-white hover:bg-white/[0.09]'
+                      ? 'bg-white/95 text-[#111114] border-[#FF3D8B]/45 shadow-[0_6px_18px_-6px_rgba(255,61,139,0.35)]'
+                      : 'bg-white/45 border-white/80 text-[#111114]/60 hover:text-[#111114] hover:bg-white/75'
                   }`}
                 >
                   {l.label}
@@ -349,12 +349,12 @@ export function VoiceReviewPage({
           </div>
         )}
 
-        {/* Main Stage */}
-        <div>
+        {/* Main Fluid Stage */}
+        <div className="flex-1 flex flex-col">
           {isGenerating ? (
             <ReviewGenerationLoader
               primaryColor={primaryColor}
-              isDarkTemplate
+              isDarkTemplate={false}
               label={
                 liveEmotionLabel && !liveEmotionLabel.toLowerCase().includes('listening')
                   ? liveEmotionLabel
@@ -368,7 +368,7 @@ export function VoiceReviewPage({
               businessName={profile.name}
               googleReviewUrl={profile.googleReviewUrl}
               primaryColor={primaryColor}
-              isDarkTemplate
+              isDarkTemplate={false}
               isPreview={isPreview}
               isRegenerating={isGenerating}
               emotionLabel={detectedEmotionLabel}
@@ -387,15 +387,15 @@ export function VoiceReviewPage({
               onCopiedAndContinue={handleCopiedAndContinue}
             />
           ) : showManualEditorFallback && recordingStatus !== 'listening' ? (
-            <div className="space-y-5 pt-2">
-              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-white text-center">
+            <div className="flex-1 flex flex-col justify-center space-y-5 py-4">
+              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#111114] text-center">
                 Share Your Experience
               </h1>
               <TranscriptEditor
                 transcript={transcript}
                 language={effectiveLang}
                 primaryColor={primaryColor}
-                isDarkTemplate
+                isDarkTemplate={false}
                 isBusy={recordingStatus === 'processing'}
                 errorMsg={errorMsg}
                 onChangeTranscript={(val) => {
@@ -411,7 +411,7 @@ export function VoiceReviewPage({
               language={effectiveLang}
               status={recordingStatus}
               primaryColor={primaryColor}
-              isDarkTemplate
+              isDarkTemplate={false}
               centerTitle="Share Your Experience"
               liveTranscript={transcript}
               autoStopOnSilence

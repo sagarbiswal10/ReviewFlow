@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { motion } from 'motion/react';
 
 export type VoiceOrbState = 'ready' | 'listening' | 'paused' | 'processing';
 
@@ -20,159 +20,130 @@ export function VoiceOrb({
   ariaLabel,
   onClick,
 }: VoiceOrbProps) {
-  const uid = useId().replace(/:/g, '');
   const isListening = state === 'listening';
   const isProcessing = state === 'processing';
   const isPaused = state === 'paused';
 
   const dimsClass =
     size === 'sm'
-      ? 'w-20 h-20'
+      ? 'w-16 h-16'
       : size === 'md'
         ? 'w-28 h-28'
-        : 'w-36 h-36 sm:w-44 sm:h-44';
+        : 'w-40 h-40 sm:w-44 sm:h-44';
 
-  // Reactive scale when user speaks into microphone
   const clampedEnergy = Math.max(0, Math.min(100, energyLevel));
-  const reactiveScale = isListening ? 1 + (clampedEnergy / 100) * 0.12 : 1;
+  const reactiveScale = isListening ? 1 + (clampedEnergy / 100) * 0.14 : 1;
   const haloOpacity = isListening
-    ? 0.65 + (clampedEnergy / 100) * 0.35
+    ? 0.58 + (clampedEnergy / 100) * 0.36
     : isProcessing
-      ? 0.8
+      ? 0.72
       : isPaused
-        ? 0.38
-        : 0.56;
+        ? 0.32
+        : 0.48;
 
   const spinAClass = isListening || isProcessing ? 'rf-orb-spin-fast-a' : 'rf-orb-spin-a';
   const spinBClass = isListening || isProcessing ? 'rf-orb-spin-fast-b' : 'rf-orb-spin-b';
 
-  const content = (
-    <div
-      className={`relative flex items-center justify-center select-none transition-transform duration-150 ${dimsClass}`}
-      style={{ transform: `scale(${reactiveScale.toFixed(3)})` }}
+  const core = (
+    <motion.div
+      animate={{ scale: reactiveScale }}
+      transition={{ type: 'spring', stiffness: 220, damping: 22, mass: 0.6 }}
+      className={`relative flex items-center justify-center select-none ${dimsClass}`}
+      style={{ willChange: 'transform' }}
     >
-      {/* Ambient ReviewFlow Cobalt Blue + Hot Pink outer aura */}
+      {/* Silky outer ambient halo in ReviewFlow Pink + Cobalt */}
       <div
         aria-hidden="true"
-        className="absolute -inset-5 rounded-full blur-2xl pointer-events-none transition-opacity duration-300 rf-orb-breathe"
+        className="absolute -inset-6 rounded-full blur-3xl pointer-events-none transition-opacity duration-500 rf-orb-breathe"
         style={{
           opacity: haloOpacity,
           background:
-            'radial-gradient(circle at 35% 30%, rgba(255, 61, 139, 0.52) 0%, rgba(36, 84, 255, 0.58) 52%, rgba(13, 13, 15, 0) 76%)',
+            'radial-gradient(circle at 38% 32%, rgba(255, 61, 139, 0.34) 0%, rgba(36, 84, 255, 0.36) 52%, rgba(243, 241, 236, 0) 76%)',
         }}
       />
 
-      {/* Deep obsidian translucent glass sphere shell */}
+      {/* Frosted pearlescent liquid-glass sphere */}
       <div
         className="relative w-full h-full rounded-full overflow-hidden"
         style={{
           background:
-            'radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.16) 0%, rgba(36, 84, 255, 0.18) 38%, rgba(13, 13, 15, 0.94) 78%, rgba(17, 17, 20, 0.98) 100%)',
+            'radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.94) 0%, rgba(245, 243, 238, 0.72) 42%, rgba(219, 230, 255, 0.55) 76%, rgba(255, 214, 234, 0.62) 100%)',
           boxShadow:
-            'inset 0 1px 2px rgba(255, 255, 255, 0.45), inset 0 -10px 26px rgba(36, 84, 255, 0.42), inset 8px 6px 24px rgba(255, 61, 139, 0.3), 0 0 36px -6px rgba(36, 84, 255, 0.48)',
-          border: '1px solid rgba(255, 255, 255, 0.24)',
+            'inset 0 2px 6px rgba(255, 255, 255, 0.98), inset 0 -14px 30px rgba(36, 84, 255, 0.24), inset 10px 8px 26px rgba(255, 61, 139, 0.18), 0 22px 48px -14px rgba(36, 84, 255, 0.32), 0 10px 28px -12px rgba(255, 61, 139, 0.22)',
+          border: '1px solid rgba(255, 255, 255, 0.9)',
         }}
       >
-        {/* Swirling liquid-glass energy ribbons inside orb */}
-        <svg
-          viewBox="0 0 200 200"
-          className={`absolute inset-0 w-full h-full ${spinAClass}`}
+        {/* Soft blurred swirling silk ribbons (no hard wireframe lines) */}
+        <div
           aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id={`rf-rib-a-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
-              <stop offset="35%" stopColor="#60A5FA" stopOpacity="0.88" />
-              <stop offset="72%" stopColor="#2454FF" stopOpacity="0.92" />
-              <stop offset="100%" stopColor="#FF3D8B" stopOpacity="0.9" />
-            </linearGradient>
-            <linearGradient id={`rf-rib-b-${uid}`} x1="100%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#FF3D8B" stopOpacity="0.92" />
-              <stop offset="50%" stopColor="#2454FF" stopOpacity="0.72" />
-              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.85" />
-            </linearGradient>
-          </defs>
+          className={`absolute -inset-3 rounded-full pointer-events-none ${spinAClass}`}
+          style={{
+            background:
+              'conic-gradient(from 20deg at 50% 50%, rgba(255, 61, 139, 0.52) 0deg, rgba(255, 255, 255, 0.0) 90deg, rgba(36, 84, 255, 0.58) 185deg, rgba(147, 197, 253, 0.45) 265deg, rgba(255, 61, 139, 0.52) 360deg)',
+            filter: 'blur(14px)',
+          }}
+        />
 
-          <path
-            d="M 28,112 C 42,46 132,18 168,78 C 194,122 146,184 82,172 C 42,164 20,144 28,112 Z"
-            fill="none"
-            stroke={`url(#rf-rib-a-${uid})`}
-            strokeWidth="5.5"
-            strokeLinecap="round"
-            opacity="0.9"
-          />
-          <path
-            d="M 42,74 C 78,24 156,42 172,108 C 182,148 124,182 70,158"
-            fill="none"
-            stroke={`url(#rf-rib-b-${uid})`}
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            opacity="0.78"
-          />
-        </svg>
-
-        {/* Secondary counter-rotating chromatic wave */}
-        <svg
-          viewBox="0 0 200 200"
-          className={`absolute inset-0 w-full h-full ${spinBClass}`}
+        <div
           aria-hidden="true"
-        >
-          <path
-            d="M 30,96 C 62,158 148,158 174,92 C 154,132 104,174 52,146 C 32,134 24,114 30,96 Z"
-            fill="none"
-            stroke="#FF3D8B"
-            strokeWidth="3"
-            strokeLinecap="round"
-            opacity="0.7"
-          />
-          <ellipse
-            cx="104"
-            cy="98"
-            rx="72"
-            ry="44"
-            transform="rotate(-28 104 98)"
-            fill="none"
-            stroke="rgba(147, 197, 253, 0.55)"
-            strokeWidth="2"
-          />
-        </svg>
+          className={`absolute inset-2 rounded-full pointer-events-none ${spinBClass}`}
+          style={{
+            background:
+              'radial-gradient(ellipse 68% 42% at 62% 68%, rgba(36, 84, 255, 0.55) 0%, rgba(36, 84, 255, 0) 70%), radial-gradient(ellipse 56% 36% at 32% 34%, rgba(255, 61, 139, 0.48) 0%, rgba(255, 61, 139, 0) 70%)',
+            filter: 'blur(10px)',
+          }}
+        />
 
-        {/* Bottom-right luminous crescent rim */}
+        {/* Luminous pearl core sheen */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-[14%] rounded-full pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.25) 48%, rgba(255, 255, 255, 0) 78%)',
+            filter: 'blur(4px)',
+          }}
+        />
+
+        {/* Soft bottom-right chromatic caustic rim */}
         <div
           aria-hidden="true"
           className="absolute inset-0 rounded-full pointer-events-none"
           style={{
             background:
-              'radial-gradient(circle at 76% 78%, rgba(147, 197, 253, 0.45) 0%, rgba(36, 84, 255, 0.16) 28%, transparent 56%)',
+              'radial-gradient(circle at 76% 80%, rgba(36, 84, 255, 0.28) 0%, rgba(255, 61, 139, 0.14) 26%, transparent 56%)',
           }}
         />
 
-        {/* Top-left crisp glass specular highlight */}
+        {/* Smooth top-left glass specular highlight */}
         <div
           aria-hidden="true"
-          className="absolute top-[9%] left-[15%] w-[42%] h-[22%] rounded-full blur-[2px] pointer-events-none rotate-[-24deg]"
+          className="absolute top-[10%] left-[18%] w-[38%] h-[18%] rounded-full blur-[3px] pointer-events-none rotate-[-22deg]"
           style={{
             background:
-              'linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0) 100%)',
+              'linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 100%)',
           }}
         />
       </div>
-    </div>
+    </motion.div>
   );
 
   if (onClick) {
     return (
-      <button
+      <motion.button
         type="button"
         disabled={disabled}
         onClick={onClick}
         aria-label={ariaLabel}
-        className="group relative rounded-full p-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3D8B]/70 transition-transform duration-200 hover:scale-[1.03] active:scale-[0.97] disabled:opacity-60 disabled:cursor-not-allowed"
+        whileHover={{ scale: 1.03 }}
+        whileTap={{ scale: 0.96 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+        className="relative rounded-full p-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3D8B]/60 disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        {content}
-      </button>
+        {core}
+      </motion.button>
     );
   }
 
-  return content;
+  return core;
 }

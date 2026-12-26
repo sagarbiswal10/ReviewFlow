@@ -3117,7 +3117,7 @@ export function CustomerReviewFlow({
     reviewFlowMode === 'voice_review' || (isVoiceAllowedForPackage && showVoiceOverlay);
 
   const outerShellClass = isVoiceGlassActive
-    ? 'min-h-screen rf-voice-canvas text-white flex flex-col relative overflow-x-hidden'
+    ? 'min-h-dvh rf-voice-canvas text-[#111114] flex flex-col relative overflow-x-hidden'
     : activeTemplate === 'emoji_checklist_dark'
       ? 'min-h-screen bg-[#0B1221] text-slate-100 flex flex-col relative overflow-x-hidden'
       : activeTemplate === 'obsidian_cyber_3d'
@@ -3135,7 +3135,7 @@ export function CustomerReviewFlow({
                   : 'min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col relative overflow-x-hidden';
 
   const headerClass = isVoiceGlassActive
-    ? 'sticky top-0 z-30 bg-[#0D0D0F]/70 backdrop-blur-xl border-b border-white/10'
+    ? 'sticky top-0 z-30 bg-[#F3F1EC]/75 backdrop-blur-xl border-b border-black/[0.06]'
     : activeTemplate === 'obsidian_cyber_3d'
       ? 'sticky top-0 z-30 bg-[#060812]/90 backdrop-blur-xl border-b border-cyan-500/25'
       : isDarkTemplate
@@ -5000,9 +5000,11 @@ export function CustomerReviewFlow({
                   }
                 }}
                 className={`min-h-[40px] min-w-[40px] -ml-2 flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
-                  isDarkTemplate || isVoiceGlassActive
-                    ? 'text-white/75 hover:text-white hover:bg-white/10'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  isVoiceGlassActive
+                    ? 'text-[#111114]/70 hover:text-[#111114] hover:bg-black/[0.05]'
+                    : isDarkTemplate
+                      ? 'text-slate-300 hover:text-white hover:bg-slate-800'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
                 aria-label={step === 'draft' ? 'Back to Step 1 Questions' : 'Back'}
               >
@@ -5018,14 +5020,22 @@ export function CustomerReviewFlow({
             <div className="min-w-0">
               <p
                 className={`text-sm font-semibold truncate ${
-                  isDarkTemplate || isVoiceGlassActive ? 'text-white' : 'text-slate-900'
+                  isVoiceGlassActive
+                    ? 'text-[#111114]'
+                    : isDarkTemplate
+                      ? 'text-white'
+                      : 'text-slate-900'
                 }`}
               >
                 {profile.name}
               </p>
               <p
                 className={`text-xs truncate ${
-                  isDarkTemplate || isVoiceGlassActive ? 'text-white/55' : 'text-slate-500'
+                  isVoiceGlassActive
+                    ? 'text-[#111114]/55'
+                    : isDarkTemplate
+                      ? 'text-slate-400'
+                      : 'text-slate-500'
                 }`}
               >
                 {profile.category}
@@ -5035,13 +5045,21 @@ export function CustomerReviewFlow({
 
           <div
             className={`flex items-center gap-2.5 shrink-0 text-xs ${
-              isDarkTemplate || isVoiceGlassActive ? 'text-white/60' : 'text-slate-500'
+              isVoiceGlassActive
+                ? 'text-[#111114]/60'
+                : isDarkTemplate
+                  ? 'text-slate-400'
+                  : 'text-slate-500'
             }`}
           >
             {isPreview && (
               <span
                 className={`font-medium whitespace-nowrap ${
-                  isDarkTemplate || isVoiceGlassActive ? 'text-amber-400' : 'text-amber-700'
+                  isVoiceGlassActive
+                    ? 'text-amber-700'
+                    : isDarkTemplate
+                      ? 'text-amber-400'
+                      : 'text-amber-700'
                 }`}
               >
                 Preview
@@ -5078,7 +5096,13 @@ export function CustomerReviewFlow({
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-10 pb-20">
+      <main
+        className={
+          isVoiceGlassActive
+            ? 'flex-1 w-full max-w-xl mx-auto px-4 sm:px-6 pt-3 pb-6 sm:py-8 flex flex-col'
+            : 'flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-10 pb-20'
+        }
+      >
         {isPreview && (
           <div className="mb-4 rounded-xl border border-amber-300/70 bg-amber-50/95 px-4 py-2.5 text-xs font-medium text-amber-900 flex items-center justify-between gap-2 shadow-xs">
             <span>
@@ -5114,13 +5138,13 @@ export function CustomerReviewFlow({
           </div>
         ) : reviewFlowMode === 'voice_review' ||
           (isVoiceAllowedForPackage && showVoiceOverlay && reviewFlowMode !== 'ai_drafted_instant') ? (
-          <div className="space-y-4">
+          <div className="flex-1 flex flex-col gap-3">
             {showVoiceOverlay && reviewFlowMode !== 'voice_review' && (
               <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={() => setShowVoiceOverlay(false)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white/85 text-xs font-semibold cursor-pointer backdrop-blur-md transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/75 hover:bg-white border border-white/95 text-[#111114]/80 text-xs font-semibold cursor-pointer backdrop-blur-md shadow-xs transition-colors"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Standard Form</span>
@@ -5154,14 +5178,14 @@ export function CustomerReviewFlow({
             />
           </div>
         ) : reviewFlowMode === 'ai_drafted_instant' ? (
-          <div className="space-y-4">
+          <div className={isVoiceGlassActive ? 'flex-1 flex flex-col gap-3' : 'space-y-4'}>
             {isVoiceAllowedForPackage && (
               <div
                 role="tablist"
                 aria-label="Instant Review Mode Switcher"
-                className={`grid grid-cols-2 gap-1.5 sm:gap-2 p-1.5 rounded-full border ${
+                className={`grid grid-cols-2 gap-1.5 sm:gap-2 p-1 rounded-full border ${
                   isVoiceGlassActive
-                    ? 'bg-white/[0.06] border-white/15 backdrop-blur-xl'
+                    ? 'bg-white/60 border-white/90 backdrop-blur-xl shadow-xs'
                     : isDarkTemplate
                       ? 'bg-[#131C31]/90 border-slate-800'
                       : activeTemplate === 'neo_brutal_3d'
@@ -5174,7 +5198,7 @@ export function CustomerReviewFlow({
                   role="tab"
                   aria-selected={!showVoiceOverlay}
                   onClick={() => setShowVoiceOverlay(false)}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                     !showVoiceOverlay
                       ? isDarkTemplate
                         ? 'bg-blue-600 text-white shadow-sm'
@@ -5182,7 +5206,7 @@ export function CustomerReviewFlow({
                           ? 'bg-slate-900 text-yellow-300 border-2 border-slate-900'
                           : 'text-white shadow-sm'
                       : isVoiceGlassActive
-                        ? 'text-white/65 hover:text-white hover:bg-white/[0.08]'
+                        ? 'text-[#111114]/60 hover:text-[#111114] hover:bg-white/50'
                         : isDarkTemplate
                           ? 'text-slate-300 hover:bg-slate-800/70'
                           : 'text-slate-600 hover:bg-slate-100'
@@ -5201,15 +5225,15 @@ export function CustomerReviewFlow({
                   role="tab"
                   aria-selected={showVoiceOverlay}
                   onClick={() => setShowVoiceOverlay(true)}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                     showVoiceOverlay
-                      ? 'bg-gradient-to-r from-[#FF3D8B] to-[#2454FF] text-white shadow-[0_6px_20px_-4px_rgba(255,61,139,0.55)]'
+                      ? 'bg-[#111114] text-white shadow-sm'
                       : isDarkTemplate
                         ? 'text-slate-300 hover:bg-slate-800/70'
                         : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  <Mic className="w-3.5 h-3.5 shrink-0" />
+                  <Mic className={`w-3.5 h-3.5 shrink-0 ${showVoiceOverlay ? 'text-[#FF3D8B]' : ''}`} />
                   <span className="truncate">Voice Review</span>
                 </button>
               </div>

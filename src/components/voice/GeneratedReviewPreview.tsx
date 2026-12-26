@@ -89,130 +89,132 @@ export function GeneratedReviewPreview({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Minimal Header + Small Glowing Orb */}
-      <div className="flex flex-col items-center text-center gap-2.5 pb-1">
-        <VoiceOrb state="ready" size="sm" />
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
-            Your Review Is Ready!
-          </h2>
-          {emotionLabel && (
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/15 text-[11px] font-medium text-white/80">
-              {emotionLabel}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Floating Glass Review Card */}
-      <div className="rf-voice-glass-card rounded-3xl p-1.5">
-        <textarea
-          ref={textareaRef}
-          rows={4}
-          lang={language}
-          value={reviewText}
-          onChange={(e) => {
-            onChangeReviewText(e.target.value);
-            setCopied(false);
-            setCopyError(null);
-          }}
-          className="w-full rounded-[20px] p-4 text-sm sm:text-base leading-relaxed resize-y bg-white/[0.03] text-white/95 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#2454FF]/40"
-        />
-      </div>
-
-      {/* Minimal Collapsible Transcript Correction Pill */}
-      {spokenTranscript && (
-        <div className="rf-voice-glass-card rounded-2xl px-3.5 py-2.5 text-xs text-white/70">
-          <button
-            type="button"
-            onClick={() => {
-              setEditableTranscript(spokenTranscript);
-              setShowTranscriptDrawer((prev) => !prev);
-            }}
-            className="w-full flex items-center justify-between gap-2 font-medium cursor-pointer text-left hover:text-white transition-colors"
-          >
-            <span className="truncate">What we heard: &ldquo;{spokenTranscript}&rdquo;</span>
-            {showTranscriptDrawer ? (
-              <ChevronUp className="w-3.5 h-3.5 shrink-0 opacity-70" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
+    <div className="flex-1 flex flex-col justify-between gap-4 w-full max-w-md mx-auto">
+      <div className="space-y-4 my-auto py-2">
+        {/* Minimal Header + Small Pearlescent Orb */}
+        <div className="flex flex-col items-center text-center gap-2.5">
+          <VoiceOrb state="ready" size="sm" />
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#111114]">
+              Your Review Is Ready!
+            </h2>
+            {emotionLabel && (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/75 border border-white/95 text-[11px] font-medium text-[#111114]/75 shadow-xs">
+                {emotionLabel}
+              </span>
             )}
-          </button>
-
-          {showTranscriptDrawer && onUpdateSpokenTranscript && (
-            <div className="mt-2.5 pt-2.5 border-t border-white/10 space-y-2">
-              <textarea
-                rows={2}
-                value={editableTranscript}
-                onChange={(e) => setEditableTranscript(e.target.value)}
-                className="w-full rounded-xl p-2.5 text-xs sm:text-sm bg-white/[0.05] border border-white/15 text-white focus:outline-none focus:border-[#FF3D8B]/60"
-              />
-              <button
-                type="button"
-                disabled={!editableTranscript.trim() || isRegenerating}
-                onClick={() => {
-                  setShowTranscriptDrawer(false);
-                  onUpdateSpokenTranscript(editableTranscript.trim());
-                }}
-                className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#FF3D8B] to-[#2454FF] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-              >
-                Update
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {copyError && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-[#FF3D8B]/40 bg-[#FF3D8B]/10 px-3.5 py-2 text-xs text-white/90"
-        >
-          {copyError}
-        </div>
-      )}
-
-      {copied && (
-        <div
-          role="status"
-          className="rf-voice-glass-card rounded-2xl p-3.5 border-[#2454FF]/40 space-y-2.5"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            {safeGoogleUrl && (
-              <button
-                type="button"
-                disabled={isPreview}
-                onClick={handleContinueToGoogle}
-                className="flex-1 min-h-[44px] px-4 py-2 rounded-full bg-gradient-to-r from-[#FF3D8B] to-[#2454FF] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 disabled:opacity-50 shadow-[0_10px_28px_-8px_rgba(36,84,255,0.6)]"
-              >
-                <span>Continue to Google Reviews</span>
-                <ExternalLink className="w-4 h-4" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowPasteGuide(true)}
-              aria-label="Paste guide"
-              className="min-h-[44px] px-3.5 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white/85 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <PlayCircle className="w-4 h-4 text-[#FF3D8B]" />
-              <span>Guide</span>
-            </button>
           </div>
         </div>
-      )}
+
+        {/* Floating Frosted Glass Review Card */}
+        <div className="rf-voice-glass-card rounded-3xl p-1.5">
+          <textarea
+            ref={textareaRef}
+            rows={4}
+            lang={language}
+            value={reviewText}
+            onChange={(e) => {
+              onChangeReviewText(e.target.value);
+              setCopied(false);
+              setCopyError(null);
+            }}
+            className="w-full rounded-[20px] p-4 text-sm sm:text-base leading-relaxed resize-y bg-white/55 text-[#111114] placeholder:text-[#111114]/40 focus:outline-none focus:ring-2 focus:ring-[#2454FF]/25"
+          />
+        </div>
+
+        {/* Minimal Collapsible Transcript Correction Pill */}
+        {spokenTranscript && (
+          <div className="rf-voice-glass-card rounded-2xl px-3.5 py-2.5 text-xs text-[#111114]/70">
+            <button
+              type="button"
+              onClick={() => {
+                setEditableTranscript(spokenTranscript);
+                setShowTranscriptDrawer((prev) => !prev);
+              }}
+              className="w-full flex items-center justify-between gap-2 font-medium cursor-pointer text-left hover:text-[#111114] transition-colors"
+            >
+              <span className="truncate">What we heard: &ldquo;{spokenTranscript}&rdquo;</span>
+              {showTranscriptDrawer ? (
+                <ChevronUp className="w-3.5 h-3.5 shrink-0 opacity-65" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-65" />
+              )}
+            </button>
+
+            {showTranscriptDrawer && onUpdateSpokenTranscript && (
+              <div className="mt-2.5 pt-2.5 border-t border-black/[0.08] space-y-2">
+                <textarea
+                  rows={2}
+                  value={editableTranscript}
+                  onChange={(e) => setEditableTranscript(e.target.value)}
+                  className="w-full rounded-xl p-2.5 text-xs sm:text-sm bg-white/75 border border-black/10 text-[#111114] focus:outline-none focus:border-[#FF3D8B]/60"
+                />
+                <button
+                  type="button"
+                  disabled={!editableTranscript.trim() || isRegenerating}
+                  onClick={() => {
+                    setShowTranscriptDrawer(false);
+                    onUpdateSpokenTranscript(editableTranscript.trim());
+                  }}
+                  className="px-3.5 py-1.5 rounded-full bg-[#111114] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Update
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {copyError && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-[#FF3D8B]/30 bg-[#FF3D8B]/10 px-3.5 py-2 text-xs text-[#111114]"
+          >
+            {copyError}
+          </div>
+        )}
+
+        {copied && (
+          <div
+            role="status"
+            className="rf-voice-glass-card rounded-2xl p-3 border-[#2454FF]/30"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              {safeGoogleUrl && (
+                <button
+                  type="button"
+                  disabled={isPreview}
+                  onClick={handleContinueToGoogle}
+                  className="flex-1 min-h-[44px] px-4 py-2 rounded-full bg-gradient-to-r from-[#FF3D8B] to-[#2454FF] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 disabled:opacity-50 shadow-[0_10px_26px_-8px_rgba(36,84,255,0.5)]"
+                >
+                  <span>Continue to Google Reviews</span>
+                  <ExternalLink className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowPasteGuide(true)}
+                aria-label="Paste guide"
+                className="min-h-[44px] px-3.5 py-2 rounded-full bg-white/80 hover:bg-white border border-black/[0.08] text-[#111114] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <PlayCircle className="w-4 h-4 text-[#FF3D8B]" />
+                <span>Guide</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Bottom Frosted Action Bar */}
-      <div className="rf-voice-pill rounded-full p-1.5 flex items-center gap-1.5">
+      <div className="rf-voice-pill rounded-full p-1.5 flex items-center gap-1.5 pb-1.5">
         <button
           type="button"
           disabled={!reviewText.trim()}
           onClick={handleCopyReview}
           className={`flex-1 min-h-[44px] px-4 py-2 rounded-full text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-45 ${
             copied
-              ? 'bg-[#22C55E]/90'
-              : 'bg-gradient-to-r from-[#FF3D8B] to-[#2454FF] shadow-[0_8px_24px_-6px_rgba(255,61,139,0.55)] hover:opacity-95'
+              ? 'bg-[#16A34A]'
+              : 'bg-[#111114] hover:bg-[#232329] shadow-[0_10px_24px_-8px_rgba(17,17,20,0.45)]'
           }`}
         >
           {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
@@ -224,7 +226,7 @@ export function GeneratedReviewPreview({
           onClick={handleFocusEdit}
           aria-label="Edit Review"
           title="Edit"
-          className="w-11 h-11 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-white/85 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+          className="w-11 h-11 rounded-full bg-white/75 hover:bg-white border border-black/[0.08] text-[#111114] flex items-center justify-center cursor-pointer transition-colors shrink-0"
         >
           <Pencil className="w-4 h-4" />
         </button>
@@ -235,7 +237,7 @@ export function GeneratedReviewPreview({
           onClick={onRegenerateWording}
           aria-label="Regenerate Wording"
           title="Retry"
-          className="w-11 h-11 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-white/85 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 shrink-0"
+          className="w-11 h-11 rounded-full bg-white/75 hover:bg-white border border-black/[0.08] text-[#111114] flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 shrink-0"
         >
           <RefreshCw className={`w-4 h-4 ${isRegenerating ? 'animate-spin' : ''}`} />
         </button>
@@ -245,7 +247,7 @@ export function GeneratedReviewPreview({
           onClick={onRecordAgain}
           aria-label="Record Again"
           title="Record again"
-          className="w-11 h-11 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-white/85 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+          className="w-11 h-11 rounded-full bg-white/75 hover:bg-white border border-black/[0.08] text-[#111114] flex items-center justify-center cursor-pointer transition-colors shrink-0"
         >
           <Mic className="w-4 h-4 text-[#FF3D8B]" />
         </button>
@@ -258,7 +260,7 @@ export function GeneratedReviewPreview({
         googleReviewUrl={safeGoogleUrl || undefined}
         language={language}
         primaryColor={primaryColor}
-        isDarkTemplate
+        isDarkTemplate={false}
         isPreview={isPreview}
         onClose={() => setShowPasteGuide(false)}
       />

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
   AudioLines,
@@ -734,9 +735,9 @@ export function AudioRecorder({
           : 'ready';
 
   return (
-    <div className="flex flex-col items-center justify-between gap-7 sm:gap-9 pt-2 sm:pt-4">
-      {/* Center 3D Glassmorphic Voice Orb */}
-      <div className="flex flex-col items-center text-center gap-5 sm:gap-6">
+    <div className="flex-1 flex flex-col items-center justify-between gap-6 w-full">
+      {/* Center Volumetric Glass Orb + Minimal Prompt */}
+      <div className="my-auto py-4 flex flex-col items-center text-center gap-6 sm:gap-7">
         <VoiceOrb
           state={orbState}
           energyLevel={liveEnergy}
@@ -746,80 +747,126 @@ export function AudioRecorder({
           onClick={isRecordingActive ? handleStopRecording : handleStartRecording}
         />
 
-        {status === 'listening' ? (
-          <div className="flex flex-col items-center gap-2.5">
-            <div className="inline-flex items-center gap-2.5 text-sm sm:text-base font-medium text-white/90">
+        <AnimatePresence mode="wait">
+          {status === 'listening' ? (
+            <motion.div
+              key="listening"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-col items-center gap-2.5"
+            >
+              <div className="inline-flex items-center gap-2 text-sm sm:text-base font-medium text-[#111114]">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    pauseDetected ? 'bg-[#22C55E] animate-ping' : 'bg-[#FF3D8B] animate-pulse'
+                  }`}
+                />
+                <span>{pauseDetected ? 'Finished speaking...' : 'Listening...'}</span>
+                <span className="font-mono text-xs text-[#111114]/45 tabular-nums">
+                  {formatTimer(elapsedSec)}
+                </span>
+              </div>
+
               <span
-                className={`w-2 h-2 rounded-full ${
-                  pauseDetected ? 'bg-[#FACC15] animate-ping' : 'bg-[#FF3D8B] animate-pulse'
-                }`}
-              />
-              <span>{pauseDetected ? 'Finished speaking...' : 'Listening...'}</span>
-              <span className="font-mono text-xs text-white/50 tabular-nums">
+                aria-live="polite"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/70 border border-white/90 text-[11px] font-medium text-[#111114]/75 backdrop-blur-md shadow-xs"
+              >
+                <span>{liveEmotion.emoji}</span>
+                <span>{liveEmotion.label}</span>
+              </span>
+            </motion.div>
+          ) : status === 'paused' ? (
+            <motion.div
+              key="paused"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22 }}
+              className="inline-flex items-center gap-2 text-sm sm:text-base font-medium text-[#111114]/80"
+            >
+              <span className="w-2 h-2 rounded-full bg-[#FACC15]" />
+              <span>Paused</span>
+              <span className="font-mono text-xs text-[#111114]/45 tabular-nums">
                 {formatTimer(elapsedSec)}
               </span>
-            </div>
-
-            <span
-              aria-live="polite"
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] border border-white/15 text-[11px] font-medium text-white/80 backdrop-blur-md"
+            </motion.div>
+          ) : status === 'processing' ? (
+            <motion.p
+              key="processing"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22 }}
+              className="text-sm sm:text-base font-medium text-[#111114]/75 tracking-tight"
             >
-              <span>{liveEmotion.emoji}</span>
-              <span>{liveEmotion.label}</span>
-            </span>
-          </div>
-        ) : status === 'paused' ? (
-          <div className="inline-flex items-center gap-2 text-sm sm:text-base font-medium text-white/80">
-            <span className="w-2 h-2 rounded-full bg-[#FACC15]" />
-            <span>Paused</span>
-            <span className="font-mono text-xs text-white/50 tabular-nums">
-              {formatTimer(elapsedSec)}
-            </span>
-          </div>
-        ) : status === 'processing' ? (
-          <p className="text-sm sm:text-base font-medium text-white/80 tracking-tight">
-            Processing...
-          </p>
-        ) : (
-          <h1 className="font-display text-2xl sm:text-[32px] font-bold tracking-tight text-white leading-tight max-w-xs">
-            {centerTitle}
-          </h1>
-        )}
+              Processing...
+            </motion.p>
+          ) : (
+            <motion.h1
+              key="ready"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              className="font-display text-[26px] sm:text-[34px] font-bold tracking-tight text-[#111114] leading-tight max-w-xs"
+            >
+              {centerTitle}
+            </motion.h1>
+          )}
+        </AnimatePresence>
+
+        {/* Live Speech Translucent Glass Bubble */}
+        <AnimatePresence>
+          {status === 'listening' && liveTranscript.trim() && (
+            <motion.div
+              initial={{ opacity: 0, y: 8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 4, scale: 0.98 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              aria-live="polite"
+              className="w-full max-w-md rf-voice-glass-card rounded-2xl px-4 py-3 text-sm text-[#111114]/90 leading-relaxed text-center"
+            >
+              &ldquo;{liveTranscript.trim()}&rdquo;
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Live Speech Translucent Glass Bubble */}
-      {status === 'listening' && liveTranscript.trim() && (
-        <div
-          aria-live="polite"
-          className="w-full max-w-md rf-voice-glass-card rounded-2xl px-4 py-3 text-sm text-white/90 leading-relaxed text-center"
-        >
-          &ldquo;{liveTranscript.trim()}&rdquo;
-        </div>
-      )}
-
       {/* Bottom Frosted Liquid-Glass Capsule */}
-      <div className="w-full max-w-md space-y-3">
+      <div className="w-full max-w-md space-y-3 pb-1">
         {isRecordingActive ? (
-          <div className="rf-voice-pill rounded-full px-3.5 py-2.5 flex items-center gap-3">
-            {/* 24-Bar Chromatic Waveform */}
+          <motion.div
+            initial={{ opacity: 0.85, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 280, damping: 24 }}
+            className="rf-voice-pill rounded-full px-3.5 py-2 flex items-center gap-3"
+          >
+            {/* 60fps GPU-composited 24-Bar Waveform */}
             <div
               aria-label="Audio level waveform"
               className="flex-1 h-8 flex items-center gap-[3px] px-1.5"
             >
-              {waveformBars.map((heightPct, idx) => (
-                <div
-                  key={idx}
-                  className="flex-1 rounded-full transition-all duration-75"
-                  style={{
-                    height: `${status === 'listening' ? heightPct : 22}%`,
-                    background:
-                      status === 'listening'
-                        ? 'linear-gradient(180deg, #FF3D8B 0%, #2454FF 100%)'
-                        : 'rgba(255, 255, 255, 0.25)',
-                    opacity: status === 'listening' ? 0.95 : 0.55,
-                  }}
-                />
-              ))}
+              {waveformBars.map((heightPct, idx) => {
+                const scale = status === 'listening' ? Math.max(0.16, heightPct / 100) : 0.2;
+                return (
+                  <div
+                    key={idx}
+                    className="flex-1 h-7 rounded-full origin-center"
+                    style={{
+                      transform: `scaleY(${scale.toFixed(3)})`,
+                      transition: 'transform 95ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      willChange: 'transform',
+                      background:
+                        status === 'listening'
+                          ? 'linear-gradient(180deg, #FF3D8B 0%, #2454FF 100%)'
+                          : 'rgba(17, 17, 20, 0.2)',
+                      opacity: status === 'listening' ? 0.92 : 0.5,
+                    }}
+                  />
+                );
+              })}
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -827,7 +874,7 @@ export function AudioRecorder({
                 type="button"
                 onClick={handleTogglePause}
                 aria-label={status === 'paused' ? 'Resume' : 'Pause'}
-                className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
+                className="w-10 h-10 rounded-full bg-white/75 hover:bg-white border border-black/[0.08] text-[#111114] flex items-center justify-center transition-colors cursor-pointer shadow-xs"
               >
                 {status === 'paused' ? (
                   <Play className="w-4 h-4 fill-current ml-0.5" />
@@ -840,7 +887,7 @@ export function AudioRecorder({
                 type="button"
                 onClick={handleStopRecording}
                 aria-label="Done Speaking"
-                className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#FF3D8B] to-[#2454FF] text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+                className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#FF3D8B] to-[#2454FF] text-white flex items-center justify-center shadow-[0_6px_18px_-4px_rgba(36,84,255,0.55)] transition-transform active:scale-95 cursor-pointer"
               >
                 {status === 'paused' ? (
                   <Check className="w-4 h-4 stroke-[2.5]" />
@@ -849,16 +896,16 @@ export function AudioRecorder({
                 )}
               </button>
             </div>
-          </div>
+          </motion.div>
         ) : (
-          <div className="rf-voice-pill rounded-full p-1.5 pl-2.5 flex items-center gap-2">
+          <div className="rf-voice-pill rounded-full p-1.5 pl-2 flex items-center gap-2">
             {onSwitchToManualType && (
               <button
                 type="button"
                 onClick={onSwitchToManualType}
                 aria-label="Type instead"
                 title="Type instead"
-                className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 text-white/65 hover:text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                className="w-9 h-9 rounded-full bg-[#111114]/[0.05] hover:bg-[#111114]/[0.1] text-[#111114]/60 hover:text-[#111114] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
               >
                 <Keyboard className="w-4 h-4" />
               </button>
@@ -868,19 +915,19 @@ export function AudioRecorder({
               type="button"
               disabled={status === 'processing'}
               onClick={handleStartRecording}
-              className="flex-1 min-h-[44px] flex items-center justify-between gap-3 pl-2 pr-1 text-left cursor-pointer disabled:opacity-60"
+              className="group flex-1 min-h-[44px] flex items-center justify-between gap-3 pl-2 pr-0.5 text-left cursor-pointer disabled:opacity-60"
             >
-              <span className="text-sm text-white/65 truncate">
+              <span className="text-sm text-[#111114]/55 truncate">
                 {status === 'processing'
                   ? 'Processing...'
                   : 'Tell us about your experience...'}
               </span>
               <span
-                className="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0 shadow-md transition-transform group-hover:scale-105"
+                className="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0 transition-transform duration-200 group-hover:scale-105 group-active:scale-95"
                 style={{
                   background:
-                    'linear-gradient(135deg, rgba(255, 61, 139, 0.9) 0%, rgba(36, 84, 255, 0.95) 100%)',
-                  boxShadow: '0 4px 16px rgba(36, 84, 255, 0.45)',
+                    'linear-gradient(135deg, #FF3D8B 0%, #2454FF 100%)',
+                  boxShadow: '0 6px 20px -4px rgba(36, 84, 255, 0.45)',
                 }}
               >
                 {status === 'processing' ? (
@@ -896,7 +943,7 @@ export function AudioRecorder({
         {(micError || (!isRecordingActive && micPermissionState === 'denied')) && (
           <div
             role="alert"
-            className="rf-voice-glass-card rounded-2xl p-3.5 text-xs text-white/85 space-y-2.5 border-[#FF3D8B]/40"
+            className="rf-voice-glass-card rounded-2xl p-3.5 text-xs text-[#111114]/85 space-y-2.5 border-[#FF3D8B]/35"
           >
             <div className="flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#FF3D8B]" />
@@ -908,7 +955,7 @@ export function AudioRecorder({
               <button
                 type="button"
                 onClick={handleStartRecording}
-                className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#FF3D8B] to-[#2454FF] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full bg-[#111114] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Mic className="w-3.5 h-3.5" />
                 <span>Allow Mic</span>
@@ -916,7 +963,7 @@ export function AudioRecorder({
               {mobileEnv.isAndroid && mobileEnv.isInAppWebView && typeof window !== 'undefined' && (
                 <a
                   href={buildAndroidChromeIntentUrl(window.location.href)}
-                  className="px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 rounded-full bg-white/80 border border-black/10 text-[#111114] text-xs font-semibold inline-flex items-center gap-1.5"
                 >
                   <span>Open in Chrome</span>
                   <ExternalLink className="w-3 h-3" />
@@ -926,7 +973,7 @@ export function AudioRecorder({
                 <button
                   type="button"
                   onClick={onSwitchToManualType}
-                  className="px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-white/85 text-xs font-semibold cursor-pointer hover:bg-white/15"
+                  className="px-3.5 py-1.5 rounded-full bg-white/80 border border-black/10 text-[#111114]/85 text-xs font-semibold cursor-pointer hover:bg-white"
                 >
                   Type
                 </button>

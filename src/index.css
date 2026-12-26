@@ -521,112 +521,110 @@
 
 /* ==========================================
    REVIEWFLOW VOICE GLASSMORPHIC SYSTEM
-   Palette: Obsidian (#0D0D0F / #111114),
-            Hot Pink (#FF3D8B), Cobalt Blue (#2454FF)
+   Landing Page Palette: Warm Skin/Cream (#F3F1EC / #EAE7DF),
+   Ink (#111114), Hot Pink (#FF3D8B), Cobalt Blue (#2454FF)
    ========================================== */
 
 .rf-voice-canvas {
-  background-color: #0d0d0f;
+  background-color: #f3f1ec;
   background-image:
-    radial-gradient(75% 50% at 50% 100%, rgba(36, 84, 255, 0.34) 0%, rgba(36, 84, 255, 0.1) 42%, transparent 74%),
-    radial-gradient(58% 44% at 18% 6%, rgba(255, 61, 139, 0.22) 0%, transparent 66%),
-    radial-gradient(52% 42% at 84% 12%, rgba(36, 84, 255, 0.2) 0%, transparent 66%);
+    radial-gradient(85% 46% at 50% 102%, rgba(36, 84, 255, 0.16) 0%, rgba(255, 61, 139, 0.12) 40%, rgba(243, 241, 236, 0) 76%),
+    radial-gradient(65% 42% at 15% 10%, rgba(255, 61, 139, 0.08) 0%, transparent 68%),
+    radial-gradient(60% 42% at 85% 14%, rgba(36, 84, 255, 0.09) 0%, transparent 68%),
+    linear-gradient(180deg, #f7f5f0 0%, #f3f1ec 55%, #ede9e0 100%);
 }
 
 .rf-voice-stage {
-  background:
-    radial-gradient(90% 55% at 50% 104%, rgba(36, 84, 255, 0.36) 0%, rgba(255, 61, 139, 0.14) 38%, rgba(13, 13, 15, 0) 74%),
-    radial-gradient(65% 45% at 50% 16%, rgba(255, 61, 139, 0.12) 0%, rgba(36, 84, 255, 0.08) 45%, transparent 72%),
-    linear-gradient(180deg, rgba(20, 20, 24, 0.88) 0%, rgba(13, 13, 15, 0.96) 100%);
-  backdrop-filter: blur(28px) saturate(165%);
-  -webkit-backdrop-filter: blur(28px) saturate(165%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
-    0 32px 80px -24px rgba(0, 0, 0, 0.82),
-    0 12px 42px -18px rgba(36, 84, 255, 0.32);
+  background: transparent;
 }
 
 .rf-voice-glass-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.52) 100%);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 18px 44px -18px rgba(0, 0, 0, 0.65);
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(17, 17, 20, 0.04),
+    0 20px 48px -20px rgba(17, 17, 20, 0.14),
+    0 8px 24px -14px rgba(36, 84, 255, 0.12);
 }
 
 .rf-voice-pill {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.56) 100%);
+  backdrop-filter: blur(28px) saturate(195%);
+  -webkit-backdrop-filter: blur(28px) saturate(195%);
+  border: 1px solid rgba(255, 255, 255, 0.94);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.38),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.28),
-    0 20px 50px -12px rgba(36, 84, 255, 0.45),
-    0 8px 28px -10px rgba(255, 61, 139, 0.35);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1px 2px rgba(17, 17, 20, 0.05),
+    0 22px 50px -14px rgba(36, 84, 255, 0.24),
+    0 10px 30px -12px rgba(255, 61, 139, 0.18),
+    0 4px 12px -2px rgba(17, 17, 20, 0.06);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .rf-voice-pill:hover {
-  border-color: rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    inset 0 -1px 2px rgba(17, 17, 20, 0.05),
+    0 26px 56px -14px rgba(36, 84, 255, 0.3),
+    0 12px 34px -12px rgba(255, 61, 139, 0.24),
+    0 6px 16px -2px rgba(17, 17, 20, 0.08);
 }
 
-@keyframes rf-orb-spin-a {
-  0% {
-    transform: rotate(0deg) scale(1);
+@keyframes rf-orb-drift-a {
+  0%, 100% {
+    transform: translate3d(-6%, -4%, 0) rotate(0deg) scale(1);
   }
   50% {
-    transform: rotate(180deg) scale(1.04);
-  }
-  100% {
-    transform: rotate(360deg) scale(1);
+    transform: translate3d(8%, 6%, 0) rotate(180deg) scale(1.08);
   }
 }
 
-@keyframes rf-orb-spin-b {
-  0% {
-    transform: rotate(360deg) scale(1.02);
+@keyframes rf-orb-drift-b {
+  0%, 100% {
+    transform: translate3d(7%, 5%, 0) rotate(360deg) scale(1.04);
   }
   50% {
-    transform: rotate(180deg) scale(0.97);
-  }
-  100% {
-    transform: rotate(0deg) scale(1.02);
+    transform: translate3d(-7%, -6%, 0) rotate(180deg) scale(0.95);
   }
 }
 
 @keyframes rf-orb-breathe {
   0%, 100% {
-    transform: scale(1);
+    transform: scale(0.97);
     opacity: 0.72;
   }
   50% {
-    transform: scale(1.08);
-    opacity: 0.95;
+    transform: scale(1.06);
+    opacity: 0.96;
   }
 }
 
 .rf-orb-spin-a {
-  animation: rf-orb-spin-a 11s linear infinite;
+  animation: rf-orb-drift-a 12s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  will-change: transform;
 }
 
 .rf-orb-spin-b {
-  animation: rf-orb-spin-b 15s linear infinite;
+  animation: rf-orb-drift-b 15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  will-change: transform;
 }
 
 .rf-orb-spin-fast-a {
-  animation: rf-orb-spin-a 4.2s linear infinite;
+  animation: rf-orb-drift-a 4.8s ease-in-out infinite;
+  will-change: transform;
 }
 
 .rf-orb-spin-fast-b {
-  animation: rf-orb-spin-b 5.6s linear infinite;
+  animation: rf-orb-drift-b 6.2s ease-in-out infinite;
+  will-change: transform;
 }
 
 .rf-orb-breathe {
-  animation: rf-orb-breathe 3.8s ease-in-out infinite;
+  animation: rf-orb-breathe 4.4s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 
