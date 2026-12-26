@@ -352,13 +352,13 @@ export function AudioRecorder({
     });
   };
 
-  const startWaveformLoop = (stream: MediaStream) => {
+  const startWaveformLoop = (stream: MediaStream, preUnlockedCtx?: AudioContext | null) => {
     try {
       const AudioCtxCtor =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtxCtor) return;
-      const ctx = new AudioCtxCtor();
+      const ctx = preUnlockedCtx || (AudioCtxCtor ? new AudioCtxCtor() : null);
+      if (!ctx) return;
       if (ctx.state === 'suspended') {
         void ctx.resume().catch(() => undefined);
       }
@@ -601,6 +601,22 @@ export function AudioRecorder({
     });
     onResetTranscript?.();
 
+    // Unlock Web Audio synchronously within the user tap gesture (required for iOS Safari / Code Scanner)
+    let unlockedCtx: AudioContext | null = null;
+    try {
+      const AudioCtxCtor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtxCtor) {
+        unlockedCtx = new AudioCtxCtor();
+        if (unlockedCtx.state === 'suspended') {
+          void unlockedCtx.resume().catch(() => undefined);
+        }
+      }
+    } catch {
+      unlockedCtx = null;
+    }
+
     try {
       const stream = await acquireAudioStream();
       setMicPermissionState('granted');
@@ -630,7 +646,7 @@ export function AudioRecorder({
         recorderRef.current = recorder;
       }
 
-      startWaveformLoop(stream);
+      startWaveformLoop(stream, unlockedCtx);
       startLiveSpeechRecognition();
       onStatusChange('listening');
       onRecordingStarted?.();
