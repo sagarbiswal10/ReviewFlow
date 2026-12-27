@@ -23,30 +23,30 @@ export const RF_SAAS_TOKENS = {
 
 export function getSaasSurfaceClasses(isDark = false) {
   return {
-    canvas: isDark ? 'text-[#EFF7F3]' : 'text-[#16251F]',
+    canvas: isDark ? 'text-[#F7F3EE]' : 'text-[#1B1917]',
     card: isDark
       ? 'rf-warm-glass-panel-dark rf-warm-glass-gloss'
       : 'rf-warm-glass-panel-light rf-warm-glass-gloss',
     subtleSurface: isDark
       ? 'rf-warm-glass-inset-dark border'
       : 'rf-warm-glass-inset-light border',
-    border: isDark ? 'border-[#E2F6EC]/[0.13]' : 'border-white/82',
-    divide: isDark ? 'divide-[#E2F6EC]/[0.10]' : 'divide-[#C9DCCF]/65',
-    textPrimary: isDark ? 'text-[#EFF7F3]' : 'text-[#16251F]',
-    textSecondary: isDark ? 'text-[#A9BEB4]' : 'text-[#4C5F56]',
+    border: isDark ? 'border-[#FFF6EE]/[0.13]' : 'border-white/86',
+    divide: isDark ? 'divide-[#FFF6EE]/[0.10]' : 'divide-[#DDD2C6]/65',
+    textPrimary: isDark ? 'text-[#F7F3EE]' : 'text-[#1B1917]',
+    textSecondary: isDark ? 'text-[#C2B8AE]' : 'text-[#5C554E]',
     navActive: isDark
-      ? 'bg-gradient-to-r from-[#74CCA2]/26 to-[#9AB2E0]/14 text-[#EFFAF4] font-medium border border-[#C4F0DA]/25 shadow-[inset_0_1px_0_rgba(232,252,242,0.22),0_6px_18px_-8px_rgba(0,0,0,0.40)]'
-      : 'bg-gradient-to-r from-[#D9F0E1]/85 to-white/85 text-[#134230] font-medium border border-white shadow-[inset_0_1px_0_rgba(255,255,255,1),0_6px_16px_-6px_rgba(36,92,66,0.16)]',
+      ? 'bg-gradient-to-r from-[#EBCBB5]/24 via-[#D8C2E8]/16 to-[#B8CEE8]/14 text-[#FAF6F2] font-medium border border-[#FFF4EE]/26 shadow-[inset_0_1px_1px_rgba(255,250,246,0.24),0_6px_18px_-8px_rgba(10,6,8,0.42)]'
+      : 'bg-gradient-to-r from-[#FFF8F2]/92 via-[#F7E5DB]/82 to-[#EAE2F4]/78 text-[#1F1A18] font-medium border border-white shadow-[inset_0_1px_1px_rgba(255,255,255,1),0_6px_18px_-6px_rgba(108,84,72,0.16)]',
     navIdle: isDark
-      ? 'text-[#A9BEB4] hover:text-[#EFF7F3] hover:bg-[#D8F4E6]/[0.07]'
-      : 'text-[#4C5F56] hover:text-[#16251F] hover:bg-white/60',
+      ? 'text-[#C2B8AE] hover:text-[#F7F3EE] hover:bg-[#FFF6EE]/[0.07]'
+      : 'text-[#5C554E] hover:text-[#1B1917] hover:bg-white/62',
     input: isDark
-      ? 'bg-[#121B18]/65 backdrop-blur-md border-[#E2F6EC]/[0.14] text-[#EFF7F3] placeholder:text-[#86A094] focus:border-[#74CCA2]/70 shadow-[inset_0_1px_2px_rgba(0,0,0,0.24)]'
-      : 'bg-white/74 backdrop-blur-md border-white/85 text-[#16251F] placeholder:text-[#687D72] focus:border-[#4EA87E]/65 shadow-[inset_0_1px_2px_rgba(28,56,42,0.05)]',
+      ? 'bg-[#181513]/65 backdrop-blur-md border-[#FFF6EE]/[0.14] text-[#F7F3EE] placeholder:text-[#9A8F84] focus:border-[#DFBDA6]/70 shadow-[inset_0_1px_2px_rgba(0,0,0,0.24)]'
+      : 'bg-white/76 backdrop-blur-md border-white/88 text-[#1B1917] placeholder:text-[#7D7369] focus:border-[#C9A48E]/75 shadow-[inset_0_1px_2px_rgba(68,54,42,0.05)]',
     tableHeader: isDark
-      ? 'border-[#E2F6EC]/[0.10] bg-[#1F2D29]/65 text-[#A9BEB4]'
-      : 'border-[#CEE0D4]/70 bg-[#EAF3EC]/65 text-[#4C5F56]',
-    tableRowHover: isDark ? 'hover:bg-[#D8F4E6]/[0.05]' : 'hover:bg-white/55',
+      ? 'border-[#FFF6EE]/[0.10] bg-[#2C2623]/65 text-[#C2B8AE]'
+      : 'border-[#DDD2C6]/70 bg-[#F4EEE6]/68 text-[#5C554E]',
+    tableRowHover: isDark ? 'hover:bg-[#FFF6EE]/[0.05]' : 'hover:bg-white/58',
   };
 }
 
@@ -76,7 +76,7 @@ export function SaasCard({
     : 'rf-warm-glass-panel-light rf-warm-glass-gloss';
 
   return (
-    <div className={`rounded-[22px] ${baseClass} ${padClass} ${className}`.trim()} {...rest}>
+    <div className={`rounded-[24px] ${baseClass} ${padClass} ${className}`.trim()} {...rest}>
       {children}
     </div>
   );
@@ -100,18 +100,18 @@ export function SaasKpiCard({
   onClick,
 }: SaasKpiCardProps) {
   const surfaceClass = isDark
-    ? 'rf-warm-glass-panel-dark rf-warm-glass-gloss hover:border-[#C4F0DA]/28'
+    ? 'rf-warm-glass-panel-dark rf-warm-glass-gloss hover:border-[#FFF0E6]/28'
     : 'rf-warm-glass-panel-light rf-warm-glass-gloss hover:border-white';
-  const labelClass = isDark ? 'text-[#A9BEB4]' : 'text-[#4C5F56]';
-  const valueClass = isDark ? 'text-[#EFF7F3]' : 'text-[#16251F]';
+  const labelClass = isDark ? 'text-[#C2B8AE]' : 'text-[#5C554E]';
+  const valueClass = isDark ? 'text-[#F7F3EE]' : 'text-[#1B1917]';
 
   const dotColor =
     statusTone === 'positive'
-      ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
+      ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.45)]'
       : statusTone === 'warning'
-        ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]'
+        ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.48)]'
         : statusTone === 'accent'
-          ? 'bg-[#4EA87E] shadow-[0_0_8px_rgba(78,168,126,0.5)]'
+          ? 'bg-[#C99B88] shadow-[0_0_8px_rgba(201,155,136,0.55)]'
           : '';
 
   const content = (
@@ -134,14 +134,14 @@ export function SaasKpiCard({
       <button
         type="button"
         onClick={onClick}
-        className={`w-full text-left rounded-[22px] p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${surfaceClass}`}
+        className={`w-full text-left rounded-[24px] p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${surfaceClass}`}
       >
         {content}
       </button>
     );
   }
 
-  return <div className={`rounded-[22px] p-4 sm:p-5 ${surfaceClass}`}>{content}</div>;
+  return <div className={`rounded-[24px] p-4 sm:p-5 ${surfaceClass}`}>{content}</div>;
 }
 
 interface SaasStatusDotProps {
@@ -153,14 +153,14 @@ interface SaasStatusDotProps {
 export function SaasStatusDot({ tone, label, isDark = false }: SaasStatusDotProps) {
   const dotClass =
     tone === 'active'
-      ? 'bg-emerald-500 shadow-[0_0_7px_rgba(16,185,129,0.55)]'
+      ? 'bg-emerald-500 shadow-[0_0_7px_rgba(16,185,129,0.50)]'
       : tone === 'paused' || tone === 'warning'
-        ? 'bg-amber-400 shadow-[0_0_7px_rgba(251,191,36,0.55)]'
+        ? 'bg-amber-400 shadow-[0_0_7px_rgba(251,191,36,0.52)]'
         : tone === 'primary'
-          ? 'bg-[#4EA87E]'
+          ? 'bg-[#C99B88]'
           : isDark
-            ? 'bg-[#7F988C]'
-            : 'bg-[#94ABA0]';
+            ? 'bg-[#9E9388]'
+            : 'bg-[#A69C91]';
 
   const textClass =
     tone === 'active'
@@ -172,8 +172,8 @@ export function SaasStatusDot({ tone, label, isDark = false }: SaasStatusDotProp
           ? 'text-amber-200'
           : 'text-amber-900'
         : isDark
-          ? 'text-[#D6E6DE]'
-          : 'text-[#4C5F56]';
+          ? 'text-[#E2D9D0]'
+          : 'text-[#5C554E]';
 
   return (
     <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${textClass}`}>
@@ -201,13 +201,13 @@ export function SaasSectionHeader({
       <div className="min-w-0">
         <h2
           className={`text-[15px] font-semibold tracking-tight ${
-            isDark ? 'text-[#EFF7F3]' : 'text-[#16251F]'
+            isDark ? 'text-[#F7F3EE]' : 'text-[#1B1917]'
           }`}
         >
           {title}
         </h2>
         {subtitle && (
-          <p className={`text-xs mt-0.5 ${isDark ? 'text-[#A9BEB4]' : 'text-[#4C5F56]'}`}>
+          <p className={`text-xs mt-0.5 ${isDark ? 'text-[#C2B8AE]' : 'text-[#5C554E]'}`}>
             {subtitle}
           </p>
         )}
@@ -238,20 +238,20 @@ export function SaasButton({
 
   const variantClass =
     variant === 'primary'
-      ? 'rf-green-glass-btn-primary'
+      ? 'rf-pearl-glass-btn-primary'
       : variant === 'danger'
         ? isDark
           ? 'bg-red-500/14 hover:bg-red-500/22 text-red-200 border border-red-300/25 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
-          : 'bg-white/70 hover:bg-red-50/90 text-red-700 border border-red-200/80 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.92)]'
+          : 'bg-white/74 hover:bg-red-50/90 text-red-700 border border-red-200/80 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.92)]'
         : variant === 'ghost'
           ? isDark
-            ? 'text-[#A9BEB4] hover:text-[#EFF7F3] hover:bg-[#D8F4E6]/[0.08] border border-transparent'
-            : 'text-[#4C5F56] hover:text-[#16251F] hover:bg-white/60 border border-transparent'
-          : 'rf-green-glass-btn-secondary';
+            ? 'text-[#C2B8AE] hover:text-[#F7F3EE] hover:bg-[#FFF6EE]/[0.08] border border-transparent'
+            : 'text-[#5C554E] hover:text-[#1B1917] hover:bg-white/64 border border-transparent'
+          : 'rf-pearl-glass-btn-secondary';
 
   return (
     <button
-      className={`inline-flex items-center justify-center font-medium whitespace-nowrap transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] ${sizeClass} ${variantClass} ${className}`.trim()}
+      className={`inline-flex items-center justify-center font-medium whitespace-nowrap transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${sizeClass} ${variantClass} ${className}`.trim()}
       {...rest}
     >
       {children}

@@ -98,6 +98,7 @@ import { hasPasswordProvider } from '../utils/urlAndAuth';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { useLenisSmoothScroll } from '../hooks/useLenisSmoothScroll';
+import { useIridescentButtonRipple } from '../hooks/useIridescentButtonRipple';
 import { AccountSecurityModal } from './AccountSecurityModal';
 import { AdminBusinessIntelligenceTab } from './AdminBusinessIntelligenceTab';
 import { AiEvaluationDashboard } from './AiEvaluationDashboard';
@@ -232,6 +233,7 @@ export function ManagementConsoleView({
   const [accountSecurityOpen, setAccountSecurityOpen] = useState(false);
 
   useLenisSmoothScroll(mobileMenuOpen || accountSecurityOpen);
+  useIridescentButtonRipple();
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -665,7 +667,7 @@ export function ManagementConsoleView({
     }
     const safeTotal = Math.max(1, total);
     const items = [
-      { key: 'short', label: 'Short & Punchy', count: counts.short, pct: Math.round((counts.short / safeTotal) * 100), color: '#3D8F6C' },
+      { key: 'short', label: 'Short & Punchy', count: counts.short, pct: Math.round((counts.short / safeTotal) * 100), color: '#8C6E5D' },
       { key: 'detailed', label: 'Detailed Story', count: counts.detailed, pct: Math.round((counts.detailed / safeTotal) * 100), color: '#818CF8' },
       { key: 'professional', label: 'Professional', count: counts.professional, pct: Math.round((counts.professional / safeTotal) * 100), color: '#10B981' },
     ];
@@ -1068,7 +1070,7 @@ export function ManagementConsoleView({
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
-            className="p-1.5 rounded-xl rf-green-glass-btn-secondary cursor-pointer transition-all"
+            className="p-1.5 rounded-xl rf-pearl-glass-btn-secondary cursor-pointer transition-all"
             aria-label="Close menu"
           >
             <X className="w-4 h-4" />
@@ -1116,7 +1118,7 @@ export function ManagementConsoleView({
               <span>QR Stand Requests</span>
             </span>
             {pendingStandRequestsCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#3D8F6C] text-white tabular-nums">
+              <span className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#8C6E5D] text-white tabular-nums">
                 {pendingStandRequestsCount}
               </span>
             )}
@@ -1271,8 +1273,8 @@ export function ManagementConsoleView({
               <span
                 className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${
                   isDark
-                    ? 'bg-[#6CC49B]/20 text-[#A8ECCB]'
-                    : 'bg-[#DFF2E6] text-[#1E5C41]'
+                    ? 'bg-[#DFBDA6]/20 text-[#F3D8C6]'
+                    : 'bg-[#F4E8DF] text-[#5E4335]'
                 }`}
               >
                 My Biz
@@ -1302,8 +1304,8 @@ export function ManagementConsoleView({
             <div
               className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 border ${
                 isDark
-                  ? 'bg-[#6CC49B]/22 border-[#C4F0DA]/28 text-[#EFFAF4]'
-                  : 'bg-[#D6EFE0]/85 border-white text-[#144632]'
+                  ? 'bg-[#DFBDA6]/22 border-[#FFF0E6]/28 text-[#FAF6F2]'
+                  : 'bg-[#F5E7DD]/85 border-white text-[#473329]'
               }`}
             >
               {(user.email || 'M').slice(0, 1).toUpperCase()}
@@ -1343,7 +1345,7 @@ export function ManagementConsoleView({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.22, ease: 'easeOut' }}
-              className="fixed inset-0 bg-[#101C18]/36 backdrop-blur-md"
+              className="fixed inset-0 bg-[#1C1815]/36 backdrop-blur-md"
               onClick={() => setMobileMenuOpen(false)}
             />
             <motion.aside
@@ -1372,7 +1374,7 @@ export function ManagementConsoleView({
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="h-9 w-9 rounded-2xl inline-flex items-center justify-center rf-green-glass-btn-secondary cursor-pointer shrink-0 transition-all active:scale-[0.97]"
+              className="h-9 w-9 rounded-2xl inline-flex items-center justify-center rf-pearl-glass-btn-secondary cursor-pointer shrink-0 transition-all active:scale-[0.97]"
               aria-label="Open menu"
               aria-expanded={mobileMenuOpen}
             >
@@ -1486,7 +1488,7 @@ export function ManagementConsoleView({
               onClick={toggleAdminTheme}
               title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="h-9 w-9 rounded-2xl inline-flex items-center justify-center rf-green-glass-btn-secondary cursor-pointer transition-all active:scale-[0.97]"
+              className="h-9 w-9 rounded-2xl inline-flex items-center justify-center rf-pearl-glass-btn-secondary cursor-pointer transition-all active:scale-[0.97]"
             >
               {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
             </button>
@@ -1499,11 +1501,11 @@ export function ManagementConsoleView({
               }}
               title="QR Stand Requests"
               aria-label="View QR stand requests"
-              className="relative h-9 w-9 rounded-2xl inline-flex items-center justify-center rf-green-glass-btn-secondary cursor-pointer transition-all active:scale-[0.97]"
+              className="relative h-9 w-9 rounded-2xl inline-flex items-center justify-center rf-pearl-glass-btn-secondary cursor-pointer transition-all active:scale-[0.97]"
             >
               <Bell className="w-3.5 h-3.5" />
               {pendingStandRequestsCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#3D8F6C] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums shadow-sm">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#8C6E5D] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums shadow-sm">
                   {pendingStandRequestsCount}
                 </span>
               )}
@@ -1610,8 +1612,8 @@ export function ManagementConsoleView({
                               ? 'text-[#737887]/60 cursor-not-allowed'
                               : active
                                 ? isDark
-                                  ? 'bg-[#6CC49B]/15 text-[#F3F4F6] cursor-pointer'
-                                  : 'bg-[#3D8F6C]/[0.08] text-[#3D8F6C] font-semibold cursor-pointer'
+                                  ? 'bg-[#DFBDA6]/15 text-[#F3F4F6] cursor-pointer'
+                                  : 'bg-[#8C6E5D]/[0.08] text-[#8C6E5D] font-semibold cursor-pointer'
                                 : `${ui.textSecondary} hover:${ui.textPrimary} cursor-pointer`
                           }`}
                         >
@@ -1724,7 +1726,7 @@ export function ManagementConsoleView({
                             })
                           }
                         >
-                          <KeyRound className="w-3.5 h-3.5 text-[#3D8F6C]" />
+                          <KeyRound className="w-3.5 h-3.5 text-[#8C6E5D]" />
                           <span>Set / Reset Client Password</span>
                         </SaasButton>
                       )}
@@ -1788,7 +1790,7 @@ export function ManagementConsoleView({
                           }}
                           className={`p-4 rounded-xl border text-left transition-colors cursor-pointer ${
                             packageTierInput === 'standard'
-                              ? 'border-[#3D8F6C] bg-[#3D8F6C]/[0.06] ring-1 ring-[#3D8F6C]'
+                              ? 'border-[#8C6E5D] bg-[#8C6E5D]/[0.06] ring-1 ring-[#8C6E5D]'
                               : `${ui.border} ${isDark ? 'bg-[#28221D]/55 hover:bg-[#332B24]/70' : 'bg-white/55 hover:bg-white/80'} backdrop-blur-md`
                           }`}
                         >
@@ -1796,7 +1798,7 @@ export function ManagementConsoleView({
                             <span className={`text-sm font-semibold ${ui.textPrimary}`}>
                               ₹3,000 Plan · Standard
                             </span>
-                            <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${isDark ? 'bg-[#E2F6EC]/[0.07] border-[#E2F6EC]/12 text-[#D2E3DA]' : 'bg-white/65 border-white/80 text-[#4C5F56]'}`}>
+                            <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${isDark ? 'bg-[#FFF6EE]/[0.07] border-[#FFF6EE]/12 text-[#E2D9D0]' : 'bg-white/65 border-white/80 text-[#5C554E]'}`}>
                               English Only
                             </span>
                           </div>
@@ -1813,7 +1815,7 @@ export function ManagementConsoleView({
                           }}
                           className={`p-4 rounded-xl border text-left transition-colors cursor-pointer ${
                             packageTierInput === 'standard_plus'
-                              ? 'border-[#3D8F6C] bg-[#3D8F6C]/[0.06] ring-1 ring-[#3D8F6C]'
+                              ? 'border-[#8C6E5D] bg-[#8C6E5D]/[0.06] ring-1 ring-[#8C6E5D]'
                               : `${ui.border} ${isDark ? 'bg-[#28221D]/55 hover:bg-[#332B24]/70' : 'bg-white/55 hover:bg-white/80'} backdrop-blur-md`
                           }`}
                         >
@@ -1821,7 +1823,7 @@ export function ManagementConsoleView({
                             <span className={`text-sm font-semibold ${ui.textPrimary}`}>
                               ₹4,000 Plan · Standard Plus
                             </span>
-                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#3D8F6C]/10 text-[#3D8F6C]">
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#8C6E5D]/10 text-[#8C6E5D]">
                               All 4 Languages
                             </span>
                           </div>
@@ -1842,7 +1844,7 @@ export function ManagementConsoleView({
                           onClick={() => setReviewFlowModeInput('ai_drafted_instant')}
                           className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
                             reviewFlowModeInput === 'ai_drafted_instant'
-                              ? 'border-[#3D8F6C] bg-[#3D8F6C]/[0.06] ring-1 ring-[#3D8F6C]'
+                              ? 'border-[#8C6E5D] bg-[#8C6E5D]/[0.06] ring-1 ring-[#8C6E5D]'
                               : `${ui.border} ${isDark ? 'bg-[#28221D]/55 hover:bg-[#332B24]/70' : 'bg-white/55 hover:bg-white/80'} backdrop-blur-md`
                           }`}
                         >
@@ -1862,7 +1864,7 @@ export function ManagementConsoleView({
                           onClick={() => setReviewFlowModeInput('voice_review')}
                           className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                             reviewFlowModeInput === 'voice_review'
-                              ? 'border-[#3D8F6C] bg-[#3D8F6C]/[0.06] ring-1 ring-[#3D8F6C]'
+                              ? 'border-[#8C6E5D] bg-[#8C6E5D]/[0.06] ring-1 ring-[#8C6E5D]'
                               : `${ui.border} ${isDark ? 'bg-[#28221D]/55 hover:bg-[#332B24]/70' : 'bg-white/55 hover:bg-white/80'} backdrop-blur-md`
                           }`}
                         >
@@ -1887,7 +1889,7 @@ export function ManagementConsoleView({
                           onClick={() => setReviewFlowModeInput('guided_questions')}
                           className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                             reviewFlowModeInput === 'guided_questions'
-                              ? 'border-[#3D8F6C] bg-[#3D8F6C]/[0.06] ring-1 ring-[#3D8F6C]'
+                              ? 'border-[#8C6E5D] bg-[#8C6E5D]/[0.06] ring-1 ring-[#8C6E5D]'
                               : `${ui.border} ${isDark ? 'bg-[#28221D]/55 hover:bg-[#332B24]/70' : 'bg-white/55 hover:bg-white/80'} backdrop-blur-md`
                           }`}
                         >
@@ -1922,7 +1924,7 @@ export function ManagementConsoleView({
                           disabled={packageTierInput === 'standard'}
                           checked={packageTierInput === 'standard' ? false : allowClientFlowModeSwitchInput}
                           onChange={(e) => setAllowClientFlowModeSwitchInput(e.target.checked)}
-                          className="w-4 h-4 rounded border-[#D1D5DB] accent-[#3D8F6C] shrink-0 disabled:cursor-not-allowed"
+                          className="w-4 h-4 rounded border-[#D1D5DB] accent-[#8C6E5D] shrink-0 disabled:cursor-not-allowed"
                         />
                       </label>
                     </div>
@@ -1994,7 +1996,7 @@ export function ManagementConsoleView({
                             className={`p-4 rounded-xl border flex items-start justify-between gap-3 transition-colors ${ui.border} ${
                               isDisabled
                                 ? `${isDark ? 'bg-[#28221D]/45' : 'bg-[#F6EEE5]/55'} opacity-65 cursor-not-allowed`
-                                : `cursor-pointer ${isDark ? 'hover:bg-[#E2F6EC]/[0.05]' : 'hover:bg-white/55'}`
+                                : `cursor-pointer ${isDark ? 'hover:bg-[#FFF6EE]/[0.05]' : 'hover:bg-white/55'}`
                             }`}
                           >
                             <div>
@@ -2012,7 +2014,7 @@ export function ManagementConsoleView({
                                   [feat.key]: e.target.checked,
                                 }));
                               }}
-                              className="w-4 h-4 mt-1 rounded border-[#D1D5DB] accent-[#3D8F6C]"
+                              className="w-4 h-4 mt-1 rounded border-[#D1D5DB] accent-[#8C6E5D]"
                             />
                           </label>
                         );
@@ -2116,7 +2118,7 @@ export function ManagementConsoleView({
                     <button
                       type="button"
                       onClick={() => setDetailTab('access')}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-semibold cursor-pointer transition-all rf-green-glass-btn-secondary"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-semibold cursor-pointer transition-all rf-pearl-glass-btn-secondary"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
                       <span>Back to Manage</span>
@@ -2135,10 +2137,10 @@ export function ManagementConsoleView({
                           onClick={() => setPreviewViewport('desktop')}
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                             previewViewport === 'desktop'
-                              ? 'rf-green-glass-btn-primary'
+                              ? 'rf-pearl-glass-btn-primary'
                               : isDark
-                                ? 'text-[#A9BEB4] hover:text-[#EFF7F3]'
-                                : 'text-[#4C5F56] hover:text-[#16251F]'
+                                ? 'text-[#C2B8AE] hover:text-[#F7F3EE]'
+                                : 'text-[#5C554E] hover:text-[#1B1917]'
                           }`}
                         >
                           <Monitor className="w-3.5 h-3.5" />
@@ -2149,10 +2151,10 @@ export function ManagementConsoleView({
                           onClick={() => setPreviewViewport('mobile')}
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                             previewViewport === 'mobile'
-                              ? 'rf-green-glass-btn-primary'
+                              ? 'rf-pearl-glass-btn-primary'
                               : isDark
-                                ? 'text-[#A9BEB4] hover:text-[#EFF7F3]'
-                                : 'text-[#4C5F56] hover:text-[#16251F]'
+                                ? 'text-[#C2B8AE] hover:text-[#F7F3EE]'
+                                : 'text-[#5C554E] hover:text-[#1B1917]'
                           }`}
                         >
                           <Smartphone className="w-3.5 h-3.5" />
@@ -2292,7 +2294,7 @@ export function ManagementConsoleView({
                             }}
                             className={`px-3 py-1 rounded-xl cursor-pointer transition-all ${
                               velocityRangeDays === daysOpt
-                                ? 'rf-green-glass-btn-primary'
+                                ? 'rf-pearl-glass-btn-primary'
                                 : `${ui.textSecondary} hover:${ui.textPrimary}`
                             }`}
                           >
@@ -2333,7 +2335,7 @@ export function ManagementConsoleView({
                           showScansLine ? 'opacity-100' : 'opacity-45'
                         }`}
                       >
-                        <span className="w-2 h-2 rounded-full bg-[#3D8F6C]" />
+                        <span className="w-2 h-2 rounded-full bg-[#8C6E5D]" />
                         <span className={ui.textSecondary}>QR Scans</span>
                         <span className={`font-semibold tabular-nums ${ui.textPrimary}`}>
                           {velocitySeries.reduce((s, d) => s + d.scans, 0)}
@@ -2433,7 +2435,7 @@ export function ManagementConsoleView({
                               style={{ left: `${tooltipLeftPct.toFixed(1)}%` }}
                               className={`pointer-events-none absolute -top-1 -translate-x-1/2 z-10 rounded-[10px] px-3 py-1.5 shadow-sm border text-[11px] whitespace-nowrap transition-all duration-150 ${
                                 isDark
-                                  ? 'bg-[#17221E]/92 backdrop-blur-md border-[#E2F6EC]/18 text-[#EFF7F3] shadow-lg'
+                                  ? 'bg-[#26201D]/92 backdrop-blur-md border-[#FFF6EE]/18 text-[#F7F3EE] shadow-lg'
                                   : 'bg-[#171923] border-[#171923] text-[#FFFFFF]'
                               }`}
                             >
@@ -2463,8 +2465,8 @@ export function ManagementConsoleView({
                           <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-52 overflow-visible select-none">
                             <defs>
                               <linearGradient id="rfAdminScanFill" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="#3D8F6C" stopOpacity={isDark ? '0.24' : '0.10'} />
-                                <stop offset="100%" stopColor="#3D8F6C" stopOpacity="0" />
+                                <stop offset="0%" stopColor="#8C6E5D" stopOpacity={isDark ? '0.24' : '0.10'} />
+                                <stop offset="100%" stopColor="#8C6E5D" stopOpacity="0" />
                               </linearGradient>
                               <linearGradient id="rfAdminRedirFill" x1="0" y1="0" x2="0" y2="1">
                                 <stop offset="0%" stopColor="#10B981" stopOpacity={isDark ? '0.18' : '0.08'} />
@@ -2515,7 +2517,7 @@ export function ManagementConsoleView({
                                 <path
                                   d={scanPath}
                                   fill="none"
-                                  stroke="#3D8F6C"
+                                  stroke="#8C6E5D"
                                   strokeWidth="2.25"
                                   strokeLinecap="round"
                                 />
@@ -2544,8 +2546,8 @@ export function ManagementConsoleView({
                                     cx={c.x}
                                     cy={c.y}
                                     r={isActive ? 4.5 : 2.75}
-                                    fill={isActive ? '#FFFFFF' : '#3D8F6C'}
-                                    stroke="#3D8F6C"
+                                    fill={isActive ? '#FFFFFF' : '#8C6E5D'}
+                                    stroke="#8C6E5D"
                                     strokeWidth={isActive ? 2.5 : 0}
                                   />
                                 );
@@ -2599,8 +2601,8 @@ export function ManagementConsoleView({
                                 className={`text-center px-2 py-1 rounded-md text-[11px] transition-colors cursor-pointer shrink-0 ${
                                   isActive
                                     ? isDark
-                                      ? 'text-[#EFF7F3] font-semibold bg-[#E2F6EC]/10'
-                                      : 'text-[#3D8F6C] font-semibold bg-[#3D8F6C]/[0.08]'
+                                      ? 'text-[#F7F3EE] font-semibold bg-[#FFF6EE]/10'
+                                      : 'text-[#8C6E5D] font-semibold bg-[#8C6E5D]/[0.08]'
                                     : `${ui.textSecondary} hover:${ui.textPrimary}`
                                 }`}
                               >
@@ -2634,7 +2636,7 @@ export function ManagementConsoleView({
                         directoryTableRef.current?.scrollIntoView({ behavior: 'smooth' });
                       }}
                       className={`text-xs font-medium cursor-pointer ${
-                        isDark ? 'text-[#9EE2BF] hover:text-white' : 'text-[#3D8F6C] hover:underline'
+                        isDark ? 'text-[#F0D4C2] hover:text-white' : 'text-[#8C6E5D] hover:underline'
                       }`}
                     >
                       View all
@@ -2727,7 +2729,7 @@ export function ManagementConsoleView({
                         onClick={() => setDirectoryView('table')}
                         className={`px-3 py-1 rounded-xl cursor-pointer transition-all ${
                           directoryView === 'table'
-                            ? 'rf-green-glass-btn-primary'
+                            ? 'rf-pearl-glass-btn-primary'
                             : `${ui.textSecondary} hover:${ui.textPrimary}`
                         }`}
                       >
@@ -2738,7 +2740,7 @@ export function ManagementConsoleView({
                         onClick={() => setDirectoryView('board')}
                         className={`px-3 py-1 rounded-xl cursor-pointer transition-all ${
                           directoryView === 'board'
-                            ? 'rf-green-glass-btn-primary'
+                            ? 'rf-pearl-glass-btn-primary'
                             : `${ui.textSecondary} hover:${ui.textPrimary}`
                         }`}
                       >
@@ -2794,7 +2796,7 @@ export function ManagementConsoleView({
                                       setSelectedBizId(biz.id);
                                       setDetailTab('access');
                                     }}
-                                    className={`w-full text-left rounded-xl p-3.5 transition-colors cursor-pointer ${ui.subtleSurface} hover:border-[#3D8F6C]/40`}
+                                    className={`w-full text-left rounded-xl p-3.5 transition-colors cursor-pointer ${ui.subtleSurface} hover:border-[#8C6E5D]/40`}
                                   >
                                     <div className="flex items-center justify-between gap-2">
                                       <div className="flex items-center gap-2.5 min-w-0">
@@ -3169,7 +3171,7 @@ export function ManagementConsoleView({
                               <td className={`py-2.5 px-4 text-right font-mono tabular-nums ${ui.textPrimary}`}>
                                 {m.tokens.toLocaleString()}
                               </td>
-                              <td className="py-2.5 px-4 text-right font-mono font-semibold text-[#3D8F6C] tabular-nums">
+                              <td className="py-2.5 px-4 text-right font-mono font-semibold text-[#8C6E5D] tabular-nums">
                                 ${m.costUsd.toFixed(5)}
                               </td>
                             </tr>
@@ -3215,7 +3217,7 @@ export function ManagementConsoleView({
                               <td className={`py-2.5 px-4 text-right font-mono tabular-nums ${ui.textPrimary}`}>
                                 {b.tokens.toLocaleString()}
                               </td>
-                              <td className="py-2.5 px-4 text-right font-mono font-semibold text-[#3D8F6C] tabular-nums">
+                              <td className="py-2.5 px-4 text-right font-mono font-semibold text-[#8C6E5D] tabular-nums">
                                 ${b.costUsd.toFixed(5)}
                               </td>
                             </tr>
@@ -3261,7 +3263,7 @@ export function ManagementConsoleView({
                       disabled={isBatchGeneratingReports || businesses.length === 0}
                       onClick={() => handleBatchGenerateWeeklyReports('current')}
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-[#3D8F6C]" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#8C6E5D]" />
                       <span>Compile Current Week</span>
                     </SaasButton>
                     <SaasButton
@@ -3565,7 +3567,7 @@ export function ManagementConsoleView({
                                       })
                                     }
                                   >
-                                    <KeyRound className="w-3 h-3 text-[#3D8F6C]" />
+                                    <KeyRound className="w-3 h-3 text-[#8C6E5D]" />
                                     <span>Set Password</span>
                                   </SaasButton>
                                 )}
@@ -3783,7 +3785,7 @@ export function ManagementConsoleView({
           <div className={`rounded-2xl w-full max-w-md p-6 sm:p-7 space-y-5 shadow-xl ${ui.card}`}>
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#3D8F6C]/10 border border-[#3D8F6C]/20 text-[#3D8F6C] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#8C6E5D]/10 border border-[#8C6E5D]/20 text-[#8C6E5D] flex items-center justify-center shrink-0">
                   <KeyRound className="w-4 h-4" />
                 </div>
                 <div>
@@ -3825,7 +3827,7 @@ export function ManagementConsoleView({
                   <button
                     type="button"
                     onClick={generateClientPasswordDraft}
-                    className="text-xs font-medium text-[#3D8F6C] hover:text-[#2F7A5A] inline-flex items-center gap-1 cursor-pointer"
+                    className="text-xs font-medium text-[#8C6E5D] hover:text-[#6E5243] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <RefreshCw className="w-3 h-3" />
                     <span>Generate</span>
