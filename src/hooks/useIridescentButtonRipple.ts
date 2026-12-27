@@ -16,7 +16,7 @@ export function useIridescentButtonRipple() {
     const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       const btn = target?.closest?.(
-        '.rf-pearl-glass-btn-primary, .rf-pearl-glass-btn-secondary, .rf-glass-tab-btn, .rf-mono-btn-primary, .rf-mono-btn-secondary, .rf-mono-glass-tab, .portal-embedded-stage button, .admin-embedded-stage button',
+        '.rf-pearl-glass-btn-primary, .rf-pearl-glass-btn-secondary, .rf-glass-tab-btn, .portal-embedded-stage button, .admin-embedded-stage button',
       ) as HTMLElement | null;
       if (!btn || (btn as HTMLButtonElement).disabled) return;
 
