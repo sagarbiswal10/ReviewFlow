@@ -89,6 +89,8 @@ import {
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { BusinessLogo } from './BusinessLogo';
 import { SpatialTilt } from './ui/spatial-tilt';
+import { QrWelcomeExperience } from './customer/QrWelcomeExperience';
+import { stopVoiceResponse } from '../utils/voiceSpeechResponse';
 
 interface CustomerReviewFlowProps {
   profile: PublicProfile;
@@ -333,6 +335,20 @@ export function CustomerReviewFlow({
     } catch {
       return false;
     }
+  });
+  const [customerEntryStep, setCustomerEntryStep] = useState<'welcome' | 'voice' | 'drafts'>(() => {
+    if (reviewFlowMode === 'voice_review') return 'voice';
+    if (typeof window !== 'undefined' && isVoiceAllowedForPackage) {
+      try {
+        if (new URLSearchParams(window.location.search).get('mode') === 'voice') {
+          return 'voice';
+        }
+      } catch {
+        // Ignore URLSearchParams errors
+      }
+    }
+    if (reviewFlowMode === 'ai_drafted_instant') return 'welcome';
+    return 'drafts';
   });
   const [selectedInstantItems, setSelectedInstantItems] = useState<string[]>([]);
   const [customInstantItemInput, setCustomInstantItemInput] = useState<string>('');
@@ -2312,123 +2328,61 @@ export function CustomerReviewFlow({
     const isPulseLight = activeTemplate === 'emoji_checklist_light';
 
     const clayBoxShadow =
-      '14px 14px 28px rgba(244, 63, 94, 0.11), -8px -8px 18px rgba(255, 255, 255, 0.96), inset 0 -4px 8px rgba(244, 63, 94, 0.06)';
+      '0 24px 60px -22px rgba(244, 63, 94, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16)';
 
-    const headerCardClass = isCyber3d
-      ? 'relative rounded-3xl bg-[#0B1120]/90 border border-cyan-400/35 shadow-[0_24px_48px_-16px_rgba(34,211,238,0.28)] p-5 sm:p-7 space-y-4 text-white overflow-hidden'
-      : isDarkTemplate
-        ? 'rounded-2xl p-5 sm:p-6 space-y-4 bg-[#131C31] border border-slate-800 text-white'
-        : isGlass3d
-          ? 'relative rounded-3xl bg-white/75 backdrop-blur-xl border border-white/90 shadow-[0_24px_48px_-18px_rgba(79,70,229,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] p-5 sm:p-7 space-y-4 text-slate-900 overflow-hidden'
-          : isBrutal3d
-            ? 'rounded-2xl bg-white border-2 border-slate-900 shadow-[6px_6px_0px_#0F172A] p-5 sm:p-7 space-y-4 text-slate-950'
-            : isClay3d
-              ? 'rounded-[28px] bg-white border border-rose-100 p-5 sm:p-7 space-y-4 text-slate-900'
-              : isWarmEditorial
-                ? 'rounded-2xl bg-[#FFFDF9] border border-stone-200/90 shadow-xs p-5 sm:p-7 space-y-4 text-stone-900'
-                : isSplitExec
-                  ? 'rounded-2xl bg-slate-900 text-white p-5 sm:p-7 space-y-4 shadow-sm'
-                  : isExpress
-                    ? 'pb-4 border-b border-slate-100 space-y-4 text-slate-900'
-                    : isPulseLight
-                      ? 'rounded-2xl bg-white border border-blue-100/90 shadow-sm p-5 sm:p-6 space-y-4 text-slate-900'
-                      : 'rounded-2xl bg-white border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4 text-slate-900';
+    const headerCardClass =
+      'relative rf-glass-card rounded-[28px] p-5 sm:p-7 space-y-4 text-white overflow-hidden';
 
-    const draftCardClass = isCyber3d
-      ? 'rounded-3xl bg-[#0B1120]/90 border border-cyan-500/25 shadow-[0_18px_36px_-18px_rgba(34,211,238,0.22)] p-4 sm:p-6 space-y-3 text-slate-100 transition-all'
-      : isDarkTemplate
-        ? 'rounded-2xl p-4 sm:p-5 space-y-3 transition-all bg-[#131C31] border border-slate-800 text-slate-100'
-        : isGlass3d
-          ? 'rounded-3xl bg-white/75 backdrop-blur-xl border border-white/90 shadow-[0_18px_38px_-16px_rgba(79,70,229,0.2),inset_0_1px_0_rgba(255,255,255,0.95)] p-4 sm:p-6 space-y-3 text-slate-900 transition-all'
-          : isBrutal3d
-            ? 'rounded-2xl bg-white border-2 border-slate-900 shadow-[6px_6px_0px_#0F172A] p-4 sm:p-6 space-y-3 text-slate-950 transition-all'
-            : isClay3d
-              ? 'rounded-[28px] bg-white border border-rose-100 p-4 sm:p-6 space-y-3 text-slate-900 transition-all'
-              : isWarmEditorial
-                ? 'rounded-2xl bg-[#FFFDF9] border border-stone-200/90 shadow-xs p-4 sm:p-6 space-y-3 text-stone-900 transition-all'
-                : isSplitExec
-                  ? 'rounded-2xl bg-white border border-slate-200 shadow-xs p-4 sm:p-6 space-y-3 text-slate-900 transition-all'
-                  : isExpress
-                    ? 'rounded-2xl bg-teal-50/35 border border-teal-100/90 p-4 space-y-2.5 text-slate-900 transition-all'
-                    : isPulseLight
-                      ? 'rounded-2xl bg-white border border-blue-100/90 shadow-xs p-4 sm:p-5 space-y-3 text-slate-900 transition-all'
-                      : 'rounded-2xl bg-white border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3 text-slate-900 transition-all';
+    const draftCardClass =
+      'relative rf-glass-card rounded-[26px] p-4 sm:p-6 space-y-3.5 text-slate-100 transition-all hover:border-white/25';
 
-    const headerSubtextClass =
-      isDarkTemplate || isSplitExec
-        ? 'text-slate-300'
-        : isWarmEditorial
-          ? 'text-stone-600'
-          : 'text-slate-600';
+    const headerSubtextClass = 'text-slate-300/80';
 
-    const refreshBtnClass = isCyber3d
-      ? 'px-3.5 py-2 rounded-xl border border-cyan-400/40 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed'
-      : isDarkTemplate
-        ? 'px-3.5 py-2 rounded-xl border border-slate-700 bg-[#0F172A] text-slate-200 hover:bg-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed'
-        : isSplitExec
-          ? 'px-3.5 py-2 rounded-xl border border-slate-600 bg-slate-800 text-white hover:bg-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed'
-          : isBrutal3d
-            ? 'px-3.5 py-2 rounded-xl border-2 border-slate-900 bg-[#FDE047] text-slate-950 font-extrabold shadow-[3px_3px_0px_#0F172A] hover:translate-x-[1px] hover:translate-y-[1px] text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed'
-            : isGlass3d
-              ? 'px-3.5 py-2 rounded-xl border border-indigo-200/80 bg-white/80 text-indigo-900 hover:bg-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed'
-              : isClay3d
-                ? 'px-3.5 py-2 rounded-2xl border border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed'
-                : 'px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed';
+    const refreshBtnClass =
+      'px-3.5 py-2 rounded-xl rf-glass-pill text-sky-200 hover:text-white hover:border-sky-300/45 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
 
     const headerInner = (
       <div
         className={headerCardClass}
         style={isClay3d ? { boxShadow: clayBoxShadow } : undefined}
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-20 -right-16 w-52 h-52 rounded-full blur-3xl opacity-30"
+          style={{
+            backgroundColor: isCyber3d
+              ? '#22D3EE'
+              : isDarkTemplate
+                ? '#38BDF8'
+                : templateAccentColor || '#38BDF8',
+          }}
+        />
         {isGlass3d && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full blur-3xl opacity-30"
-            style={{ backgroundColor: primaryColor }}
-          />
-        )}
-        {isCyber3d && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-20 right-0 w-56 h-56 rounded-full bg-cyan-500/15 blur-3xl"
+            className="pointer-events-none absolute -bottom-16 -left-16 w-44 h-44 rounded-full bg-blue-500/15 blur-3xl"
           />
         )}
 
         <div className="relative flex flex-wrap items-start justify-between gap-3">
-          <div className={`min-w-0 flex-1 ${isSplitExec || isWarmEditorial || isGlass3d || isBrutal3d || isCyber3d || isClay3d ? 'space-y-1.5' : ''}`}>
-            {isGlass3d && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-200/80 text-[11px] font-semibold text-indigo-700">
-                Interactive 3D Drafts
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-400/12 border border-sky-300/25 text-sky-200 text-[10px] font-semibold uppercase tracking-[0.14em]">
+              <Sparkles className="w-3 h-3" />
+              <span>
+                {isCyber3d
+                  ? formUi.holo3dBadge
+                  : isBrutal3d
+                    ? formUi.quickFeedbackBadge
+                    : isClay3d
+                      ? formUi.softTouchBadge
+                      : isWarmEditorial || isSplitExec
+                        ? `${profile.category} · ${profile.name}`
+                        : isExpress || isPulseLight
+                          ? 'AI Drafted Studio'
+                          : 'AI Drafted Studio'}
               </span>
-            )}
-            {isBrutal3d && (
-              <span className="inline-block px-2 py-0.5 bg-[#FDE047] border-2 border-slate-900 text-[10px] font-black uppercase tracking-wider text-slate-900 shadow-[2px_2px_0px_#0F172A]">
-                {formUi.quickFeedbackBadge}
-              </span>
-            )}
-            {isCyber3d && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[10px] font-mono uppercase tracking-wider">
-                <Sparkles className="w-3 h-3" /> {formUi.holo3dBadge}
-              </span>
-            )}
-            {isClay3d && (
-              <span className="inline-block px-3 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-bold">
-                {formUi.softTouchBadge}
-              </span>
-            )}
-            {(isWarmEditorial || isSplitExec) && (
-              <p
-                className={`text-[11px] font-mono uppercase tracking-wider ${
-                  isSplitExec ? 'text-slate-400' : 'text-amber-800/80'
-                }`}
-              >
-                {profile.category} · {profile.name}
-              </p>
-            )}
-            <h1
-              className={`font-display text-xl sm:text-2xl ${isBrutal3d ? 'font-black tracking-tight' : 'font-bold'}`}
-              style={!isCyber3d && !isDarkTemplate && !isSplitExec ? questionTextStyle : undefined}
-            >
+            </span>
+            <h1 className="font-manrope text-xl sm:text-2xl font-bold tracking-tight text-white">
               {instantUi.instantHeaderTitle}
             </h1>
             <p className={`text-xs sm:text-sm mt-1 ${headerSubtextClass}`}>
@@ -2462,26 +2416,14 @@ export function CustomerReviewFlow({
         </div>
 
         {hasUsedInstantRefresh && !isPreview && (
-          <div
-            className={`rounded-xl px-3.5 py-2 text-xs font-medium ${
-              isDarkTemplate || isSplitExec
-                ? 'border border-amber-500/30 bg-amber-950/40 text-amber-200'
-                : isBrutal3d
-                  ? 'border-2 border-slate-900 bg-amber-100 text-slate-950'
-                  : 'border border-amber-200 bg-amber-50 text-amber-900'
-            }`}
-          >
+          <div className="rounded-2xl px-3.5 py-2.5 text-xs font-medium border border-amber-400/30 bg-amber-400/10 text-amber-200">
             Refresh limit reached (1/1 used for this scan). Scan the QR code again to get new drafts, or edit and copy any review below.
           </div>
         )}
 
         {/* Plan-enforced Language Selector (Standard = English only; Standard Plus = All 4 languages) */}
         <div className="space-y-1.5 relative">
-          <span
-            className={`text-xs font-medium block ${
-              isDarkTemplate || isSplitExec ? 'text-slate-300' : 'text-slate-500'
-            }`}
-          >
+          <span className="text-xs font-medium block text-slate-300/80">
             {packageTier === 'standard'
               ? 'Available Language (Standard Plan · English)'
               : 'Select Review Language'}
@@ -2507,48 +2449,10 @@ export function CustomerReviewFlow({
                     setSelectedLanguage(lang.id);
                     setEditedInstantOverrides({});
                   }}
-                  style={
+                  className={`min-h-[42px] px-3 py-2 rounded-xl text-center text-sm transition-all cursor-pointer ${
                     active
-                      ? isBrutal3d
-                        ? {
-                            borderColor: '#0F172A',
-                            backgroundColor: '#FDE047',
-                            color: '#0F172A',
-                            boxShadow: '3px 3px 0px #0F172A',
-                          }
-                        : isSplitExec
-                          ? {
-                              borderColor: '#FFFFFF',
-                              backgroundColor: templateAccentColor,
-                              color: '#FFFFFF',
-                            }
-                          : {
-                              borderColor: isCyber3d ? '#22D3EE' : templateAccentColor,
-                              backgroundColor: isDarkTemplate
-                                ? isCyber3d
-                                  ? 'rgba(34, 211, 238, 0.16)'
-                                  : `${templateAccentColor}26`
-                                : `${templateAccentColor}14`,
-                              color: isDarkTemplate ? '#FFFFFF' : secondaryColor,
-                            }
-                      : undefined
-                  }
-                  className={`min-h-[42px] px-3 py-2 text-center text-sm transition-all cursor-pointer ${
-                    isClay3d ? 'rounded-2xl' : 'rounded-xl'
-                  } ${
-                    isBrutal3d
-                      ? active
-                        ? 'border-2 font-extrabold'
-                        : 'border-2 border-slate-900 bg-white text-slate-900 font-semibold hover:bg-slate-50'
-                      : isSplitExec
-                        ? active
-                          ? 'border font-semibold'
-                          : 'border border-slate-700 bg-slate-800 text-slate-200 hover:border-slate-500'
-                        : active
-                          ? 'border font-semibold'
-                          : isDarkTemplate
-                            ? 'border bg-[#0F172A] border-slate-700 text-slate-300 hover:border-slate-500'
-                            : 'border bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      ? 'bg-sky-400/20 text-white border border-sky-300/45 font-semibold shadow-[0_0_18px_rgba(56,189,248,0.2)]'
+                      : 'rf-glass-pill text-slate-300 hover:text-white hover:border-white/25 font-medium'
                   }`}
                 >
                   <span lang={lang.id}>{lang.nativeLabel}</span>
@@ -2631,23 +2535,16 @@ export function CustomerReviewFlow({
             { id: 'poor', label: 'Poor' },
           ];
 
-          const boxClass = isDarkTemplate || isSplitExec
-            ? 'rounded-xl border border-slate-700/80 bg-slate-900/50 p-3 sm:p-3.5 space-y-3'
-            : isBrutal3d
-              ? 'rounded-xl border-2 border-slate-900 bg-amber-50/70 p-3 sm:p-3.5 space-y-3'
-              : 'rounded-xl border border-slate-200/90 bg-slate-50/80 p-3 sm:p-3.5 space-y-3';
+          const boxClass =
+            'rounded-2xl border border-white/12 bg-white/[0.04] backdrop-blur-md p-3.5 sm:p-4 space-y-3';
 
           return (
             <div className={boxClass}>
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-xs font-semibold ${
-                      isDarkTemplate || isSplitExec ? 'text-slate-200' : 'text-slate-700'
-                    }`}
-                  >
+                  <span className="text-xs font-semibold text-slate-100">
                     {itemPromptText}{' '}
-                    <span className="font-normal opacity-75">(updates drafts automatically)</span>
+                    <span className="font-normal text-slate-400">(updates drafts automatically)</span>
                   </span>
                   {(selectedInstantItems.length > 0 || customInstantItemInput.trim()) && (
                     <button
@@ -2657,9 +2554,7 @@ export function CustomerReviewFlow({
                         setCustomInstantItemInput('');
                         setEditedInstantOverrides({});
                       }}
-                      className={`text-[11px] font-semibold underline cursor-pointer shrink-0 ${
-                        isDarkTemplate || isSplitExec ? 'text-cyan-300' : 'text-indigo-600'
-                      }`}
+                      className="text-[11px] font-semibold text-sky-300 hover:text-sky-200 underline cursor-pointer shrink-0"
                     >
                       Clear
                     </button>
@@ -2684,21 +2579,10 @@ export function CustomerReviewFlow({
                             );
                             setEditedInstantOverrides({});
                           }}
-                          style={
+                          className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
                             active
-                              ? {
-                                  backgroundColor: isBrutal3d ? '#0F172A' : templateAccentColor,
-                                  borderColor: isBrutal3d ? '#0F172A' : templateAccentColor,
-                                  color: '#FFFFFF',
-                                }
-                              : undefined
-                          }
-                          className={`px-2.5 py-1.5 rounded-full border text-xs font-medium transition-colors cursor-pointer ${
-                            active
-                              ? 'shadow-xs'
-                              : isDarkTemplate || isSplitExec
-                                ? 'border-slate-700 bg-slate-800/90 text-slate-200 hover:border-slate-500'
-                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                              ? 'bg-sky-400/22 border border-sky-300/45 text-white shadow-[0_0_14px_rgba(56,189,248,0.2)]'
+                              : 'rf-glass-pill text-slate-300 hover:text-white hover:border-white/25'
                           }`}
                         >
                           {active ? `✓ ${itemName}` : itemName}
@@ -2725,20 +2609,12 @@ export function CustomerReviewFlow({
                           : 'Or type another product / item (optional)...'
                         : 'Or type another item / service (optional)...'
                   }
-                  className={`w-full rounded-lg border px-3 py-1.5 text-xs focus:outline-none ${
-                    isDarkTemplate || isSplitExec
-                      ? 'border-slate-700 bg-[#0F172A] text-white placeholder:text-slate-400'
-                      : 'border-slate-200 bg-white text-slate-800 placeholder:text-slate-400'
-                  }`}
+                  className="w-full rounded-xl border border-white/15 bg-white/[0.05] px-3.5 py-2 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-sky-400/50 focus:ring-1 focus:ring-sky-400/40"
                 />
               </div>
 
-              <div className="space-y-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-700/70">
-                <span
-                  className={`text-xs font-semibold block ${
-                    isDarkTemplate || isSplitExec ? 'text-slate-200' : 'text-slate-700'
-                  }`}
-                >
+              <div className="space-y-2 pt-2.5 border-t border-white/[0.08]">
+                <span className="text-xs font-semibold block text-slate-100">
                   {expPromptText}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -2750,21 +2626,10 @@ export function CustomerReviewFlow({
                         type="button"
                         aria-pressed={active}
                         onClick={() => setSelectedInstantExperienceFilter(pill.id)}
-                        style={
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                           active
-                            ? {
-                                backgroundColor: isBrutal3d ? '#FF3D8B' : templateAccentColor,
-                                borderColor: isBrutal3d ? '#0F172A' : templateAccentColor,
-                                color: '#FFFFFF',
-                              }
-                            : undefined
-                        }
-                        className={`px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
-                          active
-                            ? ''
-                            : isDarkTemplate || isSplitExec
-                              ? 'border-slate-700 bg-slate-800/90 text-slate-200 hover:border-slate-500'
-                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                            ? 'bg-rose-400/22 border border-rose-300/45 text-white shadow-[0_0_14px_rgba(255,61,139,0.2)]'
+                            : 'rf-glass-pill text-slate-300 hover:text-white hover:border-white/25'
                         }`}
                       >
                         {pill.label}
@@ -2780,7 +2645,7 @@ export function CustomerReviewFlow({
     );
 
     const cardsBlock = (
-      <div className="space-y-3.5">
+      <div className="space-y-4">
         {isLoadingInstantPool ? (
           Array.from({ length: 5 }).map((_, idx) => (
             <div
@@ -2789,34 +2654,14 @@ export function CustomerReviewFlow({
               style={isClay3d ? { boxShadow: clayBoxShadow } : undefined}
             >
               <div className="flex items-center justify-between gap-2">
-                <div
-                  className={`h-3 w-20 rounded ${
-                    isDarkTemplate ? 'bg-slate-700' : 'bg-slate-200'
-                  }`}
-                />
-                <div
-                  className={`h-6 w-14 rounded-lg ${
-                    isDarkTemplate ? 'bg-slate-800' : 'bg-slate-100'
-                  }`}
-                />
+                <div className="h-3 w-24 rounded bg-white/15" />
+                <div className="h-6 w-14 rounded-lg bg-white/10" />
               </div>
               <div className="space-y-2">
-                <div
-                  className={`h-3.5 w-full rounded ${
-                    isDarkTemplate ? 'bg-slate-700/80' : 'bg-slate-200/80'
-                  }`}
-                />
-                <div
-                  className={`h-3.5 w-5/6 rounded ${
-                    isDarkTemplate ? 'bg-slate-700/80' : 'bg-slate-200/80'
-                  }`}
-                />
+                <div className="h-3.5 w-full rounded bg-white/12" />
+                <div className="h-3.5 w-5/6 rounded bg-white/10" />
               </div>
-              <div
-                className={`h-11 w-full rounded-xl ${
-                  isDarkTemplate ? 'bg-slate-800' : 'bg-slate-100'
-                }`}
-              />
+              <div className="h-11 w-full rounded-xl bg-white/10" />
             </div>
           ))
         ) : (
@@ -2847,13 +2692,9 @@ export function CustomerReviewFlow({
               <>
                 {selectedInstantExperienceFilter !== 'all' && (
                   <div className="flex items-center justify-between gap-2 px-1">
-                    <span
-                      className={`text-xs font-medium ${
-                        isDarkTemplate || isSplitExec ? 'text-slate-300' : 'text-slate-600'
-                      }`}
-                    >
+                    <span className="text-xs font-medium text-slate-300">
                       Showing{' '}
-                      <strong>
+                      <strong className="text-white">
                         {SLOT_TIERS.find((t) => t.key === selectedInstantExperienceFilter)?.badge}
                       </strong>{' '}
                       draft
@@ -2861,9 +2702,7 @@ export function CustomerReviewFlow({
                     <button
                       type="button"
                       onClick={() => setSelectedInstantExperienceFilter('all')}
-                      className={`text-xs font-semibold underline cursor-pointer ${
-                        isDarkTemplate || isSplitExec ? 'text-cyan-300' : 'text-indigo-600'
-                      }`}
+                      className="text-xs font-semibold text-sky-300 hover:text-sky-200 underline cursor-pointer"
                     >
                       Show all 5 drafts
                     </button>
@@ -2895,78 +2734,32 @@ export function CustomerReviewFlow({
                       className={draftCardClass}
                       style={isClay3d ? { boxShadow: clayBoxShadow } : undefined}
                     >
-                      <div
-                        className={`flex flex-wrap items-center justify-between gap-2 ${
-                          isSplitExec ? 'pb-2 border-b border-slate-100' : ''
-                        }`}
-                      >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
                         <div className="flex items-center gap-2 min-w-0">
-                          {isBrutal3d && (
-                            <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#FB923C] border-2 border-slate-900 text-xs font-black text-slate-950 shrink-0">
-                              {idx + 1}
-                            </span>
-                          )}
-                          {isPulseLight && (
-                            <span
-                              className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-bold text-white shrink-0"
-                              style={{ backgroundColor: templateAccentColor }}
-                            >
-                              {idx + 1}
-                            </span>
-                          )}
-                          {isWarmEditorial && (
-                            <span className="font-mono text-xs text-amber-700 font-bold shrink-0">
-                              {String(idx + 1).padStart(2, '0')}
-                            </span>
-                          )}
-                          {isCyber3d && (
-                            <span className="font-mono text-xs text-cyan-400 shrink-0">
-                              [{String(idx + 1).padStart(2, '0')}]
-                            </span>
-                          )}
+                          <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-sky-400/20 border border-sky-300/35 font-mono text-[10px] font-bold text-sky-200 shrink-0">
+                            {isWarmEditorial || isCyber3d
+                              ? String(idx + 1).padStart(2, '0')
+                              : isBrutal3d || isPulseLight
+                                ? idx + 1
+                                : idx + 1}
+                          </span>
                           <span
                             lang={effectiveInstantLanguage}
-                            className={`text-[11px] font-semibold uppercase tracking-wider truncate ${
-                              isBrutal3d
-                                ? 'text-slate-900 font-black'
-                                : isCyber3d
-                                  ? 'text-cyan-200'
-                                  : isDarkTemplate
-                                    ? 'text-slate-400'
-                                    : isWarmEditorial
-                                      ? 'text-stone-600'
-                                      : 'text-slate-500'
-                            }`}
+                            className="text-[11px] font-semibold uppercase tracking-wider truncate text-slate-300"
                           >
                             {instantUi.instantReviewCardLabel(idx + 1)}
                           </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
-                              isDarkTemplate
-                                ? 'bg-slate-800 text-slate-300 border border-slate-700'
-                                : isBrutal3d
-                                  ? 'bg-[#FDE047] text-slate-900 border border-slate-900'
-                                  : 'bg-slate-100 text-slate-700'
-                            }`}
-                          >
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0 bg-white/[0.08] border border-white/15 text-sky-200">
                             {tierBadge}
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setEditingInstantIdx(isEditingThis ? null : idx)}
-                          className={`px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 ${
-                            isClay3d ? 'rounded-xl' : 'rounded-lg'
-                          } ${
-                            isBrutal3d
-                              ? isEditingThis
-                                ? 'border-2 border-slate-900 bg-slate-900 text-white'
-                                : 'border-2 border-slate-900 bg-white text-slate-900 font-bold hover:bg-slate-50'
-                              : isEditingThis
-                                ? 'border bg-slate-900 text-white border-slate-900'
-                                : isDarkTemplate
-                                  ? 'border border-slate-700 text-slate-300 hover:bg-slate-800'
-                                  : 'border border-slate-200 text-slate-700 hover:bg-slate-50'
+                          className={`px-2.5 py-1 rounded-xl text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors ${
+                            isEditingThis
+                              ? 'bg-sky-400/25 border border-sky-300/50 text-white'
+                              : 'rf-glass-pill text-slate-300 hover:text-white'
                           }`}
                         >
                           <Pencil className="w-3 h-3" />
@@ -2984,28 +2777,18 @@ export function CustomerReviewFlow({
                             setEditedInstantOverrides((prev) => ({ ...prev, [idx]: nextVal }));
                             if (copiedInstantIdx === idx) setCopiedInstantIdx(null);
                           }}
-                          className={`w-full rounded-xl p-3 text-sm sm:text-base review-text-multilingual resize-y ${
-                            isDarkTemplate
-                              ? 'bg-[#0F172A] text-white border border-blue-400'
-                              : 'bg-white text-slate-900 border-2 border-slate-900'
-                          }`}
+                          className="w-full rounded-2xl p-3.5 text-sm sm:text-base review-text-multilingual resize-y bg-white/[0.05] text-white border border-sky-400/55 focus:outline-none focus:ring-2 focus:ring-sky-400/40"
                         />
                       ) : (
                         <p
                           lang={effectiveInstantLanguage}
-                          className={`text-sm sm:text-[15px] leading-relaxed review-text-multilingual break-words ${
-                            isDarkTemplate
-                              ? 'text-slate-100'
-                              : isWarmEditorial
-                                ? 'text-stone-800'
-                                : 'text-slate-800'
-                          }`}
+                          className="text-sm sm:text-[15px] leading-[1.65] review-text-multilingual break-words text-slate-100"
                         >
                           {draft}
                         </p>
                       )}
 
-                      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 pt-1">
+                      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 pt-1">
                         <button
                           type="button"
                           disabled={isPreview || !draft.trim()}
@@ -3015,25 +2798,15 @@ export function CustomerReviewFlow({
                               : 'Copy review and open Google Review'
                           }
                           onClick={() => handleCopyAndOpenInstantReview(idx, draft)}
-                          style={{
-                            backgroundColor: isCopiedThis
-                              ? '#0F766E'
-                              : isBrutal3d
-                                ? '#FF3D8B'
-                                : templateAccentColor,
-                            boxShadow: isBrutal3d ? '4px 4px 0px #0F172A' : undefined,
-                          }}
-                          className={`w-full sm:w-auto sm:flex-1 sm:min-w-[180px] min-h-[44px] px-4 py-2.5 text-white font-semibold text-sm hover:opacity-95 transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
-                            isClay3d
-                              ? 'rounded-2xl'
-                              : isBrutal3d
-                                ? 'rounded-xl border-2 border-slate-900 font-extrabold active:translate-x-[1px] active:translate-y-[1px]'
-                                : 'rounded-xl'
+                          className={`w-full sm:w-auto sm:flex-1 sm:min-w-[180px] min-h-[44px] px-4 py-2.5 rounded-2xl font-semibold text-sm transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                            isCopiedThis
+                              ? 'bg-emerald-500/20 border border-emerald-400/55 text-emerald-200 shadow-[0_0_24px_rgba(16,185,129,0.28)]'
+                              : 'rf-glass-cta'
                           }`}
                         >
                           {isCopiedThis ? (
                             <>
-                              <Check className="w-4 h-4" />
+                              <Check className="w-4 h-4 text-emerald-300" />
                               <span>{instantUi.copiedButton}</span>
                             </>
                           ) : (
@@ -3051,11 +2824,7 @@ export function CustomerReviewFlow({
                               href={googleUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className={`w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 ${
-                                isDarkTemplate
-                                  ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-300'
-                                  : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                              }`}
+                              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-2xl border border-emerald-400/35 bg-emerald-400/12 text-emerald-200 hover:bg-emerald-400/20 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
                             >
                               <span>{instantUi.instantOpenGoogleAgainButton}</span>
                               <ExternalLink className="w-3.5 h-3.5" />
@@ -3068,11 +2837,7 @@ export function CustomerReviewFlow({
                                   language: effectiveInstantLanguage,
                                 })
                               }
-                              className={`w-full sm:w-auto min-h-[44px] px-3.5 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-                                isDarkTemplate
-                                  ? 'border-indigo-500/40 bg-indigo-950/40 text-indigo-200 hover:bg-indigo-900/50'
-                                  : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
-                              }`}
+                              className="w-full sm:w-auto min-h-[44px] px-3.5 py-2.5 rounded-2xl rf-glass-pill text-sky-200 hover:text-white hover:border-sky-300/45 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                             >
                               <PlayCircle className="w-4 h-4" />
                               <span>Watch How to Paste</span>
@@ -3092,7 +2857,7 @@ export function CustomerReviewFlow({
 
     if (isExpress) {
       return (
-        <div className="bg-white rounded-3xl border border-teal-100 shadow-sm p-5 sm:p-7 space-y-5">
+        <div className="space-y-5">
           {headerInner}
           {cardsBlock}
         </div>
@@ -3114,10 +2879,12 @@ export function CustomerReviewFlow({
   };
 
   const isVoiceGlassActive =
-    reviewFlowMode === 'voice_review' || (isVoiceAllowedForPackage && showVoiceOverlay);
+    reviewFlowMode === 'voice_review' ||
+    reviewFlowMode === 'ai_drafted_instant' ||
+    (isVoiceAllowedForPackage && showVoiceOverlay);
 
   const outerShellClass = isVoiceGlassActive
-    ? 'min-h-dvh rf-voice-canvas text-[#111114] flex flex-col relative overflow-x-hidden'
+    ? 'rf-glass-shell text-slate-100 flex flex-col relative overflow-x-hidden'
     : activeTemplate === 'emoji_checklist_dark'
       ? 'min-h-screen bg-[#0B1221] text-slate-100 flex flex-col relative overflow-x-hidden'
       : activeTemplate === 'obsidian_cyber_3d'
@@ -3135,7 +2902,7 @@ export function CustomerReviewFlow({
                   : 'min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col relative overflow-x-hidden';
 
   const headerClass = isVoiceGlassActive
-    ? 'sticky top-0 z-30 bg-[#F3F1EC]/75 backdrop-blur-xl border-b border-black/[0.06]'
+    ? 'sticky top-0 z-30 rf-glass-header'
     : activeTemplate === 'obsidian_cyber_3d'
       ? 'sticky top-0 z-30 bg-[#060812]/90 backdrop-blur-xl border-b border-cyan-500/25'
       : isDarkTemplate
@@ -5001,7 +4768,7 @@ export function CustomerReviewFlow({
                 }}
                 className={`min-h-[40px] min-w-[40px] -ml-2 flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                   isVoiceGlassActive
-                    ? 'text-[#111114]/70 hover:text-[#111114] hover:bg-black/[0.05]'
+                    ? 'text-slate-300 hover:text-white hover:bg-white/10'
                     : isDarkTemplate
                       ? 'text-slate-300 hover:text-white hover:bg-slate-800'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -5020,22 +4787,18 @@ export function CustomerReviewFlow({
             <div className="min-w-0">
               <p
                 className={`text-sm font-semibold truncate ${
-                  isVoiceGlassActive
-                    ? 'text-[#111114]'
-                    : isDarkTemplate
-                      ? 'text-white'
-                      : 'text-slate-900'
+                  isVoiceGlassActive || isDarkTemplate
+                    ? 'text-white'
+                    : 'text-slate-900'
                 }`}
               >
                 {profile.name}
               </p>
               <p
                 className={`text-xs truncate ${
-                  isVoiceGlassActive
-                    ? 'text-[#111114]/55'
-                    : isDarkTemplate
-                      ? 'text-slate-400'
-                      : 'text-slate-500'
+                  isVoiceGlassActive || isDarkTemplate
+                    ? 'text-slate-400'
+                    : 'text-slate-500'
                 }`}
               >
                 {profile.category}
@@ -5045,21 +4808,17 @@ export function CustomerReviewFlow({
 
           <div
             className={`flex items-center gap-2.5 shrink-0 text-xs ${
-              isVoiceGlassActive
-                ? 'text-[#111114]/60'
-                : isDarkTemplate
-                  ? 'text-slate-400'
-                  : 'text-slate-500'
+              isVoiceGlassActive || isDarkTemplate
+                ? 'text-slate-300'
+                : 'text-slate-500'
             }`}
           >
             {isPreview && (
               <span
                 className={`font-medium whitespace-nowrap ${
-                  isVoiceGlassActive
-                    ? 'text-amber-700'
-                    : isDarkTemplate
-                      ? 'text-amber-400'
-                      : 'text-amber-700'
+                  isVoiceGlassActive || isDarkTemplate
+                    ? 'text-amber-300'
+                    : 'text-amber-700'
                 }`}
               >
                 Preview
@@ -5069,13 +4828,15 @@ export function CustomerReviewFlow({
               {reviewFlowMode === 'voice_review' || (isVoiceAllowedForPackage && showVoiceOverlay)
                 ? 'Voice Review'
                 : reviewFlowMode === 'ai_drafted_instant'
-                  ? effectiveInstantLanguage === 'mr'
-                    ? 'झटपट पोस्ट'
-                    : effectiveInstantLanguage === 'hi'
+                  ? customerEntryStep === 'welcome'
+                    ? 'Choose Mode'
+                    : effectiveInstantLanguage === 'mr'
                       ? 'झटपट पोस्ट'
-                      : effectiveInstantLanguage === 'hinglish'
-                        ? 'Jhatpat Post'
-                        : 'Quick Post'
+                      : effectiveInstantLanguage === 'hi'
+                        ? 'झटपट पोस्ट'
+                        : effectiveInstantLanguage === 'hinglish'
+                          ? 'Jhatpat Post'
+                          : 'Quick Post'
                   : step === 'feedback'
                     ? selectedLanguage === 'mr'
                       ? 'पायरी १ / २'
@@ -5099,26 +4860,44 @@ export function CustomerReviewFlow({
       <main
         className={
           isVoiceGlassActive
-            ? 'flex-1 w-full max-w-xl mx-auto px-4 sm:px-6 pt-3 pb-6 sm:py-8 flex flex-col'
+            ? 'flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 pt-3 pb-8 sm:py-6 flex flex-col'
             : 'flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-10 pb-20'
         }
       >
         {isPreview && (
-          <div className="mb-4 rounded-xl border border-amber-300/70 bg-amber-50/95 px-4 py-2.5 text-xs font-medium text-amber-900 flex items-center justify-between gap-2 shadow-xs">
+          <div
+            className={`mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2 ${
+              isVoiceGlassActive
+                ? 'border border-amber-400/28 bg-amber-400/10 text-amber-200 backdrop-blur-md'
+                : 'border border-amber-300/70 bg-amber-50/95 text-amber-900 shadow-xs'
+            }`}
+          >
             <span>
               <strong>Preview Mode:</strong> Review generation, refresh, and Google redirect buttons stay visible for layout testing and are disabled here.
             </span>
           </div>
         )}
         {!isPreview && shouldSkipAnalytics && (
-          <div className="mb-4 rounded-xl border border-teal-300/60 bg-teal-50/95 px-4 py-2.5 text-xs font-medium text-teal-900 flex items-center justify-between gap-2 shadow-xs">
+          <div
+            className={`mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2 ${
+              isVoiceGlassActive
+                ? 'border border-sky-400/28 bg-sky-400/10 text-sky-200 backdrop-blur-md'
+                : 'border border-teal-300/60 bg-teal-50/95 text-teal-900 shadow-xs'
+            }`}
+          >
             <span>
               <strong>Dashboard View:</strong> QR Scan &amp; analytics counters are paused for portal clicks so your own visits never affect business metrics.
             </span>
           </div>
         )}
         {tokenMismatch && (
-          <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <div
+            className={`mb-5 rounded-2xl p-4 text-sm ${
+              isVoiceGlassActive
+                ? 'border border-amber-400/30 bg-amber-400/10 text-amber-100 backdrop-blur-md'
+                : 'border border-amber-200 bg-amber-50 text-amber-900'
+            }`}
+          >
             Notice: This printed QR code revision has been updated, though you can still share your feedback below.
           </div>
         )}
@@ -5143,8 +4922,12 @@ export function CustomerReviewFlow({
               <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={() => setShowVoiceOverlay(false)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/75 hover:bg-white border border-white/95 text-[#111114]/80 text-xs font-semibold cursor-pointer backdrop-blur-md shadow-xs transition-colors"
+                  onClick={() => {
+                    stopVoiceResponse();
+                    setShowVoiceOverlay(false);
+                    setCustomerEntryStep('drafts');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full rf-glass-pill text-slate-200 hover:text-white text-xs font-semibold cursor-pointer transition-colors"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Standard Form</span>
@@ -5156,7 +4939,7 @@ export function CustomerReviewFlow({
               language={selectedLanguage}
               onLanguageChange={(nextLang) => setSelectedLanguage(nextLang)}
               activeTemplate={activeTemplate}
-              isDarkTemplate={isDarkTemplate}
+              isDarkTemplate={true}
               isPreview={isPreview}
               showBusinessHeader={false}
               visitorId={visitorId}
@@ -5178,94 +4961,110 @@ export function CustomerReviewFlow({
             />
           </div>
         ) : reviewFlowMode === 'ai_drafted_instant' ? (
-          <div className={isVoiceGlassActive ? 'flex-1 flex flex-col gap-3' : 'space-y-4'}>
-            {isVoiceAllowedForPackage && (
-              <div
-                role="tablist"
-                aria-label="Instant Review Mode Switcher"
-                className={`grid grid-cols-2 gap-1.5 sm:gap-2 p-1 rounded-full border ${
-                  isVoiceGlassActive
-                    ? 'bg-white/60 border-white/90 backdrop-blur-xl shadow-xs'
-                    : isDarkTemplate
-                      ? 'bg-[#131C31]/90 border-slate-800'
-                      : activeTemplate === 'neo_brutal_3d'
-                        ? 'bg-white border-2 border-slate-900 shadow-[4px_4px_0px_#0F172A]'
-                        : 'bg-white border-slate-200/90 shadow-sm'
-                }`}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={!showVoiceOverlay}
-                  onClick={() => setShowVoiceOverlay(false)}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                    !showVoiceOverlay
-                      ? isDarkTemplate
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : activeTemplate === 'neo_brutal_3d'
-                          ? 'bg-slate-900 text-yellow-300 border-2 border-slate-900'
-                          : 'text-white shadow-sm'
-                      : isVoiceGlassActive
-                        ? 'text-[#111114]/60 hover:text-[#111114] hover:bg-white/50'
-                        : isDarkTemplate
-                          ? 'text-slate-300 hover:bg-slate-800/70'
-                          : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                  style={
-                    !showVoiceOverlay && !isDarkTemplate && activeTemplate !== 'neo_brutal_3d'
-                      ? { backgroundColor: templateAccentColor }
-                      : undefined
-                  }
-                >
-                  <Star className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">5 Ready AI Drafts</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={showVoiceOverlay}
-                  onClick={() => setShowVoiceOverlay(true)}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                    showVoiceOverlay
-                      ? 'bg-[#111114] text-white shadow-sm'
-                      : isDarkTemplate
-                        ? 'text-slate-300 hover:bg-slate-800/70'
-                        : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  <Mic className={`w-3.5 h-3.5 shrink-0 ${showVoiceOverlay ? 'text-[#FF3D8B]' : ''}`} />
-                  <span className="truncate">Voice Review</span>
-                </button>
-              </div>
-            )}
-            {isVoiceAllowedForPackage && showVoiceOverlay ? (
-              <VoiceReviewPage
+          <div className="flex-1 flex flex-col gap-3">
+            {isVoiceAllowedForPackage && (showVoiceOverlay || customerEntryStep === 'voice') ? (
+              <>
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopVoiceResponse();
+                      setShowVoiceOverlay(false);
+                      setCustomerEntryStep('welcome');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full rf-glass-pill text-slate-200 hover:text-white text-xs font-semibold cursor-pointer transition-colors"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>All Modes</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopVoiceResponse();
+                      setShowVoiceOverlay(false);
+                      setCustomerEntryStep('drafts');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full rf-glass-pill text-rose-200 hover:text-white text-xs font-semibold cursor-pointer transition-colors"
+                  >
+                    <Star className="w-3.5 h-3.5" />
+                    <span>AI Drafted</span>
+                  </button>
+                </div>
+                <VoiceReviewPage
+                  profile={profile}
+                  language={selectedLanguage}
+                  onLanguageChange={(nextLang) => setSelectedLanguage(nextLang)}
+                  activeTemplate={activeTemplate}
+                  isDarkTemplate={true}
+                  isPreview={isPreview}
+                  showBusinessHeader={false}
+                  greetOnMount={true}
+                  visitorId={visitorId}
+                  standId={standContext.standId}
+                  sessionId={standContext.sessionId}
+                  onAnalyticsEvent={(payload) => {
+                    if (shouldSkipAnalytics) return;
+                    recordReviewEvent(profile, payload.eventType, {
+                      reviewStyle: 'voice_review',
+                      sentiment: payload.sentiment,
+                      language: payload.language,
+                      selectedHighlights: payload.selectedHighlights,
+                      standId: standContext.standId,
+                      standCode: standContext.standCode,
+                      standName: standContext.standName,
+                      sessionId: standContext.sessionId,
+                    });
+                  }}
+                />
+              </>
+            ) : customerEntryStep === 'welcome' ? (
+              <QrWelcomeExperience
                 profile={profile}
                 language={selectedLanguage}
+                allowedLanguages={allowedLanguages}
                 onLanguageChange={(nextLang) => setSelectedLanguage(nextLang)}
-                activeTemplate={activeTemplate}
-                isDarkTemplate={isDarkTemplate}
-                isPreview={isPreview}
-                showBusinessHeader={false}
-                visitorId={visitorId}
-                standId={standContext.standId}
-                sessionId={standContext.sessionId}
-                onAnalyticsEvent={(payload) => {
-                  if (shouldSkipAnalytics) return;
-                  recordReviewEvent(profile, payload.eventType, {
-                    reviewStyle: 'voice_review',
-                    sentiment: payload.sentiment,
-                    language: payload.language,
-                    selectedHighlights: payload.selectedHighlights,
-                    standId: standContext.standId,
-                    standCode: standContext.standCode,
-                    standName: standContext.standName,
-                    sessionId: standContext.sessionId,
-                  });
+                showVoiceOption={isVoiceAllowedForPackage}
+                onSelectVoice={() => {
+                  setShowVoiceOverlay(true);
+                  setCustomerEntryStep('voice');
+                }}
+                onSelectAiDrafted={() => {
+                  stopVoiceResponse();
+                  setShowVoiceOverlay(false);
+                  setCustomerEntryStep('drafts');
                 }}
               />
             ) : (
-              renderInstantReadyReviewsView()
+              <>
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopVoiceResponse();
+                      setShowVoiceOverlay(false);
+                      setCustomerEntryStep('welcome');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full rf-glass-pill text-slate-200 hover:text-white text-xs font-semibold cursor-pointer transition-colors"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>All Modes</span>
+                  </button>
+                  {isVoiceAllowedForPackage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowVoiceOverlay(true);
+                        setCustomerEntryStep('voice');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full rf-glass-pill text-sky-200 hover:text-white hover:border-sky-300/45 text-xs font-semibold cursor-pointer transition-colors"
+                    >
+                      <Mic className="w-3.5 h-3.5 text-sky-300" />
+                      <span>Voice Review</span>
+                    </button>
+                  )}
+                </div>
+                {renderInstantReadyReviewsView()}
+              </>
             )}
           </div>
         ) : (
@@ -5821,7 +5620,7 @@ export function CustomerReviewFlow({
           googleReviewUrl={googleUrl}
           language={pasteGuideModal.language}
           primaryColor={primaryColor}
-          isDarkTemplate={isDarkTemplate}
+          isDarkTemplate={isDarkTemplate || isVoiceGlassActive}
           isPreview={isPreview}
           onClose={() => setPasteGuideModal(null)}
           onOpenGoogle={pasteGuideModal.onOpenGoogle}

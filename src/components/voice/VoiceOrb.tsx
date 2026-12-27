@@ -1,149 +1,183 @@
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
+import { Mic, Sparkles, Square } from 'lucide-react';
 
 export type VoiceOrbState = 'ready' | 'listening' | 'paused' | 'processing';
 
 interface VoiceOrbProps {
   state: VoiceOrbState;
-  /** 0 to 100 live mic energy level for reactive pulse */
-  energyLevel?: number;
-  size?: 'sm' | 'md' | 'lg';
+  energyLevel?: number; // 0..1 normalized real-time mic input energy
+  size?: 'md' | 'lg';
+  onClick?: () => void;
   disabled?: boolean;
   ariaLabel?: string;
-  onClick?: () => void;
+  isDarkTemplate?: boolean;
 }
 
 export function VoiceOrb({
   state,
   energyLevel = 0,
   size = 'lg',
+  onClick,
   disabled = false,
   ariaLabel,
-  onClick,
 }: VoiceOrbProps) {
+  const shouldReduceMotion = useReducedMotion();
+  const clampedEnergy = Math.max(0, Math.min(1, energyLevel));
+
   const isListening = state === 'listening';
-  const isProcessing = state === 'processing';
   const isPaused = state === 'paused';
+  const isProcessing = state === 'processing';
 
-  const dimsClass =
-    size === 'sm'
-      ? 'w-16 h-16'
-      : size === 'md'
-        ? 'w-28 h-28'
-        : 'w-40 h-40 sm:w-44 sm:h-44';
+  const outerDim =
+    size === 'lg' ? 'w-44 h-44 sm:w-52 sm:h-52' : 'w-32 h-32 sm:w-36 sm:h-36';
+  const coreDim =
+    size === 'lg' ? 'w-28 h-28 sm:w-32 sm:h-32' : 'w-22 h-22 sm:w-24 sm:h-24';
 
-  const clampedEnergy = Math.max(0, Math.min(100, energyLevel));
-  const reactiveScale = isListening ? 1 + (clampedEnergy / 100) * 0.14 : 1;
-  const haloOpacity = isListening
-    ? 0.58 + (clampedEnergy / 100) * 0.36
-    : isProcessing
-      ? 0.72
-      : isPaused
-        ? 0.32
-        : 0.48;
+  const scaleFactor = isListening
+    ? 1 + clampedEnergy * 0.14
+    : isPaused
+      ? 1.02
+      : isProcessing
+        ? 1.03
+        : 1;
 
-  const spinAClass = isListening || isProcessing ? 'rf-orb-spin-fast-a' : 'rf-orb-spin-a';
-  const spinBClass = isListening || isProcessing ? 'rf-orb-spin-fast-b' : 'rf-orb-spin-b';
+  const glowIntensity = isListening ? 0.36 + clampedEnergy * 0.45 : isProcessing ? 0.38 : 0.24;
 
-  const core = (
-    <motion.div
-      animate={{ scale: reactiveScale }}
-      transition={{ type: 'spring', stiffness: 220, damping: 22, mass: 0.6 }}
-      className={`relative flex items-center justify-center select-none ${dimsClass}`}
-      style={{ willChange: 'transform' }}
+  const ButtonOrDiv = onClick ? motion.button : motion.div;
+
+  return (
+    <div
+      className={`relative flex items-center justify-center ${outerDim} select-none`}
     >
-      {/* Silky outer ambient halo in ReviewFlow Pink + Cobalt */}
-      <div
+      {/* Ambient spatial glow backdrop */}
+      <motion.div
         aria-hidden="true"
-        className="absolute -inset-6 rounded-full blur-3xl pointer-events-none transition-opacity duration-500 rf-orb-breathe"
+        animate={
+          shouldReduceMotion
+            ? undefined
+            : {
+                scale: isListening ? 1 + clampedEnergy * 0.26 : [0.96, 1.06, 0.96],
+                opacity: glowIntensity,
+              }
+        }
+        transition={
+          isListening
+            ? { duration: 0.1, ease: 'easeOut' }
+            : { duration: 3.4, repeat: Infinity, ease: 'easeInOut' }
+        }
+        className="pointer-events-none absolute inset-1 rounded-full blur-2xl"
         style={{
-          opacity: haloOpacity,
-          background:
-            'radial-gradient(circle at 38% 32%, rgba(255, 61, 139, 0.34) 0%, rgba(36, 84, 255, 0.36) 52%, rgba(243, 241, 236, 0) 76%)',
+          background: isProcessing
+            ? 'radial-gradient(circle, rgba(56,189,248,0.52) 0%, rgba(255,61,139,0.28) 55%, transparent 74%)'
+            : isListening
+              ? 'radial-gradient(circle, rgba(56,189,248,0.65) 0%, rgba(36,84,255,0.45) 56%, transparent 76%)'
+              : 'radial-gradient(circle, rgba(36,84,255,0.45) 0%, rgba(56,189,248,0.25) 58%, transparent 76%)',
         }}
       />
 
-      {/* Frosted pearlescent liquid-glass sphere */}
-      <div
-        className="relative w-full h-full rounded-full overflow-hidden"
+      {/* Audio-reactive concentric halo ring 1 */}
+      <motion.div
+        aria-hidden="true"
+        animate={
+          shouldReduceMotion
+            ? undefined
+            : isListening
+              ? {
+                  scale: 0.94 + clampedEnergy * 0.28,
+                  opacity: 0.28 + clampedEnergy * 0.45,
+                }
+              : isProcessing
+                ? { rotate: 360 }
+                : { scale: [0.94, 1.04, 0.94], opacity: [0.22, 0.42, 0.22] }
+        }
+        transition={
+          isListening
+            ? { duration: 0.12, ease: 'easeOut' }
+            : isProcessing
+              ? { duration: 6, repeat: Infinity, ease: 'linear' }
+              : { duration: 3.2, repeat: Infinity, ease: 'easeInOut' }
+        }
+        className="pointer-events-none absolute inset-3 rounded-full border border-sky-300/30"
         style={{
-          background:
-            'radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.94) 0%, rgba(245, 243, 238, 0.72) 42%, rgba(219, 230, 255, 0.55) 76%, rgba(255, 214, 234, 0.62) 100%)',
-          boxShadow:
-            'inset 0 2px 6px rgba(255, 255, 255, 0.98), inset 0 -14px 30px rgba(36, 84, 255, 0.24), inset 10px 8px 26px rgba(255, 61, 139, 0.18), 0 22px 48px -14px rgba(36, 84, 255, 0.32), 0 10px 28px -12px rgba(255, 61, 139, 0.22)',
-          border: '1px solid rgba(255, 255, 255, 0.9)',
+          boxShadow: 'inset 0 0 24px rgba(56, 189, 248, 0.14)',
+        }}
+      />
+
+      {/* Precision secondary orbit ring */}
+      <motion.div
+        aria-hidden="true"
+        animate={
+          shouldReduceMotion
+            ? undefined
+            : isListening
+              ? {
+                  scale: 0.86 + clampedEnergy * 0.22,
+                  opacity: 0.45 + clampedEnergy * 0.45,
+                }
+              : isProcessing
+                ? { rotate: -360 }
+                : { scale: [1, 1.06, 1], opacity: [0.25, 0.5, 0.25] }
+        }
+        transition={
+          isListening
+            ? { duration: 0.12, ease: 'easeOut' }
+            : isProcessing
+              ? { duration: 4.5, repeat: Infinity, ease: 'linear' }
+              : { duration: 2.8, repeat: Infinity, ease: 'easeInOut', delay: 0.3 }
+        }
+        className="pointer-events-none absolute inset-7 rounded-full border border-dashed border-sky-200/35"
+      />
+
+      {/* Volumetric Glass Orb Core */}
+      <ButtonOrDiv
+        {...(onClick
+          ? {
+              type: 'button' as const,
+              onClick,
+              disabled,
+              'aria-label': ariaLabel,
+            }
+          : {})}
+        animate={
+          shouldReduceMotion
+            ? undefined
+            : {
+                scale: scaleFactor,
+              }
+        }
+        transition={{ type: 'spring', stiffness: 260, damping: 20, mass: 0.6 }}
+        whileTap={onClick && !disabled && !shouldReduceMotion ? { scale: 0.94 } : undefined}
+        className={`relative ${coreDim} rounded-full flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
+          onClick && !disabled ? 'cursor-pointer' : 'cursor-default'
+        }`}
+        style={{
+          background: isListening
+            ? 'radial-gradient(circle at 32% 28%, rgba(186,230,253,0.42) 0%, rgba(36,84,255,0.88) 48%, rgba(10,17,40,0.96) 100%)'
+            : isProcessing
+              ? 'radial-gradient(circle at 32% 28%, rgba(251,207,232,0.38) 0%, rgba(36,84,255,0.85) 50%, rgba(10,17,40,0.96) 100%)'
+              : isPaused
+                ? 'radial-gradient(circle at 32% 28%, rgba(253,230,138,0.35) 0%, rgba(37,99,235,0.82) 52%, rgba(10,17,40,0.95) 100%)'
+                : 'radial-gradient(circle at 32% 28%, rgba(186,230,253,0.35) 0%, rgba(29,78,216,0.78) 54%, rgba(9,14,32,0.95) 100%)',
+          border: '1px solid rgba(255, 255, 255, 0.34)',
+          boxShadow: isListening
+            ? `inset 0 2px 10px rgba(255,255,255,0.45), 0 0 ${Math.round(32 + clampedEnergy * 38)}px rgba(56,189,248,0.6)`
+            : 'inset 0 2px 10px rgba(255,255,255,0.34), 0 18px 42px -10px rgba(36,84,255,0.58)',
         }}
       >
-        {/* Soft blurred swirling silk ribbons (no hard wireframe lines) */}
-        <div
+        {/* Top specular refraction highlight */}
+        <span
           aria-hidden="true"
-          className={`absolute -inset-3 rounded-full pointer-events-none ${spinAClass}`}
-          style={{
-            background:
-              'conic-gradient(from 20deg at 50% 50%, rgba(255, 61, 139, 0.52) 0deg, rgba(255, 255, 255, 0.0) 90deg, rgba(36, 84, 255, 0.58) 185deg, rgba(147, 197, 253, 0.45) 265deg, rgba(255, 61, 139, 0.52) 360deg)',
-            filter: 'blur(14px)',
-          }}
+          className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 w-12 h-5 rounded-full bg-white/30 blur-[3px]"
         />
 
-        <div
-          aria-hidden="true"
-          className={`absolute inset-2 rounded-full pointer-events-none ${spinBClass}`}
-          style={{
-            background:
-              'radial-gradient(ellipse 68% 42% at 62% 68%, rgba(36, 84, 255, 0.55) 0%, rgba(36, 84, 255, 0) 70%), radial-gradient(ellipse 56% 36% at 32% 34%, rgba(255, 61, 139, 0.48) 0%, rgba(255, 61, 139, 0) 70%)',
-            filter: 'blur(10px)',
-          }}
-        />
-
-        {/* Luminous pearl core sheen */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-[14%] rounded-full pointer-events-none"
-          style={{
-            background:
-              'radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.25) 48%, rgba(255, 255, 255, 0) 78%)',
-            filter: 'blur(4px)',
-          }}
-        />
-
-        {/* Soft bottom-right chromatic caustic rim */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 rounded-full pointer-events-none"
-          style={{
-            background:
-              'radial-gradient(circle at 76% 80%, rgba(36, 84, 255, 0.28) 0%, rgba(255, 61, 139, 0.14) 26%, transparent 56%)',
-          }}
-        />
-
-        {/* Smooth top-left glass specular highlight */}
-        <div
-          aria-hidden="true"
-          className="absolute top-[10%] left-[18%] w-[38%] h-[18%] rounded-full blur-[3px] pointer-events-none rotate-[-22deg]"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 100%)',
-          }}
-        />
-      </div>
-    </motion.div>
+        {isProcessing ? (
+          <Sparkles className="w-8 h-8 sm:w-9 sm:h-9 text-white drop-shadow-[0_2px_10px_rgba(255,255,255,0.45)]" />
+        ) : isListening ? (
+          <Square className="w-7 h-7 sm:w-8 sm:h-8 text-white fill-white/90 drop-shadow-[0_2px_10px_rgba(255,255,255,0.4)]" />
+        ) : (
+          <Mic className="w-8 h-8 sm:w-9 sm:h-9 text-white drop-shadow-[0_2px_10px_rgba(255,255,255,0.45)]" />
+        )}
+      </ButtonOrDiv>
+    </div>
   );
-
-  if (onClick) {
-    return (
-      <motion.button
-        type="button"
-        disabled={disabled}
-        onClick={onClick}
-        aria-label={ariaLabel}
-        whileHover={{ scale: 1.03 }}
-        whileTap={{ scale: 0.96 }}
-        transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-        className="relative rounded-full p-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3D8B]/60 disabled:opacity-60 disabled:cursor-not-allowed"
-      >
-        {core}
-      </motion.button>
-    );
-  }
-
-  return core;
 }

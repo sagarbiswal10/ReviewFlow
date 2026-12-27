@@ -15,6 +15,12 @@ import {
   detectMobileMicEnvironment,
   inferLiveSpokenEmotion,
 } from '../src/utils/voiceEmotionPure';
+import { VadEngine } from '../src/utils/vadEngine';
+import {
+  buildVoicePreparingConfirmation,
+  buildVoiceWelcomeGreeting,
+  selectStrictFemaleBrowserVoice,
+} from '../src/utils/voiceSpeechResponse';
 import { processGenerateReview } from '../api/_lib/apiCore';
 import { computeBusinessAnalyticsInsights } from '../src/utils/analyticsInsights';
 import { sanitizeReviewFlowMode, sanitizeReviewFlowModeForTier } from '../src/utils/domainHelpers';
@@ -626,4 +632,99 @@ test('TC-VOICE-11: Reliable end-of-speech auto-generate and animated Google Past
   assert.ok(flowSrc.includes('GooglePasteGuideModal'));
   assert.ok(flowSrc.includes('setPasteGuideModal'));
   assert.ok(flowSrc.includes('Watch How to Paste'));
+});
+
+test('TC-VOICE-12: Adaptive VadEngine DSP silence auto-stop & strict female voice selection', () => {
+  const makeFreq = (speechBinLevel: number, rumbleLevel = 0) => {
+    const arr = new Uint8Array(256);
+    for (let i = 0; i <= 2; i += 1) arr[i] = rumbleLevel;
+    for (let i = 3; i <= 40; i += 1) arr[i] = speechBinLevel;
+    return arr;
+  };
+  const makeTime = (amplitude: number) => {
+    const arr = new Uint8Array(512);
+    for (let i = 0; i < arr.length; i += 1) {
+      arr[i] = i % 2 === 0 ? 128 + amplitude : 128 - amplitude;
+    }
+    return arr;
+  };
+
+  const vad = new VadEngine({ silenceTimeoutMs: 1700 });
+  vad.reset(0);
+
+  // Calibrate noise floor over initial 400ms with low ambient chatter
+  for (let t = 50; t <= 400; t += 50) {
+    const r = vad.processFrame({
+      frequencyData: makeFreq(14, 30),
+      timeDomainData: makeTime(2),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+    assert.equal(r.shouldAutoStop, false);
+  }
+
+  // Simulate customer speaking meaningfully for 600ms (12 frames)
+  for (let t = 450; t <= 1050; t += 50) {
+    const r = vad.processFrame({
+      frequencyData: makeFreq(115, 10),
+      timeDomainData: makeTime(32),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+    assert.equal(r.shouldAutoStop, false);
+  }
+
+  // Brief 800ms pause (customer thinking) -> must NOT stop yet
+  for (let t = 1100; t <= 1850; t += 50) {
+    const r = vad.processFrame({
+      frequencyData: makeFreq(10, 8),
+      timeDomainData: makeTime(1),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+    assert.equal(r.shouldAutoStop, false);
+  }
+
+  // Customer resumes speaking -> resets silence timer cleanly!
+  for (let t = 1900; t <= 2200; t += 50) {
+    const r = vad.processFrame({
+      frequencyData: makeFreq(110, 10),
+      timeDomainData: makeTime(28),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+    assert.equal(r.shouldAutoStop, false);
+  }
+
+  // Continuous silence > hangover (320ms) + 1700ms -> shouldAutoStop becomes true!
+  let autoStoppedAt: number | null = null;
+  for (let t = 2250; t <= 4600; t += 50) {
+    const r = vad.processFrame({
+      frequencyData: makeFreq(8, 5),
+      timeDomainData: makeTime(1),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+    if (r.shouldAutoStop) {
+      autoStoppedAt = t;
+      break;
+    }
+  }
+  assert.ok(autoStoppedAt !== null && autoStoppedAt >= 3900);
+
+  // Strict female voice preference excludes male Rishi/Daniel defaults
+  const iosMixedVoices = [
+    { name: 'Rishi', lang: 'en-IN' },
+    { name: 'Daniel', lang: 'en-GB' },
+    { name: 'Samantha', lang: 'en-US' },
+    { name: 'Lekha', lang: 'hi-IN' },
+    { name: 'Veena', lang: 'en-IN' },
+  ];
+  const enPick = selectStrictFemaleBrowserVoice(iosMixedVoices, 'en');
+  assert.equal(enPick?.name, 'Veena');
+  const hiPick = selectStrictFemaleBrowserVoice(iosMixedVoices, 'hi');
+  assert.equal(hiPick?.name, 'Lekha');
+
+  assert.ok(buildVoiceWelcomeGreeting('en').includes('Welcome to ReviewFlow!'));
+  assert.ok(buildVoicePreparingConfirmation('en').includes("preparing your review"));
 });

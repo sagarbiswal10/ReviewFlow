@@ -99,7 +99,9 @@ export interface GenerateReviewBody {
     | 'instant_pool_mark_used'
     | 'translate_questions'
     | 'voice_transcribe'
-    | 'voice_review';
+    | 'voice_review'
+    | 'voice_tts';
+  voiceTtsText?: string;
   voiceTranscript?: string;
   voiceAudioBase64?: string;
   voiceAudioMimeType?: string;
@@ -1157,6 +1159,100 @@ async function generateGeminiContentWithFallback(
     outputTokens: 0,
     totalTokens: 0,
   };
+}
+
+const voiceTtsCache = new Map<string, { audioBase64: string; mimeType: string; voiceName: string; modelId: string }>();
+
+function wrapPcm16AsWavBase64(pcmBase64: string, sampleRate = 24000): string {
+  const pcmBuf = Buffer.from(pcmBase64, 'base64');
+  const numChannels = 1;
+  const bitsPerSample = 16;
+  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+  const blockAlign = (numChannels * bitsPerSample) / 8;
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + pcmBuf.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(numChannels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(pcmBuf.length, 40);
+  return Buffer.concat([header, pcmBuf]).toString('base64');
+}
+
+async function generateGeminiFemaleTtsAudio(
+  text: string,
+  language: ReviewLanguage,
+): Promise<{ audioBase64: string; mimeType: string; voiceName: string; modelId: string } | null> {
+  const cleanText = text.replace(/\s+/g, ' ').trim().slice(0, 420);
+  if (!cleanText) return null;
+
+  const voiceName = 'Aoede';
+  const cacheKey = `${language}:${voiceName}:${cleanText}`;
+  const cached = voiceTtsCache.get(cacheKey);
+  if (cached) return cached;
+
+  const ttsModels = ['gemini-2.5-flash-preview-tts', 'gemini-3.1-flash-tts-preview'];
+  const endpointModes = getVertexEndpointModes();
+  const promptText = `Speak warmly, clearly, and naturally in a pleasant conversational female voice: ${cleanText}`;
+
+  for (const useVertexAi of endpointModes) {
+    const ai = createGenAIClient(useVertexAi);
+    for (const modelName of ttsModels) {
+      try {
+        const response = await ai.models.generateContent({
+          model: modelName,
+          contents: promptText,
+          config: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName,
+                },
+              },
+            },
+          },
+        });
+        const parts = response.candidates?.[0]?.content?.parts || [];
+        for (const part of parts) {
+          const inline = (part as { inlineData?: { data?: string; mimeType?: string } }).inlineData;
+          if (inline?.data) {
+            const rawMime = (inline.mimeType || 'audio/L16;rate=24000').toLowerCase();
+            let finalBase64 = inline.data;
+            let finalMime = rawMime.split(';')[0] || 'audio/wav';
+            if (rawMime.includes('l16') || rawMime.includes('pcm')) {
+              const rateMatch = rawMime.match(/rate=(\d+)/);
+              const sampleRate = rateMatch ? Number.parseInt(rateMatch[1], 10) || 24000 : 24000;
+              finalBase64 = wrapPcm16AsWavBase64(inline.data, sampleRate);
+              finalMime = 'audio/wav';
+            }
+            const result = {
+              audioBase64: finalBase64,
+              mimeType: finalMime,
+              voiceName,
+              modelId: modelName,
+            };
+            if (voiceTtsCache.size >= 120) {
+              const oldest = voiceTtsCache.keys().next().value;
+              if (oldest !== undefined) voiceTtsCache.delete(oldest);
+            }
+            voiceTtsCache.set(cacheKey, result);
+            return result;
+          }
+        }
+      } catch {
+        // Try next TTS model / endpoint mode cleanly
+      }
+    }
+  }
+  return null;
 }
 
 async function callOpenAIJson(
@@ -2710,7 +2806,7 @@ async function processGenerateReviewCore(
         ? combinedRefs
         : [...combinedRefs, ...bankExemplars.slice(0, 4 - combinedRefs.length)];
 
-    if (!businessName) {
+    if (!businessName && body.mode !== 'voice_tts') {
       return { status: 400, data: { error: 'Business name is required.' } };
     }
 
@@ -2740,17 +2836,19 @@ async function processGenerateReviewCore(
     const mode =
       body.mode === 'translate_questions'
         ? 'translate_questions'
-        : body.mode === 'voice_transcribe'
-          ? 'voice_transcribe'
-          : body.mode === 'voice_review'
-            ? 'voice_review'
-            : body.mode === 'instant_pool_mark_used'
-              ? 'instant_pool_mark_used'
-              : body.mode === 'instant_pool_fetch'
-                ? 'instant_pool_fetch'
-                : body.mode === 'instant_batch'
-                  ? 'instant_batch'
-                  : 'guided';
+        : body.mode === 'voice_tts'
+          ? 'voice_tts'
+          : body.mode === 'voice_transcribe'
+            ? 'voice_transcribe'
+            : body.mode === 'voice_review'
+              ? 'voice_review'
+              : body.mode === 'instant_pool_mark_used'
+                ? 'instant_pool_mark_used'
+                : body.mode === 'instant_pool_fetch'
+                  ? 'instant_pool_fetch'
+                  : body.mode === 'instant_batch'
+                    ? 'instant_batch'
+                    : 'guided';
 
     const poolBusinessId = businessId || 'default';
     const rawExcludeDrafts = Array.isArray(body.excludeDrafts)
@@ -2758,6 +2856,50 @@ async function processGenerateReviewCore(
           .filter((d): d is string => typeof d === 'string' && d.trim().length > 0)
           .slice(0, 20)
       : [];
+
+    if (mode === 'voice_tts') {
+      if (packageTier !== 'standard_plus') {
+        return {
+          status: 403,
+          data: { error: 'AI Voice-to-Review is exclusive to the ₹4,000 Standard Plus package.' },
+        };
+      }
+
+      const ttsText = sanitizePromptInput(body.voiceTtsText || '', 420);
+      if (!ttsText) {
+        return {
+          status: 400,
+          data: { error: 'Missing speech text for voice synthesis.' },
+        };
+      }
+
+      const ttsRateKey = `voice_tts:${poolBusinessId}:${visitorId || 'anon'}`;
+      const ttsLimit = await consumePersistentRateLimitSlot(ttsRateKey, 25, 10 * 60 * 1000);
+      if (!ttsLimit.allowed) {
+        return {
+          status: 200,
+          data: { fallbackToClientFemaleVoice: true, rateLimited: true },
+        };
+      }
+
+      const ttsAudio = await generateGeminiFemaleTtsAudio(ttsText, language);
+      if (!ttsAudio) {
+        return {
+          status: 200,
+          data: { fallbackToClientFemaleVoice: true },
+        };
+      }
+
+      return {
+        status: 200,
+        data: {
+          audioBase64: ttsAudio.audioBase64,
+          mimeType: ttsAudio.mimeType,
+          voiceName: ttsAudio.voiceName,
+          modelId: ttsAudio.modelId,
+        },
+      };
+    }
 
     if (mode === 'voice_transcribe') {
       if (packageTier !== 'standard_plus') {

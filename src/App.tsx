@@ -276,6 +276,16 @@ export default function App() {
     let cancelled = false;
 
     const loadProfile = async () => {
+      if (reviewSlug === BUILTIN_DEMO_PROFILE.slug) {
+        setPublicState({
+          loading: false,
+          status: 'found',
+          profile: BUILTIN_DEMO_PROFILE,
+          isBuiltinDemo: true,
+        });
+        return;
+      }
+
       setPublicState({
         loading: true,
         status: 'not_found',

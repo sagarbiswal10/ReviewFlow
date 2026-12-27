@@ -1,76 +1,88 @@
-import { Mic, Sparkles } from 'lucide-react';
-import type { ReviewLanguage } from '../../types';
+import { Sparkles, RotateCcw, Loader2, AlertCircle } from 'lucide-react';
+import { ReviewLanguage } from '../../types';
 
 interface TranscriptEditorProps {
   transcript: string;
   language: ReviewLanguage;
   primaryColor?: string;
   isDarkTemplate?: boolean;
-  isBusy?: boolean;
+  isBusy: boolean;
   errorMsg?: string | null;
-  onChangeTranscript: (next: string) => void;
+  onChangeTranscript: (text: string) => void;
   onConfirmAndGenerate: () => void;
   onRecordAgain: () => void;
 }
 
 export function TranscriptEditor({
   transcript,
-  language,
-  isBusy = false,
+  isBusy,
   errorMsg,
   onChangeTranscript,
   onConfirmAndGenerate,
   onRecordAgain,
 }: TranscriptEditorProps) {
+  const canGenerate = transcript.trim().length >= 5 && !isBusy;
+
   return (
-    <div className="rf-voice-glass-card rounded-3xl p-4 sm:p-5 space-y-3.5 w-full max-w-md mx-auto">
-      <textarea
-        rows={4}
-        lang={language}
-        disabled={isBusy}
-        value={transcript}
-        onChange={(e) => onChangeTranscript(e.target.value)}
-        placeholder={
-          language === 'hi'
-            ? 'अपना अनुभव लिखें...'
-            : language === 'mr'
-              ? 'तुमचा अनुभव लिहा...'
-              : language === 'hinglish'
-                ? 'Apna experience likhein...'
-                : 'Share your experience...'
-        }
-        className="w-full rounded-2xl p-4 text-sm sm:text-base leading-relaxed resize-y bg-white/60 border border-white/90 text-[#111114] placeholder:text-[#111114]/40 focus:outline-none focus:border-[#FF3D8B]/50 focus:ring-2 focus:ring-[#2454FF]/20"
-      />
+    <div className="w-full max-w-md mx-auto rf-glass-card rounded-[28px] p-5 sm:p-6 space-y-4">
+      <div className="text-center space-y-1">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-300">
+          Voice Transcript
+        </p>
+        <h3 className="font-manrope text-lg font-bold text-white tracking-tight">
+          Type or edit what you experienced
+        </h3>
+      </div>
 
       {errorMsg && (
         <div
           role="alert"
-          className="rounded-xl border border-[#FF3D8B]/30 bg-[#FF3D8B]/10 px-3.5 py-2 text-xs text-[#111114]"
+          className="rounded-2xl px-3.5 py-2.5 text-xs font-medium bg-amber-500/12 border border-amber-400/30 text-amber-200 flex items-start gap-2"
         >
-          {errorMsg}
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
-      <div className="flex items-center gap-2.5">
+      <textarea
+        value={transcript}
+        onChange={(e) => onChangeTranscript(e.target.value)}
+        rows={4}
+        maxLength={1200}
+        disabled={isBusy}
+        placeholder="Tell us what stood out during your visit..."
+        aria-label="Edit your spoken experience"
+        className="w-full rounded-2xl p-4 text-sm leading-relaxed text-white placeholder:text-slate-400 bg-white/[0.05] border border-white/15 focus:outline-none focus:ring-2 focus:ring-sky-400/60 focus:border-sky-400/50 transition-all"
+      />
+
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
         <button
           type="button"
-          disabled={isBusy || !transcript.trim()}
           onClick={onConfirmAndGenerate}
-          className="flex-1 min-h-[46px] px-5 py-2.5 rounded-full bg-[#111114] hover:bg-[#232329] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer shadow-[0_12px_28px_-10px_rgba(17,17,20,0.45)] disabled:opacity-35 disabled:cursor-not-allowed transition-all"
+          disabled={!canGenerate}
+          className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold rf-glass-cta disabled:opacity-45 disabled:cursor-not-allowed"
         >
-          <Sparkles className="w-4 h-4 text-[#FF3D8B]" />
-          <span>Generate</span>
+          {isBusy ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Preparing review...</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-4 h-4" />
+              <span>Create Review</span>
+            </>
+          )}
         </button>
 
         <button
           type="button"
-          disabled={isBusy}
           onClick={onRecordAgain}
-          aria-label="Use microphone"
-          className="min-h-[46px] px-4 py-2.5 rounded-full bg-white/80 hover:bg-white border border-black/[0.08] text-[#111114] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+          disabled={isBusy}
+          className="inline-flex items-center justify-center gap-1.5 py-3 px-4 rounded-xl text-xs font-semibold rf-glass-pill text-slate-200 hover:text-white hover:border-white/25 transition-colors disabled:opacity-45"
         >
-          <Mic className="w-4 h-4 text-[#FF3D8B]" />
-          <span>Voice</span>
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span>Try Voice Again</span>
         </button>
       </div>
     </div>

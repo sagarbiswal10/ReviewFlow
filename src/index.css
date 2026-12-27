@@ -628,3 +628,116 @@
 }
 
 
+
+
+/* =========================================================
+   ReviewFlow Futuristic Spatial Glassmorphism UI System
+   ========================================================= */
+
+.font-manrope {
+  font-family: 'Manrope', 'Plus Jakarta Sans', 'Inter', 'Noto Sans Devanagari', sans-serif;
+}
+
+.rf-glass-shell {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: #070b16;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 15% -5%, rgba(36, 84, 255, 0.22) 0%, transparent 62%),
+    radial-gradient(ellipse 65% 50% at 88% 12%, rgba(56, 189, 248, 0.16) 0%, transparent 58%),
+    radial-gradient(ellipse 60% 45% at 75% 92%, rgba(255, 61, 139, 0.11) 0%, transparent 60%);
+  color: #f8fafc;
+  font-family: 'Manrope', 'Plus Jakarta Sans', 'Inter', 'Noto Sans Devanagari', sans-serif;
+  overflow-x: clip;
+}
+
+.rf-glass-header {
+  background: rgba(9, 14, 28, 0.62);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rf-glass-panel {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.025) 100%);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.2),
+    0 24px 60px -22px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(15, 23, 42, 0.35);
+  transition: border-color 240ms ease, box-shadow 260ms ease, background 260ms ease;
+}
+
+.rf-glass-panel-voice:hover {
+  border-color: rgba(56, 189, 248, 0.48);
+  box-shadow:
+    inset 0 1px 0 0 rgba(186, 230, 253, 0.3),
+    0 28px 68px -20px rgba(36, 84, 255, 0.35);
+}
+
+.rf-glass-panel-ai:hover {
+  border-color: rgba(251, 113, 133, 0.44);
+  box-shadow:
+    inset 0 1px 0 0 rgba(254, 205, 211, 0.28),
+    0 28px 68px -20px rgba(255, 61, 139, 0.26);
+}
+
+.rf-glass-card {
+  background: linear-gradient(160deg, rgba(17, 25, 48, 0.76) 0%, rgba(10, 15, 31, 0.84) 100%);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.15),
+    0 20px 54px -20px rgba(0, 0, 0, 0.65);
+}
+
+.rf-glass-pill {
+  background: rgba(255, 255, 255, 0.055);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+}
+
+.rf-glass-cta {
+  background: linear-gradient(135deg, #2454ff 0%, #0ea5e9 100%);
+  color: #ffffff;
+  border: 1px solid rgba(186, 230, 253, 0.38);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.35),
+    0 12px 32px -10px rgba(36, 84, 255, 0.65);
+  transition: transform 180ms ease, box-shadow 200ms ease, filter 180ms ease;
+}
+
+.rf-glass-cta:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.45),
+    0 16px 38px -8px rgba(56, 189, 248, 0.55);
+}
+
+.rf-glass-cta:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.rf-glass-cta-warm {
+  background: linear-gradient(135deg, #2454ff 0%, #ec4899 100%);
+  color: #ffffff;
+  border: 1px solid rgba(251, 207, 232, 0.34);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.32),
+    0 12px 32px -10px rgba(236, 72, 153, 0.52);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-glass-panel,
+  .rf-glass-cta,
+  .rf-voice-aura {
+    animation: none !important;
+    transition: none !important;
+  }
+}

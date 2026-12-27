@@ -817,6 +817,8 @@ export const DEFAULT_ENABLED_FEATURES = {
 export const BUILTIN_DEMO_PROFILE: PublicProfile = {
   businessId: 'demo-stylish-hair-studio',
   ownerId: 'demo',
+  packageTier: 'standard_plus',
+  reviewFlowMode: 'ai_drafted_instant',
   slug: 'stylish-hair-studio',
   name: 'Stylish Hair Studio',
   category: 'Hair Salons',
