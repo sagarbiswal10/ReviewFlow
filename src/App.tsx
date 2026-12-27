@@ -769,28 +769,34 @@ export default function App() {
   if (route.kind === 'review') {
     if (publicState.loading) {
       return (
-        <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-slate-600 gap-3">
-          <Loader2 className="w-6 h-6 animate-spin text-teal-700" />
-          <p className="text-sm font-medium">Loading feedback form...</p>
+        <div className="rf-glass-shell flex flex-col items-center justify-center p-6 text-slate-200 gap-4">
+          <div className="w-12 h-12 rounded-2xl rf-glass-pill flex items-center justify-center">
+            <Loader2 className="w-6 h-6 animate-spin text-sky-300" />
+          </div>
+          <p className="font-manrope text-sm font-medium text-slate-300">
+            Loading your experience...
+          </p>
         </div>
       );
     }
 
     if (publicState.status === 'paused') {
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-8 text-center space-y-4">
-            <PauseCircle className="w-10 h-10 text-amber-600 mx-auto" />
-            <h1 className="font-display text-xl font-bold text-slate-900">
+        <div className="rf-glass-shell flex items-center justify-center p-6">
+          <div className="rf-glass-card rounded-[28px] max-w-md w-full p-8 text-center space-y-4">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-400/15 border border-amber-300/30 flex items-center justify-center">
+              <PauseCircle className="w-7 h-7 text-amber-300" />
+            </div>
+            <h1 className="font-manrope text-xl font-bold text-white">
               QR Code Temporarily Paused
             </h1>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <p className="text-sm text-slate-300/80 leading-relaxed">
               This business has temporarily paused feedback collection for this QR code. Please check with a staff member or try again later.
             </p>
             <button
               type="button"
               onClick={() => navigateTo('/')}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl rf-glass-pill text-xs font-semibold text-slate-200 hover:text-white cursor-pointer transition-colors"
             >
               Return to ReviewFlow
             </button>
@@ -801,19 +807,21 @@ export default function App() {
 
     if (publicState.status === 'error') {
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-8 text-center space-y-4">
-            <AlertCircle className="w-10 h-10 text-amber-600 mx-auto" />
-            <h1 className="font-display text-xl font-bold text-slate-900">
+        <div className="rf-glass-shell flex items-center justify-center p-6">
+          <div className="rf-glass-card rounded-[28px] max-w-md w-full p-8 text-center space-y-4">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-400/15 border border-amber-300/30 flex items-center justify-center">
+              <AlertCircle className="w-7 h-7 text-amber-300" />
+            </div>
+            <h1 className="font-manrope text-xl font-bold text-white">
               Connection Issue Loading Form
             </h1>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <p className="text-sm text-slate-300/80 leading-relaxed">
               {publicState.errorMessage || 'Could not load the review page right now. Please tap Retry.'}
             </p>
             <button
               type="button"
               onClick={() => setReviewReloadSeq((n) => n + 1)}
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 cursor-pointer inline-flex items-center justify-center gap-2"
+              className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl rf-glass-cta text-sm font-semibold cursor-pointer inline-flex items-center justify-center gap-2"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Retry</span>
@@ -825,20 +833,22 @@ export default function App() {
 
     if (publicState.status === 'not_found' || !publicState.profile) {
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-8 text-center space-y-4">
-            <SearchX className="w-10 h-10 text-slate-400 mx-auto" />
-            <h1 className="font-display text-xl font-bold text-slate-900">
+        <div className="rf-glass-shell flex items-center justify-center p-6">
+          <div className="rf-glass-card rounded-[28px] max-w-md w-full p-8 text-center space-y-4">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-white/[0.06] border border-white/15 flex items-center justify-center">
+              <SearchX className="w-7 h-7 text-slate-300" />
+            </div>
+            <h1 className="font-manrope text-xl font-bold text-white">
               Review Page Not Found
             </h1>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <p className="text-sm text-slate-300/80 leading-relaxed">
               We could not find an active business profile at{' '}
-              <span className="font-mono">/review/{route.slug}</span>.
+              <span className="font-mono text-sky-300">/review/{route.slug}</span>.
             </p>
             <button
               type="button"
               onClick={() => navigateTo('/')}
-              className="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl rf-glass-cta text-xs font-semibold cursor-pointer"
             >
               Go to ReviewFlow Home
             </button>
@@ -853,9 +863,11 @@ export default function App() {
       route.tokenParam !== publicState.profile.qrConfig.token;
 
     const routeSuspenseFallback = (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-slate-600 gap-3">
-        <Loader2 className="w-6 h-6 animate-spin text-teal-700" />
-        <p className="text-sm font-medium">Loading...</p>
+      <div className="rf-glass-shell flex flex-col items-center justify-center p-6 text-slate-200 gap-4">
+        <div className="w-12 h-12 rounded-2xl rf-glass-pill flex items-center justify-center">
+          <Loader2 className="w-6 h-6 animate-spin text-sky-300" />
+        </div>
+        <p className="font-manrope text-sm font-medium text-slate-300">Loading...</p>
       </div>
     );
 

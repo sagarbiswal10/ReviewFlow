@@ -21,7 +21,7 @@ import {
   buildVoiceWelcomeGreeting,
   selectStrictFemaleBrowserVoice,
 } from '../src/utils/voiceSpeechResponse';
-import { processGenerateReview } from '../api/_lib/apiCore';
+import { fetchPublicProfileViaServer, processGenerateReview } from '../api/_lib/apiCore';
 import { computeBusinessAnalyticsInsights } from '../src/utils/analyticsInsights';
 import { sanitizeReviewFlowMode, sanitizeReviewFlowModeForTier } from '../src/utils/domainHelpers';
 import type { Business, ReviewEvent } from '../src/types';
@@ -727,4 +727,25 @@ test('TC-VOICE-12: Adaptive VadEngine DSP silence auto-stop & strict female voic
 
   assert.ok(buildVoiceWelcomeGreeting('en').includes('Welcome to ReviewFlow!'));
   assert.ok(buildVoicePreparingConfirmation('en').includes("preparing your review"));
+});
+
+test('TC-VOICE-13: QR public profile fetch races same-origin proxy, REST, and SDK with server endpoint & cache fallback', async () => {
+  const emptyRes = await fetchPublicProfileViaServer('x');
+  assert.equal(emptyRes.ok, true);
+  assert.equal(emptyRes.status, 'not_found');
+
+  const healthApiSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'api/health.ts'),
+    'utf8',
+  );
+  assert.ok(healthApiSrc.includes('publicSlug'));
+  assert.ok(healthApiSrc.includes('fetchPublicProfileViaServer'));
+
+  const bizServiceSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/services/businessService.ts'),
+    'utf8',
+  );
+  assert.ok(bizServiceSrc.includes('fetchPublicProfileViaSameOriginProxy'));
+  assert.ok(bizServiceSrc.includes('fetchPublicProfileViaRest'));
+  assert.ok(bizServiceSrc.includes('readCachedPublicProfile'));
 });

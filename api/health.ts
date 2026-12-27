@@ -1,17 +1,18 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
+  fetchPublicProfileViaServer,
   getHealthPayload,
   isOriginAllowed,
   resolveTrustedRequestHost,
   sanitizeLogError,
 } from './_lib/apiCore.js';
 
-type NodeReq = IncomingMessage & { method?: string };
+type NodeReq = IncomingMessage & { method?: string; url?: string };
 
-function sendJson(res: ServerResponse, status: number, payload: unknown) {
+function sendJson(res: ServerResponse, status: number, payload: unknown, cacheControl = 'no-store') {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', cacheControl);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.end(JSON.stringify(payload));
 }
@@ -41,6 +42,19 @@ export default async function handler(req: NodeReq, res: ServerResponse) {
     if (req.method === 'OPTIONS') {
       res.statusCode = 204;
       res.end();
+      return;
+    }
+
+    const parsedUrl = new URL(req.url || '/', `https://${host || 'localhost'}`);
+    const publicSlug = parsedUrl.searchParams.get('publicSlug');
+    if (publicSlug) {
+      const profileResult = await fetchPublicProfileViaServer(publicSlug);
+      sendJson(
+        res,
+        profileResult.ok ? 200 : 502,
+        profileResult,
+        profileResult.ok ? 'public, max-age=20, stale-while-revalidate=60' : 'no-store',
+      );
       return;
     }
 

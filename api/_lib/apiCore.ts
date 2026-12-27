@@ -1458,6 +1458,68 @@ export function getHealthPayload() {
   };
 }
 
+export async function fetchPublicProfileViaServer(rawSlug: string): Promise<{
+  ok: boolean;
+  status: 'found' | 'not_found' | 'paused' | 'error';
+  fields?: Record<string, unknown>;
+  error?: string;
+}> {
+  const normalized = (rawSlug || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '')
+    .slice(0, 96);
+
+  if (!normalized || normalized.length < 2) {
+    return { ok: true, status: 'not_found' };
+  }
+
+  if (!FIREBASE_PROJECT_ID) {
+    return { ok: false, status: 'error', error: 'Firebase project ID unavailable.' };
+  }
+
+  const fsBase = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents`;
+  const serviceToken = await getServiceAccountFirestoreToken().catch(() => null);
+  const webApiKey = cleanSecretEnv(
+    process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_WEB_API_KEY,
+  );
+
+  const docUrl =
+    serviceToken || !webApiKey
+      ? `${fsBase}/publicProfiles/${encodeURIComponent(normalized)}`
+      : `${fsBase}/publicProfiles/${encodeURIComponent(normalized)}?key=${encodeURIComponent(webApiKey)}`;
+
+  try {
+    const res = await fetchWithTimeout(
+      docUrl,
+      serviceToken ? { headers: { Authorization: `Bearer ${serviceToken}` } } : {},
+      5000,
+    );
+
+    if (res.status === 404) {
+      return { ok: true, status: 'not_found' };
+    }
+    if (res.status === 401 || res.status === 403) {
+      return { ok: true, status: 'paused' };
+    }
+    if (!res.ok) {
+      return { ok: false, status: 'error', error: `Firestore REST status ${res.status}` };
+    }
+
+    const json = (await res.json()) as { fields?: Record<string, unknown> };
+    if (!json?.fields || typeof json.fields !== 'object') {
+      return { ok: true, status: 'not_found' };
+    }
+    return { ok: true, status: 'found', fields: json.fields };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 'error',
+      error: err instanceof Error ? err.message : 'Server profile fetch failed.',
+    };
+  }
+}
+
 const SEO_HYPE_STRIP_REGEX =
   /\b(best|top-rated|top rated|number one|#1|no\.?\s*1|most popular|world class|finest|unmatched)\b/gi;
 

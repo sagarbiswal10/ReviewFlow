@@ -6,6 +6,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import {
   authenticateBearerHeader,
   checkRateLimit,
+  fetchPublicProfileViaServer,
   getHealthPayload,
   isOriginAllowed,
   processAdminSetClientPassword,
@@ -159,7 +160,14 @@ async function startServer() {
   const publicReviewLimiter = createRateLimiter(30, 5 * 60 * 1000);
   const authenticatedLimiter = createRateLimiter(40, 5 * 60 * 1000);
 
-  app.get('/api/health', (_req: Request, res: Response) => {
+  app.get('/api/health', async (req: Request, res: Response) => {
+    const publicSlug =
+      typeof req.query?.publicSlug === 'string' ? req.query.publicSlug : '';
+    if (publicSlug) {
+      const result = await fetchPublicProfileViaServer(publicSlug);
+      res.status(result.ok ? 200 : 502).json(result);
+      return;
+    }
     res.json(getHealthPayload());
   });
 

@@ -2262,7 +2262,7 @@ async function fetchPublicProfileViaRest(normalized: string): Promise<{
   }
   const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(databaseId)}/documents/publicProfiles/${encodeURIComponent(normalized)}?key=${encodeURIComponent(apiKey)}`;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), 6500) : undefined;
+  const timer = controller ? setTimeout(() => controller.abort(), 7000) : undefined;
   try {
     const res = await fetch(url, {
       method: 'GET',
@@ -2291,37 +2291,192 @@ async function fetchPublicProfileViaRest(normalized: string): Promise<{
   }
 }
 
+async function fetchPublicProfileViaSameOriginProxy(normalized: string): Promise<{
+  status: 'found' | 'not_found' | 'paused';
+  profile?: PublicProfile;
+}> {
+  if (typeof window === 'undefined') {
+    throw new Error('Browser environment unavailable.');
+  }
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 6500) : undefined;
+  try {
+    const res = await fetch(
+      `/api/health?publicSlug=${encodeURIComponent(normalized)}`,
+      {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        ...(controller ? { signal: controller.signal } : {}),
+      },
+    );
+    if (!res.ok) {
+      throw new Error(`Same-origin proxy error (${res.status}).`);
+    }
+    const json = (await res.json()) as {
+      ok?: boolean;
+      status?: 'found' | 'not_found' | 'paused' | 'error';
+      fields?: Record<string, unknown>;
+    };
+    if (!json?.ok) {
+      throw new Error('Same-origin proxy returned failure.');
+    }
+    if (json.status === 'not_found') return { status: 'not_found' };
+    if (json.status === 'paused') return { status: 'paused' };
+    if (json.status === 'found' && json.fields && typeof json.fields === 'object') {
+      const decoded: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(json.fields)) {
+        decoded[k] = decodeFirestoreRestValue(v);
+      }
+      return buildSanitizedPublicProfile(decoded as Partial<PublicProfile>, normalized);
+    }
+    throw new Error('Same-origin proxy returned empty payload.');
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+const PUBLIC_PROFILE_CACHE_PREFIX = 'rf_pub_profile_cache_v1_';
+const PUBLIC_PROFILE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+function readCachedPublicProfile(normalized: string): PublicProfile | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(`${PUBLIC_PROFILE_CACHE_PREFIX}${normalized}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { savedAt?: number; profile?: PublicProfile };
+    if (
+      !parsed?.profile ||
+      typeof parsed.savedAt !== 'number' ||
+      Date.now() - parsed.savedAt > PUBLIC_PROFILE_CACHE_TTL_MS
+    ) {
+      return null;
+    }
+    return parsed.profile;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedPublicProfile(
+  normalized: string,
+  result: { status: 'found' | 'not_found' | 'paused'; profile?: PublicProfile },
+): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    const key = `${PUBLIC_PROFILE_CACHE_PREFIX}${normalized}`;
+    if (result.status === 'found' && result.profile) {
+      window.localStorage.setItem(
+        key,
+        JSON.stringify({ savedAt: Date.now(), profile: result.profile }),
+      );
+    } else if (result.status === 'paused' || result.status === 'not_found') {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage quota / private-browsing errors
+  }
+}
+
+async function fetchPublicProfileViaSdk(normalized: string): Promise<{
+  status: 'found' | 'not_found' | 'paused';
+  profile?: PublicProfile;
+}> {
+  let sdkTimeoutId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const snap = await Promise.race([
+      getDoc(doc(db, 'publicProfiles', normalized)),
+      new Promise<never>((_resolve, reject) => {
+        sdkTimeoutId = setTimeout(() => reject(new Error('firestore-sdk-timeout')), 5500);
+      }),
+    ]);
+    if (!snap.exists()) {
+      return { status: 'not_found' };
+    }
+    return buildSanitizedPublicProfile(snap.data() as Partial<PublicProfile>, normalized);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message.toLowerCase() : '';
+    if (msg.includes('permission') || msg.includes('insufficient')) {
+      return { status: 'paused' };
+    }
+    throw error;
+  } finally {
+    if (sdkTimeoutId !== undefined) clearTimeout(sdkTimeoutId);
+  }
+}
+
 export async function getPublicProfileBySlug(slug: string): Promise<{
   status: 'found' | 'not_found' | 'paused';
   profile?: PublicProfile;
 }> {
   const normalized = sanitizeSlug(slug);
   const path = `publicProfiles/${normalized}`;
-  let sdkTimeoutId: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const snap = await Promise.race([
-      getDoc(doc(db, 'publicProfiles', normalized)),
-      new Promise<never>((_resolve, reject) => {
-        sdkTimeoutId = setTimeout(() => reject(new Error('firestore-sdk-timeout')), 4000);
-      }),
-    ]);
-    if (sdkTimeoutId !== undefined) clearTimeout(sdkTimeoutId);
-    if (!snap.exists()) {
-      return { status: 'not_found' };
-    }
-    return buildSanitizedPublicProfile(snap.data() as Partial<PublicProfile>, normalized);
-  } catch (error) {
-    if (sdkTimeoutId !== undefined) clearTimeout(sdkTimeoutId);
-    const msg = error instanceof Error ? error.message.toLowerCase() : '';
-    if (msg.includes('permission') || msg.includes('insufficient')) {
-      return { status: 'paused' };
-    }
-    try {
-      return await fetchPublicProfileViaRest(normalized);
-    } catch {
-      handleFirestoreError(error, OperationType.GET, path);
-    }
+
+  const lookups = [
+    fetchPublicProfileViaSameOriginProxy(normalized),
+    fetchPublicProfileViaRest(normalized),
+    fetchPublicProfileViaSdk(normalized),
+  ];
+
+  const networkResult = await new Promise<{
+    result?: { status: 'found' | 'not_found' | 'paused'; profile?: PublicProfile };
+    lastError?: unknown;
+  }>((resolve) => {
+    let settled = false;
+    let remaining = lookups.length;
+    let sawNotFound = false;
+    let lastError: unknown;
+
+    lookups.forEach((promise) => {
+      promise
+        .then((res) => {
+          if (settled) return;
+          if (res.status === 'found' || res.status === 'paused') {
+            settled = true;
+            resolve({ result: res });
+            return;
+          }
+          if (res.status === 'not_found') {
+            sawNotFound = true;
+          }
+        })
+        .catch((err) => {
+          lastError = err;
+        })
+        .finally(() => {
+          remaining -= 1;
+          if (!settled && remaining <= 0) {
+            if (sawNotFound) {
+              resolve({ result: { status: 'not_found' } });
+            } else {
+              resolve({ lastError });
+            }
+          }
+        });
+    });
+  });
+
+  if (networkResult.result) {
+    writeCachedPublicProfile(normalized, networkResult.result);
+    return networkResult.result;
   }
+
+  // Last-resort resilient fallback: serve recently cached QR profile when cellular/Wi-Fi drops
+  const cachedProfile = readCachedPublicProfile(normalized);
+  if (cachedProfile) {
+    return { status: 'found', profile: cachedProfile };
+  }
+
+  const errMsg =
+    networkResult.lastError instanceof Error && networkResult.lastError.message
+      ? networkResult.lastError.message
+      : 'Unable to reach ReviewFlow right now. Please check your connection and tap Retry.';
+
+  if (errMsg === 'firestore-sdk-timeout' || errMsg.includes('abort')) {
+    throw new Error(
+      'Unable to reach server on this network. Please check your connection and tap Retry.',
+    );
+  }
+  handleFirestoreError(networkResult.lastError, OperationType.GET, path);
 }
 
 export async function recordReviewEvent(
