@@ -76,7 +76,7 @@ export function SaasCard({
     : 'rf-warm-glass-panel-light rf-warm-glass-gloss';
 
   return (
-    <div className={`rounded-[24px] ${baseClass} ${padClass} ${className}`.trim()} {...rest}>
+    <div className={`min-w-0 max-w-full rounded-[20px] sm:rounded-[24px] ${baseClass} ${padClass} ${className}`.trim()} {...rest}>
       {children}
     </div>
   );
@@ -115,16 +115,16 @@ export function SaasKpiCard({
           : '';
 
   const content = (
-    <div className="relative z-10">
-      <div className="flex items-center justify-between gap-2">
-        <span className={`text-[12px] sm:text-[13px] font-medium leading-5 ${labelClass}`}>{label}</span>
-        {dotColor && <span className={`w-2 h-2 rounded-full shrink-0 ${dotColor}`} />}
+    <div className="relative z-10 min-w-0">
+      <div className="flex items-start justify-between gap-1.5 min-w-0">
+        <span className={`text-[11px] sm:text-[13px] font-medium leading-4 sm:leading-5 min-w-0 break-words ${labelClass}`}>{label}</span>
+        {dotColor && <span className={`w-2 h-2 mt-1 rounded-full shrink-0 ${dotColor}`} />}
       </div>
-      <div className={`mt-2 text-[26px] sm:text-[29px] leading-8 font-semibold tracking-tight tabular-nums ${valueClass}`}>
+      <div className={`mt-1.5 sm:mt-2 text-[22px] sm:text-[29px] leading-7 sm:leading-8 font-semibold tracking-tight tabular-nums truncate ${valueClass}`}>
         {value}
       </div>
       {meta !== undefined && (
-        <div className={`mt-1.5 text-[11px] sm:text-xs leading-4 tabular-nums ${labelClass}`}>{meta}</div>
+        <div className={`mt-1 sm:mt-1.5 text-[10.5px] sm:text-xs leading-3.5 sm:leading-4 tabular-nums break-words ${labelClass}`}>{meta}</div>
       )}
     </div>
   );
@@ -134,14 +134,14 @@ export function SaasKpiCard({
       <button
         type="button"
         onClick={onClick}
-        className={`w-full text-left rounded-[24px] p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${surfaceClass}`}
+        className={`w-full min-w-0 overflow-hidden text-left rounded-[20px] sm:rounded-[24px] p-3.5 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${surfaceClass}`}
       >
         {content}
       </button>
     );
   }
 
-  return <div className={`rounded-[24px] p-4 sm:p-5 ${surfaceClass}`}>{content}</div>;
+  return <div className={`w-full min-w-0 overflow-hidden rounded-[20px] sm:rounded-[24px] p-3.5 sm:p-5 ${surfaceClass}`}>{content}</div>;
 }
 
 interface SaasStatusDotProps {
@@ -249,9 +249,12 @@ export function SaasButton({
             : 'text-[#5C554E] hover:text-[#1B1917] hover:bg-white/64 border border-transparent'
           : 'rf-pearl-glass-btn-secondary';
 
+  const hasCustomDisplay = /\bhidden\b/.test(className);
+  const displayClass = hasCustomDisplay ? '' : 'inline-flex';
+
   return (
     <button
-      className={`inline-flex items-center justify-center font-medium whitespace-nowrap transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${sizeClass} ${variantClass} ${className}`.trim()}
+      className={`${displayClass} items-center justify-center font-medium whitespace-nowrap transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${sizeClass} ${variantClass} ${className}`.trim()}
       {...rest}
     >
       {children}

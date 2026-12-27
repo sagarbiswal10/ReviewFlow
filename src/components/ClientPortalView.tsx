@@ -1362,7 +1362,7 @@ export function ClientPortalView({
 
   return (
     <div
-      className={`relative min-h-screen flex transition-colors duration-200 ${
+      className={`relative min-h-screen w-full max-w-full overflow-x-clip flex transition-colors duration-200 ${
         isDark ? 'portal-dark' : 'portal-light'
       } ${ui.canvas}`}
     >
@@ -1376,16 +1376,16 @@ export function ClientPortalView({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.22, ease: 'easeOut' }}
-              className="fixed inset-0 bg-[#1C1815]/36 backdrop-blur-md"
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="fixed inset-0 bg-[#1C1815]/36 backdrop-blur-sm"
               onClick={() => setMobileSidebarOpen(false)}
             />
             <motion.aside
               data-lenis-prevent
-              initial={{ x: '-100%', opacity: 0.85 }}
+              initial={{ x: '-100%', opacity: 0.9 }}
               animate={{ x: 0, opacity: 1 }}
-              exit={{ x: '-100%', opacity: 0.85 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 36, mass: 0.9 }}
+              exit={{ x: '-100%', opacity: 0.9 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 38, mass: 0.85 }}
               className={`relative z-10 w-[280px] max-w-[86vw] h-full p-5 overflow-y-auto border-r ${
                 isDark ? 'rf-warm-glass-sidebar-dark' : 'rf-warm-glass-sidebar-light'
               }`}
@@ -1397,14 +1397,14 @@ export function ClientPortalView({
       </AnimatePresence>
 
       {/* Main Content Area (Full Page Width) */}
-      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
+      <div className="relative z-10 flex-1 min-w-0 w-full flex flex-col">
         {/* Top Search & Controls Header */}
         <header
-          className={`sticky top-0 z-30 border-b px-4 sm:px-6 lg:px-10 xl:px-12 h-16 flex items-center justify-between gap-4 ${
+          className={`sticky top-0 z-30 border-b px-3 sm:px-6 lg:px-10 xl:px-12 py-2.5 sm:py-0 sm:h-16 flex items-center justify-between gap-2 sm:gap-4 ${
             isDark ? 'rf-warm-glass-header-dark' : 'rf-warm-glass-header-light'
           }`}
         >
-          <div className="flex items-center gap-3 flex-1 min-w-0 max-w-xl">
+          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 max-w-xl">
             <button
               type="button"
               aria-label="Open menu"
@@ -1418,19 +1418,19 @@ export function ClientPortalView({
             <button
               type="button"
               onClick={onViewLanding}
-              className="hidden sm:flex items-center gap-2 shrink-0 cursor-pointer mr-1"
+              className="flex items-center gap-2 shrink-0 cursor-pointer mr-1 min-w-0"
             >
               <img
                 src="/reviewflow-logo.png"
                 alt="ReviewFlow"
                 className="w-7 h-7 rounded-lg object-cover shrink-0 bg-[#0E0A26]"
               />
-              <span className={`text-[14px] font-semibold tracking-tight ${textPrimary}`}>
+              <span className={`text-[14px] font-semibold tracking-tight truncate ${textPrimary}`}>
                 ReviewFlow
               </span>
             </button>
 
-            <div className="relative flex-1 min-w-0">
+            <div className="hidden sm:block relative flex-1 min-w-0">
               <Search
                 className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${surfaceMuted}`}
               />
@@ -1450,7 +1450,7 @@ export function ClientPortalView({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {activeBusiness && (
               <div className="hidden sm:flex items-center">
                 <SaasStatusDot
@@ -1465,7 +1465,7 @@ export function ClientPortalView({
             <div
               role="group"
               aria-label="Theme mode"
-              className={`inline-flex items-center p-0.5 rounded-2xl border ${
+              className={`inline-flex items-center p-0.5 rounded-2xl border shrink-0 ${
                 isDark ? 'rf-warm-glass-inset-dark' : 'rf-warm-glass-inset-light'
               }`}
             >
@@ -1511,6 +1511,7 @@ export function ClientPortalView({
                   );
                   window.dispatchEvent(new PopStateEvent('popstate'));
                 }}
+                className="!px-3 sm:!px-3.5 h-9"
               >
                 <span className="hidden sm:inline">Open Live Review Page</span>
                 <span className="sm:hidden">Live Page</span>
@@ -1521,7 +1522,41 @@ export function ClientPortalView({
         </header>
 
         {/* Page Stage */}
-        <main className="portal-embedded-stage flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-12 py-6 sm:py-8 pb-14">
+        <main className="portal-embedded-stage flex-1 min-w-0 w-full px-3 sm:px-6 lg:px-10 xl:px-12 py-4 sm:py-8 pb-14">
+          {/* Mobile Search Bar (clean full-width row below header on phones) */}
+          {activeBusiness && (
+            <div className="sm:hidden mb-4 flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${surfaceMuted}`}
+                />
+                <input
+                  type="text"
+                  aria-label="Search customer activity, stands, or tone"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    if (e.target.value.trim() && activeTab === 'qr_features') {
+                      setActiveTab('analytics');
+                    }
+                  }}
+                  placeholder="Search activity, stands, or tone..."
+                  className={`w-full h-10 pl-9 pr-3 rounded-2xl text-[13px] focus:outline-none border transition-colors ${ui.input}`}
+                />
+              </div>
+              <div
+                className={`shrink-0 px-2.5 h-10 rounded-2xl border flex items-center ${
+                  isDark ? 'rf-warm-glass-inset-dark' : 'rf-warm-glass-inset-light'
+                }`}
+              >
+                <SaasStatusDot
+                  tone={activeBusiness.qrConfig.isActive ? 'active' : 'paused'}
+                  label={activeBusiness.qrConfig.isActive ? 'Live' : 'Paused'}
+                  isDark={isDark}
+                />
+              </div>
+            </div>
+          )}
           {!activeBusiness ? (
             <SaasCard isDark={isDark} padding="lg" className="text-center space-y-5 max-w-xl mx-auto mt-8">
               <QrCode className={`w-9 h-9 mx-auto ${surfaceMuted}`} />

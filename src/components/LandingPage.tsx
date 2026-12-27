@@ -317,17 +317,17 @@ export function LandingPage({
     }
   }, [user, initialAuthModalOpen]);
 
-  // Initialize Lenis silky smooth scroll
+  // Initialize Lenis silky smooth scroll (desktop pointer devices only — phones keep native momentum scroll & pull-to-refresh)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    const hasFinePointer = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+    if (prefersReduced || !hasFinePointer || window.innerWidth < 1024) return;
 
     const lenis = new Lenis({
       duration: 1.15,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
-      touchMultiplier: 1.5,
     });
     lenisRef.current = lenis;
 

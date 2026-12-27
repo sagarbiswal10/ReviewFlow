@@ -218,11 +218,6 @@
   --rf-border: rgba(255, 255, 255, 0.88);
   --rf-border-strong: rgba(214, 200, 188, 0.72);
   background-color: #F3F1EC;
-  background-image:
-    radial-gradient(ellipse 78% 58% at 10% -6%, rgba(246, 222, 205, 0.58) 0%, transparent 58%),
-    radial-gradient(ellipse 68% 54% at 90% 4%, rgba(228, 222, 246, 0.44) 0%, transparent 56%),
-    radial-gradient(ellipse 68% 54% at 52% 106%, rgba(248, 231, 219, 0.52) 0%, transparent 62%);
-  background-attachment: fixed;
   color: #1B1917;
   font-family: var(--rf-font-saas);
   letter-spacing: -0.011em;
@@ -243,11 +238,6 @@
   --rf-border: rgba(255, 246, 238, 0.14);
   --rf-border-strong: rgba(255, 246, 238, 0.24);
   background-color: #1B1816;
-  background-image:
-    radial-gradient(ellipse 80% 58% at 10% -4%, rgba(226, 182, 152, 0.24) 0%, transparent 58%),
-    radial-gradient(ellipse 70% 55% at 90% 8%, rgba(192, 184, 228, 0.18) 0%, transparent 56%),
-    radial-gradient(ellipse 65% 52% at 52% 104%, rgba(224, 192, 178, 0.16) 0%, transparent 62%);
-  background-attachment: fixed;
   color: #F7F3EE;
   font-family: var(--rf-font-saas);
   letter-spacing: -0.011em;
@@ -1538,5 +1528,223 @@ html {
   .rf-voice-aura {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* ==========================================
+   MOBILE & TOUCH PERFORMANCE TIER
+   (iPhone Safari & Android Chrome — 60-120fps glass + native pull-to-refresh)
+   ========================================== */
+
+html,
+body {
+  overscroll-behavior-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 1023px), (hover: none), (pointer: coarse) {
+  /* Single lightweight blur pass strictly on sticky header & slide-over drawer */
+  .rf-warm-glass-header-light {
+    background: rgba(252, 249, 244, 0.88);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .rf-warm-glass-header-dark {
+    background: rgba(30, 26, 23, 0.90);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .rf-warm-glass-sidebar-light {
+    background: rgba(252, 249, 244, 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .rf-warm-glass-sidebar-dark {
+    background: rgba(29, 25, 22, 0.95);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  /* Eliminate stacked GPU blur passes on cards, insets, buttons, inputs & embedded stages */
+  .rf-warm-glass-panel-light,
+  .portal-light .liquid-glass,
+  .admin-panel-light .liquid-glass,
+  .portal-light .portal-embedded-stage .bg-white,
+  .portal-light .portal-embedded-stage .bg-\[\#FFFFFF\],
+  .admin-panel-light .admin-embedded-stage .bg-white,
+  .admin-panel-light .admin-embedded-stage .bg-\[\#FFFFFF\] {
+    background: linear-gradient(
+      152deg,
+      rgba(255, 254, 252, 0.88) 0%,
+      rgba(247, 242, 236, 0.78) 65%,
+      rgba(242, 238, 246, 0.76) 100%
+    );
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .rf-warm-glass-panel-dark,
+  .portal-dark .liquid-glass,
+  .portal-dark .liquid-glass-well,
+  .portal-dark .liquid-glass-tint,
+  .admin-panel-dark .liquid-glass,
+  .admin-panel-dark .liquid-glass-well,
+  .admin-panel-dark .liquid-glass-tint,
+  .portal-dark .portal-embedded-stage .bg-white,
+  .portal-dark .portal-embedded-stage .bg-\[\#FFFFFF\],
+  .portal-dark .portal-embedded-stage .bg-white\/90,
+  .portal-dark .portal-embedded-stage .bg-white\/85,
+  .portal-dark .portal-embedded-stage .bg-white\/80,
+  .admin-panel-dark .admin-embedded-stage .bg-white,
+  .admin-panel-dark .admin-embedded-stage .bg-\[\#FFFFFF\],
+  .admin-panel-dark .admin-embedded-stage .bg-white\/95,
+  .admin-panel-dark .admin-embedded-stage .bg-white\/90 {
+    background: linear-gradient(
+      152deg,
+      rgba(48, 42, 38, 0.84) 0%,
+      rgba(34, 29, 27, 0.80) 100%
+    ) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .rf-warm-glass-inset-light,
+  .portal-light .liquid-glass-well,
+  .portal-light .liquid-glass-tint,
+  .admin-panel-light .liquid-glass-well,
+  .admin-panel-light .liquid-glass-tint,
+  .portal-light .portal-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  .portal-light .portal-embedded-stage textarea,
+  .portal-light .portal-embedded-stage select,
+  .admin-panel-light .admin-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  .admin-panel-light .admin-embedded-stage textarea,
+  .admin-panel-light .admin-embedded-stage select,
+  .portal-dark .portal-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  .portal-dark .portal-embedded-stage textarea,
+  .portal-dark .portal-embedded-stage select,
+  .admin-panel-dark .admin-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  .admin-panel-dark .admin-embedded-stage textarea,
+  .admin-panel-dark .admin-embedded-stage select {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .rf-pearl-glass-btn-primary,
+  .rf-pearl-glass-btn-secondary,
+  .rf-iridescent-active-pill,
+  .portal-light .portal-embedded-stage button.bg-\[\#00796B\],
+  .portal-light .portal-embedded-stage button.bg-\[\#0F766E\],
+  .portal-light .portal-embedded-stage button.bg-\[\#5146E5\],
+  .portal-light .portal-embedded-stage button.bg-\[\#635BFF\],
+  .portal-light .portal-embedded-stage button.bg-\[\#4338CA\],
+  .portal-light .portal-embedded-stage button.bg-\[\#8C6E5D\],
+  .portal-light .portal-embedded-stage button.bg-indigo-600,
+  .portal-light .portal-embedded-stage button.bg-indigo-500,
+  .portal-light .portal-embedded-stage button.bg-slate-900,
+  .portal-light .portal-embedded-stage button.bg-emerald-600,
+  .admin-panel-light .admin-embedded-stage button.bg-\[\#00796B\],
+  .admin-panel-light .admin-embedded-stage button.bg-\[\#0F766E\],
+  .admin-panel-light .admin-embedded-stage button.bg-\[\#5146E5\],
+  .admin-panel-light .admin-embedded-stage button.bg-\[\#635BFF\],
+  .admin-panel-light .admin-embedded-stage button.bg-\[\#4338CA\],
+  .admin-panel-light .admin-embedded-stage button.bg-\[\#8C6E5D\],
+  .admin-panel-light .admin-embedded-stage button.bg-indigo-600,
+  .admin-panel-light .admin-embedded-stage button.bg-indigo-500,
+  .admin-panel-light .admin-embedded-stage button.bg-slate-900,
+  .admin-panel-light .admin-embedded-stage button.bg-emerald-600,
+  .portal-dark .portal-embedded-stage button.bg-\[\#00796B\],
+  .portal-dark .portal-embedded-stage button.bg-\[\#0F766E\],
+  .portal-dark .portal-embedded-stage button.bg-\[\#5146E5\],
+  .portal-dark .portal-embedded-stage button.bg-\[\#635BFF\],
+  .portal-dark .portal-embedded-stage button.bg-\[\#4338CA\],
+  .portal-dark .portal-embedded-stage button.bg-\[\#8C6E5D\],
+  .portal-dark .portal-embedded-stage button.bg-indigo-600,
+  .portal-dark .portal-embedded-stage button.bg-indigo-500,
+  .portal-dark .portal-embedded-stage button.bg-slate-900,
+  .portal-dark .portal-embedded-stage button.bg-emerald-600,
+  .admin-panel-dark .admin-embedded-stage button.bg-\[\#00796B\],
+  .admin-panel-dark .admin-embedded-stage button.bg-\[\#0F766E\],
+  .admin-panel-dark .admin-embedded-stage button.bg-\[\#5146E5\],
+  .admin-panel-dark .admin-embedded-stage button.bg-\[\#635BFF\],
+  .admin-panel-dark .admin-embedded-stage button.bg-\[\#4338CA\],
+  .admin-panel-dark .admin-embedded-stage button.bg-\[\#8C6E5D\],
+  .admin-panel-dark .admin-embedded-stage button.bg-indigo-600,
+  .admin-panel-dark .admin-embedded-stage button.bg-indigo-500,
+  .admin-panel-dark .admin-embedded-stage button.bg-slate-900,
+  .admin-panel-dark .admin-embedded-stage button.bg-emerald-600 {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Stop idle infinite sheen/drift animations on phones while keeping tap feedback & spring tabs */
+  .rf-iridescent-active-pill {
+    animation: none !important;
+  }
+
+  .rf-iridescent-active-pill::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+
+  /* Lighten heavy Tailwind backdrop-blur utilities inside both portals on mobile */
+  .portal-light .backdrop-blur-md,
+  .portal-dark .backdrop-blur-md,
+  .admin-panel-light .backdrop-blur-md,
+  .admin-panel-dark .backdrop-blur-md,
+  .portal-light .backdrop-blur-xl,
+  .portal-dark .backdrop-blur-xl,
+  .admin-panel-light .backdrop-blur-xl,
+  .admin-panel-dark .backdrop-blur-xl {
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+  }
+
+  /* Eliminate unnecessary offscreen GPU layers from unused 3D helpers on phones */
+  .spatial-card-3d,
+  .rf-orb-spin-a,
+  .rf-orb-spin-b,
+  .rf-orb-spin-fast-a,
+  .rf-orb-spin-fast-b,
+  .rf-orb-breathe {
+    will-change: auto;
+  }
+
+  /* Prevent horizontal overflow clipping glitches on voice/portal cards */
+  .rf-voice-glass-card,
+  .rf-voice-pill {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .rf-glass-header {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .rf-glass-panel,
+  .rf-glass-card,
+  .rf-glass-pill {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
+/* Also ensure compact cards on narrow phones stay crisp & legible */
+@media (max-width: 420px) {
+  .portal-light .rf-warm-glass-panel-light,
+  .portal-dark .rf-warm-glass-panel-dark,
+  .admin-panel-light .rf-warm-glass-panel-light,
+  .admin-panel-dark .rf-warm-glass-panel-dark {
+    border-radius: 20px;
   }
 }

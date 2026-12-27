@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 
 /**
  * Delegated click/tap ripple & iridescent sheen trigger for translucent pearl glass buttons.
- * Spawns a single ephemeral GPU-composited radial wave from the interaction point
- * and toggles data-rf-pulse briefly so the diagonal highlight ribbon glides across.
+ * Uses `pointerdown` only for mouse/pen pointers and `click` for touch devices so
+ * scrolling past buttons on phones never triggers forced layout reflows or accidental ripples.
  */
 export function useIridescentButtonRipple() {
   useEffect(() => {
@@ -12,33 +12,29 @@ export function useIridescentButtonRipple() {
     if (prefersReduced) return;
 
     const timers = new WeakMap<HTMLElement, number>();
+    const isCoarsePointer =
+      window.matchMedia?.('(pointer: coarse)').matches ||
+      !window.matchMedia?.('(hover: hover)').matches;
 
-    const handlePointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement | null;
-      const btn = target?.closest?.(
-        '.rf-pearl-glass-btn-primary, .rf-pearl-glass-btn-secondary, .rf-glass-tab-btn, .portal-embedded-stage button, .admin-embedded-stage button',
-      ) as HTMLElement | null;
-      if (!btn || (btn as HTMLButtonElement).disabled) return;
-
-      // Avoid clipping weird tiny checkboxes/color pickers
+    const triggerEffect = (btn: HTMLElement, clientX: number, clientY: number) => {
       const rect = btn.getBoundingClientRect();
       if (rect.width < 22 || rect.height < 22) return;
 
-      // Trigger diagonal iridescent sheen & ethereal halo glow
-      btn.removeAttribute('data-rf-pulse');
-      void btn.offsetWidth;
       btn.setAttribute('data-rf-pulse', 'true');
-
       const prevTimer = timers.get(btn);
       if (prevTimer) window.clearTimeout(prevTimer);
       timers.set(
         btn,
         window.setTimeout(() => {
           btn.removeAttribute('data-rf-pulse');
-        }, 720),
+        }, 640),
       );
 
-      // Ensure ripple stays clipped neatly inside rounded edges
+      if (isCoarsePointer) {
+        // Skip extra DOM ripple allocation on mobile GPUs; CSS pulse glow handles crisp tap feedback
+        return;
+      }
+
       const computedPos = window.getComputedStyle(btn).position;
       if (computedPos === 'static') {
         btn.style.position = 'relative';
@@ -47,24 +43,44 @@ export function useIridescentButtonRipple() {
         btn.style.overflow = 'hidden';
       }
 
-      // Spawn translucent pastel iridescent ripple at exact click coordinates
       const size = Math.max(rect.width, rect.height) * 1.15;
       const ripple = document.createElement('span');
       ripple.className = 'rf-iridescent-ripple';
       ripple.style.width = `${size}px`;
       ripple.style.height = `${size}px`;
-      ripple.style.left = `${e.clientX - rect.left}px`;
-      ripple.style.top = `${e.clientY - rect.top}px`;
+      ripple.style.left = `${clientX - rect.left}px`;
+      ripple.style.top = `${clientY - rect.top}px`;
       btn.appendChild(ripple);
       ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
       window.setTimeout(() => {
         if (ripple.isConnected) ripple.remove();
-      }, 780);
+      }, 740);
+    };
+
+    const selector =
+      '.rf-pearl-glass-btn-primary, .rf-pearl-glass-btn-secondary, .rf-glass-tab-btn, .portal-embedded-stage button, .admin-embedded-stage button';
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      const target = e.target as HTMLElement | null;
+      const btn = target?.closest?.(selector) as HTMLElement | null;
+      if (!btn || (btn as HTMLButtonElement).disabled) return;
+      triggerEffect(btn, e.clientX, e.clientY);
+    };
+
+    const handleClick = (e: MouseEvent) => {
+      if (!isCoarsePointer) return;
+      const target = e.target as HTMLElement | null;
+      const btn = target?.closest?.(selector) as HTMLElement | null;
+      if (!btn || (btn as HTMLButtonElement).disabled) return;
+      triggerEffect(btn, e.clientX, e.clientY);
     };
 
     document.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    document.addEventListener('click', handleClick, { passive: true });
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('click', handleClick);
     };
   }, []);
 }
