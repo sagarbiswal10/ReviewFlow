@@ -205,133 +205,263 @@
 
 .portal-light,
 .admin-panel-light {
-  --rf-bg: #F3EDE4;
-  --rf-surface: rgba(255, 251, 246, 0.56);
-  --rf-surface-strong: rgba(255, 252, 248, 0.78);
-  --rf-surface-subtle: rgba(246, 238, 229, 0.52);
-  --rf-primary: #5146E5;
-  --rf-primary-hover: #4338CA;
-  --rf-primary-soft: rgba(188, 128, 92, 0.14);
-  --rf-accent-warm: #C4825A;
-  --rf-text: #1F1914;
-  --rf-text-secondary: #62584E;
-  --rf-border: rgba(255, 255, 255, 0.72);
-  --rf-border-strong: rgba(206, 193, 178, 0.65);
-  background-color: #F3EDE4;
+  --rf-bg: #F3F6F1;
+  --rf-surface: rgba(255, 255, 253, 0.60);
+  --rf-surface-strong: rgba(255, 255, 255, 0.82);
+  --rf-surface-subtle: rgba(235, 244, 237, 0.56);
+  --rf-primary: #3D8F6C;
+  --rf-primary-hover: #2F7A5A;
+  --rf-primary-soft: rgba(114, 186, 148, 0.22);
+  --rf-accent-warm: #7BB897;
+  --rf-text: #16251F;
+  --rf-text-secondary: #4C5F56;
+  --rf-border: rgba(255, 255, 255, 0.82);
+  --rf-border-strong: rgba(178, 206, 190, 0.68);
+  background-color: #F3F6F1;
   background-image:
-    radial-gradient(ellipse 80% 58% at 8% -4%, rgba(232, 184, 146, 0.42) 0%, transparent 58%),
-    radial-gradient(ellipse 70% 55% at 94% 6%, rgba(190, 198, 232, 0.38) 0%, transparent 56%),
-    radial-gradient(ellipse 65% 52% at 52% 104%, rgba(220, 194, 170, 0.34) 0%, transparent 62%);
+    radial-gradient(ellipse 78% 58% at 8% -4%, rgba(182, 224, 198, 0.52) 0%, transparent 58%),
+    radial-gradient(ellipse 68% 54% at 92% 6%, rgba(214, 226, 244, 0.48) 0%, transparent 56%),
+    radial-gradient(ellipse 66% 52% at 54% 104%, rgba(244, 220, 198, 0.46) 0%, transparent 62%);
   background-attachment: fixed;
-  color: #1F1914;
+  color: #16251F;
   font-family: var(--rf-font-saas);
   letter-spacing: -0.011em;
 }
 
 .portal-dark,
 .admin-panel-dark {
-  --rf-bg: #15120F;
-  --rf-surface: rgba(34, 29, 25, 0.58);
-  --rf-surface-strong: rgba(42, 36, 31, 0.78);
-  --rf-surface-subtle: rgba(48, 41, 35, 0.52);
-  --rf-primary: #8B80FF;
-  --rf-primary-hover: #7368F5;
-  --rf-primary-soft: rgba(208, 144, 102, 0.18);
-  --rf-accent-warm: #D99B72;
-  --rf-text: #F8F3EC;
-  --rf-text-secondary: #B5A89B;
-  --rf-border: rgba(255, 244, 232, 0.13);
-  --rf-border-strong: rgba(255, 244, 232, 0.22);
-  background-color: #15120F;
+  --rf-bg: #141C1A;
+  --rf-surface: rgba(28, 39, 36, 0.58);
+  --rf-surface-strong: rgba(36, 50, 46, 0.78);
+  --rf-surface-subtle: rgba(38, 52, 48, 0.50);
+  --rf-primary: #6CC49B;
+  --rf-primary-hover: #58B489;
+  --rf-primary-soft: rgba(124, 204, 166, 0.18);
+  --rf-accent-warm: #89CFAF;
+  --rf-text: #EFF7F3;
+  --rf-text-secondary: #A9BEB4;
+  --rf-border: rgba(226, 246, 236, 0.14);
+  --rf-border-strong: rgba(226, 246, 236, 0.24);
+  background-color: #141C1A;
   background-image:
-    radial-gradient(ellipse 80% 58% at 10% -4%, rgba(204, 128, 82, 0.22) 0%, transparent 58%),
-    radial-gradient(ellipse 70% 55% at 90% 8%, rgba(128, 110, 198, 0.18) 0%, transparent 56%),
-    radial-gradient(ellipse 65% 52% at 55% 104%, rgba(164, 120, 88, 0.16) 0%, transparent 62%);
+    radial-gradient(ellipse 80% 58% at 10% -4%, rgba(98, 178, 142, 0.24) 0%, transparent 58%),
+    radial-gradient(ellipse 70% 55% at 90% 8%, rgba(146, 170, 212, 0.18) 0%, transparent 56%),
+    radial-gradient(ellipse 65% 52% at 52% 104%, rgba(214, 178, 146, 0.16) 0%, transparent 62%);
   background-attachment: fixed;
-  color: #F8F3EC;
+  color: #EFF7F3;
   font-family: var(--rf-font-saas);
   letter-spacing: -0.011em;
 }
 
-/* Warm frosted glassmorphism reusable surfaces */
+/* Pastel frosted glassmorphism surfaces */
 .rf-warm-glass-panel-light {
-  background: linear-gradient(155deg, rgba(255, 253, 250, 0.72) 0%, rgba(251, 245, 238, 0.52) 100%);
-  backdrop-filter: blur(22px) saturate(155%);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(242, 249, 244, 0.54) 100%);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.96),
-    inset 0 -1px 0 0 rgba(190, 170, 148, 0.18),
-    0 14px 36px -14px rgba(58, 42, 26, 0.11),
-    0 2px 8px -2px rgba(58, 42, 26, 0.05);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 0 rgba(164, 198, 176, 0.18),
+    0 14px 36px -16px rgba(28, 56, 42, 0.12),
+    0 2px 10px -2px rgba(28, 56, 42, 0.05);
 }
 
 .rf-warm-glass-panel-dark {
-  background: linear-gradient(155deg, rgba(46, 39, 34, 0.62) 0%, rgba(26, 22, 19, 0.56) 100%);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  border: 1px solid rgba(255, 244, 232, 0.13);
+  background: linear-gradient(155deg, rgba(38, 52, 48, 0.60) 0%, rgba(22, 32, 29, 0.54) 100%);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid rgba(226, 246, 236, 0.15);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 246, 236, 0.18),
-    inset 0 -1px 0 0 rgba(0, 0, 0, 0.25),
-    0 18px 42px -16px rgba(0, 0, 0, 0.52),
-    0 2px 10px -2px rgba(0, 0, 0, 0.28);
+    inset 0 1px 0 0 rgba(235, 252, 244, 0.20),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.20),
+    0 18px 42px -18px rgba(4, 12, 10, 0.48),
+    0 2px 10px -2px rgba(4, 12, 10, 0.22);
 }
 
 .rf-warm-glass-sidebar-light {
-  background: linear-gradient(180deg, rgba(255, 252, 248, 0.68) 0%, rgba(247, 239, 230, 0.56) 100%);
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
-  border-color: rgba(255, 255, 255, 0.72);
+  background: linear-gradient(180deg, rgba(252, 255, 253, 0.82) 0%, rgba(238, 247, 241, 0.72) 100%);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  border-color: rgba(255, 255, 255, 0.88);
   box-shadow:
-    inset -1px 0 0 rgba(255, 255, 255, 0.8),
-    8px 0 30px -18px rgba(58, 42, 26, 0.12);
+    inset -1px 0 0 rgba(255, 255, 255, 0.9),
+    12px 0 40px -16px rgba(28, 56, 42, 0.18);
 }
 
 .rf-warm-glass-sidebar-dark {
-  background: linear-gradient(180deg, rgba(34, 29, 25, 0.70) 0%, rgba(22, 18, 15, 0.66) 100%);
-  backdrop-filter: blur(24px) saturate(150%);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  border-color: rgba(255, 244, 232, 0.11);
+  background: linear-gradient(180deg, rgba(30, 42, 39, 0.82) 0%, rgba(19, 28, 25, 0.78) 100%);
+  backdrop-filter: blur(28px) saturate(155%);
+  -webkit-backdrop-filter: blur(28px) saturate(155%);
+  border-color: rgba(226, 246, 236, 0.14);
   box-shadow:
-    inset -1px 0 0 rgba(255, 244, 232, 0.06),
-    10px 0 34px -18px rgba(0, 0, 0, 0.55);
+    inset -1px 0 0 rgba(226, 246, 236, 0.08),
+    14px 0 42px -16px rgba(4, 12, 10, 0.52);
 }
 
 .rf-warm-glass-header-light {
-  background: linear-gradient(180deg, rgba(255, 253, 250, 0.74) 0%, rgba(252, 246, 239, 0.58) 100%);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  border-color: rgba(255, 255, 255, 0.78);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(244, 250, 245, 0.60) 100%);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border-color: rgba(255, 255, 255, 0.85);
   box-shadow:
-    inset 0 -1px 0 rgba(190, 170, 148, 0.22),
-    0 8px 28px -18px rgba(58, 42, 26, 0.16);
+    inset 0 -1px 0 rgba(164, 198, 176, 0.22),
+    0 8px 26px -18px rgba(28, 56, 42, 0.16);
 }
 
 .rf-warm-glass-header-dark {
-  background: linear-gradient(180deg, rgba(32, 27, 23, 0.72) 0%, rgba(24, 20, 17, 0.62) 100%);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  border-color: rgba(255, 244, 232, 0.11);
+  background: linear-gradient(180deg, rgba(28, 39, 36, 0.74) 0%, rgba(20, 29, 26, 0.64) 100%);
+  backdrop-filter: blur(24px) saturate(155%);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  border-color: rgba(226, 246, 236, 0.12);
   box-shadow:
-    inset 0 -1px 0 rgba(255, 244, 232, 0.05),
-    0 10px 30px -18px rgba(0, 0, 0, 0.55);
+    inset 0 -1px 0 rgba(226, 246, 236, 0.06),
+    0 10px 30px -18px rgba(4, 12, 10, 0.45);
 }
 
 .rf-warm-glass-inset-light {
-  background: rgba(244, 236, 226, 0.52);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-color: rgba(255, 255, 255, 0.72);
-  box-shadow: inset 0 1px 2px rgba(72, 54, 36, 0.06);
+  background: rgba(232, 243, 235, 0.56);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border-color: rgba(255, 255, 255, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    inset 0 1px 2px rgba(34, 66, 50, 0.05);
 }
 
 .rf-warm-glass-inset-dark {
-  background: rgba(18, 15, 13, 0.48);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-color: rgba(255, 244, 232, 0.10);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.32);
+  background: rgba(16, 24, 21, 0.52);
+  backdrop-filter: blur(16px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  border-color: rgba(226, 246, 236, 0.12);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+
+/* Soft green hue frosted glass button system */
+.rf-green-glass-btn-primary {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    145deg,
+    rgba(134, 206, 168, 0.72) 0%,
+    rgba(88, 174, 134, 0.62) 100%
+  );
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  color: #0E3324;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.88),
+    inset 0 -1px 0 0 rgba(42, 114, 82, 0.22),
+    0 10px 24px -10px rgba(48, 128, 92, 0.36);
+}
+
+.rf-green-glass-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(
+    145deg,
+    rgba(148, 216, 180, 0.84) 0%,
+    rgba(96, 184, 144, 0.74) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.96),
+    0 14px 28px -10px rgba(48, 128, 92, 0.42);
+}
+
+.portal-dark .rf-green-glass-btn-primary,
+.admin-panel-dark .rf-green-glass-btn-primary {
+  background: linear-gradient(
+    145deg,
+    rgba(116, 204, 162, 0.38) 0%,
+    rgba(68, 152, 114, 0.32) 100%
+  );
+  color: #EFFAF4;
+  border: 1px solid rgba(196, 240, 218, 0.34);
+  box-shadow:
+    inset 0 1px 0 0 rgba(232, 252, 242, 0.36),
+    0 10px 26px -10px rgba(34, 120, 84, 0.42);
+}
+
+.portal-dark .rf-green-glass-btn-primary:hover:not(:disabled),
+.admin-panel-dark .rf-green-glass-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(
+    145deg,
+    rgba(128, 214, 174, 0.48) 0%,
+    rgba(78, 164, 126, 0.40) 100%
+  );
+}
+
+.rf-green-glass-btn-secondary {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(228, 244, 233, 0.56) 100%
+  );
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  color: #163226;
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.96),
+    0 6px 18px -8px rgba(28, 56, 42, 0.14);
+}
+
+.rf-green-glass-btn-secondary:hover:not(:disabled) {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(218, 240, 226, 0.72) 100%
+  );
+}
+
+.portal-dark .rf-green-glass-btn-secondary,
+.admin-panel-dark .rf-green-glass-btn-secondary {
+  background: linear-gradient(
+    155deg,
+    rgba(56, 78, 70, 0.56) 0%,
+    rgba(34, 48, 43, 0.48) 100%
+  );
+  color: #EBF5F0;
+  border: 1px solid rgba(214, 240, 226, 0.18);
+  box-shadow:
+    inset 0 1px 0 0 rgba(232, 252, 242, 0.18),
+    0 6px 18px -8px rgba(4, 12, 10, 0.36);
+}
+
+.portal-dark .rf-green-glass-btn-secondary:hover:not(:disabled),
+.admin-panel-dark .rf-green-glass-btn-secondary:hover:not(:disabled) {
+  background: linear-gradient(
+    155deg,
+    rgba(68, 96, 86, 0.66) 0%,
+    rgba(44, 62, 55, 0.58) 100%
+  );
+}
+
+.rf-green-glass-btn-primary::before,
+.rf-green-glass-btn-secondary::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.08) 45%,
+    transparent 60%
+  );
+}
+
+.portal-dark .rf-green-glass-btn-primary::before,
+.portal-dark .rf-green-glass-btn-secondary::before,
+.admin-panel-dark .rf-green-glass-btn-primary::before,
+.admin-panel-dark .rf-green-glass-btn-secondary::before {
+  background: linear-gradient(
+    180deg,
+    rgba(232, 252, 242, 0.18) 0%,
+    rgba(232, 252, 242, 0.03) 42%,
+    transparent 58%
+  );
 }
 
 .rf-warm-glass-gloss {
@@ -347,19 +477,19 @@
   border-radius: inherit;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 255, 255, 0.08) 28%,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.10) 28%,
     transparent 52%
   );
-  opacity: 0.6;
+  opacity: 0.65;
 }
 
 .portal-dark .rf-warm-glass-gloss::before,
 .admin-panel-dark .rf-warm-glass-gloss::before {
   background: linear-gradient(
     180deg,
-    rgba(255, 242, 228, 0.11) 0%,
-    rgba(255, 242, 228, 0.025) 30%,
+    rgba(230, 250, 240, 0.12) 0%,
+    rgba(230, 250, 240, 0.025) 30%,
     transparent 55%
   );
   opacity: 0.85;
@@ -398,28 +528,28 @@
   transition: border-color 180ms ease, background-color 180ms ease, box-shadow 200ms ease;
 }
 
-/* Transform legacy .liquid-glass inside both portals into true warm frosted glass */
+/* Transform legacy .liquid-glass inside both portals into pastel frosted glass */
 .portal-light .liquid-glass,
 .admin-panel-light .liquid-glass {
-  background: linear-gradient(155deg, rgba(255, 253, 250, 0.72) 0%, rgba(251, 245, 238, 0.54) 100%);
-  backdrop-filter: blur(20px) saturate(155%);
-  -webkit-backdrop-filter: blur(20px) saturate(155%);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(240, 248, 242, 0.54) 100%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  border-radius: 22px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 12px 30px -14px rgba(58, 42, 26, 0.11);
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 14px 34px -16px rgba(28, 56, 42, 0.11);
 }
 
 .portal-light .liquid-glass-well,
 .portal-light .liquid-glass-tint,
 .admin-panel-light .liquid-glass-well,
 .admin-panel-light .liquid-glass-tint {
-  background: rgba(246, 238, 229, 0.52);
+  background: rgba(232, 243, 235, 0.54);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  box-shadow: inset 0 1px 2px rgba(72, 54, 36, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: inset 0 1px 2px rgba(34, 66, 50, 0.05);
 }
 
 .portal-dark .liquid-glass,
@@ -428,29 +558,29 @@
 .admin-panel-dark .liquid-glass,
 .admin-panel-dark .liquid-glass-well,
 .admin-panel-dark .liquid-glass-tint {
-  background: linear-gradient(155deg, rgba(44, 37, 32, 0.62) 0%, rgba(26, 22, 19, 0.54) 100%) !important;
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  border: 1px solid rgba(255, 244, 232, 0.13) !important;
-  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(38, 52, 48, 0.60) 0%, rgba(22, 32, 29, 0.52) 100%) !important;
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(226, 246, 236, 0.14) !important;
+  border-radius: 22px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 246, 236, 0.16),
-    0 16px 38px -16px rgba(0, 0, 0, 0.5) !important;
-  color: #F8F3EC;
+    inset 0 1px 0 rgba(235, 252, 244, 0.18),
+    0 16px 38px -16px rgba(4, 12, 10, 0.48) !important;
+  color: #EFF7F3;
 }
 
-/* Light-mode embedded tabs: softly frost flat white/slate cards into warm glass */
+/* Light-mode embedded tabs: softly frost flat white/slate cards into pastel glass */
 .portal-light .portal-embedded-stage .bg-white,
 .portal-light .portal-embedded-stage .bg-\[\#FFFFFF\],
 .admin-panel-light .admin-embedded-stage .bg-white,
 .admin-panel-light .admin-embedded-stage .bg-\[\#FFFFFF\] {
-  background-color: rgba(255, 252, 248, 0.66);
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-  border-color: rgba(255, 255, 255, 0.78);
+  background-color: rgba(255, 255, 253, 0.66);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border-color: rgba(255, 255, 255, 0.82);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 10px 26px -14px rgba(58, 42, 26, 0.10);
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 10px 28px -16px rgba(28, 56, 42, 0.10);
 }
 
 .portal-light .portal-embedded-stage .bg-slate-50,
@@ -462,8 +592,8 @@
 .admin-panel-light .admin-embedded-stage .bg-slate-50\/80,
 .admin-panel-light .admin-embedded-stage .bg-slate-100,
 .admin-panel-light .admin-embedded-stage .bg-gray-50 {
-  background-color: rgba(246, 238, 229, 0.55);
-  border-color: rgba(255, 255, 255, 0.65);
+  background-color: rgba(232, 243, 235, 0.54);
+  border-color: rgba(255, 255, 255, 0.72);
 }
 
 .portal-light .portal-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
@@ -472,14 +602,14 @@
 .admin-panel-light .admin-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
 .admin-panel-light .admin-embedded-stage textarea,
 .admin-panel-light .admin-embedded-stage select {
-  background-color: rgba(255, 253, 250, 0.74);
+  background-color: rgba(255, 255, 253, 0.76);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-color: rgba(214, 200, 184, 0.72);
-  color: #1F1914;
+  border-color: rgba(178, 206, 190, 0.72);
+  color: #16251F;
 }
 
-/* Dark-mode embedded tabs: warm smoked glass instead of flat slate */
+/* Dark-mode embedded tabs: muted sage-eucalyptus smoked glass */
 .portal-dark .portal-embedded-stage .bg-white,
 .portal-dark .portal-embedded-stage .bg-\[\#FFFFFF\],
 .portal-dark .portal-embedded-stage .bg-white\/90,
@@ -489,13 +619,13 @@
 .admin-panel-dark .admin-embedded-stage .bg-\[\#FFFFFF\],
 .admin-panel-dark .admin-embedded-stage .bg-white\/95,
 .admin-panel-dark .admin-embedded-stage .bg-white\/90 {
-  background-color: rgba(38, 32, 27, 0.64) !important;
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  background-color: rgba(31, 44, 40, 0.62) !important;
+  backdrop-filter: blur(20px) saturate(148%);
+  -webkit-backdrop-filter: blur(20px) saturate(148%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 245, 235, 0.14),
-    0 12px 28px -16px rgba(0, 0, 0, 0.48) !important;
-  color: #F8F3EC;
+    inset 0 1px 0 rgba(235, 252, 244, 0.14),
+    0 12px 28px -16px rgba(4, 12, 10, 0.46) !important;
+  color: #EFF7F3;
 }
 
 .portal-dark .portal-embedded-stage .bg-slate-50,
@@ -507,7 +637,7 @@
 .admin-panel-dark .admin-embedded-stage .bg-slate-50\/80,
 .admin-panel-dark .admin-embedded-stage .bg-slate-100,
 .admin-panel-dark .admin-embedded-stage .bg-gray-50 {
-  background-color: rgba(48, 40, 34, 0.56) !important;
+  background-color: rgba(36, 51, 46, 0.52) !important;
 }
 
 .portal-dark .portal-embedded-stage .text-slate-900,
@@ -518,7 +648,7 @@
 .admin-panel-dark .admin-embedded-stage .text-gray-900,
 .admin-panel-dark .admin-embedded-stage .text-gray-800,
 .admin-panel-dark .admin-embedded-stage .text-\[\#171923\] {
-  color: #F8F3EC !important;
+  color: #EFF7F3 !important;
 }
 
 .portal-dark .portal-embedded-stage .text-slate-700,
@@ -527,7 +657,7 @@
 .admin-panel-dark .admin-embedded-stage .text-slate-600,
 .admin-panel-dark .admin-embedded-stage .text-gray-700,
 .admin-panel-dark .admin-embedded-stage .text-gray-600 {
-  color: #DED3C7 !important;
+  color: #D2E3DA !important;
 }
 
 .portal-dark .portal-embedded-stage .text-slate-500,
@@ -537,7 +667,7 @@
 .admin-panel-dark .admin-embedded-stage .text-slate-400,
 .admin-panel-dark .admin-embedded-stage .text-gray-500,
 .admin-panel-dark .admin-embedded-stage .text-\[\#737887\] {
-  color: #B5A89B !important;
+  color: #9FB5AA !important;
 }
 
 .portal-dark .portal-embedded-stage .border-slate-200,
@@ -549,7 +679,7 @@
 .admin-panel-dark .admin-embedded-stage .border-slate-100,
 .admin-panel-dark .admin-embedded-stage .border-gray-200,
 .admin-panel-dark .admin-embedded-stage .border-\[\#E9EBF0\] {
-  border-color: rgba(255, 244, 232, 0.12) !important;
+  border-color: rgba(226, 246, 236, 0.13) !important;
 }
 
 .portal-dark .portal-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
@@ -558,19 +688,58 @@
 .admin-panel-dark .admin-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
 .admin-panel-dark .admin-embedded-stage textarea,
 .admin-panel-dark .admin-embedded-stage select {
-  background-color: rgba(20, 16, 13, 0.62) !important;
+  background-color: rgba(16, 24, 21, 0.60) !important;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  color: #F8F3EC !important;
-  border-color: rgba(255, 244, 232, 0.15) !important;
+  color: #EFF7F3 !important;
+  border-color: rgba(226, 246, 236, 0.15) !important;
 }
 
 .portal-dark .portal-embedded-stage .bg-\[\#f0fdfa\] {
-  background-color: rgba(139, 128, 255, 0.16) !important;
+  background-color: rgba(114, 202, 160, 0.16) !important;
 }
 
 .portal-dark .portal-embedded-stage .text-\[\#005c55\] {
-  color: #C7C2FF !important;
+  color: #9EE2BF !important;
+}
+
+/* Soft green frosted glass treatment for nested action buttons across both portals */
+.portal-light .portal-embedded-stage button.bg-\[\#00796B\],
+.portal-light .portal-embedded-stage button.bg-\[\#0F766E\],
+.portal-light .portal-embedded-stage button.bg-slate-900,
+.portal-light .portal-embedded-stage button.bg-emerald-600,
+.admin-panel-light .admin-embedded-stage button.bg-\[\#00796B\],
+.admin-panel-light .admin-embedded-stage button.bg-\[\#0F766E\],
+.admin-panel-light .admin-embedded-stage button.bg-slate-900,
+.admin-panel-light .admin-embedded-stage button.bg-emerald-600 {
+  background: linear-gradient(145deg, rgba(134, 206, 168, 0.78) 0%, rgba(88, 174, 134, 0.68) 100%) !important;
+  color: #0E3324 !important;
+  border: 1px solid rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 8px 20px -10px rgba(48, 128, 92, 0.34);
+  border-radius: 14px;
+}
+
+.portal-dark .portal-embedded-stage button.bg-\[\#00796B\],
+.portal-dark .portal-embedded-stage button.bg-\[\#0F766E\],
+.portal-dark .portal-embedded-stage button.bg-slate-900,
+.portal-dark .portal-embedded-stage button.bg-emerald-600,
+.admin-panel-dark .admin-embedded-stage button.bg-\[\#00796B\],
+.admin-panel-dark .admin-embedded-stage button.bg-\[\#0F766E\],
+.admin-panel-dark .admin-embedded-stage button.bg-slate-900,
+.admin-panel-dark .admin-embedded-stage button.bg-emerald-600 {
+  background: linear-gradient(145deg, rgba(116, 204, 162, 0.36) 0%, rgba(68, 152, 114, 0.30) 100%) !important;
+  color: #EFFAF4 !important;
+  border: 1px solid rgba(196, 240, 218, 0.32) !important;
+  backdrop-filter: blur(16px) saturate(155%);
+  -webkit-backdrop-filter: blur(16px) saturate(155%);
+  box-shadow:
+    inset 0 1px 0 rgba(232, 252, 242, 0.32),
+    0 8px 22px -10px rgba(34, 120, 84, 0.38);
+  border-radius: 14px;
 }
 
 @media (prefers-reduced-motion: reduce) {
