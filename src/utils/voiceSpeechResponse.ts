@@ -89,16 +89,20 @@ let activeHtmlAudio: HTMLAudioElement | null = null;
 let activeObjectUrl: string | null = null;
 const clientTtsAudioCache = new Map<string, { audioBase64: string; mimeType: string }>();
 
-export function buildVoiceWelcomeGreeting(language: ReviewLanguage): string {
+export function buildVoiceWelcomeGreeting(
+  language: ReviewLanguage,
+  businessName?: string
+): string {
+  const cleanName = (businessName || '').trim() || 'ReviewFlow';
   switch (language) {
     case 'hi':
-      return 'ReviewFlow में आपका स्वागत है! अपने अनुभव के बारे में बताएं। बस स्वाभाविक रूप से बोलें, और हम इसे एक बेहतरीन रिव्यू में बदल देंगे।';
+      return `${cleanName} में आने के लिए धन्यवाद! कृपया अपने अनुभव के बारे में बताएं। बस सहज रूप से बोलें, और हम आपका रिव्यू तैयार कर देंगे।`;
     case 'mr':
-      return 'ReviewFlow मध्ये तुमचे स्वागत आहे! तुमच्या अनुभवाबद्दल सांगा. फक्त सहजपणे बोला, आम्ही तुमच्या शब्दांचे रिव्ह्यूमध्ये रूपांतर करू.';
+      return `${cleanName} ला भेट दिल्याबद्दल धन्यवाद! कृपया तुमच्या अनुभवाबद्दल सांगा. फक्त सहज बोला, आम्ही तुमचा रिव्ह्यू तयार करू.`;
     case 'hinglish':
-      return 'Welcome to ReviewFlow! Apne experience ke baare mein bataiye. Bas naturally boliye, hum aapke words ko ek badhiya review mein badal denge.';
+      return `Thank you for visiting ${cleanName}! Apne experience ke baare mein bataiye. Bas naturally boliye, hum aapke words ko ek badhiya review mein badal denge.`;
     default:
-      return "Welcome to ReviewFlow! Tell us about your experience. Just speak naturally, and we'll help you turn your experience into a review.";
+      return `Thank you for visiting ${cleanName}! Tell us about your experience. Just speak naturally, and we'll help turn your words into a review.`;
   }
 }
 
@@ -132,6 +136,53 @@ export function buildVoiceThankYouResponse(
   }
 }
 
+// Phonetic Hinglish -> mixed Devanagari/English pronunciation map so both Gemini & iOS/Android Hindi voices speak Hinglish naturally instead of English-accented gibberish
+const HINGLISH_PHONETIC_REPLACEMENTS: Array<[RegExp, string]> = [
+  [/\bThank you for visiting\b/gi, 'थैंक यू फॉर विज़िटिंग'],
+  [/\bThank you\b/gi, 'थैंक यू'],
+  [/\bPlease\b/gi, 'प्लीज़'],
+  [/\bGoogle par paste karein\b/gi, 'गूगल पर पेस्ट करें'],
+  [/\bvisit karne ke liye\b/gi, 'विज़िट करने के लिए'],
+  [/\bke baare mein\b/gi, 'के बारे में'],
+  [/\bke liye\b/gi, 'के लिए'],
+  [/\bkar rahe hain\b/gi, 'कर रहे हैं'],
+  [/\bbadal denge\b/gi, 'बदल देंगे'],
+  [/\bsunkar\b/gi, 'सुनकर'],
+  [/\bbahut accha laga\b/gi, 'बहुत अच्छा लगा'],
+  [/\bcopy karke\b/gi, 'कॉपी करके'],
+  [/\bApne\b/g, 'अपने'],
+  [/\bapne\b/g, 'अपने'],
+  [/\bexperience\b/gi, 'एक्सपीरियंस'],
+  [/\bbataiye\b/gi, 'बताइए'],
+  [/\bBas naturally boliye\b/gi, 'बस नैचुरली बोलिए'],
+  [/\bhum\b/gi, 'हम'],
+  [/\baapke\b/gi, 'आपके'],
+  [/\baapka\b/gi, 'आपका'],
+  [/\bAapka\b/g, 'आपका'],
+  [/\bwords ko\b/gi, 'वर्ड्स को'],
+  [/\bek badhiya\b/gi, 'एक बढ़िया'],
+  [/\breview mein\b/gi, 'रिव्यू में'],
+  [/\breview ready\b/gi, 'रिव्यू रेडी'],
+  [/\bneeche\b/gi, 'नीचे'],
+];
+
+/**
+ * Converts Hinglish sentences into clean phonetic Hindi+English script strictly for TTS audio engines
+ * so Hindi voices read words accurately rather than applying English phonics to Romanized Hindi.
+ */
+export function toPronounceableSpeechText(
+  text: string,
+  language: ReviewLanguage
+): string {
+  const trimmed = text.trim();
+  if (language !== 'hinglish') return trimmed;
+  let out = trimmed;
+  for (const [pattern, replacement] of HINGLISH_PHONETIC_REPLACEMENTS) {
+    out = out.replace(pattern, replacement);
+  }
+  return out;
+}
+
 export function isProbablyMaleVoiceName(name: string): boolean {
   const lower = (name || '').toLowerCase();
   return MALE_VOICE_BLACKLIST.some((token) => lower.includes(token));
@@ -147,19 +198,22 @@ export function selectStrictFemaleBrowserVoice(
 ): { name: string; lang: string } | undefined {
   if (!voices.length) return undefined;
 
-  const langKey = language === 'hi' ? 'hi' : language === 'mr' ? 'mr' : 'en';
+  // Use Hindi female voices (Swara / Lekha / Google Hindi) for Hinglish so Hindi phrases pronounce naturally
+  const langKey =
+    language === 'hi' || language === 'hinglish'
+      ? 'hi'
+      : language === 'mr'
+        ? 'mr'
+        : 'en';
   const preferredNames = FEMALE_VOICE_PREFERENCE[langKey] || FEMALE_VOICE_PREFERENCE.en;
 
   const langPrefixes =
-    language === 'hi'
-      ? ['hi-in', 'hi']
+    language === 'hi' || language === 'hinglish'
+      ? ['hi-in', 'hi', 'en-in']
       : language === 'mr'
         ? ['mr-in', 'mr', 'hi-in']
-        : language === 'hinglish'
-          ? ['en-in', 'hi-in', 'en-gb', 'en-us', 'en']
-          : ['en-in', 'en-gb', 'en-us', 'en'];
+        : ['en-in', 'en-gb', 'en-us', 'en'];
 
-  // Never pick an explicit male voice if any non-male voice exists
   const nonMaleVoices = voices.filter((v) => !isProbablyMaleVoiceName(v.name));
   const pool = nonMaleVoices.length > 0 ? nonMaleVoices : voices;
 
@@ -171,23 +225,20 @@ export function selectStrictFemaleBrowserVoice(
     const vName = (voice.name || '').toLowerCase();
     let score = 0;
 
-    // Language affinity score
     const prefixIdx = langPrefixes.findIndex((p) => vLang.startsWith(p));
     if (prefixIdx !== -1) {
-      score += (langPrefixes.length - prefixIdx) * 30;
-    } else if (vLang.startsWith('en')) {
+      score += (langPrefixes.length - prefixIdx) * 35;
+    } else if (vLang.startsWith('en') && language !== 'hi' && language !== 'mr') {
       score += 5;
     } else {
-      continue; // Skip unrelated languages completely
+      continue;
     }
 
-    // Female voice rank score
     const prefIdx = preferredNames.findIndex((token) => vName.includes(token));
     if (prefIdx !== -1) {
       score += (preferredNames.length - prefIdx) * 40 + 200;
     }
 
-    // Neural / Natural / Enhanced desktop/mobile voices boost
     if (
       vName.includes('natural') ||
       vName.includes('neural') ||
@@ -210,11 +261,10 @@ export function selectStrictFemaleBrowserVoice(
 function getSpeechLangTag(language: ReviewLanguage): string {
   switch (language) {
     case 'hi':
+    case 'hinglish':
       return 'hi-IN';
     case 'mr':
       return 'mr-IN';
-    case 'hinglish':
-      return 'en-IN';
     default:
       return 'en-IN';
   }
@@ -232,7 +282,7 @@ function base64ToBlobUrl(base64: string, mimeType: string): string {
 
 /**
  * Unlocks both HTMLAudioElement and Web Speech Synthesis inside a synchronous tap handler
- * so mobile Safari / iOS Code Scanner / Android Chrome allow auto-playback after async awaits.
+ * so mobile Safari / iOS Code Scanner / Android Chrome allow clear, full-volume playback.
  */
 export function primeVoiceSpeechSynthesis(): void {
   if (typeof window === 'undefined') return;
@@ -243,10 +293,9 @@ export function primeVoiceSpeechSynthesis(): void {
       primedHtmlAudio.setAttribute('playsinline', 'true');
       primedHtmlAudio.preload = 'auto';
     }
-    // Silent tiny WAV data URI to bless the HTMLAudioElement within user gesture
     primedHtmlAudio.src =
       'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-    primedHtmlAudio.volume = 0.01;
+    primedHtmlAudio.volume = 1;
     const playPromise = primedHtmlAudio.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {});
@@ -297,7 +346,8 @@ async function fetchGeminiFemaleTtsAudio(
   visitorId?: string,
   businessName?: string
 ): Promise<{ audioBase64: string; mimeType: string } | null> {
-  const cacheKey = `${language}:${text}`;
+  const spokenText = toPronounceableSpeechText(text, language);
+  const cacheKey = `${language}:${spokenText}`;
   const cached = clientTtsAudioCache.get(cacheKey);
   if (cached) return cached;
 
@@ -309,7 +359,7 @@ async function fetchGeminiFemaleTtsAudio(
       body: JSON.stringify({
         mode: 'voice_tts',
         language,
-        voiceTtsText: text,
+        voiceTtsText: spokenText,
         businessId: businessId || 'default',
         businessName: businessName || 'ReviewFlow',
         visitorId: visitorId || 'anon',
@@ -330,6 +380,21 @@ async function fetchGeminiFemaleTtsAudio(
   } catch {
     return null;
   }
+}
+
+export async function prefetchVoiceResponse(
+  text: string,
+  language: ReviewLanguage,
+  options?: { businessId?: string; visitorId?: string; businessName?: string }
+): Promise<void> {
+  if (typeof window === 'undefined' || !text.trim()) return;
+  await fetchGeminiFemaleTtsAudio(
+    text.trim(),
+    language,
+    options?.businessId,
+    options?.visitorId,
+    options?.businessName
+  );
 }
 
 function stopActiveHtmlAudio(): void {
@@ -375,9 +440,9 @@ export interface SpeakVoiceOptions {
 }
 
 /**
- * Speaks text using a warm, natural female voice.
- * Priority 1: Server-synthesized Gemini Neural Female Voice (`Aoede`) over HTMLAudioElement.
- * Priority 2: Strictly female-filtered browser Web Speech voice (never Rishi/Daniel/male defaults).
+ * Speaks text using a loud, warm, natural female voice.
+ * Priority 1: Server-synthesized & peak-normalized Gemini Neural Female Voice (`Aoede`).
+ * Priority 2: Strictly female-filtered browser Web Speech voice (hi-IN for HI/Hinglish, mr-IN for MR).
  */
 export async function speakVoiceResponse(
   text: string,
@@ -388,7 +453,9 @@ export async function speakVoiceResponse(
 
   stopVoiceResponse();
 
-  // Attempt Gemini Neural Female TTS first for consistent studio-quality female voice
+  const spokenText = toPronounceableSpeechText(text.trim(), language);
+
+  // Attempt Gemini Neural Female TTS first for studio-quality female voice
   if (!options?.preferLocalFallback) {
     const synthesized = await fetchGeminiFemaleTtsAudio(
       text.trim(),
@@ -414,7 +481,7 @@ export async function speakVoiceResponse(
         };
         audioEl.onerror = () => {
           stopActiveHtmlAudio();
-          void speakViaStrictFemaleWebSpeech(text, language, options);
+          void speakViaStrictFemaleWebSpeech(spokenText, language, options);
         };
 
         await audioEl.play();
@@ -426,11 +493,11 @@ export async function speakVoiceResponse(
     }
   }
 
-  return speakViaStrictFemaleWebSpeech(text, language, options);
+  return speakViaStrictFemaleWebSpeech(spokenText, language, options);
 }
 
 async function speakViaStrictFemaleWebSpeech(
-  text: string,
+  spokenText: string,
   language: ReviewLanguage,
   options?: SpeakVoiceOptions
 ): Promise<boolean> {
@@ -442,10 +509,10 @@ async function speakViaStrictFemaleWebSpeech(
   try {
     window.speechSynthesis.cancel();
     const voices = await waitForVoicesLoaded();
-    const utterance = new SpeechSynthesisUtterance(text.trim());
+    const utterance = new SpeechSynthesisUtterance(spokenText);
     utterance.lang = getSpeechLangTag(language);
-    utterance.rate = 0.96;
-    utterance.pitch = 1.08;
+    utterance.rate = language === 'hi' || language === 'mr' || language === 'hinglish' ? 0.94 : 0.97;
+    utterance.pitch = 1.06;
     utterance.volume = 1;
 
     const chosen = selectStrictFemaleBrowserVoice(voices, language);

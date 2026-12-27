@@ -20,6 +20,7 @@ import {
   buildVoicePreparingConfirmation,
   buildVoiceWelcomeGreeting,
   selectStrictFemaleBrowserVoice,
+  toPronounceableSpeechText,
 } from '../src/utils/voiceSpeechResponse';
 import { fetchPublicProfileViaServer, processGenerateReview } from '../api/_lib/apiCore';
 import { computeBusinessAnalyticsInsights } from '../src/utils/analyticsInsights';
@@ -724,9 +725,23 @@ test('TC-VOICE-12: Adaptive VadEngine DSP silence auto-stop & strict female voic
   assert.equal(enPick?.name, 'Veena');
   const hiPick = selectStrictFemaleBrowserVoice(iosMixedVoices, 'hi');
   assert.equal(hiPick?.name, 'Lekha');
+  const hinglishPick = selectStrictFemaleBrowserVoice(iosMixedVoices, 'hinglish');
+  assert.equal(hinglishPick?.name, 'Lekha');
 
-  assert.ok(buildVoiceWelcomeGreeting('en').includes('Welcome to ReviewFlow!'));
-  assert.ok(buildVoicePreparingConfirmation('en').includes("preparing your review"));
+  assert.ok(
+    buildVoiceWelcomeGreeting('en', 'Cream Cafe').startsWith('Thank you for visiting Cream Cafe!')
+  );
+  assert.ok(
+    buildVoiceWelcomeGreeting('hinglish', 'Cream Cafe').startsWith('Thank you for visiting Cream Cafe!')
+  );
+  assert.ok(buildVoiceWelcomeGreeting('hi', 'Cream Cafe').includes('Cream Cafe'));
+  assert.ok(
+    toPronounceableSpeechText(
+      buildVoiceWelcomeGreeting('hinglish', 'Cream Cafe'),
+      'hinglish'
+    ).includes('बताइए')
+  );
+  assert.ok(buildVoicePreparingConfirmation('en').includes('preparing your review'));
 });
 
 test('TC-VOICE-13: QR public profile fetch races same-origin proxy, REST, and SDK with server endpoint & cache fallback', async () => {

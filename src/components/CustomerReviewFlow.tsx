@@ -4752,115 +4752,117 @@ export function CustomerReviewFlow({
           : undefined
       }
     >
-      {/* Minimal Header */}
-      <header className={headerClass}>
-        <div className="max-w-2xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            {(step === 'draft' || onExit) && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (step === 'draft') {
-                    setStep('feedback');
-                  } else if (onExit) {
-                    onExit();
-                  }
-                }}
-                className={`min-h-[40px] min-w-[40px] -ml-2 flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
-                  isVoiceGlassActive
-                    ? 'text-slate-300 hover:text-white hover:bg-white/10'
-                    : isDarkTemplate
+      {/* Minimal Header (suppressed in spatial glass mode so business identity never duplicates) */}
+      {!isVoiceGlassActive && (
+        <header className={headerClass}>
+          <div className="max-w-2xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              {(step === 'draft' || onExit) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (step === 'draft') {
+                      setStep('feedback');
+                    } else if (onExit) {
+                      onExit();
+                    }
+                  }}
+                  className={`min-h-[40px] min-w-[40px] -ml-2 flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                    isDarkTemplate
                       ? 'text-slate-300 hover:text-white hover:bg-slate-800'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-                aria-label={step === 'draft' ? 'Back to Step 1 Questions' : 'Back'}
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-            )}
-            <BusinessLogo
-              src={profile.logoDataUrl}
-              name={profile.name}
-              primaryColor={primaryColor}
-              sizeClass="w-8 h-8"
-            />
-            <div className="min-w-0">
-              <p
-                className={`text-sm font-semibold truncate ${
-                  isVoiceGlassActive || isDarkTemplate
-                    ? 'text-white'
-                    : 'text-slate-900'
-                }`}
-              >
-                {profile.name}
-              </p>
-              <p
-                className={`text-xs truncate ${
-                  isVoiceGlassActive || isDarkTemplate
-                    ? 'text-slate-400'
-                    : 'text-slate-500'
-                }`}
-              >
-                {profile.category}
-              </p>
+                  }`}
+                  aria-label={step === 'draft' ? 'Back to Step 1 Questions' : 'Back'}
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+              )}
+              <BusinessLogo
+                src={profile.logoDataUrl}
+                name={profile.name}
+                primaryColor={primaryColor}
+                sizeClass="w-8 h-8"
+              />
+              <div className="min-w-0">
+                <p
+                  className={`text-sm font-semibold truncate ${
+                    isDarkTemplate ? 'text-white' : 'text-slate-900'
+                  }`}
+                >
+                  {profile.name}
+                </p>
+                <p
+                  className={`text-xs truncate ${
+                    isDarkTemplate ? 'text-slate-400' : 'text-slate-500'
+                  }`}
+                >
+                  {profile.category}
+                </p>
+              </div>
+            </div>
+
+            <div
+              className={`flex items-center gap-2.5 shrink-0 text-xs ${
+                isDarkTemplate ? 'text-slate-300' : 'text-slate-500'
+              }`}
+            >
+              {isPreview && (
+                <span
+                  className={`font-medium whitespace-nowrap ${
+                    isDarkTemplate ? 'text-amber-300' : 'text-amber-700'
+                  }`}
+                >
+                  Preview
+                </span>
+              )}
+              <span className="tabular-nums whitespace-nowrap font-medium">
+                {step === 'feedback'
+                  ? selectedLanguage === 'mr'
+                    ? 'पायरी १ / २'
+                    : selectedLanguage === 'hi'
+                      ? 'चरण 1 / 2'
+                      : selectedLanguage === 'hinglish'
+                        ? 'Step 1 / 2'
+                        : 'Step 1 of 2'
+                  : selectedLanguage === 'mr'
+                    ? 'पायरी २ / २'
+                    : selectedLanguage === 'hi'
+                      ? 'चरण 2 / 2'
+                      : selectedLanguage === 'hinglish'
+                        ? 'Step 2 / 2'
+                        : 'Step 2 of 2'}
+              </span>
             </div>
           </div>
+        </header>
+      )}
 
-          <div
-            className={`flex items-center gap-2.5 shrink-0 text-xs ${
-              isVoiceGlassActive || isDarkTemplate
-                ? 'text-slate-300'
-                : 'text-slate-500'
-            }`}
-          >
-            {isPreview && (
-              <span
-                className={`font-medium whitespace-nowrap ${
-                  isVoiceGlassActive || isDarkTemplate
-                    ? 'text-amber-300'
-                    : 'text-amber-700'
-                }`}
-              >
-                Preview
-              </span>
-            )}
-            <span className="tabular-nums whitespace-nowrap font-medium">
-              {reviewFlowMode === 'voice_review' || (isVoiceAllowedForPackage && showVoiceOverlay)
-                ? 'Voice Review'
-                : reviewFlowMode === 'ai_drafted_instant'
-                  ? customerEntryStep === 'welcome'
-                    ? 'Choose Mode'
-                    : effectiveInstantLanguage === 'mr'
-                      ? 'झटपट पोस्ट'
-                      : effectiveInstantLanguage === 'hi'
-                        ? 'झटपट पोस्ट'
-                        : effectiveInstantLanguage === 'hinglish'
-                          ? 'Jhatpat Post'
-                          : 'Quick Post'
-                  : step === 'feedback'
-                    ? selectedLanguage === 'mr'
-                      ? 'पायरी १ / २'
-                      : selectedLanguage === 'hi'
-                        ? 'चरण 1 / 2'
-                        : selectedLanguage === 'hinglish'
-                          ? 'Step 1 / 2'
-                          : 'Step 1 of 2'
-                    : selectedLanguage === 'mr'
-                      ? 'पायरी २ / २'
-                      : selectedLanguage === 'hi'
-                        ? 'चरण 2 / 2'
-                        : selectedLanguage === 'hinglish'
-                          ? 'Step 2 / 2'
-                          : 'Step 2 of 2'}
+      {/* Atmospheric Giant Background Business Watermark + Category Vibes */}
+      {isVoiceGlassActive && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 overflow-hidden select-none z-0 flex flex-col items-center justify-start pt-14 sm:pt-12"
+        >
+          {/cafe|coffee|bakery|fast food|street food|restaurant|tea|chai|dessert|food/i.test(
+            `${profile.category || ''} ${profile.subcategoryName || ''} ${profile.name || ''}`,
+          ) && (
+            <>
+              <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-[520px] h-[340px] rounded-full bg-amber-500/[0.11] blur-[110px]" />
+              <div className="absolute top-28 right-[-80px] w-[280px] h-[280px] rounded-full bg-orange-400/[0.08] blur-[90px]" />
+            </>
+          )}
+          <div className="w-full max-w-4xl px-3 text-center">
+            <span className="block font-manrope font-extrabold uppercase tracking-[-0.05em] leading-[0.88] text-[clamp(3.2rem,15vw,7.5rem)] text-white/[0.045] break-words">
+              {profile.name}
             </span>
           </div>
         </div>
-      </header>
+      )}
 
       <main
         className={
           isVoiceGlassActive
-            ? 'flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 pt-3 pb-8 sm:py-6 flex flex-col'
+            ? 'relative z-10 flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 pt-3 pb-8 sm:py-6 flex flex-col'
             : 'flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-10 pb-20'
         }
       >
@@ -4941,7 +4943,7 @@ export function CustomerReviewFlow({
               activeTemplate={activeTemplate}
               isDarkTemplate={true}
               isPreview={isPreview}
-              showBusinessHeader={false}
+              showBusinessHeader={true}
               visitorId={visitorId}
               standId={standContext.standId}
               sessionId={standContext.sessionId}
@@ -4997,7 +4999,7 @@ export function CustomerReviewFlow({
                   activeTemplate={activeTemplate}
                   isDarkTemplate={true}
                   isPreview={isPreview}
-                  showBusinessHeader={false}
+                  showBusinessHeader={true}
                   greetOnMount={true}
                   visitorId={visitorId}
                   standId={standContext.standId}
@@ -5024,6 +5026,8 @@ export function CustomerReviewFlow({
                 allowedLanguages={allowedLanguages}
                 onLanguageChange={(nextLang) => setSelectedLanguage(nextLang)}
                 showVoiceOption={isVoiceAllowedForPackage}
+                isPreview={isPreview}
+                visitorId={visitorId}
                 onSelectVoice={() => {
                   setShowVoiceOverlay(true);
                   setCustomerEntryStep('voice');

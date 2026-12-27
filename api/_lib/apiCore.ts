@@ -1164,7 +1164,23 @@ async function generateGeminiContentWithFallback(
 const voiceTtsCache = new Map<string, { audioBase64: string; mimeType: string; voiceName: string; modelId: string }>();
 
 function wrapPcm16AsWavBase64(pcmBase64: string, sampleRate = 24000): string {
-  const pcmBuf = Buffer.from(pcmBase64, 'base64');
+  const rawBuf = Buffer.from(pcmBase64, 'base64');
+  // Normalize quiet Gemini TTS Int16 PCM to crisp, loud mobile-ready level (~88% peak) without clipping
+  const pcmBuf = Buffer.from(rawBuf);
+  let peakAbs = 0;
+  for (let i = 0; i + 1 < pcmBuf.length; i += 2) {
+    const sampleAbs = Math.abs(pcmBuf.readInt16LE(i));
+    if (sampleAbs > peakAbs) peakAbs = sampleAbs;
+  }
+  if (peakAbs > 120 && peakAbs < 28000) {
+    const gain = Math.min(3.4, 28800 / peakAbs);
+    for (let i = 0; i + 1 < pcmBuf.length; i += 2) {
+      const scaled = Math.round(pcmBuf.readInt16LE(i) * gain);
+      const clamped = scaled > 32767 ? 32767 : scaled < -32768 ? -32768 : scaled;
+      pcmBuf.writeInt16LE(clamped, i);
+    }
+  }
+
   const numChannels = 1;
   const bitsPerSample = 16;
   const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
@@ -1194,13 +1210,21 @@ async function generateGeminiFemaleTtsAudio(
   if (!cleanText) return null;
 
   const voiceName = 'Aoede';
-  const cacheKey = `${language}:${voiceName}:${cleanText}`;
+  const cacheKey = `${language}:${voiceName}:v2:${cleanText}`;
   const cached = voiceTtsCache.get(cacheKey);
   if (cached) return cached;
 
   const ttsModels = ['gemini-2.5-flash-preview-tts', 'gemini-3.1-flash-tts-preview'];
   const endpointModes = getVertexEndpointModes();
-  const promptText = `Speak warmly, clearly, and naturally in a pleasant conversational female voice: ${cleanText}`;
+  const deliveryPrefix =
+    language === 'hi'
+      ? 'Speak clearly, warmly, and naturally in an Indian female Hindi voice at a bright, well-projected volume: '
+      : language === 'mr'
+        ? 'Speak clearly, warmly, and naturally in a Maharashtrian female Marathi voice at a bright, well-projected volume: '
+        : language === 'hinglish'
+          ? 'Speak clearly and warmly like a friendly Indian woman speaking natural Hinglish at a bright, well-projected volume: '
+          : 'Speak warmly, clearly, and cheerfully in a polite Indian English female voice: ';
+  const promptText = `${deliveryPrefix}${cleanText}`;
 
   for (const useVertexAi of endpointModes) {
     const ai = createGenAIClient(useVertexAi);

@@ -600,27 +600,27 @@ const HINGLISH_REVIEW_BANK: TemplateBuilder[] = [
   (s, f) =>
     `${f.useOwner ? `${s.owner} ne muje ache se samjhaya aur sahi salah di.` : 'Idhr ke staff ne meri baat dhyan se suni aur ache se samjhaya.'} Sach mai bhot acha laga.`,
   (s, f) =>
-    `Saaf-safai aur bartaav dono kadak lage.${f.useSeo ? ` ${s.seo} ke liye aya tha aur kaam sahi mai mast hogya.` : ` Mera ${s.service} time par hogya.`}`,
+    `Saaf-safai aur bartaav dono kadak lage.${f.useSeo ? ` ${s.seo} try karne aya tha aur experience sahi mai mast rha.` : ` Poora experience ekdm mast rha.`}`,
   (s, f) =>
-    `Pehli baar${f.useBiz ? ` ${s.biz}` : ' yaha'} aya tha aur mahaul bhot shaant aur sahi hai. Koi faltu cheez chipkane ka try nahi kia.`,
+    `Pehli baar${f.useBiz ? ` ${s.biz}` : ' yaha'} aya tha aur mahaul bhot shaant aur sahi hai. Kisi ne faltu ki jaldi nahi ki.`,
   (s, f) =>
-    `${f.useArea ? `${s.area} side` : 'Idhr'} time par kaam aur theek daam dono mile. Staff bhi kaafi milansaar aur bhari hai.`,
+    `${f.useArea ? `${s.area} side` : 'Idhr'} quality aur theek daam dono mile. Staff bhi kaafi milansaar aur madadgar hai.`,
   (s, f) =>
-    `Mera ${s.service} ekdm saleeke se hogya.${f.useBiz ? ` ${s.biz} ke log` : ' Idhr ke log'} har chhoti baat ka dhyan rakhte hai.`,
+    `Yaha ka ${s.service} ekdm saleeke se mila.${f.useBiz ? ` ${s.biz} ke log` : ' Idhr ke log'} har chhoti baat ka dhyan rakhte hai.`,
   (s, f) =>
-    `Andar aate hi acha laga kyunki poori jagah saaf-suthri rakhi thi.${f.useSeo ? ` ${s.seo} ke liye aya tha, ummeed se badhkar kaam hogya.` : ''}`,
+    `Andar aate hi acha laga kyunki poori jagah saaf-suthri rakhi thi.${f.useSeo ? ` ${s.seo} ke hisaab se ummeed se badhkar experience rha.` : ''}`,
   (s, f) =>
-    `Zyada rukna nahi pada aur kaam ki quality bhot kadak rhi.${f.useOwner ? ` ${s.owner} ne khud dhyan diya ki sab sahi rahe.` : ''}`,
+    `Zyada rukna nahi pada aur quality bhot badhiya rhi.${f.useOwner ? ` ${s.owner} ne khud dhyan diya ki sab sahi rahe.` : ''}`,
   (s, f) =>
-    `Ab next time idhrich aane ka yaar. Kaam mai safai dikhti hai aur pehle se saari baat saaf bata dete hai.`,
+    `Ab next time idhrich aane ka yaar. Safai dikhti hai aur sabhi ache se handle karte hai.`,
   (s, f) =>
-    `${f.useBiz ? `${s.biz} mai` : 'Idhr'} bhot aaram se kaam hogya. Sabhi ke baat karne ka dhang ekdm mast aur apnaapan wala tha.`,
+    `${f.useBiz ? `${s.biz} mai` : 'Idhr'} bhot aaram se time bita. Sabhi ke baat karne ka dhang ekdm mast aur apnaapan wala tha.`,
   (s, f) =>
     `Gharwalon ke saath aya tha, kisi ko koi dikkat nahi hui.${f.useArea ? ` ${s.area} mai bharosemand jagah hai.` : ''}`,
   (s, f) =>
-    `Jaisa maine bola tha bilkul waisa hi ${s.service} kia. Kaam dekhkar sach mai dil khush hogya.`,
+    `Jaisa socha tha bilkul waisa hi ${s.service} mila. Experience dekhkar sach mai dil khush hogya.`,
   (s, f) =>
-    `${f.useSeo ? `${s.seo} ke liye` : `${s.service} ke liye`} sahi jagah hai bhai. Saaf saaman, shaant mahaul aur kaam ekdm jhakaas.`,
+    `${f.useSeo ? `${s.seo} ke liye` : `${s.service} ke liye`} sahi jagah hai bhai. Saaf setup, shaant mahaul aur sab ekdm jhakaas.`,
   (s, f) =>
     `Daam ke hisaab se poora paisa vasool laga. Bina kisi jhanjhat ke kaam time par nipat gaya.`,
   (s, f) =>

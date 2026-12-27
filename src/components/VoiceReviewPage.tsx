@@ -131,13 +131,14 @@ export function VoiceReviewPage({
     });
   }, [effectiveLang, isPreview, onAnalyticsEvent]);
 
-  // Play natural warm female greeting once on arrival if allowed by browser autoplay
+  // Play natural warm female greeting once on arrival ("Thank you for visiting <businessName>...")
   useEffect(() => {
     if (isPreview || !greetOnMount || hasPlayedWelcomeRef.current) return;
     hasPlayedWelcomeRef.current = true;
-    const greeting = buildVoiceWelcomeGreeting(effectiveLang);
+    const greeting = buildVoiceWelcomeGreeting(effectiveLang, profile.name);
     void speakVoiceResponse(greeting, effectiveLang, {
       businessId: profile.businessId,
+      businessName: profile.name,
       visitorId,
       onStart: () => setIsAssistantSpeaking(true),
       onEnd: () => setIsAssistantSpeaking(false),
@@ -147,7 +148,7 @@ export function VoiceReviewPage({
     return () => {
       stopVoiceResponse();
     };
-  }, [effectiveLang, greetOnMount, isPreview, profile.businessId, visitorId]);
+  }, [effectiveLang, greetOnMount, isPreview, profile.businessId, profile.name, visitorId]);
 
   // Stop any voice playback cleanly on unmount
   useEffect(() => {
@@ -161,6 +162,7 @@ export function VoiceReviewPage({
     setAssistantMessage(reply);
     void speakVoiceResponse(reply, effectiveLang, {
       businessId: profile.businessId,
+      businessName: profile.name,
       visitorId,
       onStart: () => setIsAssistantSpeaking(true),
       onEnd: () => setIsAssistantSpeaking(false),
@@ -280,6 +282,7 @@ export function VoiceReviewPage({
       const confirmMsg = buildVoicePreparingConfirmation(effectiveLang);
       void speakVoiceResponse(confirmMsg, effectiveLang, {
         businessId: profile.businessId,
+        businessName: profile.name,
         visitorId,
         onStart: () => setIsAssistantSpeaking(true),
         onEnd: () => setIsAssistantSpeaking(false),
@@ -435,7 +438,7 @@ export function VoiceReviewPage({
       transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
       className="w-full max-w-2xl mx-auto px-4 pt-3 pb-10 sm:pt-5 flex flex-col items-center"
     >
-      {/* Optional standalone business pill if opened outside CustomerReviewFlow shell */}
+      {/* Standalone business pill (renders once cleanly when top bar is suppressed) */}
       {showBusinessHeader && (
         <div className="rf-glass-pill inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl mb-4">
           <BusinessLogo
@@ -444,9 +447,16 @@ export function VoiceReviewPage({
             primaryColor={primaryColor}
             sizeClass="w-8 h-8"
           />
-          <span className="text-xs sm:text-sm font-semibold text-white">
-            {profile.name}
-          </span>
+          <div className="text-left min-w-0">
+            <p className="text-xs sm:text-sm font-semibold text-white truncate max-w-[215px] sm:max-w-[300px]">
+              {profile.name}
+            </p>
+            {(profile.category || profile.locality || profile.city) && (
+              <p className="text-[11px] text-slate-300/75 truncate max-w-[215px] sm:max-w-[300px]">
+                {[profile.category, profile.locality || profile.city].filter(Boolean).join(' • ')}
+              </p>
+            )}
+          </div>
         </div>
       )}
 
