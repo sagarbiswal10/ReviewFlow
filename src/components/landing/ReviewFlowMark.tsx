@@ -58,40 +58,40 @@ export function BrandedQrCard({
 }: BrandedQrCardProps) {
   const surfaceClass =
     tone === 'muted'
-      ? 'bg-[#B9B6AE] text-[#111114] rf-shadow-pink'
+      ? 'rf-mono-glass text-[#161618]'
       : tone === 'tilt'
-      ? 'bg-[#F5F3EE] text-[#111114] rf-shadow-dark-lg'
-      : 'bg-[#FFFFFF] text-[#111114] rf-shadow-pink';
+      ? 'rf-mono-glass-strong text-[#161618]'
+      : 'rf-mono-glass-strong text-[#161618]';
 
   return (
     <div
       style={style}
-      className={`relative rounded-2xl p-4 sm:p-5 border border-[#111114]/15 select-none ${surfaceClass} ${className}`}
+      className={`relative rounded-[26px] p-5 sm:p-6 select-none ${surfaceClass} ${className}`}
     >
       {verified && (
-        <div className="absolute -top-3 -right-3 z-10 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#16A34A] text-white text-[11px] font-bold shadow-lg border border-white/20 whitespace-nowrap">
-          <Check className="w-3 h-3 stroke-[3]" />
+        <div className="absolute -top-3 -right-3 z-10 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#161618] text-[#F8F7F4] text-[10px] font-medium tracking-wide shadow-[0_8px_20px_-8px_rgba(22,22,24,0.45)] border border-white/25 whitespace-nowrap">
+          <Check className="w-3 h-3 stroke-[2.5] text-[#9CC4AE]" />
           <span>Verified QR</span>
         </div>
       )}
 
-      <p className="text-center font-mono text-[9px] sm:text-[10px] font-semibold tracking-[0.22em] uppercase text-[#111114]/60 mb-2.5">
+      <p className="text-center font-mono text-[9px] sm:text-[10px] font-medium tracking-[0.22em] uppercase text-[#6E6E74] mb-3">
         SCAN TO REVIEW
       </p>
 
-      <div className="relative mx-auto w-[124px] h-[124px] sm:w-[144px] sm:h-[144px]">
+      <div className="relative mx-auto w-[124px] h-[124px] sm:w-[144px] sm:h-[144px] p-2 rounded-2xl bg-white/70 border border-white/90 shadow-[inset_0_1px_2px_rgba(22,22,24,0.04)]">
         <svg viewBox="0 0 120 120" className="w-full h-full" aria-label={`QR Code for ${label}`}>
           {/* Top-left finder */}
-          <rect x="4" y="4" width="30" height="30" rx="3" fill="none" stroke="#111114" strokeWidth="5" />
-          <rect x="12" y="12" width="14" height="14" rx="1.5" fill="#FF3D8B" />
+          <rect x="4" y="4" width="30" height="30" rx="4" fill="none" stroke="#161618" strokeWidth="5" />
+          <rect x="12" y="12" width="14" height="14" rx="2" fill="#7C6A5C" />
 
           {/* Top-right finder */}
-          <rect x="86" y="4" width="30" height="30" rx="3" fill="none" stroke="#111114" strokeWidth="5" />
-          <rect x="94" y="12" width="14" height="14" rx="1.5" fill="#FF3D8B" />
+          <rect x="86" y="4" width="30" height="30" rx="4" fill="none" stroke="#161618" strokeWidth="5" />
+          <rect x="94" y="12" width="14" height="14" rx="2" fill="#7C6A5C" />
 
           {/* Bottom-left finder */}
-          <rect x="4" y="86" width="30" height="30" rx="3" fill="none" stroke="#111114" strokeWidth="5" />
-          <rect x="12" y="94" width="14" height="14" rx="1.5" fill="#FF3D8B" />
+          <rect x="4" y="86" width="30" height="30" rx="4" fill="none" stroke="#161618" strokeWidth="5" />
+          <rect x="12" y="94" width="14" height="14" rx="2" fill="#7C6A5C" />
 
           {/* Data modules */}
           {QR_MODULES.map(([cx, cy]) => (
@@ -101,21 +101,21 @@ export function BrandedQrCard({
               y={4 + cy * 9.3}
               width="7.2"
               height="7.2"
-              rx="1.2"
-              fill="#111114"
+              rx="1.5"
+              fill="#1E1E22"
             />
           ))}
         </svg>
 
         {/* Center ReviewFlow Emblem */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="w-9 h-9 rounded-lg bg-white shadow-sm border border-black/10 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-white/95 shadow-[0_4px_12px_-4px_rgba(22,22,24,0.2)] border border-white flex items-center justify-center">
             <ReviewFlowMark size="sm" />
           </div>
         </div>
       </div>
 
-      <p className="mt-2.5 text-center font-display text-xs sm:text-sm font-bold tracking-tight text-[#111114]">
+      <p className="mt-3 text-center text-xs sm:text-sm font-semibold tracking-tight text-[#161618]">
         {label}
       </p>
     </div>

@@ -579,7 +579,7 @@ export function QuestionBuilderTab({
                 <button
                   type="button"
                   onClick={syncFromKnowledgeProfile}
-                  className="px-3.5 py-2 rounded-xl bg-[#5146E5] hover:bg-[#4338CA] text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="px-3.5 py-2 rounded-xl bg-[#8C6E5D] hover:bg-[#6E5243] text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Sync from Verified Profile</span>
@@ -587,7 +587,7 @@ export function QuestionBuilderTab({
                 <button
                   type="button"
                   onClick={loadSubcategoryQuestionBank}
-                  className="px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-800 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="px-3.5 py-2 rounded-xl border border-[#DECFC3] bg-[#F6EFE9] hover:bg-[#EFE4DB] text-xs font-semibold text-[#5C4335] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Load {resolvedTemplate.subcategoryName} Questions</span>

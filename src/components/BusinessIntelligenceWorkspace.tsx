@@ -61,6 +61,7 @@ import {
   sanitizeSeoKeywordPhrase,
   syncApprovedSeoItemsToLegacyFields,
 } from '../utils/seoKeywordEngine';
+import { AnimatePresence, motion } from 'motion/react';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 
 export type IntelligenceSubTab =
@@ -227,7 +228,7 @@ export function BusinessIntelligenceWorkspace({
   if (loading || !liveProfile) {
     return (
       <div className="rounded-2xl border border-[#E9EBF0] bg-white p-8 flex items-center justify-center gap-2 text-sm text-[#737887]">
-        <Loader2 className="w-4 h-4 animate-spin text-[#5146E5]" />
+        <Loader2 className="w-4 h-4 animate-spin text-[#8C6E5D]" />
         Loading Business Knowledge Profile...
       </div>
     );
@@ -642,7 +643,7 @@ export function BusinessIntelligenceWorkspace({
           <div className="space-y-1">
             {!simpleMode && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#5146E5]/10 px-2.5 py-0.5 text-xs font-semibold text-[#5146E5]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#8C6E5D]/10 px-2.5 py-0.5 text-xs font-semibold text-[#8C6E5D]">
                   <Sparkles className="w-3.5 h-3.5" />
                   {ui.archetypeLabel}
                 </span>
@@ -681,34 +682,48 @@ export function BusinessIntelligenceWorkspace({
               <button
                 type="button"
                 onClick={() => setIntakeDrawer(intakeDrawer === 'ai' ? 'none' : 'ai')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9EBF0] bg-[#F8F9FB] px-3 py-2 text-xs font-medium text-[#171923] hover:border-[#5146E5]"
+                className={`inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-medium cursor-pointer ${
+                  intakeDrawer === 'ai' ? 'rf-pearl-glass-btn-primary' : 'rf-pearl-glass-btn-secondary'
+                }`}
               >
-                <Wand2 className="w-3.5 h-3.5 text-[#5146E5]" />
-                AI Understand
+                <Wand2 className="w-3.5 h-3.5 text-[#8C6E5D]" />
+                <span>AI Understand</span>
               </button>
               <button
                 type="button"
                 onClick={() => setIntakeDrawer(intakeDrawer === 'website' ? 'none' : 'website')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9EBF0] bg-[#F8F9FB] px-3 py-2 text-xs font-medium text-[#171923] hover:border-[#5146E5]"
+                className={`inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-medium cursor-pointer ${
+                  intakeDrawer === 'website' ? 'rf-pearl-glass-btn-primary' : 'rf-pearl-glass-btn-secondary'
+                }`}
               >
-                <Globe className="w-3.5 h-3.5 text-[#5146E5]" />
-                Import Website
+                <Globe className="w-3.5 h-3.5 text-[#8C6E5D]" />
+                <span>Import Website</span>
               </button>
               <button
                 type="button"
                 onClick={() => setIntakeDrawer(intakeDrawer === 'docs' ? 'none' : 'docs')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9EBF0] bg-[#F8F9FB] px-3 py-2 text-xs font-medium text-[#171923] hover:border-[#5146E5]"
+                className={`inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-medium cursor-pointer ${
+                  intakeDrawer === 'docs' ? 'rf-pearl-glass-btn-primary' : 'rf-pearl-glass-btn-secondary'
+                }`}
               >
-                <Upload className="w-3.5 h-3.5 text-[#5146E5]" />
-                Upload PDF / Menu
+                <Upload className="w-3.5 h-3.5 text-[#8C6E5D]" />
+                <span>Upload PDF / Menu</span>
               </button>
             </div>
           )}
         </div>
 
         {/* AI Re-scan / Import Drawer */}
+        <AnimatePresence initial={false}>
         {intakeDrawer !== 'none' && !readOnly && (
-          <div className="rounded-xl border border-[#5146E5]/25 bg-[#F8F9FB] p-4 space-y-3">
+          <motion.div
+            key={intakeDrawer}
+            initial={{ opacity: 0, y: -8, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.99 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="rounded-2xl border border-white/80 bg-[#F6F1EA]/70 backdrop-blur-xl p-4 space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]"
+          >
             {intakeDrawer === 'ai' && (
               <>
                 <div className="text-xs font-semibold text-[#171923]">
@@ -725,9 +740,9 @@ export function BusinessIntelligenceWorkspace({
                   <button
                     type="button"
                     onClick={() => setIntakeDrawer('none')}
-                    className="rounded-lg px-3 py-1.5 text-xs text-[#737887]"
+                    className="rounded-xl px-3 py-1.5 text-xs font-medium rf-pearl-glass-btn-secondary cursor-pointer"
                   >
-                    Close
+                    <span>Close</span>
                   </button>
                   <button
                     type="button"
@@ -748,10 +763,10 @@ export function BusinessIntelligenceWorkspace({
                         setExtracting(false);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#5146E5] px-3.5 py-1.5 text-xs font-semibold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold rf-pearl-glass-btn-primary cursor-pointer"
                   >
                     {extracting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    Extract Suggestions
+                    <span>Extract Suggestions</span>
                   </button>
                 </div>
               </>
@@ -785,10 +800,10 @@ export function BusinessIntelligenceWorkspace({
                       setExtracting(false);
                     }
                   }}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#5146E5] px-4 py-2 text-xs font-semibold text-white"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold rf-pearl-glass-btn-primary cursor-pointer"
                 >
                   {extracting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Scan Public Website
+                  <span>Scan Public Website</span>
                 </button>
               </div>
             )}
@@ -828,19 +843,20 @@ export function BusinessIntelligenceWorkspace({
                   type="button"
                   disabled={extracting}
                   onClick={() => docUploadRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#5146E5] px-4 py-2 text-xs font-semibold text-white"
+                  className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold rf-pearl-glass-btn-primary cursor-pointer"
                 >
                   {extracting ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
                     <FileText className="w-3.5 h-3.5" />
                   )}
-                  {extracting ? 'Extracting...' : 'Choose Documents'}
+                  <span>{extracting ? 'Extracting...' : 'Choose Documents'}</span>
                 </button>
               </div>
             )}
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
 
         {/* Pending AI Suggestions Banner */}
         {pendingSuggestionsCount > 0 && !readOnly && (
@@ -855,16 +871,16 @@ export function BusinessIntelligenceWorkspace({
                 const confirmed = setVerificationOnAllSuggestedItems(liveProfile, 'owner_confirmed');
                 await persistProfile(confirmed, 'Confirmed all AI-suggested offerings & attributes');
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+              className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold rf-pearl-glass-btn-primary cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Confirm All Suggestions
+              <span>Confirm All Suggestions</span>
             </button>
           </div>
         )}
 
-        {/* Sub-Navigation Pills */}
-        <div className="flex flex-wrap gap-1.5 border-t border-[#E9EBF0] pt-3.5">
+        {/* Sub-Navigation Pills with Sliding Iridescent Glass Indicator */}
+        <div className="flex flex-wrap gap-1.5 border-t border-black/[0.06] pt-3.5">
           {(
             [
               ['overview', 'Intelligence Summary', Briefcase],
@@ -880,21 +896,31 @@ export function BusinessIntelligenceWorkspace({
             ] as const
           )
             .filter(([id]) => !simpleMode || id === 'products' || id === 'services' || id === 'staff')
-            .map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setSubTab(id)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium transition ${
-                subTab === id
-                  ? 'bg-[#5146E5] text-white shadow-xs'
-                  : 'bg-[#F8F9FB] text-[#737887] hover:text-[#171923]'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {label}
-            </button>
-          ))}
+            .map(([id, label, Icon]) => {
+              const isActive = subTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setSubTab(id)}
+                  className={`relative inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors rf-glass-tab-btn ${
+                    isActive
+                      ? 'text-[#1F1A18] font-semibold'
+                      : 'text-[#5C554E] hover:text-[#1B1917] rf-pearl-glass-btn-secondary'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="bi-subtab-glass-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.85 }}
+                      className="absolute inset-0 rounded-2xl rf-iridescent-active-pill pointer-events-none"
+                    />
+                  )}
+                  <Icon className="relative z-10 w-3.5 h-3.5 shrink-0" />
+                  <span className="relative z-10">{label}</span>
+                </button>
+              );
+            })}
         </div>
       </div>
 
@@ -909,6 +935,14 @@ export function BusinessIntelligenceWorkspace({
         </div>
       )}
 
+      {/* Animated Glass Sheet Transition on Sub-Tab Switch */}
+      <motion.div
+        key={subTab}
+        initial={{ opacity: 0, y: 12, scale: 0.994 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        className="space-y-5"
+      >
       {/* ====================================================================
           SUB-TAB 1: INTELLIGENCE SUMMARY & HYBRID BUSINESS TYPE
          ==================================================================== */}
@@ -1028,7 +1062,7 @@ export function BusinessIntelligenceWorkspace({
                 <button
                   type="button"
                   onClick={handleSyncDynamicFeedbackQuestions}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#5146E5]/30 bg-[#5146E5]/[0.05] px-3.5 py-2 text-xs font-semibold text-[#5146E5] hover:bg-[#5146E5]/10"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#8C6E5D]/30 bg-[#8C6E5D]/[0.05] px-3.5 py-2 text-xs font-semibold text-[#8C6E5D] hover:bg-[#8C6E5D]/10"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Sync Customer Questions from Verified Profile
@@ -1048,7 +1082,7 @@ export function BusinessIntelligenceWorkspace({
                       'Saved custom business type & recomputed dynamic UI',
                     )
                   }
-                  className="rounded-xl bg-[#5146E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]"
+                  className="rounded-xl bg-[#8C6E5D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#6E5243]"
                 >
                   Save Business Identity
                 </button>
@@ -1135,8 +1169,8 @@ export function BusinessIntelligenceWorkspace({
                   <label className="block text-[11px] font-medium text-[#737887] mb-1">
                     Price (Optional)
                   </label>
-                  <div className="flex items-center rounded-xl border border-[#E9EBF0] bg-white overflow-hidden focus-within:border-[#5146E5]">
-                    <span className="px-2.5 py-2 bg-[#F8F9FB] border-r border-[#E9EBF0] text-xs font-semibold text-[#5146E5] select-none">
+                  <div className="flex items-center rounded-xl border border-[#E9EBF0] bg-white overflow-hidden focus-within:border-[#8C6E5D]">
+                    <span className="px-2.5 py-2 bg-[#F8F9FB] border-r border-[#E9EBF0] text-xs font-semibold text-[#8C6E5D] select-none">
                       ₹
                     </span>
                     <input
@@ -1206,7 +1240,7 @@ export function BusinessIntelligenceWorkspace({
                   type="button"
                   disabled={saving}
                   onClick={handleSaveProduct}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#5146E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#8C6E5D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#6E5243]"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   {editingProductId ? 'Update Product' : 'Add Product'}
@@ -1245,7 +1279,7 @@ export function BusinessIntelligenceWorkspace({
                             {prod.category}
                           </span>
                           {prod.priceLabel && (
-                            <span className="text-xs font-medium text-[#5146E5]">
+                            <span className="text-xs font-medium text-[#8C6E5D]">
                               {/^\d/.test(prod.priceLabel.trim()) ? `₹${prod.priceLabel.trim()}` : prod.priceLabel}
                             </span>
                           )}
@@ -1432,8 +1466,8 @@ export function BusinessIntelligenceWorkspace({
                   placeholder="Duration (optional, e.g. 45 mins)"
                   className="rounded-xl border border-[#E9EBF0] px-3 py-2 text-xs"
                 />
-                <div className="flex items-center rounded-xl border border-[#E9EBF0] bg-white overflow-hidden focus-within:border-[#5146E5]">
-                  <span className="px-2.5 py-2 bg-[#F8F9FB] border-r border-[#E9EBF0] text-xs font-semibold text-[#5146E5] select-none">
+                <div className="flex items-center rounded-xl border border-[#E9EBF0] bg-white overflow-hidden focus-within:border-[#8C6E5D]">
+                  <span className="px-2.5 py-2 bg-[#F8F9FB] border-r border-[#E9EBF0] text-xs font-semibold text-[#8C6E5D] select-none">
                     ₹
                   </span>
                   <input
@@ -1483,7 +1517,7 @@ export function BusinessIntelligenceWorkspace({
                   type="button"
                   disabled={saving}
                   onClick={handleSaveService}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#5146E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#8C6E5D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#6E5243]"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   {editingServiceId ? 'Update Service' : 'Add Service'}
@@ -1521,7 +1555,7 @@ export function BusinessIntelligenceWorkspace({
                             <span className="text-[11px] text-[#737887]">· {svc.durationLabel}</span>
                           )}
                           {svc.priceLabel && (
-                            <span className="text-xs font-medium text-[#5146E5]">
+                            <span className="text-xs font-medium text-[#8C6E5D]">
                               {svc.priceLabel}
                             </span>
                           )}
@@ -1534,7 +1568,7 @@ export function BusinessIntelligenceWorkspace({
                           <p className="text-[11px] text-[#737887]">{svc.description}</p>
                         )}
                         {assignedNames.length > 0 && (
-                          <div className="text-[11px] text-[#5146E5]">
+                          <div className="text-[11px] text-[#8C6E5D]">
                             Handled by: {assignedNames.join(', ')}
                           </div>
                         )}
@@ -1626,7 +1660,7 @@ export function BusinessIntelligenceWorkspace({
           <div className="rounded-2xl border border-[#E9EBF0] bg-white p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="space-y-0.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#171923]">
-                <Lock className="w-3.5 h-3.5 text-[#5146E5]" />
+                <Lock className="w-3.5 h-3.5 text-[#8C6E5D]" />
                 <span>Staff Privacy & AI Mention Safeguards Active</span>
               </div>
               <p className="text-xs text-[#737887]">
@@ -1723,7 +1757,7 @@ export function BusinessIntelligenceWorkspace({
                   type="button"
                   disabled={saving}
                   onClick={handleSaveStaff}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#5146E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#8C6E5D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#6E5243]"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   {editingStaffId ? 'Update Staff' : 'Add Staff'}
@@ -1782,7 +1816,7 @@ export function BusinessIntelligenceWorkspace({
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-9 w-9 rounded-full bg-[#5146E5]/10 text-[#5146E5] flex items-center justify-center text-xs font-bold shrink-0">
+                      <div className="h-9 w-9 rounded-full bg-[#8C6E5D]/10 text-[#8C6E5D] flex items-center justify-center text-xs font-bold shrink-0">
                         {st.fullName.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0">
@@ -1876,7 +1910,7 @@ export function BusinessIntelligenceWorkspace({
           <div className="rounded-2xl border border-[#E9EBF0] bg-white p-5 space-y-4">
             <div>
               <h3 className="text-sm font-semibold text-[#171923] flex items-center gap-2">
-                <Award className="w-4 h-4 text-[#5146E5]" />
+                <Award className="w-4 h-4 text-[#8C6E5D]" />
                 {ui.specialtiesSectionTitle}
               </h3>
               <p className="text-xs text-[#737887] mt-0.5">
@@ -1913,7 +1947,7 @@ export function BusinessIntelligenceWorkspace({
                       `Added specialty "${item.name}"`,
                     );
                   }}
-                  className="rounded-xl bg-[#5146E5] px-4 py-2 text-xs font-semibold text-white"
+                  className="rounded-xl bg-[#8C6E5D] px-4 py-2 text-xs font-semibold text-white"
                 >
                   Add
                 </button>
@@ -1982,7 +2016,7 @@ export function BusinessIntelligenceWorkspace({
           <div className="rounded-2xl border border-[#E9EBF0] bg-white p-5 space-y-4">
             <div>
               <h3 className="text-sm font-semibold text-[#171923] flex items-center gap-2">
-                <Wifi className="w-4 h-4 text-[#5146E5]" />
+                <Wifi className="w-4 h-4 text-[#8C6E5D]" />
                 {ui.amenitiesSectionTitle}
               </h3>
               <p className="text-xs text-[#737887] mt-0.5">
@@ -2019,7 +2053,7 @@ export function BusinessIntelligenceWorkspace({
                       `Added amenity "${item.name}"`,
                     );
                   }}
-                  className="rounded-xl bg-[#5146E5] px-4 py-2 text-xs font-semibold text-white"
+                  className="rounded-xl bg-[#8C6E5D] px-4 py-2 text-xs font-semibold text-white"
                 >
                   Add
                 </button>
@@ -2106,7 +2140,7 @@ export function BusinessIntelligenceWorkspace({
                   type="button"
                   disabled={saving}
                   onClick={handleRegenerateSevenBucketSeo}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#5146E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA] shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#8C6E5D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#6E5243] shrink-0"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Regenerate 7-Bucket SEO
@@ -2152,7 +2186,7 @@ export function BusinessIntelligenceWorkspace({
                 onClick={() => setSeoBucketFilter('all')}
                 className={`rounded-full px-3 py-1 text-[11px] font-medium ${
                   seoBucketFilter === 'all'
-                    ? 'bg-[#5146E5] text-white'
+                    ? 'bg-[#8C6E5D] text-white'
                     : 'bg-[#F8F9FB] text-[#737887]'
                 }`}
               >
@@ -2165,7 +2199,7 @@ export function BusinessIntelligenceWorkspace({
                   onClick={() => setSeoBucketFilter(bk)}
                   className={`rounded-full px-3 py-1 text-[11px] font-medium ${
                     seoBucketFilter === bk
-                      ? 'bg-[#5146E5] text-white'
+                      ? 'bg-[#8C6E5D] text-white'
                       : 'bg-[#F8F9FB] text-[#737887]'
                   }`}
                 >
@@ -2247,7 +2281,7 @@ export function BusinessIntelligenceWorkspace({
                             type="text"
                             value={editingSeoText}
                             onChange={(e) => setEditingSeoText(e.target.value)}
-                            className="flex-1 rounded border border-[#5146E5] bg-white px-2 py-0.5 text-xs"
+                            className="flex-1 rounded border border-[#8C6E5D] bg-white px-2 py-0.5 text-xs"
                           />
                           <button
                             type="button"
@@ -2262,7 +2296,7 @@ export function BusinessIntelligenceWorkspace({
                                 `Edited SEO keyword to "${cleaned}"`,
                               );
                             }}
-                            className="rounded bg-[#5146E5] px-2 py-0.5 text-white text-[11px]"
+                            className="rounded bg-[#8C6E5D] px-2 py-0.5 text-white text-[11px]"
                           >
                             Save
                           </button>
@@ -2328,6 +2362,7 @@ export function BusinessIntelligenceWorkspace({
           </div>
         </div>
       )}
+      </motion.div>
     </div>
   );
 }

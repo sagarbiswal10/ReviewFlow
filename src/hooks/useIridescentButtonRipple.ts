@@ -16,13 +16,16 @@ export function useIridescentButtonRipple() {
     const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       const btn = target?.closest?.(
-        '.rf-pearl-glass-btn-primary, .rf-pearl-glass-btn-secondary',
+        '.rf-pearl-glass-btn-primary, .rf-pearl-glass-btn-secondary, .rf-glass-tab-btn, .rf-mono-btn-primary, .rf-mono-btn-secondary, .rf-mono-glass-tab, .portal-embedded-stage button, .admin-embedded-stage button',
       ) as HTMLElement | null;
       if (!btn || (btn as HTMLButtonElement).disabled) return;
 
+      // Avoid clipping weird tiny checkboxes/color pickers
+      const rect = btn.getBoundingClientRect();
+      if (rect.width < 22 || rect.height < 22) return;
+
       // Trigger diagonal iridescent sheen & ethereal halo glow
       btn.removeAttribute('data-rf-pulse');
-      // Force minimal reflow on the element to allow rapid re-trigger
       void btn.offsetWidth;
       btn.setAttribute('data-rf-pulse', 'true');
 
@@ -35,9 +38,17 @@ export function useIridescentButtonRipple() {
         }, 720),
       );
 
+      // Ensure ripple stays clipped neatly inside rounded edges
+      const computedPos = window.getComputedStyle(btn).position;
+      if (computedPos === 'static') {
+        btn.style.position = 'relative';
+      }
+      if (window.getComputedStyle(btn).overflow === 'visible') {
+        btn.style.overflow = 'hidden';
+      }
+
       // Spawn translucent pastel iridescent ripple at exact click coordinates
-      const rect = btn.getBoundingClientRect();
-      const size = Math.max(rect.width, rect.height) * 0.92;
+      const size = Math.max(rect.width, rect.height) * 1.15;
       const ripple = document.createElement('span');
       ripple.className = 'rf-iridescent-ripple';
       ripple.style.width = `${size}px`;
@@ -48,7 +59,7 @@ export function useIridescentButtonRipple() {
       ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
       window.setTimeout(() => {
         if (ripple.isConnected) ripple.remove();
-      }, 760);
+      }, 780);
     };
 
     document.addEventListener('pointerdown', handlePointerDown, { passive: true });

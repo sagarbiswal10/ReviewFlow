@@ -87,7 +87,7 @@ export function BusinessInsightsPanel({
         <SaasCard isDark={isDark} padding="md" className="lg:col-span-5 space-y-3.5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-[#5146E5]/10 text-[#5146E5] flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-[#8C6E5D]/10 text-[#8C6E5D] flex items-center justify-center shrink-0">
                 <Target className="w-4 h-4" />
               </div>
               <div>
@@ -132,7 +132,7 @@ export function BusinessInsightsPanel({
                   type="button"
                   disabled={savingGoal}
                   onClick={handleSaveGoal}
-                  className="ml-auto inline-flex items-center gap-1 rounded-lg bg-[#5146E5] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                  className="ml-auto inline-flex items-center gap-1 rounded-lg bg-[#8C6E5D] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>{savingGoal ? 'Saving...' : 'Save'}</span>
@@ -155,7 +155,7 @@ export function BusinessInsightsPanel({
               </div>
               <div className={`h-2.5 w-full rounded-full overflow-hidden ${trackBg}`}>
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#5146E5] to-emerald-500 transition-all duration-300"
+                  className="h-full rounded-full bg-gradient-to-r from-[#8C6E5D] to-emerald-500 transition-all duration-300"
                   style={{ width: `${insights.monthlyGoal.progressPct}%` }}
                 />
               </div>
@@ -193,7 +193,7 @@ export function BusinessInsightsPanel({
               {insights.loveAndFix.fixBullet}
             </li>
             <li className={`rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${ui.subtleSurface} ${ui.textPrimary}`}>
-              <span className="inline-block w-2 h-2 rounded-full bg-[#5146E5] mr-2 align-middle" />
+              <span className="inline-block w-2 h-2 rounded-full bg-[#8C6E5D] mr-2 align-middle" />
               {insights.loveAndFix.tipBullet}
             </li>
           </ul>
@@ -205,7 +205,7 @@ export function BusinessInsightsPanel({
         <SaasCard isDark={isDark} padding="none" className="overflow-hidden">
           <div className={`px-5 py-4 border-b ${ui.border} flex items-center justify-between gap-2`}>
             <div className="flex items-center gap-2">
-              <Award className="w-4 h-4 text-[#5146E5]" />
+              <Award className="w-4 h-4 text-[#8C6E5D]" />
               <div>
                 <h3 className={`text-sm font-semibold ${ui.textPrimary}`}>
                   {terminology.topSectionTitle}
@@ -267,7 +267,7 @@ export function BusinessInsightsPanel({
         <SaasCard isDark={isDark} padding="none" className="overflow-hidden">
           <div className={`px-5 py-4 border-b ${ui.border} flex items-center justify-between gap-2`}>
             <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#5146E5]" />
+              <Users className="w-4 h-4 text-[#8C6E5D]" />
               <div>
                 <h3 className={`text-sm font-semibold ${ui.textPrimary}`}>
                   Staff Scorecard
@@ -297,7 +297,7 @@ export function BusinessInsightsPanel({
                   className="px-5 py-3 flex items-center justify-between gap-3 text-xs"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-full bg-[#5146E5]/10 text-[#5146E5] flex items-center justify-center font-bold text-xs shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-[#8C6E5D]/10 text-[#8C6E5D] flex items-center justify-center font-bold text-xs shrink-0">
                       {staff.name.charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">
@@ -354,7 +354,7 @@ export function BusinessInsightsPanel({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <SaasCard isDark={isDark} padding="md" className="lg:col-span-5 space-y-3.5">
           <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-[#5146E5]" />
+            <Globe className="w-4 h-4 text-[#8C6E5D]" />
             <div>
               <h3 className={`text-sm font-semibold ${ui.textPrimary}`}>
                 Language Breakdown
@@ -378,7 +378,7 @@ export function BusinessInsightsPanel({
                 </div>
                 <div className={`h-2 rounded-full overflow-hidden ${trackBg}`}>
                   <div
-                    className="h-full rounded-full bg-[#5146E5]"
+                    className="h-full rounded-full bg-[#8C6E5D]"
                     style={{ width: `${lang.pct}%` }}
                   />
                 </div>
@@ -390,7 +390,7 @@ export function BusinessInsightsPanel({
         <SaasCard isDark={isDark} padding="md" className="lg:col-span-7 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#5146E5]" />
+              <Clock className="w-4 h-4 text-[#8C6E5D]" />
               <div>
                 <h3 className={`text-sm font-semibold ${ui.textPrimary}`}>
                   Peak Hours &amp; Busy Days
@@ -400,7 +400,7 @@ export function BusinessInsightsPanel({
                 </p>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#5146E5]/10 px-2.5 py-1 text-[11px] font-semibold text-[#5146E5]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#8C6E5D]/10 px-2.5 py-1 text-[11px] font-semibold text-[#8C6E5D]">
               <TrendingUp className="w-3 h-3" />
               Peak: {insights.peakHeatmap.peakLabel}
             </span>
@@ -417,7 +417,7 @@ export function BusinessInsightsPanel({
                 </span>
                 <div className={`w-full h-10 rounded-md flex items-end overflow-hidden p-0.5 ${trackBg}`}>
                   <div
-                    className="w-full rounded-sm bg-[#5146E5] transition-all"
+                    className="w-full rounded-sm bg-[#8C6E5D] transition-all"
                     style={{
                       height: `${Math.max(d.count > 0 ? 18 : 4, d.pct)}%`,
                       opacity: d.count > 0 ? Math.max(0.35, d.pct / 100) : 0.15,

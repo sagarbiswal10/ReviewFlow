@@ -1607,19 +1607,24 @@ export function ManagementConsoleView({
                           onClick={() => {
                             if (!t.disabled) setDetailTab(t.id);
                           }}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-1.5 ${
+                          className={`relative px-3.5 py-2 rounded-2xl text-xs font-medium whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-1.5 rf-glass-tab-btn ${
                             t.disabled
                               ? 'text-[#737887]/60 cursor-not-allowed'
                               : active
-                                ? isDark
-                                  ? 'bg-[#DFBDA6]/15 text-[#F3F4F6] cursor-pointer'
-                                  : 'bg-[#8C6E5D]/[0.08] text-[#8C6E5D] font-semibold cursor-pointer'
+                                ? 'text-[#1F1A18] font-semibold cursor-pointer'
                                 : `${ui.textSecondary} hover:${ui.textPrimary} cursor-pointer`
                           }`}
                         >
-                          <span>{t.label}</span>
+                          {active && (
+                            <motion.span
+                              layoutId="admin-detail-tab-glass-pill"
+                              transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.85 }}
+                              className="absolute inset-0 rounded-2xl rf-iridescent-active-pill pointer-events-none"
+                            />
+                          )}
+                          <span className="relative z-10">{t.label}</span>
                           {t.disabled && (
-                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200/60 text-[#737887]">
+                            <span className="relative z-10 text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200/60 text-[#737887]">
                               Disabled
                             </span>
                           )}

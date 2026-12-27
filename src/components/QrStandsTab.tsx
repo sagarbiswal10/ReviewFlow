@@ -382,7 +382,7 @@ export function QrStandsTab({
           </div>
           <div className="mt-2.5 h-1.5 w-full rounded-full bg-[#E9EBF0] overflow-hidden">
             <div
-              className="h-full bg-[#5146E5] rounded-full transition-all"
+              className="h-full bg-[#8C6E5D] rounded-full transition-all"
               style={{ width: `${Math.min(100, Math.round((stands.length / standLimit) * 100))}%` }}
             />
           </div>
@@ -472,7 +472,7 @@ export function QrStandsTab({
                 value={newPlacement}
                 onChange={(e) => setNewPlacement(e.target.value)}
                 disabled={remainingSlots === 0}
-                className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs font-medium text-[#171923] focus:outline-none focus:border-[#5146E5]"
+                className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs font-medium text-[#171923] focus:outline-none focus:border-[#8C6E5D]"
               >
                 {STAND_PLACEMENT_PRESETS.map((preset) => (
                   <option key={preset} value={preset}>
@@ -494,7 +494,7 @@ export function QrStandsTab({
                   onChange={(e) => setCustomPlacement(e.target.value)}
                   placeholder="e.g., Patio Bar Stand"
                   disabled={remainingSlots === 0}
-                  className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs text-[#171923] focus:outline-none focus:border-[#5146E5]"
+                  className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs text-[#171923] focus:outline-none focus:border-[#8C6E5D]"
                 />
               </div>
             ) : (
@@ -508,7 +508,7 @@ export function QrStandsTab({
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder={`e.g., ${newPlacement} #${stands.length + 1}`}
                   disabled={remainingSlots === 0}
-                  className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs text-[#171923] focus:outline-none focus:border-[#5146E5]"
+                  className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs text-[#171923] focus:outline-none focus:border-[#8C6E5D]"
                 />
               </div>
             )}
@@ -561,7 +561,7 @@ export function QrStandsTab({
 
                   <div className="min-w-0 flex-1 space-y-3 text-center sm:text-left w-full">
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-                      <span className="text-[11px] font-mono font-medium text-[#5146E5] bg-[#5146E5]/[0.08] px-2 py-0.5 rounded-md">
+                      <span className="text-[11px] font-mono font-medium text-[#8C6E5D] bg-[#8C6E5D]/[0.08] px-2 py-0.5 rounded-md">
                         Slot #{stand.slotNumber}
                       </span>
                       {isBest && (
@@ -689,7 +689,7 @@ export function QrStandsTab({
                         disabled={exportingPdfId === stand.id}
                         onClick={() => handleDownloadStandPdf(stand)}
                       >
-                        <FileText className="w-3.5 h-3.5 text-[#5146E5]" />
+                        <FileText className="w-3.5 h-3.5 text-[#8C6E5D]" />
                         <span>{exportingPdfId === stand.id ? 'PDF...' : 'Poster PDF'}</span>
                       </SaasButton>
                     )}
@@ -807,7 +807,7 @@ export function QrStandsTab({
                 max={25}
                 value={reqCount}
                 onChange={(e) => setReqCount(Math.max(1, Number(e.target.value) || 1))}
-                className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs font-semibold text-[#171923] focus:outline-none focus:border-[#5146E5]"
+                className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs font-semibold text-[#171923] focus:outline-none focus:border-[#8C6E5D]"
               />
             </div>
             <div className="sm:col-span-2">
@@ -820,7 +820,7 @@ export function QrStandsTab({
                 value={reqReason}
                 onChange={(e) => setReqReason(e.target.value)}
                 placeholder="e.g., Expanding patio seating with 4 new tables"
-                className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs text-[#171923] focus:outline-none focus:border-[#5146E5]"
+                className="w-full h-10 px-3 rounded-[10px] border border-[#E9EBF0] bg-[#FFFFFF] text-xs text-[#171923] focus:outline-none focus:border-[#8C6E5D]"
               />
             </div>
           </div>

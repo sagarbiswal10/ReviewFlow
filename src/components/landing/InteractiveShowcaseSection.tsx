@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Award,
   BarChart3,
   Check,
   CheckCircle2,
+  Copy,
   Download,
   FileBarChart2,
   Languages,
@@ -25,7 +26,7 @@ import { ReviewFlowMark } from './ReviewFlowMark';
 
 type ShowcaseMode = 'guest' | 'stands' | 'analytics';
 type DraftTone = 'short' | 'detailed' | 'professional';
-type TemplatePreviewId = 'midnight' | 'pulse' | 'editorial' | 'classic';
+type TemplatePreviewId = 'alabaster' | 'obsidian' | 'warm-stone' | 'silver-mist';
 
 const SHOWCASE_PILLS = [
   'Balayage',
@@ -42,11 +43,11 @@ const LANGUAGE_TABS: { id: ReviewLanguage; label: string }[] = [
   { id: 'hinglish', label: 'Hinglish' },
 ];
 
-const TEMPLATE_SWATCHES: { id: TemplatePreviewId; label: string; accent: string }[] = [
-  { id: 'midnight', label: 'Midnight Studio', accent: '#FF3D8B' },
-  { id: 'pulse', label: 'Pulse Light', accent: '#2563EB' },
-  { id: 'editorial', label: 'Warm Editorial', accent: '#F59E0B' },
-  { id: 'classic', label: 'Classic Cards', accent: '#10B981' },
+const TEMPLATE_SWATCHES: { id: TemplatePreviewId; label: string }[] = [
+  { id: 'alabaster', label: 'Alabaster Glass' },
+  { id: 'warm-stone', label: 'Warm Stone' },
+  { id: 'silver-mist', label: 'Silver Mist' },
+  { id: 'obsidian', label: 'Graphite Glass' },
 ];
 
 interface StandItem {
@@ -69,14 +70,14 @@ interface InteractiveShowcaseSectionProps {
   onTryDemo: () => void;
 }
 
-export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSectionProps) {
+export function InteractiveShowcaseSection({ onTryDemo: _onTryDemo }: InteractiveShowcaseSectionProps) {
   const [mode, setMode] = useState<ShowcaseMode>('guest');
   const [selectedPills, setSelectedPills] = useState<string[]>([
     'Balayage',
     'Studio Atmosphere',
   ]);
   const [language, setLanguage] = useState<ReviewLanguage>('en');
-  const [templatePreview, setTemplatePreview] = useState<TemplatePreviewId>('midnight');
+  const [templatePreview, setTemplatePreview] = useState<TemplatePreviewId>('alabaster');
   const [tone, setTone] = useState<DraftTone>('short');
   const [phraseIdx, setPhraseIdx] = useState(0);
   const [copiedToast, setCopiedToast] = useState(false);
@@ -193,171 +194,184 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
 
   const activeTemplateSwatch =
     TEMPLATE_SWATCHES.find((t) => t.id === templatePreview) ?? TEMPLATE_SWATCHES[0];
+  const isDarkPreview = templatePreview === 'obsidian';
 
-  const isLightGuestPreview = templatePreview === 'pulse' || templatePreview === 'editorial';
+  const guestSurfaceClass =
+    templatePreview === 'obsidian'
+      ? 'bg-gradient-to-br from-[#232327] to-[#161618] text-[#F8F7F4] border-white/10'
+      : templatePreview === 'warm-stone'
+      ? 'bg-gradient-to-br from-[#F3EFEA]/85 to-[#E9E3DC]/70 text-[#161618] border-black/[0.06]'
+      : templatePreview === 'silver-mist'
+      ? 'bg-gradient-to-br from-[#F0F2F5]/85 to-[#E6E9EE]/70 text-[#161618] border-black/[0.06]'
+      : 'bg-gradient-to-br from-white/75 to-[#F6F5F2]/65 text-[#161618] border-black/[0.06]';
 
   return (
-    <section id="showcase" className="relative w-full overflow-hidden">
-      {/* Upper Warm Stone Intro Band */}
-      <div className="rf-dot-grid-stone pt-20 lg:pt-24 pb-28 sm:pb-36">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
-            <motion.h2
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-80px' }}
-              transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-              className="font-display text-4xl sm:text-5xl lg:text-[3.75rem] font-bold tracking-tight text-[#111114] leading-[1.02] max-w-2xl"
-            >
+    <section
+      id="showcase"
+      className="relative z-10 w-full py-20 lg:py-28 border-t border-black/[0.06] overflow-hidden"
+    >
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Header */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-80px' }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            className="max-w-2xl"
+          >
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full rf-mono-glass font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#525257] mb-4">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#3F7D5E]" />
+              <span>INTERACTIVE WORKSPACE</span>
+            </span>
+            <h2 className="text-4xl sm:text-5xl lg:text-[3.35rem] font-semibold tracking-[-0.035em] text-[#161618] leading-[1.04]">
               See the customer
               <br />
-              journey{' '}
-              <span className="font-editorial text-[1.06em] font-normal">in seconds.</span>
-            </motion.h2>
+              journey <span className="text-[#6E6E74] font-normal">in seconds.</span>
+            </h2>
+          </motion.div>
 
-            <motion.p
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-80px' }}
-              transition={{ duration: 0.65, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-              className="text-sm sm:text-base text-[#111114]/75 max-w-sm leading-relaxed"
-            >
-              Test multilingual review generation and form templates below, or switch tabs to
-              explore 4-stand QR attribution and weekly PDF reports.
-            </motion.p>
-          </div>
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-80px' }}
+            transition={{ duration: 0.6, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+            className="text-sm sm:text-base text-[#525257] max-w-sm leading-relaxed"
+          >
+            Try multilingual review generation, simulate 4-stand QR scans, and inspect weekly PDF
+            reports inside one calm glass window.
+          </motion.p>
         </div>
-      </div>
 
-      {/* Overlapping Dark Stage Seam */}
-      <div className="rf-dot-grid-dark pb-20 lg:pb-24">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 -mt-20 sm:-mt-24">
-          <SpatialTilt maxTilt={2.2} scale={1.005} glare={false} className="rounded-[28px]">
-            <motion.div
-              initial={{ opacity: 0, y: 36, rotateX: 8 }}
-              whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
-              viewport={{ once: true, margin: '-60px' }}
-              transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-              className="rounded-[28px] bg-[#141418] border border-white/10 shadow-[0_32px_80px_-20px_rgba(0,0,0,0.8)] overflow-hidden"
-            >
-              {/* Showcase Window Header Bar */}
-              <div className="px-5 sm:px-7 py-4 border-b border-white/8 flex flex-wrap items-center justify-between gap-4 bg-[#18181D]">
-                <div className="flex items-center gap-3 min-w-0">
-                  <ReviewFlowMark size="sm" />
-                  <span className="text-white/30 text-sm">/</span>
-                  <span className="font-display text-sm font-bold text-white truncate">
-                    ReviewFlow
-                  </span>
-                  <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-md bg-white/8 border border-white/10 font-mono text-[10px] text-white/60">
-                    Interactive Storefront
-                  </span>
+        {/* Frosted Glass Interactive Window */}
+        <SpatialTilt maxTilt={1.8} scale={1.004} glare={false} className="rounded-[32px]">
+          <motion.div
+            initial={{ opacity: 0, y: 28 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-60px' }}
+            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+            className="rounded-[32px] rf-mono-glass-strong overflow-hidden"
+          >
+            {/* Window Chrome Bar */}
+            <div className="px-5 sm:px-7 py-4 border-b border-black/[0.06] flex flex-wrap items-center justify-between gap-4 bg-white/45">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="hidden sm:flex items-center gap-1.5 mr-1" aria-hidden="true">
+                  <span className="w-2.5 h-2.5 rounded-full bg-black/10" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-black/10" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-black/10" />
                 </div>
-
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <div className="inline-flex p-1 rounded-full bg-black/40 border border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => setMode('guest')}
-                      className={`px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                        mode === 'guest'
-                          ? 'bg-white text-[#111114]'
-                          : 'text-white/65 hover:text-white'
-                      }`}
-                    >
-                      <Smartphone className="w-3 h-3" />
-                      <span>Guest View</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMode('stands')}
-                      className={`px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                        mode === 'stands'
-                          ? 'bg-white text-[#111114]'
-                          : 'text-white/65 hover:text-white'
-                      }`}
-                    >
-                      <QrCode className="w-3 h-3" />
-                      <span>4 QR Stands</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMode('analytics')}
-                      className={`px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                        mode === 'analytics'
-                          ? 'bg-white text-[#111114]'
-                          : 'text-white/65 hover:text-white'
-                      }`}
-                    >
-                      <BarChart3 className="w-3 h-3" />
-                      <span>PDF &amp; Analytics</span>
-                    </button>
-                  </div>
-
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#16A34A]/20 border border-[#4ADE80]/30 text-[#4ADE80] font-mono text-[10px] font-bold tracking-wider uppercase">
-                    <CheckCircle2 className="w-3 h-3" />
-                    <span>VERIFIED QR</span>
-                  </span>
-                </div>
+                <ReviewFlowMark size="sm" />
+                <span className="text-sm font-semibold text-[#161618] truncate">ReviewFlow</span>
+                <span className="hidden md:inline-block px-2.5 py-0.5 rounded-full rf-mono-glass-inset font-mono text-[10px] text-[#525257]">
+                  Interactive Preview
+                </span>
               </div>
 
-              {/* Showcase Window Content */}
+              <div className="flex items-center gap-2.5 flex-wrap">
+                {/* Sliding Glass Mode Switcher */}
+                <div className="inline-flex p-1 rounded-full rf-mono-glass-inset">
+                  {(
+                    [
+                      { id: 'guest', label: 'Guest View', icon: Smartphone },
+                      { id: 'stands', label: '4 QR Stands', icon: QrCode },
+                      { id: 'analytics', label: 'PDF & Analytics', icon: BarChart3 },
+                    ] as const
+                  ).map((item) => {
+                    const Icon = item.icon;
+                    const active = mode === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setMode(item.id)}
+                        className={`rf-mono-glass-tab relative px-3.5 py-1.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                          active ? 'text-[#161618]' : 'text-[#6E6E74] hover:text-[#161618]'
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="showcase-mode-glass-pill"
+                            transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                            className="absolute inset-0 rounded-full rf-mono-active-pill"
+                          />
+                        )}
+                        <Icon className="relative z-10 w-3 h-3" />
+                        <span className="relative z-10">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#3F7D5E]/10 border border-[#3F7D5E]/20 text-[#2E6248] font-mono text-[10px] font-medium tracking-wider uppercase">
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>Verified QR</span>
+                </span>
+              </div>
+            </div>
+
+            {/* Animated Tab Body */}
+            <AnimatePresence mode="wait">
               {mode === 'guest' ? (
-                <div className="grid grid-cols-1 lg:grid-cols-12">
-                  {/* Left: Guest Taps + Template Switcher + Architecture Cards */}
+                <motion.div
+                  key="mode-guest"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                  className="grid grid-cols-1 lg:grid-cols-12"
+                >
+                  {/* Left: Guest Taps + Glass Theme Switcher */}
                   <div
-                    className={`lg:col-span-8 p-6 sm:p-8 lg:p-10 border-b lg:border-b-0 lg:border-r transition-colors duration-300 flex flex-col justify-between gap-7 ${
-                      templatePreview === 'editorial'
-                        ? 'bg-[#FAF7F2] text-[#111114] border-black/10'
-                        : templatePreview === 'pulse'
-                        ? 'bg-[#F8FAFC] text-[#111114] border-black/10'
-                        : 'bg-[#141418] text-white border-white/8'
-                    }`}
+                    className={`lg:col-span-7 p-6 sm:p-8 lg:p-10 border-b lg:border-b-0 lg:border-r transition-colors duration-300 flex flex-col justify-between gap-8 ${guestSurfaceClass}`}
                   >
                     <div>
-                      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                         <p
-                          className={`font-mono text-[10px] font-semibold uppercase tracking-[0.22em] ${
-                            isLightGuestPreview ? 'text-[#111114]/55' : 'text-white/45'
+                          className={`font-mono text-[10px] font-medium uppercase tracking-[0.18em] ${
+                            isDarkPreview ? 'text-white/55' : 'text-[#6E6E74]'
                           }`}
                         >
-                          GUEST VIEW · {activeTemplateSwatch.label.toUpperCase()}
+                          Guest View · {activeTemplateSwatch.label}
                         </p>
 
-                        {/* Form Template Style Selector */}
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <LayoutTemplate
                             className={`w-3.5 h-3.5 ${
-                              isLightGuestPreview ? 'text-[#111114]/50' : 'text-white/50'
+                              isDarkPreview ? 'text-white/50' : 'text-[#6E6E74]'
                             }`}
                           />
-                          {TEMPLATE_SWATCHES.map((tpl) => (
-                            <button
-                              key={tpl.id}
-                              type="button"
-                              onClick={() => setTemplatePreview(tpl.id)}
-                              className={`px-2.5 py-1 rounded-full text-[10px] font-semibold transition-all cursor-pointer border ${
-                                templatePreview === tpl.id
-                                  ? 'bg-[#111114] text-white border-[#111114]'
-                                  : isLightGuestPreview
-                                  ? 'bg-white text-[#111114]/70 border-black/12 hover:border-black/30'
-                                  : 'bg-[#1D1D23] text-white/65 border-white/10 hover:text-white'
-                              }`}
-                            >
-                              {tpl.label}
-                            </button>
-                          ))}
+                          {TEMPLATE_SWATCHES.map((tpl) => {
+                            const active = templatePreview === tpl.id;
+                            return (
+                              <button
+                                key={tpl.id}
+                                type="button"
+                                onClick={() => setTemplatePreview(tpl.id)}
+                                className={`rf-mono-glass-tab px-2.5 py-1 rounded-full text-[10px] font-medium transition-all cursor-pointer border ${
+                                  active
+                                    ? isDarkPreview
+                                      ? 'bg-white text-[#161618] border-white'
+                                      : 'bg-[#161618] text-white border-[#161618]'
+                                    : isDarkPreview
+                                    ? 'bg-white/8 text-white/70 border-white/12 hover:bg-white/15'
+                                    : 'bg-white/70 text-[#525257] border-white hover:bg-white'
+                                }`}
+                              >
+                                {tpl.label}
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
 
                       <h3
-                        className={`font-display text-2xl sm:text-3xl font-bold tracking-tight mb-6 ${
-                          isLightGuestPreview ? 'text-[#111114]' : 'text-white'
+                        className={`text-2xl sm:text-3xl font-semibold tracking-[-0.03em] mb-6 ${
+                          isDarkPreview ? 'text-white' : 'text-[#161618]'
                         }`}
                       >
                         How was your visit today?
                       </h3>
 
-                      {/* Interactive Service Pills */}
                       <div className="flex flex-wrap gap-2.5">
                         {SHOWCASE_PILLS.map((pill) => {
                           const active = selectedPills.includes(pill);
@@ -367,14 +381,14 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                               type="button"
                               whileTap={{ scale: 0.96 }}
                               onClick={() => togglePill(pill)}
-                              className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer border ${
+                              className={`rf-mono-glass-tab px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer border ${
                                 active
-                                  ? isLightGuestPreview
-                                    ? 'bg-[#111114] text-white border-[#111114] shadow-md'
-                                    : 'bg-white text-[#111114] border-white shadow-[0_6px_18px_rgba(255,255,255,0.16)]'
-                                  : isLightGuestPreview
-                                  ? 'bg-white text-[#111114]/75 border-black/15 hover:border-black/35'
-                                  : 'bg-[#1D1D23] text-white/70 border-white/10 hover:border-white/25 hover:text-white'
+                                  ? isDarkPreview
+                                    ? 'bg-white text-[#161618] border-white shadow-[0_8px_22px_-8px_rgba(255,255,255,0.28)]'
+                                    : 'bg-[#161618] text-white border-[#161618] shadow-[0_10px_22px_-10px_rgba(22,22,24,0.38)]'
+                                  : isDarkPreview
+                                  ? 'bg-white/8 text-white/75 border-white/12 hover:bg-white/15 hover:text-white'
+                                  : 'bg-white/75 text-[#525257] border-white/95 hover:bg-white hover:text-[#161618]'
                               }`}
                             >
                               {pill}
@@ -384,135 +398,164 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                       </div>
                     </div>
 
-                    {/* 3 Trust Cards */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                      <div
-                        className={`rounded-xl p-4 border ${
-                          isLightGuestPreview
-                            ? 'bg-white border-black/10'
-                            : 'bg-[#1A1A20] border-white/8'
-                        }`}
-                      >
-                        <Sparkles className="w-4 h-4 text-[#FF3D8B] mb-3" />
-                        <p
-                          className={`text-xs font-semibold leading-snug ${
-                            isLightGuestPreview ? 'text-[#111114]' : 'text-white/90'
-                          }`}
-                        >
-                          4 Languages: EN · हिंदी · मराठी · Hinglish
-                        </p>
-                      </div>
-                      <div
-                        className={`rounded-xl p-4 border ${
-                          isLightGuestPreview
-                            ? 'bg-white border-black/10'
-                            : 'bg-[#1A1A20] border-white/8'
-                        }`}
-                      >
-                        <Shield className="w-4 h-4 text-[#FACC15] mb-3" />
-                        <p
-                          className={`text-xs font-semibold leading-snug ${
-                            isLightGuestPreview ? 'text-[#111114]' : 'text-white/90'
-                          }`}
-                        >
-                          100% Policy-Safe Architecture
-                        </p>
-                      </div>
-                      <div
-                        className={`rounded-xl p-4 border ${
-                          isLightGuestPreview
-                            ? 'bg-white border-black/10'
-                            : 'bg-[#1A1A20] border-white/8'
-                        }`}
-                      >
-                        <Smartphone className="w-4 h-4 text-[#3B82F6] mb-3" />
-                        <p
-                          className={`text-xs font-semibold leading-snug ${
-                            isLightGuestPreview ? 'text-[#111114]' : 'text-white/90'
-                          }`}
-                        >
-                          6 Switchable Form Templates
-                        </p>
-                      </div>
+                    {/* 3 Minimal Glass Trust Cells */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {[
+                        { icon: Sparkles, text: '4 Languages: EN · हिंदी · मराठी · Hinglish' },
+                        { icon: Shield, text: '100% Policy-Safe Architecture' },
+                        { icon: Smartphone, text: '6 Switchable Form Templates' },
+                      ].map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <div
+                            key={item.text}
+                            className={`rounded-2xl p-4 border ${
+                              isDarkPreview
+                                ? 'bg-white/[0.06] border-white/10'
+                                : 'bg-white/65 border-white/90 shadow-[0_4px_14px_-8px_rgba(22,22,24,0.08)]'
+                            }`}
+                          >
+                            <Icon
+                              className={`w-4 h-4 mb-2.5 ${
+                                isDarkPreview ? 'text-white/75' : 'text-[#7C6A5C]'
+                              }`}
+                            />
+                            <p
+                              className={`text-xs font-medium leading-snug ${
+                                isDarkPreview ? 'text-white/85' : 'text-[#161618]'
+                              }`}
+                            >
+                              {item.text}
+                            </p>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  {/* Right: Live Multilingual AI Draft Panel */}
-                  <div className="lg:col-span-4 p-6 sm:p-8 flex flex-col justify-between gap-4 bg-[#121216]">
+                  {/* Right: Live Multilingual Draft Panel */}
+                  <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between gap-4 bg-white/55">
                     <div>
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-white/50">
-                          PERSONALIZED GOOGLE DRAFT
+                      <div className="flex items-center justify-between gap-2 mb-3.5">
+                        <span className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#6E6E74]">
+                          Personalized Google Draft
                         </span>
-                        <span className="text-[11px] font-semibold text-[#FF3D8B]">Editable</span>
+                        <span className="text-[11px] font-medium text-[#7C6A5C]">Editable</span>
                       </div>
 
-                      {/* Multilingual Language Selector */}
+                      {/* Language Selector with Sliding Glass Pill */}
                       <div className="mb-3">
-                        <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-white/45 mb-1.5">
-                          <Languages className="w-3 h-3 text-[#60A5FA]" />
+                        <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-[#6E6E74] mb-1.5">
+                          <Languages className="w-3 h-3" />
                           <span>Review Language</span>
                         </div>
-                        <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#1B1B21] border border-white/8">
-                          {LANGUAGE_TABS.map((lang) => (
-                            <button
-                              key={lang.id}
-                              type="button"
-                              onClick={() => setLanguage(lang.id)}
-                              className={`py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
-                                language === lang.id
-                                  ? 'bg-[#2454FF] text-white shadow-xs'
-                                  : 'text-white/60 hover:text-white'
-                              }`}
-                            >
-                              {lang.label}
-                            </button>
-                          ))}
+                        <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl rf-mono-glass-inset">
+                          {LANGUAGE_TABS.map((lang) => {
+                            const active = language === lang.id;
+                            return (
+                              <button
+                                key={lang.id}
+                                type="button"
+                                onClick={() => setLanguage(lang.id)}
+                                className={`rf-mono-glass-tab relative py-1.5 rounded-xl text-[11px] font-medium transition-colors cursor-pointer ${
+                                  active ? 'text-[#161618]' : 'text-[#6E6E74] hover:text-[#161618]'
+                                }`}
+                              >
+                                {active && (
+                                  <motion.span
+                                    layoutId="showcase-lang-pill"
+                                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                                    className="absolute inset-0 rounded-xl rf-mono-active-pill"
+                                  />
+                                )}
+                                <span className="relative z-10">{lang.label}</span>
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
 
-                      {/* Tone Switcher */}
-                      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#1B1B21] border border-white/8 mb-3.5">
+                      {/* Tone Switcher with Sliding Glass Pill */}
+                      <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl rf-mono-glass-inset mb-4">
                         {(
                           [
                             { id: 'short', label: 'Short' },
                             { id: 'detailed', label: 'Detailed' },
                             { id: 'professional', label: 'Professional' },
                           ] as const
-                        ).map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => setTone(item.id)}
-                            className={`py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                              tone === item.id
-                                ? 'bg-white text-[#111114] shadow-xs'
-                                : 'text-white/60 hover:text-white'
-                            }`}
+                        ).map((item) => {
+                          const active = tone === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => setTone(item.id)}
+                              className={`rf-mono-glass-tab relative py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                                active ? 'text-[#161618]' : 'text-[#6E6E74] hover:text-[#161618]'
+                              }`}
+                            >
+                              {active && (
+                                <motion.span
+                                  layoutId="showcase-tone-pill"
+                                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                                  className="absolute inset-0 rounded-xl rf-mono-active-pill"
+                                />
+                              )}
+                              <span className="relative z-10">{item.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Draft Box */}
+                      <div className="rounded-2xl bg-white/85 border border-white p-4 mb-3 min-h-[126px] shadow-[0_8px_20px_-14px_rgba(22,22,24,0.14)]">
+                        <AnimatePresence mode="wait">
+                          <motion.p
+                            key={`${language}-${tone}-${phraseIdx}-${selectedPills.join('|')}`}
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.2 }}
+                            className="review-text-multilingual text-xs sm:text-[13px] text-[#161618] leading-relaxed"
                           >
-                            {item.label}
-                          </button>
-                        ))}
+                            &ldquo;{draftText}&rdquo;
+                          </motion.p>
+                        </AnimatePresence>
                       </div>
 
-                      {/* Draft Text Box */}
-                      <div className="rounded-xl bg-[#1B1B21] border border-white/10 p-4 mb-3 min-h-[120px]">
-                        <p className="review-text-multilingual text-xs sm:text-[13px] text-white/88 leading-relaxed">
-                          &ldquo;{draftText}&rdquo;
-                        </p>
-                      </div>
-
-                      <div className="flex items-center justify-between text-[11px] text-white/45 font-mono tabular-nums mb-3">
+                      <div className="flex items-center justify-between text-[11px] text-[#6E6E74] font-mono tabular-nums mb-4">
                         <span>{draftText.length} characters</span>
-                        <button
-                          type="button"
-                          onClick={() => setPhraseIdx((n) => n + 1)}
-                          className="inline-flex items-center gap-1 text-white/75 hover:text-[#FF3D8B] transition-colors cursor-pointer"
-                        >
-                          <RefreshCw className="w-3 h-3" />
-                          <span>Rephrase</span>
-                        </button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={handleCopyDraft}
+                            className="inline-flex items-center gap-1 text-[#525257] hover:text-[#161618] transition-colors cursor-pointer"
+                          >
+                            {copiedToast ? (
+                              <>
+                                <Check className="w-3 h-3 text-[#3F7D5E]" />
+                                <span className="text-[#3F7D5E]">Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPhraseIdx((n) => n + 1)}
+                            className="inline-flex items-center gap-1 text-[#525257] hover:text-[#161618] transition-colors cursor-pointer"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                            <span>Rephrase</span>
+                          </button>
+                        </div>
                       </div>
+                      {copyErrorToast && (
+                        <p className="text-[11px] text-[#7C6A5C] mb-2">{copyErrorToast}</p>
+                      )}
                     </div>
 
                     <div>
@@ -521,7 +564,7 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                         disabled
                         aria-disabled="true"
                         title="Preview showcase only — live AI posting is active on store QR stands"
-                        className="w-full py-3.5 px-4 rounded-xl bg-[#FF3D8B] text-[#111114] font-bold text-xs sm:text-sm shadow-[0_10px_28px_-8px_rgba(255,61,139,0.55)] opacity-85 cursor-not-allowed flex items-center justify-center gap-2"
+                        className="w-full py-3 px-4 rounded-full bg-[#161618]/85 text-[#F8F7F4] font-medium text-xs sm:text-sm opacity-90 cursor-not-allowed flex items-center justify-center gap-2"
                       >
                         <span>Scan to Post: 18–24 Seconds</span>
                       </button>
@@ -531,39 +574,44 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                         disabled
                         aria-disabled="true"
                         title="Public demo navigation disabled to protect AI tokens"
-                        className="mt-3 w-full text-center text-[11px] text-white/45 cursor-not-allowed leading-snug"
+                        className="mt-2.5 w-full text-center text-[11px] text-[#6E6E74] cursor-not-allowed leading-snug"
                       >
-                        Preview only — live AI generation activates after QR stand onboarding.
+                        Preview only — live AI activates after QR stand onboarding.
                       </button>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ) : mode === 'stands' ? (
-                /* TAB 2: UP TO 4 TRACKABLE QR STANDS & ATTRIBUTION */
-                <div className="p-6 sm:p-8 space-y-6">
+                <motion.div
+                  key="mode-stands"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                  className="p-6 sm:p-8 lg:p-10 space-y-7"
+                >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#FF3D8B]">
-                        IN-STORE QR STANDS · 4 OF 4 ACTIVE
+                      <span className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#7C6A5C]">
+                        In-Store QR Stands · 4 of 4 Active
                       </span>
-                      <h3 className="font-display text-xl sm:text-2xl font-bold text-white mt-1">
+                      <h3 className="text-xl sm:text-2xl font-semibold text-[#161618] mt-1 tracking-tight">
                         Pinpoint where your most reviews come from.
                       </h3>
-                      <p className="text-xs sm:text-sm text-white/60 mt-1 max-w-2xl">
-                        Create up to 4 unique QR stands per storefront, paste them at counters,
-                        tables, reception, or pickup windows, and see real-time scan &amp; review
-                        attribution per placement.
+                      <p className="text-xs sm:text-sm text-[#525257] mt-1 max-w-2xl">
+                        Tap any card&apos;s test scan button to watch attribution percentages
+                        recalculate smoothly across all 4 placements.
                       </p>
                     </div>
 
-                    <div className="rounded-xl bg-[#1B1B21] border border-white/10 px-4 py-3 shrink-0">
-                      <p className="font-mono text-[10px] uppercase tracking-wider text-white/45">
-                        TOP PERFORMING STAND
+                    <div className="rounded-2xl rf-mono-glass px-4 py-3 shrink-0">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#6E6E74]">
+                        Top Performing
                       </p>
-                      <p className="text-sm font-bold text-[#4ADE80] flex items-center gap-1.5 mt-0.5">
-                        <Award className="w-4 h-4 text-[#FACC15]" />
+                      <p className="text-sm font-semibold text-[#161618] flex items-center gap-1.5 mt-0.5">
+                        <Award className="w-4 h-4 text-[#7C6A5C]" />
                         <span>{topStand.placement}</span>
-                        <span className="font-mono text-xs text-white/75">
+                        <span className="font-mono text-xs text-[#3F7D5E]">
                           ({Math.round((topStand.scans / totalStandScans) * 100)}%)
                         </span>
                       </p>
@@ -578,29 +626,27 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                       return (
                         <div
                           key={stand.id}
-                          className={`rounded-2xl p-5 border transition-all flex flex-col justify-between gap-4 ${
-                            isTop
-                              ? 'bg-[#1D1D24] border-[#FF3D8B]/60 shadow-[0_12px_30px_-10px_rgba(255,61,139,0.28)]'
-                              : 'bg-[#19191F] border-white/10'
+                          className={`rounded-2xl p-5 transition-all duration-300 flex flex-col justify-between gap-4 rf-mono-glass-card-hover ${
+                            isTop ? 'rf-mono-glass-strong' : 'rf-mono-glass'
                           }`}
                         >
                           <div>
                             <div className="flex items-center justify-between gap-2 mb-3">
-                              <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-white/10 text-white/80">
+                              <span className="font-mono text-[10px] font-medium px-2.5 py-0.5 rounded-full rf-mono-glass-inset text-[#525257]">
                                 {stand.code}
                               </span>
                               {isTop && (
-                                <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#FF3D8B] text-[#111114]">
+                                <span className="font-mono text-[9px] font-medium uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#161618] text-white">
                                   #1 Source
                                 </span>
                               )}
                             </div>
 
-                            <h4 className="font-display text-base font-bold text-white">
+                            <h4 className="text-base font-semibold text-[#161618]">
                               {stand.name}
                             </h4>
-                            <p className="text-xs text-white/55 flex items-center gap-1 mt-1">
-                              <MapPin className="w-3 h-3 text-[#60A5FA]" />
+                            <p className="text-xs text-[#6E6E74] flex items-center gap-1 mt-1">
+                              <MapPin className="w-3 h-3 text-[#7C6A5C]" />
                               <span>{stand.placement}</span>
                             </p>
                           </div>
@@ -608,34 +654,36 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                           <div className="space-y-2.5">
                             <div className="flex items-baseline justify-between font-mono tabular-nums">
                               <span
-                                className={`text-2xl font-bold transition-colors ${
-                                  justScanned ? 'text-[#FF3D8B]' : 'text-white'
+                                className={`text-2xl font-semibold transition-colors ${
+                                  justScanned ? 'text-[#3F7D5E]' : 'text-[#161618]'
                                 }`}
                               >
                                 {stand.scans}
                               </span>
-                              <span className="text-[11px] text-[#4ADE80]">
-                                {sharePct}% of scans
+                              <span className="text-[11px] text-[#525257]">
+                                {sharePct}% share
                               </span>
                             </div>
 
-                            <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all duration-300 ${
-                                  isTop ? 'bg-[#FF3D8B]' : 'bg-[#2454FF]'
+                            <div className="h-1.5 w-full rounded-full bg-black/[0.07] overflow-hidden">
+                              <motion.div
+                                initial={false}
+                                animate={{ width: `${sharePct}%` }}
+                                transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                                className={`h-full rounded-full ${
+                                  isTop ? 'bg-[#161618]' : 'bg-[#7C6A5C]/70'
                                 }`}
-                                style={{ width: `${sharePct}%` }}
                               />
                             </div>
 
-                            <div className="flex items-center justify-between text-[11px] text-white/50 font-mono">
-                              <span>{stand.redirects} Google posts</span>
+                            <div className="flex items-center justify-between text-[11px] text-[#6E6E74] font-mono pt-1">
+                              <span>{stand.redirects} redirects</span>
                               <button
                                 type="button"
                                 onClick={() => simulateStandScan(stand.id)}
-                                className="text-white hover:text-[#FF3D8B] font-semibold cursor-pointer transition-colors"
+                                className="rf-mono-glass-tab px-2.5 py-1 rounded-full bg-white/80 hover:bg-white border border-white text-[#161618] font-medium cursor-pointer transition-all"
                               >
-                                {justScanned ? '+1 Logged!' : '+ Test Scan'}
+                                {justScanned ? '+1 Logged' : '+ Test Scan'}
                               </button>
                             </div>
                           </div>
@@ -643,27 +691,33 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                       );
                     })}
                   </div>
-                </div>
+                </motion.div>
               ) : (
-                /* TAB 3: WEEKLY PDF UPDATES, MULTI-LOCATION ANALYTICS & TOKEN CONTROLS */
-                <div className="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <motion.div
+                  key="mode-analytics"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                  className="p-6 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8"
+                >
                   <div className="lg:col-span-7 space-y-6">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div>
-                        <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#FF3D8B] font-bold">
-                          WEEKLY PDF UPDATES &amp; ANALYTICS
+                        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#7C6A5C] font-medium">
+                          Weekly PDF Updates &amp; Analytics
                         </span>
-                        <h3 className="font-display text-xl sm:text-2xl font-bold text-white mt-1">
+                        <h3 className="text-xl sm:text-2xl font-semibold text-[#161618] mt-1 tracking-tight">
                           Real-Time Scan &amp; Post Velocity
                         </h3>
                       </div>
-                      <span className="font-mono text-xs text-white/60">
-                        Mon–Sun Cycle · <strong className="text-[#4ADE80]">PDF Auto-Ready</strong>
+                      <span className="font-mono text-xs text-[#6E6E74]">
+                        Mon–Sun · <strong className="text-[#3F7D5E] font-medium">PDF Ready</strong>
                       </span>
                     </div>
 
-                    {/* Velocity Area Chart */}
-                    <div className="rounded-2xl bg-[#1B1B21] border border-white/8 p-4">
+                    {/* Monochrome Velocity Chart */}
+                    <div className="rounded-2xl bg-white/75 border border-white p-5 shadow-[0_8px_22px_-16px_rgba(22,22,24,0.14)]">
                       <svg
                         className="w-full h-32 overflow-visible"
                         fill="none"
@@ -672,30 +726,30 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                         aria-label="30 day QR scan and review conversion curve"
                       >
                         <defs>
-                          <linearGradient id="darkVelocityGrad" x1="0" x2="0" y1="0" y2="1">
-                            <stop offset="0%" stopColor="#FF3D8B" stopOpacity="0.35" />
-                            <stop offset="100%" stopColor="#FF3D8B" stopOpacity="0" />
+                          <linearGradient id="monoVelocityGrad" x1="0" x2="0" y1="0" y2="1">
+                            <stop offset="0%" stopColor="#161618" stopOpacity="0.14" />
+                            <stop offset="100%" stopColor="#161618" stopOpacity="0" />
                           </linearGradient>
                         </defs>
                         <path
                           d="M0 125 C80 112, 125 65, 185 80 C245 95, 305 38, 385 48 C465 58, 525 18, 600 12 L600 150 L0 150 Z"
-                          fill="url(#darkVelocityGrad)"
+                          fill="url(#monoVelocityGrad)"
                         />
                         <path
                           d="M0 125 C80 112, 125 65, 185 80 C245 95, 305 38, 385 48 C465 58, 525 18, 600 12"
-                          stroke="#FF3D8B"
-                          strokeWidth="3"
+                          stroke="#161618"
+                          strokeWidth="2.2"
                           strokeLinecap="round"
                         />
-                        <circle cx="185" cy="80" r="5" fill="#141418" stroke="#FF3D8B" strokeWidth="3" />
-                        <circle cx="385" cy="48" r="5" fill="#141418" stroke="#FF3D8B" strokeWidth="3" />
-                        <circle cx="600" cy="12" r="6" fill="#4ADE80" stroke="#141418" strokeWidth="2" />
+                        <circle cx="185" cy="80" r="4.5" fill="#F8F7F4" stroke="#161618" strokeWidth="2.2" />
+                        <circle cx="385" cy="48" r="4.5" fill="#F8F7F4" stroke="#161618" strokeWidth="2.2" />
+                        <circle cx="600" cy="12" r="5" fill="#3F7D5E" stroke="#F8F7F4" strokeWidth="2" />
                       </svg>
-                      <div className="flex justify-between font-mono text-[11px] text-white/45 pt-2 border-t border-white/8">
+                      <div className="flex justify-between font-mono text-[11px] text-[#6E6E74] pt-2.5 border-t border-black/[0.06]">
                         <span>Week 1</span>
                         <span>Week 2</span>
                         <span>Week 3</span>
-                        <span className="text-[#4ADE80]">Current</span>
+                        <span className="text-[#161618] font-medium">Current</span>
                       </div>
                     </div>
 
@@ -703,24 +757,26 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs sm:text-sm">
                         <thead>
-                          <tr className="font-mono text-[10px] uppercase tracking-wider text-white/45 border-b border-white/10">
-                            <th className="pb-2.5">Location</th>
-                            <th className="pb-2.5">Top QR Stand</th>
-                            <th className="pb-2.5">Scans</th>
-                            <th className="pb-2.5 text-right">Conversion</th>
+                          <tr className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#6E6E74] border-b border-black/[0.07]">
+                            <th className="pb-2.5 font-medium">Location</th>
+                            <th className="pb-2.5 font-medium">Top QR Stand</th>
+                            <th className="pb-2.5 font-medium">Scans</th>
+                            <th className="pb-2.5 text-right font-medium">Conversion</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-white/8 text-white/85">
+                        <tbody className="divide-y divide-black/[0.06] text-[#161618]">
                           {[
                             { name: 'ReviewFlow – Flagship', stand: 'Reception Desk', scans: '1,480', rate: '94.1%' },
                             { name: 'ReviewFlow – Midtown', stand: 'Cash Counter', scans: '920', rate: '95.0%' },
                             { name: 'ReviewFlow – Westside', stand: 'Dining Table', scans: '1,110', rate: '92.7%' },
                           ].map((row) => (
-                            <tr key={row.name} className="hover:bg-white/[0.03] transition-colors">
-                              <td className="py-2.5 font-semibold text-white">{row.name}</td>
-                              <td className="py-2.5 text-white/70">{row.stand}</td>
-                              <td className="py-2.5 font-mono tabular-nums">{row.scans}</td>
-                              <td className="py-2.5 text-right font-mono font-bold text-[#4ADE80] tabular-nums">
+                            <tr key={row.name} className="hover:bg-white/40 transition-colors">
+                              <td className="py-2.5 font-medium">{row.name}</td>
+                              <td className="py-2.5 text-[#525257]">{row.stand}</td>
+                              <td className="py-2.5 font-mono tabular-nums text-[#525257]">
+                                {row.scans}
+                              </td>
+                              <td className="py-2.5 text-right font-mono font-semibold text-[#3F7D5E] tabular-nums">
                                 {row.rate}
                               </td>
                             </tr>
@@ -730,41 +786,40 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                     </div>
                   </div>
 
-                  {/* Right Column: Weekly A4 PDF Report Card + Token Controls */}
+                  {/* Right Column: Weekly PDF Card & Token Controls */}
                   <div className="lg:col-span-5 flex flex-col gap-4 justify-between">
-                    {/* Weekly PDF Update Preview Card */}
-                    <div className="rounded-2xl bg-[#F5F3EE] text-[#111114] p-5 border border-black/15 rf-shadow-pink space-y-3.5">
+                    <div className="rounded-2xl bg-white/85 border border-white p-5 shadow-[0_14px_30px_-16px_rgba(22,22,24,0.16)] space-y-4">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-lg bg-[#111114] text-white flex items-center justify-center">
-                            <FileBarChart2 className="w-4 h-4 text-[#FF3D8B]" />
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-xl bg-[#161618] text-white flex items-center justify-center">
+                            <FileBarChart2 className="w-4 h-4" />
                           </div>
                           <div>
-                            <p className="font-display text-xs font-bold leading-tight">
+                            <p className="text-xs font-semibold text-[#161618] leading-tight">
                               Weekly Performance Report
                             </p>
-                            <p className="font-mono text-[9px] text-[#111114]/55">
-                              Proper A4 PDF Format · Mon–Sun
+                            <p className="font-mono text-[9px] text-[#6E6E74]">
+                              A4 PDF Format · Mon–Sun
                             </p>
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded bg-[#111114] text-white font-mono text-[9px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full rf-mono-glass-inset text-[#525257] font-mono text-[9px] font-medium">
                           PDF
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 text-xs">
-                        <div className="rounded-lg bg-white p-2.5 border border-black/8">
-                          <span className="font-mono text-[9px] text-[#111114]/50 block">
+                      <div className="grid grid-cols-2 gap-2.5 text-xs">
+                        <div className="rounded-xl bg-[#F4F3F0] p-3 border border-black/[0.04]">
+                          <span className="font-mono text-[9px] text-[#6E6E74] block">
                             BEST STAND
                           </span>
-                          <span className="font-bold text-[#111114]">Reception (412)</span>
+                          <span className="font-semibold text-[#161618]">Reception (412)</span>
                         </div>
-                        <div className="rounded-lg bg-white p-2.5 border border-black/8">
-                          <span className="font-mono text-[9px] text-[#111114]/50 block">
-                            GOOGLE REDIRECTS
+                        <div className="rounded-xl bg-[#F4F3F0] p-3 border border-black/[0.04]">
+                          <span className="font-mono text-[9px] text-[#6E6E74] block">
+                            REDIRECTS
                           </span>
-                          <span className="font-bold text-[#16A34A]">916 verified</span>
+                          <span className="font-semibold text-[#3F7D5E]">916 verified</span>
                         </div>
                       </div>
 
@@ -824,32 +879,31 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                               dispatchedToEmails: ['owner@luminastudio.example'],
                               generatedBy: 'Interactive Demo Showcase',
                             });
-                            setPdfNotice('Sample A4 PDF downloaded (interactive demo metrics).');
+                            setPdfNotice('Sample A4 PDF downloaded.');
                           } catch {
-                            setPdfNotice('Sample PDF ready inside your authenticated Business Portal.');
+                            setPdfNotice('Sample PDF ready inside your Business Portal.');
                           }
                           window.setTimeout(() => setPdfNotice(null), 2600);
                         }}
-                        className="w-full py-2 px-3 rounded-lg bg-[#111114] hover:bg-[#232329] text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                        className="rf-mono-btn-primary w-full py-2.5 px-4 rounded-full text-xs font-medium flex items-center justify-center gap-2 cursor-pointer"
                       >
-                        <Download className="w-3.5 h-3.5 text-[#FF3D8B]" />
+                        <Download className="w-3.5 h-3.5" />
                         <span>Download Sample A4 PDF</span>
                       </button>
 
                       {pdfNotice && (
-                        <p className="font-mono text-[10px] text-[#16A34A] font-semibold">
+                        <p className="font-mono text-[10px] text-[#3F7D5E] font-medium">
                           {pdfNotice}
                         </p>
                       )}
                     </div>
 
-                    {/* Instant Token Controls */}
-                    <div className="rounded-2xl bg-[#1B1B21] border border-white/10 p-4 space-y-2.5">
+                    <div className="rounded-2xl rf-mono-glass p-4 space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <h4 className="font-display text-sm font-bold text-white">
+                        <h4 className="text-sm font-semibold text-[#161618]">
                           Instant Token Controls
                         </h4>
-                        <Shield className="w-4 h-4 text-[#FF3D8B]" />
+                        <Shield className="w-4 h-4 text-[#7C6A5C]" />
                       </div>
 
                       <button
@@ -859,10 +913,10 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                           setQrTokenVer(next);
                           showTokenFeedback(`Token rotated to revision v${next}.`);
                         }}
-                        className="w-full py-2 px-3 rounded-lg bg-white/8 hover:bg-white/14 border border-white/10 text-xs font-semibold text-white flex items-center justify-between cursor-pointer transition-colors"
+                        className="rf-mono-btn-secondary w-full py-2 px-3.5 rounded-full text-xs font-medium flex items-center justify-between cursor-pointer"
                       >
                         <span>Cycle QR Revision Token (v{qrTokenVer})</span>
-                        <RefreshCw className="w-3.5 h-3.5 text-[#FF3D8B]" />
+                        <RefreshCw className="w-3.5 h-3.5 text-[#525257]" />
                       </button>
 
                       <button
@@ -872,10 +926,10 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                           setQrPaused(next);
                           showTokenFeedback(next ? 'In-store QR paused.' : 'In-store QR active.');
                         }}
-                        className={`w-full py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors ${
+                        className={`rf-mono-glass-tab w-full py-2 px-3.5 rounded-full border text-xs font-medium flex items-center justify-between cursor-pointer transition-colors ${
                           qrPaused
-                            ? 'bg-[#16A34A]/20 border-[#4ADE80]/30 text-[#4ADE80]'
-                            : 'bg-red-500/15 border-red-400/25 text-red-300 hover:bg-red-500/25'
+                            ? 'bg-[#3F7D5E]/12 border-[#3F7D5E]/25 text-[#2E6248]'
+                            : 'bg-white/70 border-white text-[#525257] hover:bg-white'
                         }`}
                       >
                         <span>{qrPaused ? 'Resume In-Store QR' : 'Pause In-Store QR'}</span>
@@ -887,31 +941,31 @@ export function InteractiveShowcaseSection({ onTryDemo }: InteractiveShowcaseSec
                       </button>
 
                       {tokenToast && (
-                        <p className="font-mono text-[10px] text-[#4ADE80]">{tokenToast}</p>
+                        <p className="font-mono text-[10px] text-[#3F7D5E]">{tokenToast}</p>
                       )}
                     </div>
                   </div>
-                </div>
+                </motion.div>
               )}
+            </AnimatePresence>
 
-              {/* Showcase Window Bottom Status Bar */}
-              <div className="px-5 sm:px-7 py-3 border-t border-white/8 bg-[#121216] flex items-center justify-between gap-4">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">
-                  WHY CUSTOMERS COMPLETE THIS FLOW (94.2% RATE)
-                </span>
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#4ADE80]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80] animate-pulse" />
-                  <span>LIVE</span>
-                </span>
-              </div>
-            </motion.div>
-          </SpatialTilt>
+            {/* Bottom Window Status Bar */}
+            <div className="px-5 sm:px-7 py-3 border-t border-black/[0.06] bg-white/40 flex items-center justify-between gap-4">
+              <span className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#6E6E74]">
+                Why customers complete this flow · 94.2% completion
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#3F7D5E]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#3F7D5E] animate-pulse" />
+                <span>Interactive</span>
+              </span>
+            </div>
+          </motion.div>
+        </SpatialTilt>
 
-          <p className="mt-8 text-center text-xs sm:text-sm text-white/45 max-w-xl mx-auto leading-relaxed">
-            When guests open a blank Google review window on their phone, writer&apos;s block
-            stops them. ReviewFlow turns open-ended prompts into effortless quick taps.
-          </p>
-        </div>
+        <p className="mt-8 text-center text-xs sm:text-sm text-[#6E6E74] max-w-xl mx-auto leading-relaxed">
+          When guests open a blank Google review window on their phone, writer&apos;s block stops
+          them. ReviewFlow turns open-ended prompts into effortless quick taps.
+        </p>
       </div>
     </section>
   );

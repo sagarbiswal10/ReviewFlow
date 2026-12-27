@@ -79,7 +79,7 @@ function getEventBadgeMeta(type: ReviewEventType, isDark: boolean) {
     case 'scan':
       return {
         label: 'QR Scanned',
-        dot: 'bg-[#5146E5]',
+        dot: 'bg-[#8C6E5D]',
         cls: isDark ? 'text-[#C7D2FE]' : 'text-[#171923]',
       };
     case 'form_start':
@@ -92,7 +92,7 @@ function getEventBadgeMeta(type: ReviewEventType, isDark: boolean) {
       return {
         label: 'AI Drafted',
         dot: 'bg-[#818CF8]',
-        cls: isDark ? 'text-[#E0E7FF]' : 'text-[#5146E5]',
+        cls: isDark ? 'text-[#E0E7FF]' : 'text-[#8C6E5D]',
       };
     case 'copy_redirect':
       return {
@@ -449,7 +449,7 @@ export function FullActivityPage({
                     <span
                       lang={draft.language}
                       className={`px-2 py-0.5 rounded-md text-[11px] font-medium ${
-                        isDark ? 'bg-[#635BFF]/15 text-[#C7D2FE]' : 'bg-[#5146E5]/[0.08] text-[#5146E5]'
+                        isDark ? 'bg-[#C9A089]/15 text-[#C7D2FE]' : 'bg-[#8C6E5D]/[0.08] text-[#8C6E5D]'
                       }`}
                     >
                       {formatLangBadge(draft.language)}
