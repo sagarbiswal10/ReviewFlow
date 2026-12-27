@@ -205,38 +205,164 @@
 
 .portal-light,
 .admin-panel-light {
-  --rf-bg: #F8F9FB;
-  --rf-surface: #FFFFFF;
-  --rf-surface-subtle: #F3F5F8;
+  --rf-bg: #F3EDE4;
+  --rf-surface: rgba(255, 251, 246, 0.56);
+  --rf-surface-strong: rgba(255, 252, 248, 0.78);
+  --rf-surface-subtle: rgba(246, 238, 229, 0.52);
   --rf-primary: #5146E5;
   --rf-primary-hover: #4338CA;
-  --rf-primary-soft: rgba(81, 70, 229, 0.08);
-  --rf-text: #171923;
-  --rf-text-secondary: #737887;
-  --rf-border: #E9EBF0;
-  --rf-border-strong: #D8DCE5;
-  background-color: #F8F9FB;
-  color: #171923;
+  --rf-primary-soft: rgba(188, 128, 92, 0.14);
+  --rf-accent-warm: #C4825A;
+  --rf-text: #1F1914;
+  --rf-text-secondary: #62584E;
+  --rf-border: rgba(255, 255, 255, 0.72);
+  --rf-border-strong: rgba(206, 193, 178, 0.65);
+  background-color: #F3EDE4;
+  background-image:
+    radial-gradient(ellipse 80% 58% at 8% -4%, rgba(232, 184, 146, 0.42) 0%, transparent 58%),
+    radial-gradient(ellipse 70% 55% at 94% 6%, rgba(190, 198, 232, 0.38) 0%, transparent 56%),
+    radial-gradient(ellipse 65% 52% at 52% 104%, rgba(220, 194, 170, 0.34) 0%, transparent 62%);
+  background-attachment: fixed;
+  color: #1F1914;
   font-family: var(--rf-font-saas);
   letter-spacing: -0.011em;
 }
 
 .portal-dark,
 .admin-panel-dark {
-  --rf-bg: #0D0F14;
-  --rf-surface: #14171F;
-  --rf-surface-subtle: #1A1E29;
-  --rf-primary: #635BFF;
-  --rf-primary-hover: #5146E5;
-  --rf-primary-soft: rgba(99, 91, 255, 0.14);
-  --rf-text: #F3F4F6;
-  --rf-text-secondary: #8B92A5;
-  --rf-border: #232735;
-  --rf-border-strong: #2F3547;
-  background-color: #0D0F14;
-  color: #F3F4F6;
+  --rf-bg: #15120F;
+  --rf-surface: rgba(34, 29, 25, 0.58);
+  --rf-surface-strong: rgba(42, 36, 31, 0.78);
+  --rf-surface-subtle: rgba(48, 41, 35, 0.52);
+  --rf-primary: #8B80FF;
+  --rf-primary-hover: #7368F5;
+  --rf-primary-soft: rgba(208, 144, 102, 0.18);
+  --rf-accent-warm: #D99B72;
+  --rf-text: #F8F3EC;
+  --rf-text-secondary: #B5A89B;
+  --rf-border: rgba(255, 244, 232, 0.13);
+  --rf-border-strong: rgba(255, 244, 232, 0.22);
+  background-color: #15120F;
+  background-image:
+    radial-gradient(ellipse 80% 58% at 10% -4%, rgba(204, 128, 82, 0.22) 0%, transparent 58%),
+    radial-gradient(ellipse 70% 55% at 90% 8%, rgba(128, 110, 198, 0.18) 0%, transparent 56%),
+    radial-gradient(ellipse 65% 52% at 55% 104%, rgba(164, 120, 88, 0.16) 0%, transparent 62%);
+  background-attachment: fixed;
+  color: #F8F3EC;
   font-family: var(--rf-font-saas);
   letter-spacing: -0.011em;
+}
+
+/* Warm frosted glassmorphism reusable surfaces */
+.rf-warm-glass-panel-light {
+  background: linear-gradient(155deg, rgba(255, 253, 250, 0.72) 0%, rgba(251, 245, 238, 0.52) 100%);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 0 rgba(190, 170, 148, 0.18),
+    0 14px 36px -14px rgba(58, 42, 26, 0.11),
+    0 2px 8px -2px rgba(58, 42, 26, 0.05);
+}
+
+.rf-warm-glass-panel-dark {
+  background: linear-gradient(155deg, rgba(46, 39, 34, 0.62) 0%, rgba(26, 22, 19, 0.56) 100%);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255, 244, 232, 0.13);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 246, 236, 0.18),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.25),
+    0 18px 42px -16px rgba(0, 0, 0, 0.52),
+    0 2px 10px -2px rgba(0, 0, 0, 0.28);
+}
+
+.rf-warm-glass-sidebar-light {
+  background: linear-gradient(180deg, rgba(255, 252, 248, 0.68) 0%, rgba(247, 239, 230, 0.56) 100%);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border-color: rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset -1px 0 0 rgba(255, 255, 255, 0.8),
+    8px 0 30px -18px rgba(58, 42, 26, 0.12);
+}
+
+.rf-warm-glass-sidebar-dark {
+  background: linear-gradient(180deg, rgba(34, 29, 25, 0.70) 0%, rgba(22, 18, 15, 0.66) 100%);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border-color: rgba(255, 244, 232, 0.11);
+  box-shadow:
+    inset -1px 0 0 rgba(255, 244, 232, 0.06),
+    10px 0 34px -18px rgba(0, 0, 0, 0.55);
+}
+
+.rf-warm-glass-header-light {
+  background: linear-gradient(180deg, rgba(255, 253, 250, 0.74) 0%, rgba(252, 246, 239, 0.58) 100%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-color: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 -1px 0 rgba(190, 170, 148, 0.22),
+    0 8px 28px -18px rgba(58, 42, 26, 0.16);
+}
+
+.rf-warm-glass-header-dark {
+  background: linear-gradient(180deg, rgba(32, 27, 23, 0.72) 0%, rgba(24, 20, 17, 0.62) 100%);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border-color: rgba(255, 244, 232, 0.11);
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 244, 232, 0.05),
+    0 10px 30px -18px rgba(0, 0, 0, 0.55);
+}
+
+.rf-warm-glass-inset-light {
+  background: rgba(244, 236, 226, 0.52);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 1px 2px rgba(72, 54, 36, 0.06);
+}
+
+.rf-warm-glass-inset-dark {
+  background: rgba(18, 15, 13, 0.48);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: rgba(255, 244, 232, 0.10);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.32);
+}
+
+.rf-warm-glass-gloss {
+  position: relative;
+  overflow: hidden;
+}
+
+.rf-warm-glass-gloss::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.08) 28%,
+    transparent 52%
+  );
+  opacity: 0.6;
+}
+
+.portal-dark .rf-warm-glass-gloss::before,
+.admin-panel-dark .rf-warm-glass-gloss::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 242, 228, 0.11) 0%,
+    rgba(255, 242, 228, 0.025) 30%,
+    transparent 55%
+  );
+  opacity: 0.85;
 }
 
 .portal-light h1,
@@ -268,30 +394,32 @@
 .admin-panel-dark .spatial-card-3d,
 .admin-panel-dark .spatial-card-3d:hover {
   transform: none !important;
-  box-shadow: 0 1px 2px rgba(23, 25, 35, 0.03) !important;
   will-change: auto;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 200ms ease;
 }
 
+/* Transform legacy .liquid-glass inside both portals into true warm frosted glass */
 .portal-light .liquid-glass,
 .admin-panel-light .liquid-glass {
-  background: #FFFFFF;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border: 1px solid #E9EBF0;
-  border-radius: 14px;
-  box-shadow: 0 1px 2px rgba(23, 25, 35, 0.03);
+  background: linear-gradient(155deg, rgba(255, 253, 250, 0.72) 0%, rgba(251, 245, 238, 0.54) 100%);
+  backdrop-filter: blur(20px) saturate(155%);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 18px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 12px 30px -14px rgba(58, 42, 26, 0.11);
 }
 
 .portal-light .liquid-glass-well,
 .portal-light .liquid-glass-tint,
 .admin-panel-light .liquid-glass-well,
 .admin-panel-light .liquid-glass-tint {
-  background: #F8F9FB;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border: 1px solid #E9EBF0;
-  box-shadow: none;
+  background: rgba(246, 238, 229, 0.52);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 1px 2px rgba(72, 54, 36, 0.05);
 }
 
 .portal-dark .liquid-glass,
@@ -300,15 +428,58 @@
 .admin-panel-dark .liquid-glass,
 .admin-panel-dark .liquid-glass-well,
 .admin-panel-dark .liquid-glass-tint {
-  background: #14171F !important;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border: 1px solid #232735 !important;
-  border-radius: 14px;
-  box-shadow: none !important;
-  color: #F3F4F6;
+  background: linear-gradient(155deg, rgba(44, 37, 32, 0.62) 0%, rgba(26, 22, 19, 0.54) 100%) !important;
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255, 244, 232, 0.13) !important;
+  border-radius: 18px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 246, 236, 0.16),
+    0 16px 38px -16px rgba(0, 0, 0, 0.5) !important;
+  color: #F8F3EC;
 }
 
+/* Light-mode embedded tabs: softly frost flat white/slate cards into warm glass */
+.portal-light .portal-embedded-stage .bg-white,
+.portal-light .portal-embedded-stage .bg-\[\#FFFFFF\],
+.admin-panel-light .admin-embedded-stage .bg-white,
+.admin-panel-light .admin-embedded-stage .bg-\[\#FFFFFF\] {
+  background-color: rgba(255, 252, 248, 0.66);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border-color: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 10px 26px -14px rgba(58, 42, 26, 0.10);
+}
+
+.portal-light .portal-embedded-stage .bg-slate-50,
+.portal-light .portal-embedded-stage .bg-\[\#F8F9FB\],
+.portal-light .portal-embedded-stage .bg-slate-50\/80,
+.portal-light .portal-embedded-stage .bg-slate-100,
+.admin-panel-light .admin-embedded-stage .bg-slate-50,
+.admin-panel-light .admin-embedded-stage .bg-\[\#F8F9FB\],
+.admin-panel-light .admin-embedded-stage .bg-slate-50\/80,
+.admin-panel-light .admin-embedded-stage .bg-slate-100,
+.admin-panel-light .admin-embedded-stage .bg-gray-50 {
+  background-color: rgba(246, 238, 229, 0.55);
+  border-color: rgba(255, 255, 255, 0.65);
+}
+
+.portal-light .portal-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.portal-light .portal-embedded-stage textarea,
+.portal-light .portal-embedded-stage select,
+.admin-panel-light .admin-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.admin-panel-light .admin-embedded-stage textarea,
+.admin-panel-light .admin-embedded-stage select {
+  background-color: rgba(255, 253, 250, 0.74);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: rgba(214, 200, 184, 0.72);
+  color: #1F1914;
+}
+
+/* Dark-mode embedded tabs: warm smoked glass instead of flat slate */
 .portal-dark .portal-embedded-stage .bg-white,
 .portal-dark .portal-embedded-stage .bg-\[\#FFFFFF\],
 .portal-dark .portal-embedded-stage .bg-white\/90,
@@ -318,9 +489,13 @@
 .admin-panel-dark .admin-embedded-stage .bg-\[\#FFFFFF\],
 .admin-panel-dark .admin-embedded-stage .bg-white\/95,
 .admin-panel-dark .admin-embedded-stage .bg-white\/90 {
-  background-color: #14171F !important;
-  box-shadow: none !important;
-  color: #F3F4F6;
+  background-color: rgba(38, 32, 27, 0.64) !important;
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 235, 0.14),
+    0 12px 28px -16px rgba(0, 0, 0, 0.48) !important;
+  color: #F8F3EC;
 }
 
 .portal-dark .portal-embedded-stage .bg-slate-50,
@@ -332,7 +507,7 @@
 .admin-panel-dark .admin-embedded-stage .bg-slate-50\/80,
 .admin-panel-dark .admin-embedded-stage .bg-slate-100,
 .admin-panel-dark .admin-embedded-stage .bg-gray-50 {
-  background-color: #1A1E29 !important;
+  background-color: rgba(48, 40, 34, 0.56) !important;
 }
 
 .portal-dark .portal-embedded-stage .text-slate-900,
@@ -343,7 +518,7 @@
 .admin-panel-dark .admin-embedded-stage .text-gray-900,
 .admin-panel-dark .admin-embedded-stage .text-gray-800,
 .admin-panel-dark .admin-embedded-stage .text-\[\#171923\] {
-  color: #F3F4F6 !important;
+  color: #F8F3EC !important;
 }
 
 .portal-dark .portal-embedded-stage .text-slate-700,
@@ -352,7 +527,7 @@
 .admin-panel-dark .admin-embedded-stage .text-slate-600,
 .admin-panel-dark .admin-embedded-stage .text-gray-700,
 .admin-panel-dark .admin-embedded-stage .text-gray-600 {
-  color: #CBD5E1 !important;
+  color: #DED3C7 !important;
 }
 
 .portal-dark .portal-embedded-stage .text-slate-500,
@@ -362,7 +537,7 @@
 .admin-panel-dark .admin-embedded-stage .text-slate-400,
 .admin-panel-dark .admin-embedded-stage .text-gray-500,
 .admin-panel-dark .admin-embedded-stage .text-\[\#737887\] {
-  color: #8B92A5 !important;
+  color: #B5A89B !important;
 }
 
 .portal-dark .portal-embedded-stage .border-slate-200,
@@ -374,7 +549,7 @@
 .admin-panel-dark .admin-embedded-stage .border-slate-100,
 .admin-panel-dark .admin-embedded-stage .border-gray-200,
 .admin-panel-dark .admin-embedded-stage .border-\[\#E9EBF0\] {
-  border-color: #232735 !important;
+  border-color: rgba(255, 244, 232, 0.12) !important;
 }
 
 .portal-dark .portal-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
@@ -383,17 +558,26 @@
 .admin-panel-dark .admin-embedded-stage input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
 .admin-panel-dark .admin-embedded-stage textarea,
 .admin-panel-dark .admin-embedded-stage select {
-  background-color: #0F1219 !important;
-  color: #F3F4F6 !important;
-  border-color: #2B3042 !important;
+  background-color: rgba(20, 16, 13, 0.62) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #F8F3EC !important;
+  border-color: rgba(255, 244, 232, 0.15) !important;
 }
 
 .portal-dark .portal-embedded-stage .bg-\[\#f0fdfa\] {
-  background-color: rgba(81, 70, 229, 0.15) !important;
+  background-color: rgba(139, 128, 255, 0.16) !important;
 }
 
 .portal-dark .portal-embedded-stage .text-\[\#005c55\] {
-  color: #A5B4FC !important;
+  color: #C7C2FF !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-warm-glass-panel-light,
+  .rf-warm-glass-panel-dark {
+    transition: none !important;
+  }
 }
 
 /* 3D Form Template Surface Textures */

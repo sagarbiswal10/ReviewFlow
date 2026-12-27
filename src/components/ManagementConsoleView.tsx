@@ -117,6 +117,7 @@ import {
   SaasKpiCard,
   SaasStatusDot,
 } from './ui/saas-primitives';
+import { WarmGlassBackdrop } from './ui/WarmGlassBackdrop';
 
 type AdminSection =
   | 'directory'
@@ -1033,11 +1034,7 @@ export function ManagementConsoleView({
   const sidebarIdleClass = ui.navIdle;
 
   const sidebarContent = (
-    <div
-      className={`flex flex-col h-full border-r justify-between transition-colors ${
-        isDark ? 'bg-[#14171F] border-[#232735]' : 'bg-[#FFFFFF] border-[#E9EBF0]'
-      }`}
-    >
+    <div className="flex flex-col h-full justify-between transition-colors">
       <div>
         <div className={`h-14 px-4 border-b flex items-center justify-between ${ui.border}`}>
           <div className="flex items-center gap-2.5">
@@ -1312,25 +1309,37 @@ export function ManagementConsoleView({
   );
 
   return (
-    <div className={`min-h-screen flex transition-colors ${isDark ? 'admin-panel-dark' : 'admin-panel-light'}`}>
-      <aside className="hidden lg:block w-60 shrink-0 sticky top-0 h-screen overflow-y-auto">
+    <div className={`relative min-h-screen flex transition-colors ${isDark ? 'admin-panel-dark' : 'admin-panel-light'}`}>
+      <WarmGlassBackdrop isDark={isDark} />
+
+      <aside
+        className={`relative z-20 hidden lg:block w-60 shrink-0 sticky top-0 h-screen overflow-y-auto border-r ${
+          isDark ? 'rf-warm-glass-sidebar-dark' : 'rf-warm-glass-sidebar-light'
+        }`}
+      >
         {sidebarContent}
       </aside>
 
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#14100C]/40 backdrop-blur-md"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative w-72 max-w-[85vw] h-full z-10">{sidebarContent}</div>
+          <div
+            className={`relative w-72 max-w-[85vw] h-full z-10 border-r ${
+              isDark ? 'rf-warm-glass-sidebar-dark' : 'rf-warm-glass-sidebar-light'
+            }`}
+          >
+            {sidebarContent}
+          </div>
         </div>
       )}
 
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
         <header
-          className={`sticky top-0 z-30 h-14 backdrop-blur-md border-b px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 transition-colors ${
-            isDark ? 'bg-[#0D0F14]/90 border-[#232735]' : 'bg-[#FFFFFF]/95 border-[#E9EBF0]'
+          className={`sticky top-0 z-30 h-14 border-b px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 transition-colors ${
+            isDark ? 'rf-warm-glass-header-dark' : 'rf-warm-glass-header-light'
           }`}
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -1442,10 +1451,10 @@ export function ManagementConsoleView({
               onClick={toggleAdminTheme}
               title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className={`h-8 w-8 rounded-[10px] border inline-flex items-center justify-center cursor-pointer transition-colors ${
+              className={`h-8 w-8 rounded-[11px] border inline-flex items-center justify-center cursor-pointer transition-all ${
                 isDark
-                  ? 'border-[#232735] bg-[#14171F] text-[#8B92A5] hover:text-[#F3F4F6]'
-                  : 'border-[#E9EBF0] bg-[#FFFFFF] text-[#737887] hover:text-[#171923]'
+                  ? 'rf-warm-glass-inset-dark text-[#B5A89B] hover:text-[#F8F3EC] hover:border-[#FFF4E8]/24'
+                  : 'rf-warm-glass-inset-light text-[#62584E] hover:text-[#1F1914] hover:border-white'
               }`}
             >
               {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
@@ -1459,15 +1468,15 @@ export function ManagementConsoleView({
               }}
               title="QR Stand Requests"
               aria-label="View QR stand requests"
-              className={`relative h-8 w-8 rounded-[10px] border inline-flex items-center justify-center cursor-pointer transition-colors ${
+              className={`relative h-8 w-8 rounded-[11px] border inline-flex items-center justify-center cursor-pointer transition-all ${
                 isDark
-                  ? 'border-[#232735] bg-[#14171F] text-[#8B92A5] hover:text-[#F3F4F6]'
-                  : 'border-[#E9EBF0] bg-[#FFFFFF] text-[#737887] hover:text-[#171923]'
+                  ? 'rf-warm-glass-inset-dark text-[#B5A89B] hover:text-[#F8F3EC] hover:border-[#FFF4E8]/24'
+                  : 'rf-warm-glass-inset-light text-[#62584E] hover:text-[#1F1914] hover:border-white'
               }`}
             >
               <Bell className="w-3.5 h-3.5" />
               {pendingStandRequestsCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#5146E5] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#5146E5] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums shadow-sm">
                   {pendingStandRequestsCount}
                 </span>
               )}
@@ -1500,7 +1509,7 @@ export function ManagementConsoleView({
           </div>
         </header>
 
-        <main className="admin-embedded-stage flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1400px] w-full mx-auto space-y-6">
+        <main className="admin-embedded-stage flex-1 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-12 max-w-[1400px] w-full mx-auto space-y-6">
           {/* Selected Business Management Workspace */}
           {selectedBiz ? (
             <div className="space-y-6">
@@ -1540,8 +1549,8 @@ export function ManagementConsoleView({
 
                 <div className="w-full overflow-x-auto pb-1">
                   <div
-                    className={`inline-flex items-center gap-1 p-1 rounded-xl border min-w-max ${
-                      isDark ? 'bg-[#14171F] border-[#232735]' : 'bg-[#FFFFFF] border-[#E9EBF0]'
+                    className={`inline-flex items-center gap-1 p-1 rounded-2xl border min-w-max ${
+                      isDark ? 'rf-warm-glass-inset-dark' : 'rf-warm-glass-inset-light'
                     }`}
                   >
                     {(
@@ -1598,7 +1607,7 @@ export function ManagementConsoleView({
                   noValidate
                   className="liquid-glass rounded-[14px] p-6 sm:p-8 space-y-6"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#E9EBF0]">
+                  <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b ${ui.border}`}>
                     <div>
                       <h2 className="text-lg font-semibold tracking-tight text-[#171923]">
                         Client Portal Assignment &amp; Feature Governance
@@ -1753,14 +1762,14 @@ export function ManagementConsoleView({
                           className={`p-4 rounded-xl border text-left transition-colors cursor-pointer ${
                             packageTierInput === 'standard'
                               ? 'border-[#5146E5] bg-[#5146E5]/[0.06] ring-1 ring-[#5146E5]'
-                              : `${ui.border} ${isDark ? 'bg-[#14171F] hover:bg-[#1A1E29]' : 'bg-white hover:bg-[#F8F9FB]'}`
+                              : `${ui.border} ${isDark ? 'bg-[#28221D]/55 hover:bg-[#332B24]/70' : 'bg-white/55 hover:bg-white/80'} backdrop-blur-md`
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className={`text-sm font-semibold ${ui.textPrimary}`}>
                               ₹3,000 Plan · Standard
                             </span>
-                            <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${isDark ? 'bg-[#222736] text-[#CBD5E1]' : 'bg-[#F3F5F8] text-[#737887]'}`}>
+                            <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${isDark ? 'bg-[#FFF4E8]/[0.07] border-[#FFF4E8]/12 text-[#DED3C7]' : 'bg-white/65 border-white/80 text-[#62584E]'}`}>
                               English Only
                             </span>
                           </div>
@@ -1778,7 +1787,7 @@ export function ManagementConsoleView({
                           className={`p-4 rounded-xl border text-left transition-colors cursor-pointer ${
                             packageTierInput === 'standard_plus'
                               ? 'border-[#5146E5] bg-[#5146E5]/[0.06] ring-1 ring-[#5146E5]'
-                              : `${ui.border} ${isDark ? 'bg-[#14171F] hover:bg-[#1A1E29]' : 'bg-white hover:bg-[#F8F9FB]'}`
+                              : `${ui.border} ${isDark ? 'bg-[#28221D]/55 hover:bg-[#332B24]/70' : 'bg-white/55 hover:bg-white/80'} backdrop-blur-md`
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -1807,7 +1816,7 @@ export function ManagementConsoleView({
                           className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
                             reviewFlowModeInput === 'ai_drafted_instant'
                               ? 'border-[#5146E5] bg-[#5146E5]/[0.06] ring-1 ring-[#5146E5]'
-                              : `${ui.border} ${isDark ? 'bg-[#14171F] hover:bg-[#1A1E29]' : 'bg-white hover:bg-[#F8F9FB]'}`
+                              : `${ui.border} ${isDark ? 'bg-[#28221D]/55 hover:bg-[#332B24]/70' : 'bg-white/55 hover:bg-white/80'} backdrop-blur-md`
                           }`}
                         >
                           <p className={`text-xs font-semibold ${ui.textPrimary}`}>
@@ -1827,7 +1836,7 @@ export function ManagementConsoleView({
                           className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                             reviewFlowModeInput === 'voice_review'
                               ? 'border-[#5146E5] bg-[#5146E5]/[0.06] ring-1 ring-[#5146E5]'
-                              : `${ui.border} ${isDark ? 'bg-[#14171F] hover:bg-[#1A1E29]' : 'bg-white hover:bg-[#F8F9FB]'}`
+                              : `${ui.border} ${isDark ? 'bg-[#28221D]/55 hover:bg-[#332B24]/70' : 'bg-white/55 hover:bg-white/80'} backdrop-blur-md`
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -1852,7 +1861,7 @@ export function ManagementConsoleView({
                           className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                             reviewFlowModeInput === 'guided_questions'
                               ? 'border-[#5146E5] bg-[#5146E5]/[0.06] ring-1 ring-[#5146E5]'
-                              : `${ui.border} ${isDark ? 'bg-[#14171F] hover:bg-[#1A1E29]' : 'bg-white hover:bg-[#F8F9FB]'}`
+                              : `${ui.border} ${isDark ? 'bg-[#28221D]/55 hover:bg-[#332B24]/70' : 'bg-white/55 hover:bg-white/80'} backdrop-blur-md`
                           }`}
                         >
                           <p className={`text-xs font-semibold ${ui.textPrimary}`}>
@@ -1957,8 +1966,8 @@ export function ManagementConsoleView({
                             key={feat.key}
                             className={`p-4 rounded-xl border flex items-start justify-between gap-3 transition-colors ${ui.border} ${
                               isDisabled
-                                ? `${isDark ? 'bg-[#1A1E29]/60' : 'bg-[#F8F9FB]'} opacity-65 cursor-not-allowed`
-                                : `cursor-pointer ${isDark ? 'hover:bg-[#1A1E29]' : 'hover:bg-[#F8F9FB]'}`
+                                ? `${isDark ? 'bg-[#28221D]/45' : 'bg-[#F6EEE5]/55'} opacity-65 cursor-not-allowed`
+                                : `cursor-pointer ${isDark ? 'hover:bg-[#FFF4E8]/[0.05]' : 'hover:bg-white/55'}`
                             }`}
                           >
                             <div>
@@ -2080,7 +2089,11 @@ export function ManagementConsoleView({
                     <button
                       type="button"
                       onClick={() => setDetailTab('access')}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer shadow-xs"
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                        isDark
+                          ? 'rf-warm-glass-inset-dark text-[#F8F3EC] hover:border-[#FFF4E8]/24'
+                          : 'rf-warm-glass-inset-light text-[#1F1914] hover:border-white'
+                      }`}
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
                       <span>Back to Manage</span>
@@ -2090,15 +2103,21 @@ export function ManagementConsoleView({
                       <div
                         role="group"
                         aria-label="Preview viewport mode"
-                        className="inline-flex items-center p-0.5 rounded-xl border border-slate-200 bg-slate-100"
+                        className={`inline-flex items-center p-0.5 rounded-xl border ${
+                          isDark ? 'rf-warm-glass-inset-dark' : 'rf-warm-glass-inset-light'
+                        }`}
                       >
                         <button
                           type="button"
                           onClick={() => setPreviewViewport('desktop')}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[9px] text-xs font-semibold transition-all cursor-pointer ${
                             previewViewport === 'desktop'
-                              ? 'bg-white text-slate-900 shadow-2xs'
-                              : 'text-slate-600 hover:text-slate-900'
+                              ? isDark
+                                ? 'bg-[#3A322C]/90 text-[#F8F3EC] shadow-[inset_0_1px_0_rgba(255,244,232,0.14)]'
+                                : 'bg-white/90 text-[#1F1914] shadow-[0_2px_8px_-2px_rgba(58,42,26,0.15)]'
+                              : isDark
+                                ? 'text-[#B5A89B] hover:text-[#F8F3EC]'
+                                : 'text-[#62584E] hover:text-[#1F1914]'
                           }`}
                         >
                           <Monitor className="w-3.5 h-3.5" />
@@ -2107,10 +2126,14 @@ export function ManagementConsoleView({
                         <button
                           type="button"
                           onClick={() => setPreviewViewport('mobile')}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[9px] text-xs font-semibold transition-all cursor-pointer ${
                             previewViewport === 'mobile'
-                              ? 'bg-white text-slate-900 shadow-2xs'
-                              : 'text-slate-600 hover:text-slate-900'
+                              ? isDark
+                                ? 'bg-[#3A322C]/90 text-[#F8F3EC] shadow-[inset_0_1px_0_rgba(255,244,232,0.14)]'
+                                : 'bg-white/90 text-[#1F1914] shadow-[0_2px_8px_-2px_rgba(58,42,26,0.15)]'
+                              : isDark
+                                ? 'text-[#B5A89B] hover:text-[#F8F3EC]'
+                                : 'text-[#62584E] hover:text-[#1F1914]'
                           }`}
                         >
                           <Smartphone className="w-3.5 h-3.5" />
@@ -2118,13 +2141,17 @@ export function ManagementConsoleView({
                         </button>
                       </div>
 
-                      <span className="text-xs font-medium text-slate-500">
+                      <span className={`text-xs font-medium ${ui.textSecondary}`}>
                         Customer Form Preview · {selectedBiz.name}
                       </span>
                     </div>
                   </div>
                   {previewViewport === 'mobile' ? (
-                    <div className="py-4 px-2 rounded-2xl border border-slate-200 bg-slate-100/80 flex flex-col items-center">
+                    <div
+                      className={`py-4 px-2 rounded-2xl border flex flex-col items-center ${
+                        isDark ? 'rf-warm-glass-inset-dark' : 'rf-warm-glass-inset-light'
+                      }`}
+                    >
                       <div className="w-full max-w-[390px] rounded-[2.25rem] border-[6px] border-slate-900 bg-white shadow-2xl overflow-hidden">
                         <div className="bg-slate-900 text-slate-300 px-4 py-1.5 flex items-center justify-between text-[10px] font-mono">
                           <span>Mobile View · 390px</span>
@@ -2155,7 +2182,7 @@ export function ManagementConsoleView({
           ) : section === 'directory' ? (
             <div className="space-y-6">
               {/* Row 1: Minimal SaaS KPI Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                 <SaasKpiCard
                   label="Total Businesses"
                   value={aggregateStats.totalBusinesses}
@@ -2232,8 +2259,8 @@ export function ManagementConsoleView({
                       </select>
 
                       <div
-                        className={`inline-flex items-center p-0.5 rounded-[10px] border text-xs font-medium ${
-                          isDark ? 'bg-[#0F1219] border-[#232735]' : 'bg-[#F8F9FB] border-[#E9EBF0]'
+                        className={`inline-flex items-center p-0.5 rounded-xl border text-xs font-medium ${
+                          isDark ? 'rf-warm-glass-inset-dark' : 'rf-warm-glass-inset-light'
                         }`}
                       >
                         {([5, 7, 14] as const).map((daysOpt) => (
@@ -2244,11 +2271,11 @@ export function ManagementConsoleView({
                               setVelocityRangeDays(daysOpt);
                               setActiveVelocityIdx(null);
                             }}
-                            className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
+                            className={`px-2.5 py-1 rounded-[9px] cursor-pointer transition-all ${
                               velocityRangeDays === daysOpt
                                 ? isDark
-                                  ? 'bg-[#222736] text-[#F3F4F6]'
-                                  : 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                                  ? 'bg-[#3A322C]/90 text-[#F8F3EC] shadow-[inset_0_1px_0_rgba(255,244,232,0.14)]'
+                                  : 'bg-white/90 text-[#1F1914] shadow-[0_2px_8px_-2px_rgba(58,42,26,0.15)]'
                                 : `${ui.textSecondary} hover:${ui.textPrimary}`
                             }`}
                           >
@@ -2389,7 +2416,7 @@ export function ManagementConsoleView({
                               style={{ left: `${tooltipLeftPct.toFixed(1)}%` }}
                               className={`pointer-events-none absolute -top-1 -translate-x-1/2 z-10 rounded-[10px] px-3 py-1.5 shadow-sm border text-[11px] whitespace-nowrap transition-all duration-150 ${
                                 isDark
-                                  ? 'bg-[#1A1E29] border-[#2F3547] text-[#F3F4F6]'
+                                  ? 'bg-[#2A231E]/92 backdrop-blur-md border-[#FFF4E8]/18 text-[#F8F3EC] shadow-lg'
                                   : 'bg-[#171923] border-[#171923] text-[#FFFFFF]'
                               }`}
                             >
@@ -2555,7 +2582,7 @@ export function ManagementConsoleView({
                                 className={`text-center px-2 py-1 rounded-md text-[11px] transition-colors cursor-pointer shrink-0 ${
                                   isActive
                                     ? isDark
-                                      ? 'text-[#F3F4F6] font-semibold bg-[#1A1E29]'
+                                      ? 'text-[#F8F3EC] font-semibold bg-[#FFF4E8]/10'
                                       : 'text-[#5146E5] font-semibold bg-[#5146E5]/[0.08]'
                                     : `${ui.textSecondary} hover:${ui.textPrimary}`
                                 }`}
@@ -2674,18 +2701,18 @@ export function ManagementConsoleView({
                     </div>
 
                     <div
-                      className={`inline-flex items-center p-0.5 rounded-[10px] border text-xs font-medium ${
-                        isDark ? 'bg-[#0F1219] border-[#232735]' : 'bg-[#F8F9FB] border-[#E9EBF0]'
+                      className={`inline-flex items-center p-0.5 rounded-xl border text-xs font-medium ${
+                        isDark ? 'rf-warm-glass-inset-dark' : 'rf-warm-glass-inset-light'
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => setDirectoryView('table')}
-                        className={`px-3 py-1 rounded-lg cursor-pointer transition-colors ${
+                        className={`px-3 py-1 rounded-[9px] cursor-pointer transition-all ${
                           directoryView === 'table'
                             ? isDark
-                              ? 'bg-[#222736] text-[#F3F4F6]'
-                              : 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                              ? 'bg-[#3A322C]/90 text-[#F8F3EC] shadow-[inset_0_1px_0_rgba(255,244,232,0.14)]'
+                              : 'bg-white/90 text-[#1F1914] shadow-[0_2px_8px_-2px_rgba(58,42,26,0.15)]'
                             : `${ui.textSecondary} hover:${ui.textPrimary}`
                         }`}
                       >
@@ -2694,11 +2721,11 @@ export function ManagementConsoleView({
                       <button
                         type="button"
                         onClick={() => setDirectoryView('board')}
-                        className={`px-3 py-1 rounded-lg cursor-pointer transition-colors ${
+                        className={`px-3 py-1 rounded-[9px] cursor-pointer transition-all ${
                           directoryView === 'board'
                             ? isDark
-                              ? 'bg-[#222736] text-[#F3F4F6]'
-                              : 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                              ? 'bg-[#3A322C]/90 text-[#F8F3EC] shadow-[inset_0_1px_0_rgba(255,244,232,0.14)]'
+                              : 'bg-white/90 text-[#1F1914] shadow-[0_2px_8px_-2px_rgba(58,42,26,0.15)]'
                             : `${ui.textSecondary} hover:${ui.textPrimary}`
                         }`}
                       >

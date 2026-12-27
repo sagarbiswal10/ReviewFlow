@@ -214,9 +214,9 @@ export function OverviewTab({ business, events, onNavigateTab }: OverviewTabProp
                           {row.count} ({pct}%)
                         </span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-[#E9EBF0] overflow-hidden">
+                      <div className="h-2 rounded-full bg-[#E6DBCE]/65 overflow-hidden shadow-[inset_0_1px_2px_rgba(72,54,36,0.08)]">
                         <div
-                          className="h-full bg-[#5146E5] rounded-full"
+                          className="h-full bg-gradient-to-r from-[#5B50EC] to-[#847AF7] rounded-full"
                           style={{ width: `${pct}%` }}
                         />
                       </div>

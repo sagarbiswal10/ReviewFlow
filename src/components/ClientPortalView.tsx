@@ -94,6 +94,7 @@ import {
   SaasKpiCard,
   SaasStatusDot,
 } from './ui/saas-primitives';
+import { WarmGlassBackdrop } from './ui/WarmGlassBackdrop';
 
 type PortalTab =
   | 'qr_features'
@@ -1036,12 +1037,12 @@ export function ClientPortalView({
             <button
               type="button"
               onClick={() => businesses.length > 1 && setSwitcherOpen((p) => !p)}
-              className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl border transition-colors text-left ${
+              className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl border transition-all text-left ${
                 businesses.length > 1 ? 'cursor-pointer' : 'cursor-default'
               } ${
                 isDark
-                  ? 'bg-[#1A1E29] border-[#232735] hover:border-[#32384D]'
-                  : 'bg-[#F8F9FB] border-[#E9EBF0] hover:border-[#D5D9E2]'
+                  ? 'rf-warm-glass-inset-dark hover:border-[#FFF4E8]/22'
+                  : 'rf-warm-glass-inset-light hover:border-white'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1067,8 +1068,8 @@ export function ClientPortalView({
 
             {switcherOpen && businesses.length > 1 && (
               <div
-                className={`absolute left-0 right-0 mt-1.5 rounded-xl border p-1.5 space-y-1 z-50 shadow-lg ${
-                  isDark ? 'bg-[#1A1E29] border-[#2B3042]' : 'bg-[#FFFFFF] border-[#E9EBF0]'
+                className={`absolute left-0 right-0 mt-1.5 rounded-2xl p-1.5 space-y-1 z-50 ${
+                  isDark ? 'rf-warm-glass-panel-dark' : 'rf-warm-glass-panel-light'
                 }`}
               >
                 {businesses.map((biz) => {
@@ -1234,10 +1235,10 @@ export function ClientPortalView({
                           <span className="truncate">{item.label}</span>
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium whitespace-nowrap shrink-0 ${
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium whitespace-nowrap shrink-0 border ${
                             isDark
-                              ? 'bg-[#222736] text-[#8B92A5]'
-                              : 'bg-[#F3F5F8] text-[#737887]'
+                              ? 'bg-[#FFF4E8]/[0.06] border-[#FFF4E8]/10 text-[#B5A89B]'
+                              : 'bg-white/60 border-white/80 text-[#62584E]'
                           }`}
                         >
                           <Lock className="w-2.5 h-2.5 shrink-0" />
@@ -1336,14 +1337,16 @@ export function ClientPortalView({
 
   return (
     <div
-      className={`min-h-screen flex transition-colors duration-200 ${
+      className={`relative min-h-screen flex transition-colors duration-200 ${
         isDark ? 'portal-dark' : 'portal-light'
       } ${ui.canvas}`}
     >
+      <WarmGlassBackdrop isDark={isDark} />
+
       {/* Desktop Left Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col w-[240px] shrink-0 border-r ${borderHairline} p-4 sticky top-0 h-screen overflow-y-auto ${
-          isDark ? 'bg-[#14171F]' : 'bg-[#FFFFFF]'
+        className={`relative z-20 hidden lg:flex flex-col w-[248px] shrink-0 border-r p-4 sticky top-0 h-screen overflow-y-auto ${
+          isDark ? 'rf-warm-glass-sidebar-dark' : 'rf-warm-glass-sidebar-light'
         }`}
       >
         {sidebarBody}
@@ -1353,12 +1356,12 @@ export function ClientPortalView({
       {mobileSidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-[#171923]/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#14100C]/40 backdrop-blur-md"
             onClick={() => setMobileSidebarOpen(false)}
           />
           <div
-            className={`relative z-10 w-72 max-w-[85vw] h-full p-5 overflow-y-auto border-r ${borderHairline} ${
-              isDark ? 'bg-[#14171F]' : 'bg-[#FFFFFF]'
+            className={`relative z-10 w-72 max-w-[85vw] h-full p-5 overflow-y-auto border-r ${
+              isDark ? 'rf-warm-glass-sidebar-dark' : 'rf-warm-glass-sidebar-light'
             }`}
           >
             <div className="flex justify-end mb-2">
@@ -1376,11 +1379,11 @@ export function ClientPortalView({
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
         {/* Top Search & Controls Header */}
         <header
-          className={`sticky top-0 z-30 border-b ${borderHairline} px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4 ${
-            isDark ? 'bg-[#0D0F14]/95 backdrop-blur-md' : 'bg-[#FFFFFF]/95 backdrop-blur-md'
+          className={`sticky top-0 z-30 border-b px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4 ${
+            isDark ? 'rf-warm-glass-header-dark' : 'rf-warm-glass-header-light'
           }`}
         >
           <div className="flex items-center gap-3 flex-1 min-w-0 max-w-md">
@@ -1388,8 +1391,10 @@ export function ClientPortalView({
               type="button"
               aria-label="Open menu"
               onClick={() => setMobileSidebarOpen(true)}
-              className={`lg:hidden p-2 rounded-[10px] border ${borderHairline} cursor-pointer ${
-                isDark ? 'bg-[#14171F] text-[#F3F4F6]' : 'bg-[#FFFFFF] text-[#171923]'
+              className={`lg:hidden p-2 rounded-[11px] border cursor-pointer transition-colors ${
+                isDark
+                  ? 'rf-warm-glass-inset-dark text-[#F8F3EC]'
+                  : 'rf-warm-glass-inset-light text-[#1F1914]'
               }`}
             >
               <Menu className="w-4 h-4" />
@@ -1410,7 +1415,7 @@ export function ClientPortalView({
                   }
                 }}
                 placeholder="Search activity, stands, or tone..."
-                className={`w-full h-9 pl-9 pr-3 rounded-[10px] text-xs focus:outline-none border transition-colors ${ui.input}`}
+                className={`w-full h-9 pl-9 pr-3 rounded-xl text-xs focus:outline-none border transition-colors ${ui.input}`}
               />
             </div>
           </div>
@@ -1430,8 +1435,8 @@ export function ClientPortalView({
             <div
               role="group"
               aria-label="Theme mode"
-              className={`inline-flex items-center p-0.5 rounded-[10px] border ${borderHairline} ${
-                isDark ? 'bg-[#14171F]' : 'bg-[#F8F9FB]'
+              className={`inline-flex items-center p-0.5 rounded-xl border ${
+                isDark ? 'rf-warm-glass-inset-dark' : 'rf-warm-glass-inset-light'
               }`}
             >
               <button
@@ -1439,10 +1444,10 @@ export function ClientPortalView({
                 onClick={() => handleThemeChange('light')}
                 title="Light mode"
                 aria-label="Light mode"
-                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                className={`p-1.5 rounded-[9px] transition-all cursor-pointer ${
                   !isDark
-                    ? 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
-                    : 'text-[#8B92A5] hover:text-[#F3F4F6]'
+                    ? 'bg-white/90 text-[#1F1914] shadow-[0_2px_8px_-2px_rgba(58,42,26,0.16)]'
+                    : 'text-[#B5A89B] hover:text-[#F8F3EC]'
                 }`}
               >
                 <Sun className="w-3.5 h-3.5" />
@@ -1452,10 +1457,10 @@ export function ClientPortalView({
                 onClick={() => handleThemeChange('dark')}
                 title="Dark mode"
                 aria-label="Dark mode"
-                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                className={`p-1.5 rounded-[9px] transition-all cursor-pointer ${
                   isDark
-                    ? 'bg-[#222736] text-[#F3F4F6]'
-                    : 'text-[#737887] hover:text-[#171923]'
+                    ? 'bg-[#3A322C]/90 text-[#F8F3EC] shadow-[inset_0_1px_0_rgba(255,244,232,0.14)]'
+                    : 'text-[#62584E] hover:text-[#1F1914]'
                 }`}
               >
                 <Moon className="w-3.5 h-3.5" />
@@ -1486,7 +1491,7 @@ export function ClientPortalView({
         </header>
 
         {/* Page Stage */}
-        <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <main className="portal-embedded-stage flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 pb-12">
           {!activeBusiness ? (
             <SaasCard isDark={isDark} padding="lg" className="text-center space-y-5 max-w-xl mx-auto mt-8">
               <QrCode className={`w-9 h-9 mx-auto ${surfaceMuted}`} />
@@ -1622,7 +1627,7 @@ export function ClientPortalView({
                   )}
 
                   {/* Row 1: 4-Column Executive KPI Strip */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                     <SaasKpiCard
                       label="QR Scans"
                       value={scansCount}
@@ -1687,15 +1692,15 @@ export function ClientPortalView({
 
                         <div className="flex items-center gap-4 text-xs">
                           <span className={`inline-flex items-center gap-1.5 ${surfaceMuted}`}>
-                            <span className="w-2 h-2 rounded-full bg-[#5146E5]" />
+                            <span className="w-2 h-2 rounded-full bg-[#5B50EC]" />
                             <span>Scans</span>
                           </span>
                           <span className={`inline-flex items-center gap-1.5 ${surfaceMuted}`}>
-                            <span className="w-2 h-2 rounded-full bg-[#818CF8]" />
+                            <span className="w-2 h-2 rounded-full bg-[#C98A63]" />
                             <span>Drafts</span>
                           </span>
                           <span className={`inline-flex items-center gap-1.5 ${surfaceMuted}`}>
-                            <span className="w-2 h-2 rounded-full bg-[#10B981]" />
+                            <span className="w-2 h-2 rounded-full bg-[#3A9A85]" />
                             <span>Google</span>
                           </span>
                         </div>
@@ -1717,10 +1722,10 @@ export function ClientPortalView({
                             >
                               {isHovered && (
                                 <div
-                                  className={`absolute -top-2 z-20 px-2.5 py-1.5 rounded-[10px] text-[11px] whitespace-nowrap shadow-sm border pointer-events-none ${
+                                  className={`absolute -top-2 z-20 px-3 py-1.5 rounded-xl text-[11px] whitespace-nowrap border pointer-events-none ${
                                     isDark
-                                      ? 'bg-[#1A1E29] text-[#F3F4F6] border-[#2F3547]'
-                                      : 'bg-[#171923] text-[#FFFFFF] border-[#171923]'
+                                      ? 'rf-warm-glass-panel-dark text-[#F8F3EC]'
+                                      : 'bg-[#221C17]/90 backdrop-blur-md text-[#FAF6F1] border-white/15 shadow-lg'
                                   }`}
                                 >
                                   <p className="font-semibold">{bucket.label}</p>
@@ -1733,27 +1738,27 @@ export function ClientPortalView({
                               <div className="w-full max-w-[56px] flex flex-col-reverse gap-1 items-stretch">
                                 {total === 0 ? (
                                   <div
-                                    className={`h-2 rounded ${
-                                      isDark ? 'bg-[#222736]' : 'bg-[#E9EBF0]'
+                                    className={`h-2 rounded-full ${
+                                      isDark ? 'bg-[#FFF4E8]/10' : 'bg-[#D8CBB9]/55'
                                     }`}
                                   />
                                 ) : (
                                   <>
                                     {bucket.scans > 0 && (
                                       <div
-                                        className="rounded bg-[#5146E5] transition-opacity group-hover:opacity-90"
+                                        className="rounded-md bg-gradient-to-t from-[#4B40DF] to-[#7469F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] transition-opacity group-hover:opacity-90"
                                         style={{ height: `${Math.max(8, scanH)}px` }}
                                       />
                                     )}
                                     {bucket.generated > 0 && (
                                       <div
-                                        className="rounded bg-[#818CF8] transition-opacity group-hover:opacity-90"
+                                        className="rounded-md bg-gradient-to-t from-[#C4825A] to-[#DFAB87] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] transition-opacity group-hover:opacity-90"
                                         style={{ height: `${Math.max(8, draftH)}px` }}
                                       />
                                     )}
                                     {bucket.redirects > 0 && (
                                       <div
-                                        className="rounded bg-[#10B981] transition-opacity group-hover:opacity-90"
+                                        className="rounded-md bg-gradient-to-t from-[#2F8572] to-[#52B09B] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] transition-opacity group-hover:opacity-90"
                                         style={{ height: `${Math.max(8, redirH)}px` }}
                                       />
                                     )}
@@ -1890,7 +1895,7 @@ export function ClientPortalView({
                         </p>
                       </div>
 
-                      <div className="flex items-center justify-between gap-3 pt-2 border-t border-dashed border-[#E9EBF0] dark:border-[#232735]">
+                      <div className="flex items-center justify-between gap-3 pt-2 border-t border-dashed border-[#D8CBBC]/70 dark:border-[#FFF4E8]/12">
                         <button
                           type="button"
                           onClick={handleCopyLink}
@@ -1934,7 +1939,7 @@ export function ClientPortalView({
                         </p>
                       </div>
 
-                      <div className="flex items-center justify-between gap-3 pt-2 border-t border-dashed border-[#E9EBF0] dark:border-[#232735]">
+                      <div className="flex items-center justify-between gap-3 pt-2 border-t border-dashed border-[#D8CBBC]/70 dark:border-[#FFF4E8]/12">
                         <span className={`text-[11px] ${surfaceMuted}`}>Google Maps Handoff</span>
                         {canEditBranding && activeBusiness.enabledFeatures.brandingSettings !== false && (
                           <button
@@ -1967,7 +1972,7 @@ export function ClientPortalView({
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-dashed border-[#E9EBF0] dark:border-[#232735]">
+                      <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-dashed border-[#D8CBBC]/70 dark:border-[#FFF4E8]/12">
                         {activeBusiness.enabledFeatures.formTemplates !== false && (
                           <button
                             type="button"
@@ -2017,8 +2022,8 @@ export function ClientPortalView({
 
                     <div className="flex flex-wrap items-center gap-2">
                       <div
-                        className={`inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-[10px] border ${borderHairline} ${
-                          isDark ? 'bg-[#0F1219]' : 'bg-[#F8F9FB]'
+                        className={`inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-xl border ${
+                          isDark ? 'rf-warm-glass-inset-dark' : 'rf-warm-glass-inset-light'
                         }`}
                       >
                         {(
@@ -2034,11 +2039,11 @@ export function ClientPortalView({
                             key={opt.id}
                             type="button"
                             onClick={() => setReportPeriod(opt.id)}
-                            className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                            className={`px-2.5 py-1 rounded-[9px] text-xs font-medium transition-all cursor-pointer ${
                               reportPeriod === opt.id
                                 ? isDark
-                                  ? 'bg-[#222736] text-[#F3F4F6]'
-                                  : 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                                  ? 'bg-[#3A322C]/90 text-[#F8F3EC] shadow-[inset_0_1px_0_rgba(255,244,232,0.14)]'
+                                  : 'bg-white/90 text-[#1F1914] shadow-[0_2px_8px_-2px_rgba(58,42,26,0.15)]'
                                 : `${surfaceMuted} hover:${textPrimary}`
                             }`}
                           >
@@ -2429,10 +2434,10 @@ export function ClientPortalView({
                     <button
                       type="button"
                       onClick={() => selectTab('qr_features')}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
                         isDark
-                          ? 'border-white/15 bg-white/5 text-white hover:bg-white/10'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shadow-xs'
+                          ? 'rf-warm-glass-inset-dark text-[#F8F3EC] hover:border-[#FFF4E8]/24'
+                          : 'rf-warm-glass-inset-light text-[#1F1914] hover:border-white'
                       }`}
                     >
                       <ArrowRight className="w-3.5 h-3.5 rotate-180" />
@@ -2443,21 +2448,21 @@ export function ClientPortalView({
                       <div
                         role="group"
                         aria-label="Preview viewport mode"
-                        className={`inline-flex items-center p-0.5 rounded-xl border ${borderHairline} ${
-                          isDark ? 'bg-[#14171F]' : 'bg-[#F8F9FB]'
+                        className={`inline-flex items-center p-0.5 rounded-xl border ${
+                          isDark ? 'rf-warm-glass-inset-dark' : 'rf-warm-glass-inset-light'
                         }`}
                       >
                         <button
                           type="button"
                           onClick={() => setPreviewViewport('desktop')}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[9px] text-xs font-semibold transition-all cursor-pointer ${
                             previewViewport === 'desktop'
                               ? isDark
-                                ? 'bg-[#222736] text-[#F3F4F6]'
-                                : 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                                ? 'bg-[#3A322C]/90 text-[#F8F3EC] shadow-[inset_0_1px_0_rgba(255,244,232,0.14)]'
+                                : 'bg-white/90 text-[#1F1914] shadow-[0_2px_8px_-2px_rgba(58,42,26,0.15)]'
                               : isDark
-                                ? 'text-[#8B92A5] hover:text-[#F3F4F6]'
-                                : 'text-[#737887] hover:text-[#171923]'
+                                ? 'text-[#B5A89B] hover:text-[#F8F3EC]'
+                                : 'text-[#62584E] hover:text-[#1F1914]'
                           }`}
                         >
                           <Monitor className="w-3.5 h-3.5" />
@@ -2466,14 +2471,14 @@ export function ClientPortalView({
                         <button
                           type="button"
                           onClick={() => setPreviewViewport('mobile')}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[9px] text-xs font-semibold transition-all cursor-pointer ${
                             previewViewport === 'mobile'
                               ? isDark
-                                ? 'bg-[#222736] text-[#F3F4F6]'
-                                : 'bg-[#FFFFFF] text-[#171923] shadow-2xs'
+                                ? 'bg-[#3A322C]/90 text-[#F8F3EC] shadow-[inset_0_1px_0_rgba(255,244,232,0.14)]'
+                                : 'bg-white/90 text-[#1F1914] shadow-[0_2px_8px_-2px_rgba(58,42,26,0.15)]'
                               : isDark
-                                ? 'text-[#8B92A5] hover:text-[#F3F4F6]'
-                                : 'text-[#737887] hover:text-[#171923]'
+                                ? 'text-[#B5A89B] hover:text-[#F8F3EC]'
+                                : 'text-[#62584E] hover:text-[#1F1914]'
                           }`}
                         >
                           <Smartphone className="w-3.5 h-3.5" />
@@ -2488,8 +2493,8 @@ export function ClientPortalView({
                   </div>
                   {previewViewport === 'mobile' ? (
                     <div
-                      className={`py-4 px-2 rounded-2xl border ${borderHairline} ${
-                        isDark ? 'bg-[#0F1219]' : 'bg-slate-100/80'
+                      className={`py-4 px-2 rounded-2xl border ${
+                        isDark ? 'rf-warm-glass-inset-dark' : 'rf-warm-glass-inset-light'
                       } flex flex-col items-center`}
                     >
                       <div className="w-full max-w-[390px] rounded-[2.25rem] border-[6px] border-slate-900 bg-white shadow-2xl overflow-hidden">
