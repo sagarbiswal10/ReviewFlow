@@ -19,6 +19,8 @@ interface QrWelcomeExperienceProps {
   allowedLanguages: ReviewLanguage[];
   onLanguageChange: (lang: ReviewLanguage) => void;
   showVoiceOption: boolean;
+  /** Primary second card after Voice: 'ai_drafted' (default) or 'questions'. */
+  primaryMode?: 'ai_drafted' | 'questions';
   isPreview?: boolean;
   visitorId?: string;
   skipIntro?: boolean;
@@ -32,6 +34,7 @@ export function QrWelcomeExperience({
   profile,
   language,
   showVoiceOption,
+  primaryMode = 'ai_drafted',
   isPreview = false,
   visitorId,
   skipIntro = false,
@@ -341,13 +344,21 @@ export function QrWelcomeExperience({
 
               <motion.button
                 type="button"
-                onClick={onSelectAiDrafted}
+                onClick={
+                  primaryMode === 'questions'
+                    ? (onSelectGuidedQuestions ?? onSelectAiDrafted)
+                    : onSelectAiDrafted
+                }
                 initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.42, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
                 whileHover={shouldReduceMotion ? undefined : { y: -4, scale: 1.01 }}
                 whileTap={shouldReduceMotion ? undefined : { scale: 0.982 }}
-                aria-label="AI Drafted — Create your review"
+                aria-label={
+                  primaryMode === 'questions'
+                    ? 'Questions — Guided quick taps'
+                    : 'AI Drafted — Create your review'
+                }
                 className="group relative text-left rounded-[28px] p-6 sm:p-7 overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                 style={{
                   background: activeTheme.surface,
@@ -368,14 +379,21 @@ export function QrWelcomeExperience({
                     <div
                       className="relative w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
                       style={{
-                        backgroundColor: draftBadgeBg,
-                        border: `1px solid ${draftBadgeBorder}`,
+                        backgroundColor: primaryMode === 'questions' ? qBadgeBg : draftBadgeBg,
+                        border: `1px solid ${primaryMode === 'questions' ? qBadgeBorder : draftBadgeBorder}`,
                       }}
                     >
-                      <Wand2
-                        className="w-5 h-5 transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110"
-                        style={{ color: draftIconColor }}
-                      />
+                      {primaryMode === 'questions' ? (
+                        <ListChecks
+                          className="w-5 h-5 transition-transform duration-300 group-hover:scale-110"
+                          style={{ color: qIconColor }}
+                        />
+                      ) : (
+                        <Wand2
+                          className="w-5 h-5 transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110"
+                          style={{ color: draftIconColor }}
+                        />
+                      )}
                     </div>
 
                     <div
@@ -399,9 +417,9 @@ export function QrWelcomeExperience({
 
                   <span
                     className="shrink-0 whitespace-nowrap text-[10px] font-bold uppercase tracking-[0.18em]"
-                    style={{ color: draftIconColor }}
+                    style={{ color: primaryMode === 'questions' ? qIconColor : draftIconColor }}
                   >
-                    AI Drafted
+                    {primaryMode === 'questions' ? 'Questions' : 'AI Drafted'}
                   </span>
                 </div>
 
@@ -411,10 +429,14 @@ export function QrWelcomeExperience({
                       className="font-manrope text-xl font-bold tracking-[-0.02em] leading-snug"
                       style={{ color: activeTheme.text }}
                     >
-                      Create your review.
+                      {primaryMode === 'questions'
+                        ? 'Answer quick taps.'
+                        : 'Create your review.'}
                     </h2>
                     <p className="text-xs" style={{ color: activeTheme.textSoft }}>
-                      Pick a ready-made draft in seconds
+                      {primaryMode === 'questions'
+                        ? 'Guided questions turned into a review'
+                        : 'Pick a ready-made draft in seconds'}
                     </p>
                   </div>
                   <span
@@ -431,7 +453,7 @@ export function QrWelcomeExperience({
               </motion.button>
             </div>
 
-            {onSelectGuidedQuestions && (
+            {primaryMode !== 'questions' && onSelectGuidedQuestions && (
               <motion.button
                 type="button"
                 onClick={onSelectGuidedQuestions}
@@ -467,7 +489,7 @@ export function QrWelcomeExperience({
                         Questions
                       </span>
                       <h2
-                        className="font-manrope text-base sm:text-lg font-bold tracking-[-0.02em] truncate"
+                        className="font-manrope text-base sm:text-lg font-bold tracking-[-0.02em] leading-snug"
                         style={{ color: activeTheme.text }}
                       >
                         Guided quick-tap deck.

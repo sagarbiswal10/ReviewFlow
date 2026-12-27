@@ -365,7 +365,9 @@ export function CustomerReviewFlow({
         // Ignore URLSearchParams errors
       }
     }
-    if (reviewFlowMode === 'ai_drafted_instant') return 'welcome';
+    if (reviewFlowMode === 'ai_drafted_instant' || reviewFlowMode === 'guided_questions' || !reviewFlowMode) {
+      return 'welcome';
+    }
     return 'drafts';
   });
   const [voiceAutoStartOnEnter, setVoiceAutoStartOnEnter] = useState<boolean>(false);
@@ -3028,10 +3030,12 @@ export function CustomerReviewFlow({
     !isVoiceModeActive &&
     reviewFlowMode === 'ai_drafted_instant' &&
     customerEntryStep === 'drafts';
+  const isQuestionsFlowMode =
+    reviewFlowMode !== 'voice_review' && reviewFlowMode !== 'ai_drafted_instant';
   const isWelcomeModeActive =
     !isVoiceModeActive &&
-    reviewFlowMode === 'ai_drafted_instant' &&
-    customerEntryStep === 'welcome';
+    ((reviewFlowMode === 'ai_drafted_instant' && customerEntryStep === 'welcome') ||
+      (isQuestionsFlowMode && step === 'feedback' && customerEntryStep === 'welcome'));
   const isVoiceGlassActive = isVoiceModeActive || isDraftsModeActive || isWelcomeModeActive;
 
   const activeSectionTheme = isVoiceModeActive
@@ -3144,25 +3148,25 @@ export function CustomerReviewFlow({
 
     return (
       <div className="space-y-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2
-            style={questionTextStyle}
-            lang={selectedLanguage}
-            className={`text-base sm:text-lg font-semibold review-text-multilingual ${
-              isDarkTemplate ? 'text-white' : 'text-slate-900'
-            }`}
-          >
-            {loc.prompt}
-          </h2>
+        <div className="flex flex-col gap-1">
           {question.required && (
             <span
-              className={`text-[11px] font-medium shrink-0 ${
+              className={`text-[10px] font-semibold uppercase tracking-[0.14em] ${
                 isDarkTemplate ? 'text-slate-400' : 'text-slate-500'
               }`}
             >
               {formUi.requiredLabel}
             </span>
           )}
+          <h2
+            style={questionTextStyle}
+            lang={selectedLanguage}
+            className={`w-full text-base sm:text-lg font-semibold review-text-multilingual ${
+              isDarkTemplate ? 'text-white' : 'text-slate-900'
+            }`}
+          >
+            {loc.prompt}
+          </h2>
         </div>
 
         <div className="grid grid-cols-5 gap-2 sm:gap-3 pt-1">
@@ -3361,21 +3365,21 @@ export function CustomerReviewFlow({
 
     return (
       <div key={question.id} className="space-y-2.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2
-            style={questionTextStyle}
-            lang={selectedLanguage}
-            className="text-base font-semibold review-text-multilingual"
-          >
-            {loc.prompt}
-          </h2>
+        <div className="flex flex-col gap-1.5">
           <span
-            className="text-[11px] whitespace-nowrap shrink-0"
+            className="text-[10px] font-semibold uppercase tracking-[0.14em]"
             style={{ color: questionsTheme.textSoft }}
           >
             {question.required ? formUi.requiredLabel : formUi.optionalLabel}
             {question.type === 'multiple' ? ` · ${formUi.selectMultipleLabel}` : ''}
           </span>
+          <h2
+            style={questionTextStyle}
+            lang={selectedLanguage}
+            className="w-full text-[15px] sm:text-base font-semibold leading-snug review-text-multilingual"
+          >
+            {loc.prompt}
+          </h2>
         </div>
 
         {question.type === 'rating' || question.type === 'boolean' ? (
@@ -3531,23 +3535,23 @@ export function CustomerReviewFlow({
               const loc = getLocQ(question);
               return (
                 <div key={question.id} className="space-y-2">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <label
-                      htmlFor={`comment-${question.id}`}
-                      style={questionTextStyle}
-                      lang={selectedLanguage}
-                      className="text-base font-semibold review-text-multilingual"
-                    >
-                      {loc.prompt}
-                    </label>
+                  <div className="flex flex-col gap-1">
                     {question.required && (
                       <span
-                        className="text-[11px]"
+                        className="text-[10px] font-semibold uppercase tracking-[0.14em]"
                         style={{ color: questionsTheme.textSoft }}
                       >
                         {formUi.requiredLabel}
                       </span>
                     )}
+                    <label
+                      htmlFor={`comment-${question.id}`}
+                      style={questionTextStyle}
+                      lang={selectedLanguage}
+                      className="w-full text-[15px] sm:text-base font-semibold leading-snug review-text-multilingual"
+                    >
+                      {loc.prompt}
+                    </label>
                   </div>
                   <textarea
                     id={`comment-${question.id}`}
@@ -3687,16 +3691,13 @@ export function CustomerReviewFlow({
                 key={question.id}
                 className="bg-[#FFFDF9] rounded-2xl border border-stone-200/90 shadow-xs p-5 sm:p-7"
               >
-                <div className="flex items-baseline justify-between gap-3 mb-4">
-                  <h2 style={questionTextStyle} lang={selectedLanguage} className="text-base sm:text-lg font-semibold text-stone-900 flex items-baseline gap-2.5 review-text-multilingual">
-                    <span className="font-mono text-xs text-amber-700 font-bold">
-                      {String(qIndex + 1).padStart(2, '0')}
-                    </span>
-                    <span>{loc.prompt}</span>
-                  </h2>
-                  <span className="text-xs text-stone-500 whitespace-nowrap shrink-0">
-                    {question.required ? formUi.requiredLabel : formUi.optionalLabel}
+                <div className="flex flex-col gap-1 mb-4">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-500">
+                    {String(qIndex + 1).padStart(2, '0')} · {question.required ? formUi.requiredLabel : formUi.optionalLabel}
                   </span>
+                  <h2 style={questionTextStyle} lang={selectedLanguage} className="w-full text-base sm:text-lg font-semibold text-stone-900 review-text-multilingual">
+                    {loc.prompt}
+                  </h2>
                 </div>
 
                 {question.type === 'text' ? (
@@ -3837,13 +3838,13 @@ export function CustomerReviewFlow({
                 key={question.id}
                 className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6"
               >
-                <div className="flex items-baseline justify-between gap-2 mb-3.5 pb-2.5 border-b border-slate-100">
-                  <h2 style={questionTextStyle} lang={selectedLanguage} className="text-sm sm:text-base font-bold text-slate-900 review-text-multilingual">
-                    {qIndex + 1}. {loc.prompt}
-                  </h2>
-                  <span className="text-[11px] font-medium text-slate-500 shrink-0">
-                    {question.required ? formUi.requiredLabel : formUi.optionalLabel}
+                <div className="flex flex-col gap-1 mb-3.5 pb-2.5 border-b border-slate-100">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                    {String(qIndex + 1).padStart(2, '0')} · {question.required ? formUi.requiredLabel : formUi.optionalLabel}
                   </span>
+                  <h2 style={questionTextStyle} lang={selectedLanguage} className="w-full text-sm sm:text-base font-bold text-slate-900 review-text-multilingual">
+                    {loc.prompt}
+                  </h2>
                 </div>
 
                 {question.type === 'text' ? (
@@ -3976,13 +3977,13 @@ export function CustomerReviewFlow({
             const loc = getLocQ(question);
             return (
               <div key={question.id} className="space-y-2">
-                <div className="flex items-baseline justify-between gap-2">
-                  <h2 style={questionTextStyle} lang={selectedLanguage} className="text-sm sm:text-base font-semibold text-slate-900 review-text-multilingual">
+                <div className="flex flex-col gap-1">
+                  {question.required && (
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-700">{formUi.requiredLabel}</span>
+                  )}
+                  <h2 style={questionTextStyle} lang={selectedLanguage} className="w-full text-sm sm:text-base font-semibold text-slate-900 review-text-multilingual">
                     {loc.prompt}
                   </h2>
-                  {question.required && (
-                    <span className="text-[11px] font-medium text-teal-700 shrink-0">{formUi.requiredLabel}</span>
-                  )}
                 </div>
 
                 {question.type === 'text' ? (
@@ -4133,14 +4134,13 @@ export function CustomerReviewFlow({
             return (
               <SpatialTilt key={question.id} maxTilt={3.5} scale={1.006} glare>
                 <section className="rounded-3xl bg-white/75 backdrop-blur-xl border border-white/90 shadow-[0_20px_40px_-18px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] p-5 sm:p-6">
-                  <div className="flex items-baseline justify-between gap-3 mb-4">
-                    <h2 style={questionTextStyle} lang={selectedLanguage} className="text-base font-semibold text-slate-900 review-text-multilingual">
-                      <span className="text-indigo-500 mr-2 font-mono text-xs">{String(qIndex + 1).padStart(2, '0')}</span>
+                  <div className="flex flex-col gap-1 mb-4">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-indigo-600">
+                      {String(qIndex + 1).padStart(2, '0')}{question.required ? ` · ${formUi.requiredLabel}` : ''}
+                    </span>
+                    <h2 style={questionTextStyle} lang={selectedLanguage} className="w-full text-base font-semibold text-slate-900 review-text-multilingual">
                       {loc.prompt}
                     </h2>
-                    {question.required && (
-                      <span className="text-xs font-medium text-indigo-600 shrink-0">{formUi.requiredLabel}</span>
-                    )}
                   </div>
 
                   {question.type === 'text' ? (
@@ -4285,18 +4285,20 @@ export function CustomerReviewFlow({
                 key={question.id}
                 className="bg-white rounded-2xl border-2 border-slate-900 shadow-[6px_6px_0px_#0F172A] p-5 sm:p-6"
               >
-                <div className="flex items-baseline justify-between gap-3 mb-4">
-                  <h2 style={questionTextStyle} lang={selectedLanguage} className="text-base font-extrabold text-slate-950 review-text-multilingual">
-                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#FB923C] border-2 border-slate-900 text-xs font-black mr-2">
+                <div className="flex flex-col gap-1.5 mb-4">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#FB923C] border-2 border-slate-900 text-xs font-black">
                       {qIndex + 1}
                     </span>
+                    {question.required && (
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-rose-100 border border-slate-900 text-slate-900">
+                        {formUi.requiredLabel}
+                      </span>
+                    )}
+                  </div>
+                  <h2 style={questionTextStyle} lang={selectedLanguage} className="w-full text-base font-extrabold text-slate-950 review-text-multilingual">
                     {loc.prompt}
                   </h2>
-                  {question.required && (
-                    <span className="text-[11px] font-black uppercase px-2 py-0.5 rounded bg-rose-100 border border-slate-900 text-slate-900 shrink-0">
-                      {formUi.requiredLabel}
-                    </span>
-                  )}
                 </div>
 
                 {question.type === 'text' ? (
@@ -4431,16 +4433,13 @@ export function CustomerReviewFlow({
             return (
               <SpatialTilt key={question.id} maxTilt={3} scale={1.005} glare>
                 <section className="rounded-3xl bg-[#0B1120]/90 border border-cyan-500/25 shadow-[0_18px_36px_-18px_rgba(34,211,238,0.2)] p-5 sm:p-6">
-                  <div className="flex items-baseline justify-between gap-3 mb-4">
-                    <h2 style={questionTextStyle} lang={selectedLanguage} className="text-base font-semibold text-white review-text-multilingual">
-                      <span className="font-mono text-xs text-cyan-400 mr-2">
-                        [{String(qIndex + 1).padStart(2, '0')}]
-                      </span>
+                  <div className="flex flex-col gap-1 mb-4">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-cyan-300">
+                      [{String(qIndex + 1).padStart(2, '0')}]{question.required ? ` · ${formUi.requiredLabel}` : ''}
+                    </span>
+                    <h2 style={questionTextStyle} lang={selectedLanguage} className="w-full text-base font-semibold text-white review-text-multilingual">
                       {loc.prompt}
                     </h2>
-                    {question.required && (
-                      <span className="text-[11px] font-mono text-cyan-300 shrink-0">{formUi.requiredLabel}</span>
-                    )}
                   </div>
 
                   {question.type === 'text' ? (
@@ -4582,14 +4581,13 @@ export function CustomerReviewFlow({
                     '14px 14px 28px rgba(244, 63, 94, 0.10), -8px -8px 18px rgba(255, 255, 255, 0.95), inset 0 -4px 8px rgba(244, 63, 94, 0.06)',
                 }}
               >
-                <div className="flex items-baseline justify-between gap-3 mb-4">
-                  <h2 style={questionTextStyle} lang={selectedLanguage} className="text-base font-bold text-slate-900 review-text-multilingual">
-                    <span className="text-rose-500 mr-1.5">{qIndex + 1}.</span>
+                <div className="flex flex-col gap-1 mb-4">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-rose-500">
+                    {String(qIndex + 1).padStart(2, '0')}{question.required ? ` · ${formUi.requiredLabel}` : ''}
+                  </span>
+                  <h2 style={questionTextStyle} lang={selectedLanguage} className="w-full text-base font-bold text-slate-900 review-text-multilingual">
                     {loc.prompt}
                   </h2>
-                  {question.required && (
-                    <span className="text-xs font-semibold text-rose-500 shrink-0">{formUi.requiredLabel}</span>
-                  )}
                 </div>
 
                 {question.type === 'text' ? (
@@ -4739,14 +4737,14 @@ export function CustomerReviewFlow({
               key={question.id}
               className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6"
             >
-              <div className="flex items-baseline justify-between gap-3 mb-4">
-                <h2 lang={selectedLanguage} className="text-base font-semibold text-slate-900 review-text-multilingual" style={questionTextStyle}>
-                  {qIndex + 1}. {loc.prompt}
-                </h2>
-                <span className="text-xs text-slate-500 whitespace-nowrap shrink-0">
-                  {question.required ? formUi.requiredLabel : formUi.optionalLabel}
+              <div className="flex flex-col gap-1 mb-4">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                  {String(qIndex + 1).padStart(2, '0')} · {question.required ? formUi.requiredLabel : formUi.optionalLabel}
                   {question.type === 'multiple' ? ` · ${formUi.selectMultipleLabel}` : ''}
                 </span>
+                <h2 lang={selectedLanguage} className="w-full text-base font-semibold text-slate-900 review-text-multilingual" style={questionTextStyle}>
+                  {loc.prompt}
+                </h2>
               </div>
 
               {question.type === 'text' ? (
@@ -5033,8 +5031,10 @@ export function CustomerReviewFlow({
                   type="button"
                   onClick={() => {
                     stopVoiceResponse();
+                    setHasShownWelcomeIntro(true);
+                    setVoiceAutoStartOnEnter(false);
                     setShowVoiceOverlay(false);
-                    setCustomerEntryStep('drafts');
+                    setCustomerEntryStep('welcome');
                   }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
                   style={{
@@ -5057,6 +5057,7 @@ export function CustomerReviewFlow({
               theme={voiceTheme}
               isPreview={isPreview}
               showBusinessHeader={true}
+              autoStartOnMount={voiceAutoStartOnEnter}
               visitorId={visitorId}
               standId={standContext.standId}
               sessionId={standContext.sessionId}
@@ -5203,25 +5204,83 @@ export function CustomerReviewFlow({
           </div>
         ) : (
           <>
-            {step === 'feedback' && (
+            {step === 'feedback' && customerEntryStep === 'welcome' ? (
+              <QrWelcomeExperience
+                profile={profile}
+                language={selectedLanguage}
+                allowedLanguages={allowedLanguages}
+                onLanguageChange={(nextLang) => setSelectedLanguage(nextLang)}
+                showVoiceOption={isVoiceAllowedForPackage}
+                primaryMode="questions"
+                isPreview={isPreview}
+                visitorId={visitorId}
+                skipIntro={hasShownWelcomeIntro}
+                theme={initialTheme}
+                onSelectVoice={() => {
+                  setHasShownWelcomeIntro(true);
+                  setVoiceReviewReady(false);
+                  setVoiceAutoStartOnEnter(true);
+                  setShowVoiceOverlay(true);
+                  setCustomerEntryStep('voice');
+                }}
+                onSelectAiDrafted={() => {
+                  stopVoiceResponse();
+                  setHasShownWelcomeIntro(true);
+                  setVoiceAutoStartOnEnter(false);
+                  setShowVoiceOverlay(false);
+                  setCustomerEntryStep('drafts');
+                }}
+                onSelectGuidedQuestions={() => {
+                  stopVoiceResponse();
+                  setHasShownWelcomeIntro(true);
+                  setVoiceAutoStartOnEnter(false);
+                  setShowVoiceOverlay(false);
+                  setCustomerEntryStep('drafts');
+                }}
+              />
+            ) : step === 'feedback' && (
               <div className="space-y-4">
-                {isVoiceAllowedForPackage && (
-                  <div className="flex justify-end">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopVoiceResponse();
+                      setHasShownWelcomeIntro(true);
+                      setShowVoiceOverlay(false);
+                      setCustomerEntryStep('welcome');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: questionsTheme.subtleBg,
+                      border: `1px solid ${questionsTheme.subtleBorder}`,
+                      color: questionsTheme.textMuted,
+                    }}
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>All Modes</span>
+                  </button>
+                  {isVoiceAllowedForPackage && (
                     <button
                       type="button"
-                      onClick={() => setShowVoiceOverlay(true)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors"
+                      onClick={() => {
+                        setHasShownWelcomeIntro(true);
+                        setVoiceReviewReady(false);
+                        setVoiceAutoStartOnEnter(true);
+                        setShowVoiceOverlay(true);
+                        setCustomerEntryStep('voice');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
                       style={{
-                        backgroundColor: questionsTheme.subtleBg,
-                        border: `1px solid ${questionsTheme.subtleBorder}`,
-                        color: questionsTheme.textMuted,
+                        backgroundColor: questionsTheme.accentSoft,
+                        border: `1px solid ${questionsTheme.accentBorder}`,
+                        color: questionsTheme.accentText,
                       }}
                     >
-                      <Mic className="w-3.5 h-3.5" style={{ color: templateAccentColor }} />
-                      <span>Prefer speaking? Try Voice Review</span>
+                      <Mic className="w-3.5 h-3.5" />
+                      <span>Voice Review</span>
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
                 {renderFeedbackFormBody()}
               </div>
             )}

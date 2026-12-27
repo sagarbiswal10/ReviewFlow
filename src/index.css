@@ -1939,7 +1939,7 @@ a,
   overflow-wrap: anywhere;
 }
 .rf-scrib h1 { font-size: clamp(1rem, 4.6vw, 1.5rem); }
-.rf-scrib h2 { font-size: clamp(0.82rem, 3.8vw, 1.05rem); }
+.rf-scrib h2 { font-size: clamp(0.74rem, 3.15vw, 0.98rem); }
 .rf-scrib h3 { font-size: clamp(0.8rem, 3.4vw, 0.95rem); }
 
 /* Italic serif kicker becomes a mono eyebrow label */
@@ -2082,4 +2082,164 @@ a,
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
+}
+
+
+/* =========================================================
+   ReviewFlow Scrib3-Inspired Landing Page Design System
+   Scoped exclusively under .rf-scrib-landing
+   ========================================================= */
+.rf-scrib-landing {
+  --sl-black: #000000;
+  --sl-surface: #0b0b0b;
+  --sl-paper: #ececec;
+  --sl-pink: #dfb0ca;
+  --sl-pink-dim: rgba(223, 176, 202, 0.2);
+  --sl-grey: #a3a3a3;
+  --sl-rule: rgba(236, 236, 236, 0.26);
+  --sl-ease: cubic-bezier(0.19, 1, 0.22, 1);
+  --sl-display: 'Pack', 'Bungee', 'Noto Sans Devanagari', sans-serif;
+  --sl-wide: 'Owners Wide', 'Krona One', 'Noto Sans Devanagari', sans-serif;
+  --sl-mono: 'NT Stardust', 'Space Mono', 'JetBrains Mono', ui-monospace, monospace;
+  background-color: var(--sl-black);
+  color: var(--sl-paper);
+  font-family: var(--sl-mono);
+  font-synthesis: none;
+  overflow-x: clip;
+}
+
+.rf-scrib-landing .sl-display {
+  font-family: var(--sl-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+}
+
+.rf-scrib-landing .sl-wide {
+  font-family: var(--sl-wide);
+  font-weight: 400;
+  text-transform: uppercase;
+  line-height: 1.04;
+  letter-spacing: 0.01em;
+}
+
+.rf-scrib-landing .sl-mono {
+  font-family: var(--sl-mono);
+  text-transform: uppercase;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+}
+
+.rf-scrib-landing .sl-outline-pink {
+  color: transparent;
+  -webkit-text-stroke: 1.25px var(--sl-pink);
+}
+
+.rf-scrib-landing .sl-outline-paper {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--sl-paper);
+}
+
+/* Subtle halftone dot radial glow */
+.sl-halftone {
+  background-image: radial-gradient(rgba(223, 176, 202, 0.28) 1px, transparent 1.35px);
+  background-size: 7px 7px;
+  -webkit-mask-image: radial-gradient(ellipse 68% 68% at 78% 42%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(ellipse 68% 68% at 78% 42%, #000 0%, transparent 72%);
+}
+
+.sl-halftone-left {
+  background-image: radial-gradient(rgba(223, 176, 202, 0.24) 1px, transparent 1.35px);
+  background-size: 7px 7px;
+  -webkit-mask-image: radial-gradient(ellipse 66% 66% at 18% 58%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(ellipse 66% 66% at 18% 58%, #000 0%, transparent 72%);
+}
+
+/* Infinite horizontal marquee (compositor-only GPU transform) */
+@keyframes sl-marquee-scroll {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes sl-marquee-scroll-rev {
+  from { transform: translate3d(-50%, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+.sl-marquee {
+  display: flex;
+  overflow: hidden;
+  white-space: nowrap;
+  width: 100%;
+}
+
+.sl-marquee-track {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-width: max-content;
+  will-change: transform;
+  animation: sl-marquee-scroll var(--sl-marquee-dur, 28s) linear infinite;
+}
+
+.sl-marquee-track.sl-reverse {
+  animation-name: sl-marquee-scroll-rev;
+}
+
+.sl-marquee:hover .sl-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Chamfered / bracketed scrib3 frame corners */
+.sl-corner-frame {
+  position: relative;
+}
+
+.sl-corner-svg {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Pixel runner bounce in header */
+@keyframes sl-pixel-hop {
+  0%, 100% { transform: translateY(0) scaleX(1); }
+  50% { transform: translateY(-2px) scaleX(0.96); }
+}
+
+.sl-mascot-hop {
+  animation: sl-pixel-hop 1.1s steps(2, end) infinite;
+}
+
+/* Subtle scanline shimmer inside demo screen */
+@keyframes sl-scan {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(380%); }
+}
+
+.sl-scanline {
+  animation: sl-scan 4.8s linear infinite;
+}
+
+/* Hide scrollbars cleanly when custom pink edge rail is shown */
+.rf-scrib-landing ::-webkit-scrollbar {
+  width: 0px;
+  height: 0px;
+}
+
+@media (max-width: 799px) {
+  .rf-scrib-landing .sl-outline-pink {
+    -webkit-text-stroke-width: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sl-marquee-track,
+  .sl-mascot-hop,
+  .sl-scanline {
+    animation: none !important;
+  }
 }
