@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle,
   ExternalLink,
   Mic,
   RotateCcw,
   Square,
-  Volume2,
 } from 'lucide-react';
 import { ReviewLanguage } from '../../types';
 import { getSpeechRecognitionLocale } from '../../services/voiceReviewService';
@@ -115,11 +113,17 @@ function getSpeechRecognitionCtor(): (new () => SpeechRecognitionInstance) | nul
   return win.SpeechRecognition || win.webkitSpeechRecognition || null;
 }
 
+function isAppleTouchDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return (
+    /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
 export function AudioRecorder({
   language,
   status,
-  centerTitle,
-  liveTranscript = '',
   autoStartTrigger = 0,
   autoStopOnSilence = true,
   onStatusChange,
@@ -130,13 +134,8 @@ export function AudioRecorder({
   onError,
   onFallbackToEditor,
 }: AudioRecorderProps) {
-  const shouldReduceMotion = useReducedMotion();
-
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [energyLevel, setEnergyLevel] = useState(0);
-  const [waveBars, setWaveBars] = useState<number[]>(
-    () => new Array(WAVEFORM_BAR_COUNT).fill(0.14)
-  );
   const [pauseDetected, setPauseDetected] = useState(false);
   const [micPermissionError, setMicPermissionError] = useState<string | null>(null);
   const [liveEmotion, setLiveEmotion] = useState<LiveVoiceEmotionIndicator>(() =>
@@ -154,7 +153,8 @@ export function AudioRecorder({
   );
   const isAndroidWebView = mobileEnv.isAndroid && mobileEnv.isInAppWebView;
 
-  // Refs for cleanup, session locking & avoiding stale closures
+  // Hardware & DOM refs for glitch-free 60fps animation without React re-renders
+  const waveBarRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -176,20 +176,30 @@ export function AudioRecorder({
   const sessionTokenRef = useRef<number>(0);
   const hasUserTappedToStopRef = useRef<boolean>(false);
   const prevSpeakingFrameRef = useRef<boolean>(false);
+  const lastElapsedSecRef = useRef<number>(0);
+  const lastPauseRef = useRef<boolean>(false);
+  const lastOrbUpdateAtRef = useRef<number>(0);
 
-  // Acoustic aggregation for internal client-portal emotion analytics
   const acousticStatsRef = useRef({
     sampleCount: 0,
     energySum: 0,
     energyPeak: 0,
     speakingFrames: 0,
     pauseCount: 0,
-    lastFrameAtMs: 0,
   });
 
   const isListening = status === 'listening';
   const isProcessing = status === 'processing';
   const isReady = status === 'ready' || status === 'paused';
+
+  const resetWaveformDom = useCallback(() => {
+    for (let i = 0; i < WAVEFORM_BAR_COUNT; i += 1) {
+      const el = waveBarRefs.current[i];
+      if (el) {
+        el.style.transform = 'scaleY(0.18)';
+      }
+    }
+  }, []);
 
   const cleanupHardwareAndTimers = useCallback(() => {
     if (animationFrameRef.current !== null) {
@@ -212,7 +222,7 @@ export function AudioRecorder({
         rec.onend = null;
         rec.stop();
       } catch {
-        // Ignore stop errors on unmounted recognition
+        // Ignore stop errors on recognition cleanup
       }
     }
 
@@ -245,10 +255,9 @@ export function AudioRecorder({
     }
 
     setEnergyLevel(0);
-    setWaveBars(new Array(WAVEFORM_BAR_COUNT).fill(0.14));
-  }, []);
+    resetWaveformDom();
+  }, [resetWaveformDom]);
 
-  // Ensure hardware streams are ALWAYS released on component unmount
   useEffect(() => {
     return () => {
       sessionTokenRef.current += 1;
@@ -296,7 +305,7 @@ export function AudioRecorder({
       if (!validBlob && spokenText.length < 3) {
         onStatusChange('ready');
         setMicPermissionError(
-          'No clear audio was captured. Please hold the phone closer and speak naturally.'
+          'No clear audio detected. Tap to try again.'
         );
         return;
       }
@@ -323,7 +332,6 @@ export function AudioRecorder({
       const activeRecorder = mediaRecorderRef.current;
       mediaRecorderRef.current = null;
 
-      // Capture latest live text before teardown
       if (liveTranscriptRef.current.trim().length > committedTranscriptRef.current.length) {
         committedTranscriptRef.current = liveTranscriptRef.current.trim();
       }
@@ -368,11 +376,9 @@ export function AudioRecorder({
     isStartingRef.current = true;
     const myToken = ++sessionTokenRef.current;
 
-    // Synchronously unlock playback & halt any greeting TTS on tap
     stopVoiceResponse();
     primeVoiceSpeechSynthesis();
 
-    // Synchronously create & resume AudioContext during gesture so iOS Safari grants live mic FFT
     const AudioCtxCtor =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -389,20 +395,22 @@ export function AudioRecorder({
     }
 
     setMicPermissionError(null);
+    lastPauseRef.current = false;
     setPauseDetected(false);
+    lastElapsedSecRef.current = 0;
     setElapsedSeconds(0);
     chunksRef.current = [];
     liveTranscriptRef.current = '';
     committedTranscriptRef.current = '';
     prevSpeakingFrameRef.current = false;
     hasUserTappedToStopRef.current = false;
+    lastOrbUpdateAtRef.current = 0;
     acousticStatsRef.current = {
       sampleCount: 0,
       energySum: 0,
       energyPeak: 0,
       speakingFrames: 0,
       pauseCount: 0,
-      lastFrameAtMs: performance.now(),
     };
     vadEngineRef.current.reset(performance.now());
     onResetTranscript?.();
@@ -421,7 +429,6 @@ export function AudioRecorder({
         },
       });
 
-      // If another session or unmount happened during permission dialog, discard cleanly
       if (sessionTokenRef.current !== myToken) {
         stream.getTracks().forEach((t) => t.stop());
         if (audioCtx && audioCtx.state !== 'closed') {
@@ -433,7 +440,6 @@ export function AudioRecorder({
 
       mediaStreamRef.current = stream;
 
-      // Setup AnalyserNode for adaptive DSP VAD & real-time waveform
       if (audioCtx) {
         try {
           if (audioCtx.state === 'suspended') {
@@ -451,7 +457,6 @@ export function AudioRecorder({
         }
       }
 
-      // Start MediaRecorder
       const supportedMime = pickBestSupportedMimeType();
       mimeTypeRef.current = supportedMime || 'audio/webm';
       const recorder = supportedMime
@@ -470,8 +475,8 @@ export function AudioRecorder({
       isStartingRef.current = false;
       onStatusChange('listening');
 
-      // Start browser SpeechRecognition concurrently for instant live captions & VAD boost
-      const RecognitionCtor = getSpeechRecognitionCtor();
+      // Run concurrent browser SpeechRecognition only on non-iOS browsers so iOS Safari's AudioSession never mutes MediaRecorder
+      const RecognitionCtor = !isAppleTouchDevice() ? getSpeechRecognitionCtor() : null;
       if (RecognitionCtor) {
         try {
           const recognition = new RecognitionCtor();
@@ -523,17 +528,20 @@ export function AudioRecorder({
         }
       }
 
-      // Timer for elapsed seconds + MAX_RECORDING_SECONDS safety cap
+      // Update timer only when integer second changes
       timerIntervalRef.current = window.setInterval(() => {
         if (sessionTokenRef.current !== myToken) return;
         const sec = Math.floor((Date.now() - startTimeRef.current) / 1000);
-        setElapsedSeconds(sec);
+        if (sec !== lastElapsedSecRef.current) {
+          lastElapsedSecRef.current = sec;
+          setElapsedSeconds(sec);
+        }
         if (sec >= MAX_RECORDING_SECONDS) {
           stopRecordingSession(false);
         }
       }, 250);
 
-      // High-precision DSP VAD + Real-time Equalizer Loop
+      // Zero-rerender 60fps VAD & Direct DOM Equalizer Loop
       const freqBuffer = new Uint8Array(
         analyserRef.current ? analyserRef.current.frequencyBinCount : 256
       );
@@ -559,28 +567,35 @@ export function AudioRecorder({
             nowMs,
           });
 
-          // Map normalized voiceAvg (0..100) to 0..1 orb energy
           const normEnergy = Math.min(1, Math.max(0.06, vad.voiceAvg / 58));
-          setEnergyLevel(normEnergy);
-          setPauseDetected(vad.pauseDetected);
 
-          // Drive 18 real-time spectrum bars from human vocal formant bins (approx bins 3..46)
-          const bars: number[] = [];
+          // Update Orb energy gently at ~12Hz to avoid React reconciliation overhead
+          if (nowMs - lastOrbUpdateAtRef.current >= 80) {
+            lastOrbUpdateAtRef.current = nowMs;
+            setEnergyLevel(normEnergy);
+          }
+
+          if (vad.pauseDetected !== lastPauseRef.current) {
+            lastPauseRef.current = vad.pauseDetected;
+            setPauseDetected(vad.pauseDetected);
+          }
+
+          // Drive 18 spectrum bars directly in DOM via GPU scaleY (zero React re-renders!)
           const half = Math.floor(WAVEFORM_BAR_COUNT / 2);
           for (let i = 0; i < WAVEFORM_BAR_COUNT; i += 1) {
-            const distFromCenter = Math.abs(i - (half - 0.5)) / half; // symmetric curve
+            const barEl = waveBarRefs.current[i];
+            if (!barEl) continue;
+            const distFromCenter = Math.abs(i - (half - 0.5)) / half;
             const binIndex = Math.min(freqBuffer.length - 1, 3 + Math.floor(i * 2.1));
             const binRaw = (freqBuffer[binIndex] || 0) / 255;
             const neighborRaw =
               (freqBuffer[Math.min(freqBuffer.length - 1, binIndex + 1)] || 0) / 255;
             const avgBin = binRaw * 0.65 + neighborRaw * 0.35;
             const shaped =
-              0.14 + Math.min(0.86, avgBin * (1.18 - distFromCenter * 0.35) + normEnergy * 0.22);
-            bars.push(Math.round(shaped * 100) / 100);
+              0.16 + Math.min(0.84, avgBin * (1.18 - distFromCenter * 0.35) + normEnergy * 0.22);
+            barEl.style.transform = `scaleY(${shaped.toFixed(3)})`;
           }
-          setWaveBars(bars);
 
-          // Update hidden acoustic telemetry for analytics
           const stats = acousticStatsRef.current;
           stats.sampleCount += 1;
           stats.energySum += vad.voiceAvg;
@@ -591,7 +606,7 @@ export function AudioRecorder({
           }
           prevSpeakingFrameRef.current = vad.isSpeechFrame;
 
-          if (stats.sampleCount % 8 === 0) {
+          if (stats.sampleCount % 16 === 0) {
             const energyMeanNow = stats.energySum / Math.max(1, stats.sampleCount);
             const pitchVarianceNow = Math.max(0, stats.energyPeak - energyMeanNow);
             setLiveEmotion(
@@ -622,17 +637,16 @@ export function AudioRecorder({
       onStatusChange('ready');
 
       const errorName = err instanceof DOMException ? err.name : '';
-      let friendlyMsg =
-        'Microphone access is needed so we can listen to your review. Please allow microphone permission and try again.';
+      let friendlyMsg = 'Microphone access is required. Please allow access and tap Retry.';
 
       if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError') {
         friendlyMsg = isAndroidWebView
-          ? 'This in-app browser blocked the microphone. Open this page in Chrome to use voice recording, or type your experience below.'
-          : 'Microphone permission was blocked. Enable microphone access in your browser settings and tap Retry.';
+          ? 'This in-app browser blocked the microphone. Open this page in Chrome to speak your review.'
+          : 'Microphone permission was blocked. Enable mic access in settings and tap Retry.';
       } else if (errorName === 'NotFoundError' || errorName === 'DevicesNotFoundError') {
-        friendlyMsg = 'No microphone was detected on this device. You can type your experience instead.';
+        friendlyMsg = 'No microphone detected on this device. You can type instead.';
       } else if (err instanceof Error && err.message === 'UNSUPPORTED_MIC') {
-        friendlyMsg = 'Voice recording is not supported in this browser. You can type your experience instead.';
+        friendlyMsg = 'Voice recording is not supported in this browser.';
       }
 
       setMicPermissionError(friendlyMsg);
@@ -653,7 +667,6 @@ export function AudioRecorder({
     stopRecordingSession,
   ]);
 
-  // Trigger auto-start when parent increments autoStartTrigger (e.g. Speak More flow)
   const lastAutoTriggerRef = useRef(0);
   useEffect(() => {
     if (autoStartTrigger > 0 && autoStartTrigger !== lastAutoTriggerRef.current) {
@@ -676,37 +689,26 @@ export function AudioRecorder({
     return `${mins}:${rem.toString().padStart(2, '0')}`;
   };
 
-  const headingCopy = centerTitle?.includes('Tell me more')
-    ? 'Tell us a bit more'
-    : 'Tell us about your experience';
-
-  const statusHeadline = isListening
-    ? pauseDetected
-      ? 'Wrapping up when you finish...'
-      : 'Speak naturally. We’re listening.'
-    : 'Tap the microphone to begin speaking naturally.';
-
   const chromeIntentHref = isAndroidWebView
     ? buildAndroidChromeIntentUrl(typeof window !== 'undefined' ? window.location.href : '')
     : '';
 
   return (
     <div className="w-full max-w-lg mx-auto rf-glass-card rounded-[32px] p-6 sm:p-8 flex flex-col items-center text-center relative overflow-hidden">
-      {/* Subtle atmospheric aura */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-sky-400/12 blur-3xl"
       />
 
-      {/* Screen-reader / internal analytics telemetry */}
+      {/* Hidden internal analytics emotion label */}
       <span className="sr-only" aria-hidden="true">
         {liveEmotion.label}
       </span>
 
-      {/* Clear Recording Status Pill */}
+      {/* Minimal Status Indicator */}
       <div className="relative mb-5">
         <span
-          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-300 ${
+          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
             isListening
               ? pauseDetected
                 ? 'bg-amber-400/15 border border-amber-300/35 text-amber-200'
@@ -724,24 +726,17 @@ export function AudioRecorder({
             }`}
           />
           <span>
-            {isListening
-              ? pauseDetected
-                ? `Auto-finishing • ${formatTimer(elapsedSeconds)}`
-                : `Listening live • ${formatTimer(elapsedSeconds)}`
-              : 'Voice Studio Ready'}
+            {isListening ? `Listening • ${formatTimer(elapsedSeconds)}` : 'Ready'}
           </span>
         </span>
       </div>
 
-      {/* Main Heading & Supporting Copy */}
-      <div className="relative space-y-2 max-w-sm">
-        <h1 className="font-manrope text-2xl sm:text-[28px] font-bold tracking-[-0.025em] text-white leading-tight">
-          {headingCopy}
-        </h1>
-        <p className="text-sm text-slate-300/80 leading-relaxed">{statusHeadline}</p>
-      </div>
+      {/* Minimal Heading */}
+      <h1 className="relative font-manrope text-2xl sm:text-[30px] font-bold tracking-[-0.025em] text-white leading-tight">
+        Share your experience
+      </h1>
 
-      {/* Center Volumetric Glass Orb */}
+      {/* Center Audio-Reactive Microphone Orb */}
       <div className="relative my-6 sm:my-7 flex items-center justify-center">
         <VoiceOrb
           state={isListening ? 'listening' : isProcessing ? 'processing' : 'ready'}
@@ -753,51 +748,39 @@ export function AudioRecorder({
         />
       </div>
 
-      {/* Real Microphone-Driven Waveform Equalizer */}
+      {/* Real-Time GPU-Accelerated Waveform Equalizer */}
       <div
         aria-hidden="true"
         className="w-full max-w-xs h-14 rounded-2xl bg-white/[0.035] border border-white/[0.09] px-4 flex items-center justify-center gap-1.5"
       >
-        {waveBars.map((barScale, idx) => (
-          <motion.span
+        {Array.from({ length: WAVEFORM_BAR_COUNT }).map((_, idx) => (
+          <span
             key={idx}
-            className={`w-1.5 rounded-full origin-center ${
+            ref={(el) => {
+              waveBarRefs.current[idx] = el;
+            }}
+            className={`w-1.5 rounded-full origin-center transition-colors duration-200 ${
               isListening
                 ? 'bg-gradient-to-t from-blue-500 via-sky-400 to-cyan-200'
                 : 'bg-white/25'
             }`}
-            style={{ height: '36px' }}
-            animate={
-              shouldReduceMotion
-                ? { scaleY: isListening ? barScale : 0.2 }
-                : { scaleY: isListening ? barScale : 0.18 }
-            }
-            transition={{ duration: 0.08, ease: 'easeOut' }}
+            style={{
+              height: '36px',
+              transform: 'scaleY(0.18)',
+              willChange: 'transform',
+            }}
           />
         ))}
       </div>
 
-      {/* Live Speech Preview */}
-      {liveTranscript && (
-        <div className="mt-4 w-full rounded-2xl px-4 py-3 bg-white/[0.045] border border-white/12 text-left">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-300 mb-1">
-            <Volume2 className="w-3 h-3" />
-            <span>Hearing you live</span>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-100/90 leading-relaxed line-clamp-3">
-            &ldquo;{liveTranscript}&rdquo;
-          </p>
-        </div>
-      )}
-
-      {/* Primary Action Controls: Start Mic or Manual Stop Backup */}
-      <div className="mt-5 w-full flex flex-col items-center gap-3">
+      {/* Manual Control Backup */}
+      <div className="mt-6 flex flex-col items-center">
         {isListening ? (
           <button
             type="button"
             onClick={() => stopRecordingSession(true)}
             aria-label="Finished speaking"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl text-sm font-semibold rf-glass-pill text-white hover:bg-white/15 hover:border-sky-300/45 transition-all"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl text-sm font-semibold rf-glass-pill text-white hover:bg-white/15 hover:border-sky-300/45 transition-all cursor-pointer"
           >
             <Square className="w-3.5 h-3.5 fill-white" />
             <span>Finished speaking</span>
@@ -807,21 +790,15 @@ export function AudioRecorder({
             type="button"
             onClick={() => void startRecordingSession()}
             disabled={isProcessing}
-            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl text-sm font-semibold rf-glass-cta disabled:opacity-45"
+            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl text-sm font-semibold rf-glass-cta disabled:opacity-45 cursor-pointer"
           >
             <Mic className="w-4 h-4" />
             <span>Tap to Speak</span>
           </button>
         )}
-
-        {isListening && (
-          <p className="text-[11px] text-slate-400">
-            Stops automatically after a brief pause, or tap &ldquo;Finished speaking&rdquo;
-          </p>
-        )}
       </div>
 
-      {/* Permission / Error Recovery Panel */}
+      {/* Permission / Mic Error Recovery */}
       {micPermissionError && (
         <div
           role="alert"
@@ -838,10 +815,10 @@ export function AudioRecorder({
                 setMicPermissionError(null);
                 void startRecordingSession();
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 text-white hover:bg-white/25 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Retry Mic</span>
+              <span>Retry</span>
             </button>
 
             {chromeIntentHref && (
@@ -858,7 +835,7 @@ export function AudioRecorder({
               <button
                 type="button"
                 onClick={onFallbackToEditor}
-                className="text-xs font-medium text-slate-300 hover:text-white underline underline-offset-2 ml-auto"
+                className="text-xs font-medium text-slate-300 hover:text-white underline underline-offset-2 ml-auto cursor-pointer"
               >
                 Type instead
               </button>

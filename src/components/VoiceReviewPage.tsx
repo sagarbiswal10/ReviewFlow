@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Globe2 } from 'lucide-react';
 import {
   FormTemplateId,
@@ -15,7 +15,6 @@ import {
   VoiceReviewClientService,
   type ClientVoiceAcousticMetrics,
 } from '../services/voiceReviewService';
-import { BusinessLogo } from './BusinessLogo';
 import {
   AudioRecorder,
   type RecordingCompleteResult,
@@ -25,9 +24,7 @@ import { TranscriptEditor } from './voice/TranscriptEditor';
 import { ReviewGenerationLoader } from './voice/ReviewGenerationLoader';
 import { GeneratedReviewPreview } from './voice/GeneratedReviewPreview';
 import {
-  buildVoicePreparingConfirmation,
-  buildVoiceThankYouResponse,
-  buildVoiceWelcomeGreeting,
+  buildPostGenerationThankYou,
   primeVoiceSpeechSynthesis,
   speakVoiceResponse,
   stopVoiceResponse,
@@ -50,9 +47,11 @@ export interface VoiceReviewPageProps {
   isPreview?: boolean;
   showBusinessHeader?: boolean;
   greetOnMount?: boolean;
+  autoStartOnMount?: boolean;
   visitorId?: string;
   standId?: string;
   sessionId?: string;
+  onReviewGenerated?: () => void;
   onAnalyticsEvent?: (payload: VoiceAnalyticsEventPayload) => void;
 }
 
@@ -65,19 +64,20 @@ const LANGUAGE_PILLS: Array<{ id: ReviewLanguage; label: string }> = [
 
 /**
  * Review Bolo — Zero-Click Voice Pipeline
- * Orchestrates natural female greeting, real-time adaptive VAD capture,
- * automatic STT transcription, single-call Gemini generation, and instant Google review handoff.
+ * Displays minimal "Share Your Experience" listening interface, captures speech via adaptive VAD,
+ * transcribes automatically, generates a faithful review in one Gemini call, and speaks
+ * "Thank you for sharing your experience!" strictly after generation succeeds.
  */
 export function VoiceReviewPage({
   profile,
   language,
   onLanguageChange,
   isPreview = false,
-  showBusinessHeader = false,
-  greetOnMount = true,
+  autoStartOnMount = false,
   visitorId,
   standId,
   sessionId,
+  onReviewGenerated,
   onAnalyticsEvent,
 }: VoiceReviewPageProps) {
   const shouldReduceMotion = useReducedMotion();
@@ -110,14 +110,14 @@ export function VoiceReviewPage({
     'positive' | 'neutral' | 'mixed' | 'negative'
   >('positive');
   const [lastStarRating, setLastStarRating] = useState(5);
-  const [assistantMessage, setAssistantMessage] = useState('');
-  const [isAssistantSpeaking, setIsAssistantSpeaking] = useState(false);
   const [isAppendingSpeech, setIsAppendingSpeech] = useState(false);
-  const [autoStartTrigger, setAutoStartTrigger] = useState(0);
+  const [autoStartTrigger, setAutoStartTrigger] = useState(() =>
+    autoStartOnMount ? 1 : 0
+  );
 
   const hasLoggedSessionStartRef = useRef(false);
-  const hasPlayedWelcomeRef = useRef(false);
   const generationInFlightRef = useRef(false);
+  const spokenGenerationTokenRef = useRef<string>('');
   const baseTranscriptBeforeAppendRef = useRef('');
 
   useEffect(() => {
@@ -131,44 +131,26 @@ export function VoiceReviewPage({
     });
   }, [effectiveLang, isPreview, onAnalyticsEvent]);
 
-  // Play natural warm female greeting once on arrival ("Thank you for visiting <businessName>...")
-  useEffect(() => {
-    if (isPreview || !greetOnMount || hasPlayedWelcomeRef.current) return;
-    hasPlayedWelcomeRef.current = true;
-    const greeting = buildVoiceWelcomeGreeting(effectiveLang, profile.name);
-    void speakVoiceResponse(greeting, effectiveLang, {
-      businessId: profile.businessId,
-      businessName: profile.name,
-      visitorId,
-      onStart: () => setIsAssistantSpeaking(true),
-      onEnd: () => setIsAssistantSpeaking(false),
-      onError: () => setIsAssistantSpeaking(false),
-    });
-
-    return () => {
-      stopVoiceResponse();
-    };
-  }, [effectiveLang, greetOnMount, isPreview, profile.businessId, profile.name, visitorId]);
-
-  // Stop any voice playback cleanly on unmount
+  // Cleanly stop any female voice playback on unmount
   useEffect(() => {
     return () => {
       stopVoiceResponse();
     };
   }, []);
 
-  const speakThankYouReply = useCallback(() => {
-    const reply = buildVoiceThankYouResponse(effectiveLang, profile.name);
-    setAssistantMessage(reply);
-    void speakVoiceResponse(reply, effectiveLang, {
-      businessId: profile.businessId,
-      businessName: profile.name,
-      visitorId,
-      onStart: () => setIsAssistantSpeaking(true),
-      onEnd: () => setIsAssistantSpeaking(false),
-      onError: () => setIsAssistantSpeaking(false),
-    });
-  }, [effectiveLang, profile.businessId, profile.name, visitorId]);
+  const speakThankYouAfterGeneration = useCallback(
+    (generationToken: string) => {
+      if (spokenGenerationTokenRef.current === generationToken) return;
+      spokenGenerationTokenRef.current = generationToken;
+      const thankYou = buildPostGenerationThankYou(effectiveLang);
+      void speakVoiceResponse(thankYou, effectiveLang, {
+        businessId: profile.businessId,
+        businessName: profile.name,
+        visitorId,
+      });
+    },
+    [effectiveLang, profile.businessId, profile.name, visitorId]
+  );
 
   const runReviewGeneration = useCallback(
     async (params: {
@@ -177,12 +159,12 @@ export function VoiceReviewPage({
       sttDurationMs?: number;
       acoustics?: ClientVoiceAcousticMetrics;
       emotionLabel?: string;
-      shouldSpeakReply?: boolean;
+      generationToken: string;
     }) => {
       if (generationInFlightRef.current) return;
       const cleanTarget = params.targetTranscript.trim();
       if (cleanTarget.length < 3) {
-        setErrorMsg('Please share a few words about your visit so we can craft your review.');
+        setErrorMsg('Please share a few words so we can craft your review.');
         setShowManualEditorFallback(true);
         setRecordingStatus('ready');
         return;
@@ -209,7 +191,7 @@ export function VoiceReviewPage({
 
         const draft = (res.review || '').trim();
         if (!draft) {
-          throw new Error(res.errorMessage || 'Could not generate review from what was heard.');
+          throw new Error(res.errorMessage || 'Could not generate review.');
         }
 
         setGeneratedReview(draft);
@@ -217,6 +199,7 @@ export function VoiceReviewPage({
         setLastStarRating(res.starRating || 5);
         setShowManualEditorFallback(false);
         setRecordingStatus('ready');
+        onReviewGenerated?.();
 
         if (!isPreview) {
           onAnalyticsEvent?.({
@@ -232,14 +215,13 @@ export function VoiceReviewPage({
           });
         }
 
-        if (params.shouldSpeakReply !== false) {
-          speakThankYouReply();
-        }
+        // Play short warm female voice strictly AFTER review generation succeeds
+        speakThankYouAfterGeneration(params.generationToken);
       } catch (err) {
         const msg =
           err instanceof Error
             ? err.message
-            : 'Unable to prepare your review right now. You can review your words and retry.';
+            : 'Unable to craft your review right now. Please try again.';
         setErrorMsg(msg);
         setShowManualEditorFallback(true);
         setRecordingStatus('ready');
@@ -253,9 +235,10 @@ export function VoiceReviewPage({
       isPreview,
       lastAcoustics,
       onAnalyticsEvent,
+      onReviewGenerated,
       profile,
       sessionId,
-      speakThankYouReply,
+      speakThankYouAfterGeneration,
       speechDurationMs,
       standId,
       visitorId,
@@ -267,6 +250,7 @@ export function VoiceReviewPage({
       if (generationInFlightRef.current) return;
 
       const recMs = Math.max(500, (result.durationSec || 1) * 1000);
+      const generationToken = `gen_${Date.now()}_${recMs}`;
       setLastAcoustics(result.acousticMetrics);
 
       if (!isPreview) {
@@ -278,21 +262,9 @@ export function VoiceReviewPage({
         });
       }
 
-      // Speak brief, warm female confirmation right after customer stops speaking
-      const confirmMsg = buildVoicePreparingConfirmation(effectiveLang);
-      void speakVoiceResponse(confirmMsg, effectiveLang, {
-        businessId: profile.businessId,
-        businessName: profile.name,
-        visitorId,
-        onStart: () => setIsAssistantSpeaking(true),
-        onEnd: () => setIsAssistantSpeaking(false),
-        onError: () => setIsAssistantSpeaking(false),
-      });
-
       const liveClean = (result.liveTranscript || '').trim();
       const basePrefix = isAppendingSpeech ? baseTranscriptBeforeAppendRef.current.trim() : '';
 
-      // If browser SpeechRecognition captured rich text cleanly and audioBlob is tiny/missing, use live text directly
       let finalTranscript = liveClean;
       let sttDurationMs = recMs;
 
@@ -322,9 +294,7 @@ export function VoiceReviewPage({
       setSpeechDurationMs(sttDurationMs);
 
       if (!mergedTranscript || mergedTranscript.length < 3) {
-        setErrorMsg(
-          'We could not catch clear speech. Please tap Try Voice Again or type a quick note.'
-        );
+        setErrorMsg('We could not catch clear speech. Please tap Retry or type your review.');
         setShowManualEditorFallback(true);
         setRecordingStatus('ready');
         return;
@@ -350,7 +320,7 @@ export function VoiceReviewPage({
         sttDurationMs,
         acoustics: result.acousticMetrics,
         emotionLabel: result.liveEmotion?.label,
-        shouldSpeakReply: true,
+        generationToken,
       });
     },
     [
@@ -370,7 +340,7 @@ export function VoiceReviewPage({
     void runReviewGeneration({
       targetTranscript: transcript,
       nextSeed: variationSeed + 1,
-      shouldSpeakReply: true,
+      generationToken: `manual_${Date.now()}`,
     });
   };
 
@@ -380,7 +350,7 @@ export function VoiceReviewPage({
     void runReviewGeneration({
       targetTranscript: transcript || generatedReview,
       nextSeed,
-      shouldSpeakReply: false,
+      generationToken: `regen_${Date.now()}`,
     });
   };
 
@@ -390,7 +360,6 @@ export function VoiceReviewPage({
     setTranscript('');
     setLiveSpeakingText('');
     setErrorMsg(null);
-    setAssistantMessage('');
     setIsAppendingSpeech(false);
     baseTranscriptBeforeAppendRef.current = '';
     setShowManualEditorFallback(false);
@@ -415,10 +384,7 @@ export function VoiceReviewPage({
       eventType: 'copy_redirect',
       sentiment: lastSentiment,
       language: effectiveLang,
-      selectedHighlights: [
-        'voice-review',
-        `Rating: ${lastStarRating}★`,
-      ],
+      selectedHighlights: ['voice-review', `Rating: ${lastStarRating}★`],
       generatedReview: copiedText,
     });
   };
@@ -429,146 +395,141 @@ export function VoiceReviewPage({
   };
 
   const isBusyGenerating = isGenerating || recordingStatus === 'processing';
+  const activeStageKey = isBusyGenerating
+    ? 'loader'
+    : generatedReview
+      ? 'preview'
+      : showManualEditorFallback && recordingStatus !== 'listening'
+        ? 'fallback'
+        : 'recorder';
 
   return (
     <motion.div
       aria-label="Share Your Experience"
       initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-      className="w-full max-w-2xl mx-auto px-4 pt-3 pb-10 sm:pt-5 flex flex-col items-center"
+      transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+      className="w-full max-w-2xl mx-auto flex-1 flex flex-col items-center justify-center px-2 sm:px-4 py-4"
     >
-      {/* Standalone business pill (renders once cleanly when top bar is suppressed) */}
-      {showBusinessHeader && (
-        <div className="rf-glass-pill inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl mb-4">
-          <BusinessLogo
-            src={profile.logoDataUrl}
-            name={profile.name}
-            primaryColor={primaryColor}
-            sizeClass="w-8 h-8"
-          />
-          <div className="text-left min-w-0">
-            <p className="text-xs sm:text-sm font-semibold text-white truncate max-w-[215px] sm:max-w-[300px]">
-              {profile.name}
-            </p>
-            {(profile.category || profile.locality || profile.city) && (
-              <p className="text-[11px] text-slate-300/75 truncate max-w-[215px] sm:max-w-[300px]">
-                {[profile.category, profile.locality || profile.city].filter(Boolean).join(' • ')}
-              </p>
-            )}
+      {/* Compact frosted language switcher shown only when idle before recording */}
+      {recordingStatus === 'ready' &&
+        !isBusyGenerating &&
+        !generatedReview &&
+        allowedLanguages.length > 1 && (
+          <div className="mb-5 inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-full rf-glass-pill">
+            <span className="inline-flex items-center pl-2 pr-0.5 text-sky-300/80">
+              <Globe2 className="w-3.5 h-3.5" />
+            </span>
+            {LANGUAGE_PILLS.filter((l) => allowedLanguages.includes(l.id)).map((l) => {
+              const active = l.id === effectiveLang;
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => handleLanguagePick(l.id)}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-sky-400/20 text-white border border-sky-300/40 shadow-[0_0_14px_rgba(56,189,248,0.22)]'
+                      : 'text-slate-300/75 hover:text-white border border-transparent'
+                  }`}
+                >
+                  {l.label}
+                </button>
+              );
+            })}
           </div>
-        </div>
-      )}
-
-      {/* Compact Frosted Language Bar (hidden while actively generating/recording for clean focus) */}
-      {recordingStatus === 'ready' && !isBusyGenerating && allowedLanguages.length > 1 && (
-        <div className="mb-5 inline-flex flex-wrap items-center justify-center gap-1.5 p-1 rounded-full rf-glass-pill">
-          <span className="inline-flex items-center pl-2.5 pr-0.5 text-sky-300/80">
-            <Globe2 className="w-3.5 h-3.5" />
-          </span>
-          {LANGUAGE_PILLS.filter((l) => allowedLanguages.includes(l.id)).map((l) => {
-            const active = l.id === effectiveLang;
-            return (
-              <button
-                key={l.id}
-                type="button"
-                onClick={() => handleLanguagePick(l.id)}
-                className={`px-3 py-1 rounded-full text-xs font-semibold transition-all duration-200 ${
-                  active
-                    ? 'bg-sky-400/20 text-white border border-sky-300/40 shadow-[0_0_14px_rgba(56,189,248,0.22)]'
-                    : 'text-slate-300/75 hover:text-white border border-transparent'
-                }`}
-              >
-                {l.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Active Voice Screen */}
-      <div className="w-full">
-        {isBusyGenerating ? (
-          <ReviewGenerationLoader
-            primaryColor={primaryColor}
-            isDarkTemplate={true}
-            label="Preparing your review..."
-          />
-        ) : generatedReview ? (
-          <GeneratedReviewPreview
-            reviewText={generatedReview}
-            language={effectiveLang}
-            businessName={profile.name}
-            googleReviewUrl={profile.googleReviewUrl}
-            primaryColor={primaryColor}
-            isDarkTemplate={true}
-            isPreview={isPreview}
-            isRegenerating={isGenerating}
-            spokenTranscript={transcript}
-            assistantMessage={assistantMessage}
-            isAssistantSpeaking={isAssistantSpeaking}
-            onChangeReviewText={setGeneratedReview}
-            onUpdateSpokenTranscript={(corrected) => {
-              setTranscript(corrected);
-              const nextSeed = variationSeed + 1;
-              setVariationSeed(nextSeed);
-              void runReviewGeneration({
-                targetTranscript: corrected,
-                nextSeed,
-                shouldSpeakReply: true,
-              });
-            }}
-            onRegenerateWording={handleRegenerateWording}
-            onRecordAgain={handleRecordAgain}
-            onInterruptAndSpeakMore={handleInterruptAndSpeakMore}
-            onCopiedAndContinue={handleCopiedAndContinue}
-          />
-        ) : showManualEditorFallback && recordingStatus !== 'listening' ? (
-          <TranscriptEditor
-            transcript={transcript}
-            language={effectiveLang}
-            primaryColor={primaryColor}
-            isDarkTemplate={true}
-            isBusy={isBusyGenerating}
-            errorMsg={errorMsg}
-            onChangeTranscript={(val) => {
-              setTranscript(val);
-              setErrorMsg(null);
-            }}
-            onConfirmAndGenerate={handleManualFallbackGenerate}
-            onRecordAgain={handleRecordAgain}
-          />
-        ) : (
-          <AudioRecorder
-            language={effectiveLang}
-            status={recordingStatus}
-            primaryColor={primaryColor}
-            isDarkTemplate={true}
-            centerTitle={
-              isAppendingSpeech ? 'Tell me more...' : 'Tell us about your experience'
-            }
-            liveTranscript={liveSpeakingText}
-            autoStartTrigger={autoStartTrigger}
-            autoStopOnSilence
-            onStatusChange={setRecordingStatus}
-            onLiveTranscriptChange={(live) => setLiveSpeakingText(live)}
-            onRecordingComplete={handleRecordingComplete}
-            onRecordingStarted={() => {
-              stopVoiceResponse();
-              setErrorMsg(null);
-              setShowManualEditorFallback(false);
-            }}
-            onResetTranscript={() => {
-              setLiveSpeakingText('');
-              if (!isAppendingSpeech) {
-                setTranscript('');
-              }
-              setErrorMsg(null);
-            }}
-            onError={(msg) => setErrorMsg(msg)}
-            onFallbackToEditor={() => setShowManualEditorFallback(true)}
-          />
         )}
+
+      {/* Smooth stage transitions without layout jumps */}
+      <div className="w-full">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeStageKey}
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full"
+          >
+            {activeStageKey === 'loader' ? (
+              <ReviewGenerationLoader
+                primaryColor={primaryColor}
+                isDarkTemplate={true}
+                label="Crafting your review..."
+              />
+            ) : activeStageKey === 'preview' ? (
+              <GeneratedReviewPreview
+                reviewText={generatedReview}
+                language={effectiveLang}
+                businessName={profile.name}
+                googleReviewUrl={profile.googleReviewUrl}
+                primaryColor={primaryColor}
+                isDarkTemplate={true}
+                isPreview={isPreview}
+                isRegenerating={isGenerating}
+                spokenTranscript={transcript}
+                onChangeReviewText={setGeneratedReview}
+                onUpdateSpokenTranscript={(corrected) => {
+                  setTranscript(corrected);
+                  const nextSeed = variationSeed + 1;
+                  setVariationSeed(nextSeed);
+                  void runReviewGeneration({
+                    targetTranscript: corrected,
+                    nextSeed,
+                    generationToken: `edit_${Date.now()}`,
+                  });
+                }}
+                onRegenerateWording={handleRegenerateWording}
+                onRecordAgain={handleRecordAgain}
+                onInterruptAndSpeakMore={handleInterruptAndSpeakMore}
+                onCopiedAndContinue={handleCopiedAndContinue}
+              />
+            ) : activeStageKey === 'fallback' ? (
+              <TranscriptEditor
+                transcript={transcript}
+                language={effectiveLang}
+                primaryColor={primaryColor}
+                isDarkTemplate={true}
+                isBusy={isBusyGenerating}
+                errorMsg={errorMsg}
+                onChangeTranscript={(val) => {
+                  setTranscript(val);
+                  setErrorMsg(null);
+                }}
+                onConfirmAndGenerate={handleManualFallbackGenerate}
+                onRecordAgain={handleRecordAgain}
+              />
+            ) : (
+              <AudioRecorder
+                language={effectiveLang}
+                status={recordingStatus}
+                primaryColor={primaryColor}
+                isDarkTemplate={true}
+                centerTitle="Tell us about your experience"
+                liveTranscript={liveSpeakingText}
+                autoStartTrigger={autoStartTrigger}
+                autoStopOnSilence
+                onStatusChange={setRecordingStatus}
+                onLiveTranscriptChange={(live) => setLiveSpeakingText(live)}
+                onRecordingComplete={handleRecordingComplete}
+                onRecordingStarted={() => {
+                  stopVoiceResponse();
+                  setErrorMsg(null);
+                  setShowManualEditorFallback(false);
+                }}
+                onResetTranscript={() => {
+                  setLiveSpeakingText('');
+                  if (!isAppendingSpeech) {
+                    setTranscript('');
+                  }
+                  setErrorMsg(null);
+                }}
+                onError={(msg) => setErrorMsg(msg)}
+                onFallbackToEditor={() => setShowManualEditorFallback(true)}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </div>
     </motion.div>
   );

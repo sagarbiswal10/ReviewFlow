@@ -17,6 +17,7 @@ import {
 } from '../src/utils/voiceEmotionPure';
 import { VadEngine } from '../src/utils/vadEngine';
 import {
+  buildPostGenerationThankYou,
   buildVoicePreparingConfirmation,
   buildVoiceWelcomeGreeting,
   selectStrictFemaleBrowserVoice,
@@ -404,7 +405,7 @@ test('TC-VOICE-08: Flow mode helpers, Firestore rules, Portal selectors, and Voi
     'utf8',
   );
   assert.ok(previewSrc.includes('Your Review Is Ready!'));
-  assert.ok(previewSrc.includes('Continue to Google Reviews'));
+  assert.ok(previewSrc.includes('Copy &amp; Post Review') || previewSrc.includes('Copy & Post Review'));
 });
 
 test('TC-VOICE-09: Voice reviews rotate SEO cadence (not every review gets SEO keywords), detect vocal emotions, and auto-generate hands-free on silence', async () => {
@@ -525,10 +526,12 @@ test('TC-VOICE-09: Voice reviews rotate SEO cadence (not every review gets SEO k
       'utf8',
     );
     assert.ok(pageSrc.includes('Zero-Click Voice Pipeline'));
-    assert.ok(pageSrc.includes('What we heard') || fs.readFileSync(
-      path.resolve(process.cwd(), 'src/components/voice/GeneratedReviewPreview.tsx'),
+    const loaderSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/voice/ReviewGenerationLoader.tsx'),
       'utf8',
-    ).includes('What we heard'));
+    );
+    assert.ok(loaderSrc.includes('Understanding your experience...'));
+    assert.ok(loaderSrc.includes('Crafting your review...'));
   } finally {
     BusinessContextService.clearForTest();
     if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
@@ -623,8 +626,8 @@ test('TC-VOICE-11: Reliable end-of-speech auto-generate and animated Google Past
     path.resolve(process.cwd(), 'src/components/voice/GeneratedReviewPreview.tsx'),
     'utf8',
   );
-  assert.ok(voicePreviewSrc.includes('GooglePasteGuideModal'));
-  assert.ok(voicePreviewSrc.includes('setShowPasteGuide(true)'));
+  assert.ok(voicePreviewSrc.includes('Your Review Is Ready!'));
+  assert.ok(voicePreviewSrc.includes('Copy &amp; Post Review') || voicePreviewSrc.includes('Copy & Post Review'));
 
   const flowSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/CustomerReviewFlow.tsx'),
@@ -763,4 +766,61 @@ test('TC-VOICE-13: QR public profile fetch races same-origin proxy, REST, and SD
   assert.ok(bizServiceSrc.includes('fetchPublicProfileViaSameOriginProxy'));
   assert.ok(bizServiceSrc.includes('fetchPublicProfileViaRest'));
   assert.ok(bizServiceSrc.includes('readCachedPublicProfile'));
+});
+
+test('TC-VOICE-14: VadEngine expires external speech hint cleanly, rejects brief transients, and verifies post-gen thank-you phrase', () => {
+  const makeFreq = (speechBinLevel: number) => {
+    const arr = new Uint8Array(256);
+    for (let i = 3; i <= 40; i += 1) arr[i] = speechBinLevel;
+    return arr;
+  };
+  const makeTime = (amplitude: number) => {
+    const arr = new Uint8Array(512);
+    for (let i = 0; i < arr.length; i += 1) {
+      arr[i] = i % 2 === 0 ? 128 + amplitude : 128 - amplitude;
+    }
+    return arr;
+  };
+
+  const vad = new VadEngine({ silenceTimeoutMs: 1700 });
+  vad.reset(0);
+
+  // Calibrate ambient noise floor
+  for (let t = 50; t <= 400; t += 50) {
+    vad.processFrame({
+      frequencyData: makeFreq(12),
+      timeDomainData: makeTime(2),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+  }
+
+  // Two brief clink frames (< 5 frames) must NOT trigger speech onset
+  for (const t of [450, 500]) {
+    const r = vad.processFrame({
+      frequencyData: makeFreq(140),
+      timeDomainData: makeTime(40),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+    assert.equal(r.isSpeechFrame, false);
+  }
+
+  // Notify external speech recognition at t=600 -> must NOT lock VAD open past 500ms TTL + hangover + silenceTimeoutMs
+  vad.notifyExternalSpeechActivity(600, 12);
+  let stoppedAfterExpiry: number | null = null;
+  for (let t = 650; t <= 3500; t += 50) {
+    const r = vad.processFrame({
+      frequencyData: makeFreq(8),
+      timeDomainData: makeTime(1),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+    if (r.shouldAutoStop) {
+      stoppedAfterExpiry = t;
+      break;
+    }
+  }
+  assert.ok(stoppedAfterExpiry !== null && stoppedAfterExpiry >= 2300 && stoppedAfterExpiry <= 3200);
+  assert.equal(buildPostGenerationThankYou('en'), 'Thank you for sharing your experience!');
 });

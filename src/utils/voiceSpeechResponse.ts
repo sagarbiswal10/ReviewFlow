@@ -136,6 +136,18 @@ export function buildVoiceThankYouResponse(
   }
 }
 
+export function buildPostGenerationThankYou(language: ReviewLanguage): string {
+  switch (language) {
+    case 'hi':
+      return 'अपना अनुभव साझा करने के लिए धन्यवाद!';
+    case 'mr':
+      return 'तुमचा अनुभव शेअर केल्याबद्दल धन्यवाद!';
+    case 'hinglish':
+    default:
+      return 'Thank you for sharing your experience!';
+  }
+}
+
 // Phonetic Hinglish -> mixed Devanagari/English pronunciation map so both Gemini & iOS/Android Hindi voices speak Hinglish naturally instead of English-accented gibberish
 const HINGLISH_PHONETIC_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\bThank you for visiting\b/gi, 'थैंक यू फॉर विज़िटिंग'],

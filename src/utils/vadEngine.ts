@@ -39,20 +39,20 @@ export interface VadEngineOptions {
   silenceTimeoutMs?: number;
   /** Initial noise floor calibration period in ms (default 380ms) */
   calibrationMs?: number;
-  /** Hangover duration in ms to bridge brief inter-word / plosive drops (default 320ms) */
+  /** Hangover duration in ms to bridge brief inter-word / thinking pauses (default 380ms) */
   hangoverMs?: number;
   /** Minimum speech duration required before auto-stop is allowed (default 420ms) */
   minSpeechMs?: number;
-  /** Consecutive above-threshold frames required to trigger speech onset (default 3) */
+  /** Consecutive above-threshold frames required to trigger speech onset (default 5) */
   onsetFramesRequired?: number;
 }
 
 /**
- * Pure adaptive Voice Activity Detection (VAD) engine.
- * Separates human speech formants (250 Hz – 3600 Hz) from low-frequency AC hum/wind
- * and high-frequency hiss, calibrates an adaptive ambient noise floor during silence,
- * and applies onset hysteresis + hangover so cafe chatter or brief thinking pauses
- * do not cause premature cutoffs while 1.5–2s of genuine post-speech silence triggers stop.
+ * Adaptive Voice Activity Detection (VAD) engine.
+ * Isolates human speech frequencies (250 Hz – 3600 Hz), calibrates ambient noise floor during silence,
+ * prevents short transient noises via multi-frame onset hysteresis, tolerates brief inter-word/sentence
+ * pauses with hangover, auto-expires external SpeechRecognition hints so timers never lock up,
+ * and emits shouldAutoStop after ~1.7s of continuous post-speech silence.
  */
 export class VadEngine {
   private readonly silenceTimeoutMs: number;
@@ -70,14 +70,14 @@ export class VadEngine {
   private lastSpeechAtMs: number | null = null;
   private totalSpeechMs = 0;
   private hasSpoken = false;
-  private externalSpeechActive = false;
+  private externalSpeechExpiresAtMs = 0;
 
   constructor(options: VadEngineOptions = {}) {
     this.silenceTimeoutMs = options.silenceTimeoutMs ?? 1700;
     this.calibrationMs = options.calibrationMs ?? 380;
-    this.hangoverMs = options.hangoverMs ?? 320;
+    this.hangoverMs = options.hangoverMs ?? 380;
     this.minSpeechMs = options.minSpeechMs ?? 420;
-    this.onsetFramesRequired = options.onsetFramesRequired ?? 3;
+    this.onsetFramesRequired = options.onsetFramesRequired ?? 5;
   }
 
   public reset(nowMs?: number): void {
@@ -90,27 +90,28 @@ export class VadEngine {
     this.lastSpeechAtMs = null;
     this.totalSpeechMs = 0;
     this.hasSpoken = false;
-    this.externalSpeechActive = false;
+    this.externalSpeechExpiresAtMs = 0;
   }
 
   /**
-   * Notifies the VAD engine that the browser SpeechRecognition API detected active speech
-   * or committed a transcript word, ensuring spoken whispers or quiet voices reset the silence timer.
+   * Records short-lived external speech activity from browser SpeechRecognition
+   * with a strict 500ms TTL so a missed onspeechend event can never stall silence detection.
    */
   public notifyExternalSpeechActivity(nowMs: number, meaningfulTextLength = 0): void {
     if (this.startedAtMs === null) {
       this.startedAtMs = nowMs;
     }
-    this.externalSpeechActive = true;
+    this.externalSpeechExpiresAtMs = nowMs + 500;
     this.lastSpeechAtMs = nowMs;
     if (meaningfulTextLength >= 2) {
+      this.isCurrentlySpeaking = true;
       this.hasSpoken = true;
       this.totalSpeechMs = Math.max(this.totalSpeechMs, this.minSpeechMs);
     }
   }
 
   public clearExternalSpeechActivity(): void {
-    this.externalSpeechActive = false;
+    this.externalSpeechExpiresAtMs = 0;
   }
 
   public processFrame(input: VadFrameInput): VadFrameResult {
@@ -141,7 +142,7 @@ export class VadEngine {
       if (val > voicePeak) voicePeak = val;
     }
 
-    // Also inspect low-frequency rumble (below 200Hz) to discount wind/handling thumps
+    // Discount low-frequency rumble / handling thumps (<190Hz)
     let rumbleSum = 0;
     let rumbleBins = 0;
     const rumbleEnd = Math.min(binCount - 1, Math.max(0, Math.floor(190 / hzPerBin)));
@@ -152,7 +153,7 @@ export class VadEngine {
     const rumbleAvg255 = rumbleBins > 0 ? rumbleSum / rumbleBins : 0;
     const speechAvg255 = speechBins > 0 ? speechSum / speechBins : 0;
 
-    // Time-domain RMS (0..100) catches dynamic consonants even if steady ambient hum is low
+    // Time-domain RMS (0..100) captures crisp consonants even against soft room ambiance
     let rmsSq = 0;
     if (timeDomainData.length > 0) {
       for (let i = 0; i < timeDomainData.length; i += 1) {
@@ -165,10 +166,8 @@ export class VadEngine {
         ? Math.min(100, Math.sqrt(rmsSq / timeDomainData.length) * 260)
         : 0;
 
-    // Normalize speech-band energy to 0..100
     const rawVoiceAvg = Math.min(100, (speechAvg255 / 255) * 145);
     const voicePeakNorm = Math.min(100, (voicePeak / 255) * 100);
-    // Combine average speech band + formant peak presence, lightly penalizing pure sub-bass thumps
     const rumblePenalty = rumbleAvg255 > speechAvg255 * 1.85 ? 0.65 : 1;
     const speechEnergy = Math.min(
       100,
@@ -178,7 +177,6 @@ export class VadEngine {
 
     // 2. Adaptive noise floor calibration
     if (elapsedMs < this.calibrationMs) {
-      // Fast EMA during initial warmup
       this.noiseFloor =
         elapsedMs < 60
           ? Math.max(3, speechEnergy)
@@ -187,25 +185,24 @@ export class VadEngine {
         this.calibrated = true;
       }
     } else if (!this.isCurrentlySpeaking) {
-      // Slow drift adaptation ONLY during silence; cap floor so moderate cafe hum works smoothly
       const targetFloor = Math.min(34, Math.max(3, speechEnergy));
       const alpha = targetFloor < this.noiseFloor ? 0.06 : 0.02;
       this.noiseFloor = this.noiseFloor * (1 - alpha) + targetFloor * alpha;
     }
 
-    // 3. Dynamic SNR onset / sustain thresholds
-    const onsetThreshold = Math.max(this.noiseFloor * 1.55 + 4.2, 9.5);
+    // 3. Dynamic SNR thresholds with time-bounded external SpeechRecognition hint
+    const onsetThreshold = Math.max(this.noiseFloor * 1.55 + 4.4, 9.8);
     const sustainThreshold = Math.max(this.noiseFloor * 1.28 + 2.4, 7.2);
     const speechSignal = Math.max(0, speechEnergy - this.noiseFloor);
+    const externalActive = nowMs < this.externalSpeechExpiresAtMs;
 
     const frameExceedsOnset =
-      speechEnergy >= onsetThreshold || (voicePeak >= 42 && timeRms >= 5.5);
+      speechEnergy >= onsetThreshold || (voicePeak >= 44 && timeRms >= 5.8);
     const frameExceedsSustain =
       speechEnergy >= sustainThreshold ||
       (voicePeak >= 30 && timeRms >= 4) ||
-      this.externalSpeechActive;
+      externalActive;
 
-    // Require consecutive frames for onset to ignore single clicks / mic taps
     if (!this.isCurrentlySpeaking) {
       if (frameExceedsOnset && (this.calibrated || elapsedMs > 180)) {
         this.consecutiveSpeechFrames += 1;

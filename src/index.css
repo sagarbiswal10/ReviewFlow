@@ -643,6 +643,10 @@
   font-family: 'Manrope', 'Plus Jakarta Sans', 'Inter', 'Noto Sans Devanagari', sans-serif;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 .rf-glass-shell {
   position: relative;
   min-height: 100vh;
@@ -655,6 +659,7 @@
   color: #f8fafc;
   font-family: 'Manrope', 'Plus Jakarta Sans', 'Inter', 'Noto Sans Devanagari', sans-serif;
   overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
 }
 
 .rf-glass-header {

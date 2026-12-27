@@ -90,6 +90,7 @@ import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { BusinessLogo } from './BusinessLogo';
 import { SpatialTilt } from './ui/spatial-tilt';
 import { QrWelcomeExperience } from './customer/QrWelcomeExperience';
+import { CategoryBackdrop } from './customer/CategoryBackdrop';
 import { stopVoiceResponse } from '../utils/voiceSpeechResponse';
 
 interface CustomerReviewFlowProps {
@@ -350,6 +351,9 @@ export function CustomerReviewFlow({
     if (reviewFlowMode === 'ai_drafted_instant') return 'welcome';
     return 'drafts';
   });
+  const [voiceAutoStartOnEnter, setVoiceAutoStartOnEnter] = useState<boolean>(false);
+  const [hasShownWelcomeIntro, setHasShownWelcomeIntro] = useState<boolean>(false);
+  const [voiceReviewReady, setVoiceReviewReady] = useState<boolean>(false);
   const [selectedInstantItems, setSelectedInstantItems] = useState<string[]>([]);
   const [customInstantItemInput, setCustomInstantItemInput] = useState<string>('');
   const [selectedInstantExperienceFilter, setSelectedInstantExperienceFilter] = useState<
@@ -4837,26 +4841,13 @@ export function CustomerReviewFlow({
         </header>
       )}
 
-      {/* Atmospheric Giant Background Business Watermark + Category Vibes */}
+      {/* Dynamic Category-Inspired Background & Subtle Business Watermark */}
       {isVoiceGlassActive && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 overflow-hidden select-none z-0 flex flex-col items-center justify-start pt-14 sm:pt-12"
-        >
-          {/cafe|coffee|bakery|fast food|street food|restaurant|tea|chai|dessert|food/i.test(
-            `${profile.category || ''} ${profile.subcategoryName || ''} ${profile.name || ''}`,
-          ) && (
-            <>
-              <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-[520px] h-[340px] rounded-full bg-amber-500/[0.11] blur-[110px]" />
-              <div className="absolute top-28 right-[-80px] w-[280px] h-[280px] rounded-full bg-orange-400/[0.08] blur-[90px]" />
-            </>
-          )}
-          <div className="w-full max-w-4xl px-3 text-center">
-            <span className="block font-manrope font-extrabold uppercase tracking-[-0.05em] leading-[0.88] text-[clamp(3.2rem,15vw,7.5rem)] text-white/[0.045] break-words">
-              {profile.name}
-            </span>
-          </div>
-        </div>
+        <CategoryBackdrop
+          businessName={profile.name}
+          category={profile.category}
+          subcategoryName={profile.subcategoryName}
+        />
       )}
 
       <main
@@ -4966,32 +4957,26 @@ export function CustomerReviewFlow({
           <div className="flex-1 flex flex-col gap-3">
             {isVoiceAllowedForPackage && (showVoiceOverlay || customerEntryStep === 'voice') ? (
               <>
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      stopVoiceResponse();
-                      setShowVoiceOverlay(false);
-                      setCustomerEntryStep('welcome');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full rf-glass-pill text-slate-200 hover:text-white text-xs font-semibold cursor-pointer transition-colors"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>All Modes</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      stopVoiceResponse();
-                      setShowVoiceOverlay(false);
-                      setCustomerEntryStep('drafts');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full rf-glass-pill text-rose-200 hover:text-white text-xs font-semibold cursor-pointer transition-colors"
-                  >
-                    <Star className="w-3.5 h-3.5" />
-                    <span>AI Drafted</span>
-                  </button>
-                </div>
+                {!voiceReviewReady && (
+                  <div className="flex items-center justify-start px-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopVoiceResponse();
+                        setVoiceReviewReady(false);
+                        setVoiceAutoStartOnEnter(false);
+                        setHasShownWelcomeIntro(true);
+                        setShowVoiceOverlay(false);
+                        setCustomerEntryStep('welcome');
+                      }}
+                      aria-label="Back to mode selection"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full rf-glass-pill text-slate-300 hover:text-white text-xs font-semibold cursor-pointer transition-colors"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Back</span>
+                    </button>
+                  </div>
+                )}
                 <VoiceReviewPage
                   profile={profile}
                   language={selectedLanguage}
@@ -4999,8 +4984,8 @@ export function CustomerReviewFlow({
                   activeTemplate={activeTemplate}
                   isDarkTemplate={true}
                   isPreview={isPreview}
-                  showBusinessHeader={true}
-                  greetOnMount={true}
+                  autoStartOnMount={voiceAutoStartOnEnter}
+                  onReviewGenerated={() => setVoiceReviewReady(true)}
                   visitorId={visitorId}
                   standId={standContext.standId}
                   sessionId={standContext.sessionId}
@@ -5028,12 +5013,18 @@ export function CustomerReviewFlow({
                 showVoiceOption={isVoiceAllowedForPackage}
                 isPreview={isPreview}
                 visitorId={visitorId}
+                skipIntro={hasShownWelcomeIntro}
                 onSelectVoice={() => {
+                  setHasShownWelcomeIntro(true);
+                  setVoiceReviewReady(false);
+                  setVoiceAutoStartOnEnter(true);
                   setShowVoiceOverlay(true);
                   setCustomerEntryStep('voice');
                 }}
                 onSelectAiDrafted={() => {
                   stopVoiceResponse();
+                  setHasShownWelcomeIntro(true);
+                  setVoiceAutoStartOnEnter(false);
                   setShowVoiceOverlay(false);
                   setCustomerEntryStep('drafts');
                 }}
