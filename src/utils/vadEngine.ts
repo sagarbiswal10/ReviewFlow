@@ -73,17 +73,17 @@ export class VadEngine {
   private externalSpeechExpiresAtMs = 0;
 
   constructor(options: VadEngineOptions = {}) {
-    this.silenceTimeoutMs = options.silenceTimeoutMs ?? 1700;
-    this.calibrationMs = options.calibrationMs ?? 380;
-    this.hangoverMs = options.hangoverMs ?? 380;
-    this.minSpeechMs = options.minSpeechMs ?? 420;
-    this.onsetFramesRequired = options.onsetFramesRequired ?? 5;
+    this.silenceTimeoutMs = options.silenceTimeoutMs ?? 1400;
+    this.calibrationMs = options.calibrationMs ?? 200;
+    this.hangoverMs = options.hangoverMs ?? 300;
+    this.minSpeechMs = options.minSpeechMs ?? 260;
+    this.onsetFramesRequired = options.onsetFramesRequired ?? 4;
   }
 
   public reset(nowMs?: number): void {
     this.startedAtMs = nowMs ?? null;
     this.lastFrameMs = nowMs ?? null;
-    this.noiseFloor = 6.5;
+    this.noiseFloor = 6.0;
     this.calibrated = false;
     this.consecutiveSpeechFrames = 0;
     this.isCurrentlySpeaking = false;
@@ -95,13 +95,13 @@ export class VadEngine {
 
   /**
    * Records short-lived external speech activity from browser SpeechRecognition
-   * with a strict 500ms TTL so a missed onspeechend event can never stall silence detection.
+   * with a strict 420ms TTL so a missed onspeechend event can never stall silence detection.
    */
   public notifyExternalSpeechActivity(nowMs: number, meaningfulTextLength = 0): void {
     if (this.startedAtMs === null) {
       this.startedAtMs = nowMs;
     }
-    this.externalSpeechExpiresAtMs = nowMs + 500;
+    this.externalSpeechExpiresAtMs = nowMs + 420;
     this.lastSpeechAtMs = nowMs;
     if (meaningfulTextLength >= 2) {
       this.isCurrentlySpeaking = true;
@@ -175,40 +175,47 @@ export class VadEngine {
         rumblePenalty
     );
 
-    // 2. Adaptive noise floor calibration
+    // 2. Adaptive noise floor calibration — cap speech spikes so immediate talking never skews noise floor
     if (elapsedMs < this.calibrationMs) {
-      this.noiseFloor =
-        elapsedMs < 60
-          ? Math.max(3, speechEnergy)
-          : this.noiseFloor * 0.78 + Math.max(3, speechEnergy) * 0.22;
+      if (speechEnergy <= Math.max(22, this.noiseFloor * 1.7)) {
+        const boundedEnergy = Math.min(24, Math.max(3, speechEnergy));
+        this.noiseFloor =
+          elapsedMs < 50
+            ? boundedEnergy
+            : this.noiseFloor * 0.75 + boundedEnergy * 0.25;
+      }
       if (elapsedMs >= this.calibrationMs - 40) {
         this.calibrated = true;
       }
     } else if (!this.isCurrentlySpeaking) {
-      const targetFloor = Math.min(34, Math.max(3, speechEnergy));
-      const alpha = targetFloor < this.noiseFloor ? 0.06 : 0.02;
+      const targetFloor = Math.min(30, Math.max(3, speechEnergy));
+      const alpha = targetFloor < this.noiseFloor ? 0.08 : 0.02;
       this.noiseFloor = this.noiseFloor * (1 - alpha) + targetFloor * alpha;
     }
 
     // 3. Dynamic SNR thresholds with time-bounded external SpeechRecognition hint
-    const onsetThreshold = Math.max(this.noiseFloor * 1.55 + 4.4, 9.8);
-    const sustainThreshold = Math.max(this.noiseFloor * 1.28 + 2.4, 7.2);
+    const onsetThreshold = Math.max(this.noiseFloor * 1.5 + 4.0, 9.2);
+    const sustainThreshold = Math.max(this.noiseFloor * 1.25 + 2.2, 6.8);
     const speechSignal = Math.max(0, speechEnergy - this.noiseFloor);
     const externalActive = nowMs < this.externalSpeechExpiresAtMs;
 
     const frameExceedsOnset =
-      speechEnergy >= onsetThreshold || (voicePeak >= 44 && timeRms >= 5.8);
+      speechEnergy >= onsetThreshold || (voicePeak >= 42 && timeRms >= 5.2);
     const frameExceedsSustain =
       speechEnergy >= sustainThreshold ||
-      (voicePeak >= 30 && timeRms >= 4) ||
+      (voicePeak >= 28 && timeRms >= 3.6) ||
       externalActive;
 
     if (!this.isCurrentlySpeaking) {
-      if (frameExceedsOnset && (this.calibrated || elapsedMs > 180)) {
+      if (frameExceedsOnset) {
         this.consecutiveSpeechFrames += 1;
         if (this.consecutiveSpeechFrames >= this.onsetFramesRequired) {
           this.isCurrentlySpeaking = true;
           this.lastSpeechAtMs = nowMs;
+          this.totalSpeechMs += this.onsetFramesRequired * frameDeltaMs;
+          if (this.totalSpeechMs >= this.minSpeechMs) {
+            this.hasSpoken = true;
+          }
         }
       } else {
         this.consecutiveSpeechFrames = Math.max(0, this.consecutiveSpeechFrames - 1);

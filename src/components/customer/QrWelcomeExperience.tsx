@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, Globe2, Mic, Wand2 } from 'lucide-react';
 import { PublicProfile, ReviewLanguage } from '../../types';
-import { primeVoiceSpeechSynthesis } from '../../utils/voiceSpeechResponse';
+import {
+  buildVoiceWelcomeGreeting,
+  prefetchVoiceResponse,
+  primeVoiceSpeechSynthesis,
+} from '../../utils/voiceSpeechResponse';
 
 interface QrWelcomeExperienceProps {
   profile: PublicProfile;
@@ -31,6 +35,8 @@ export function QrWelcomeExperience({
   allowedLanguages,
   onLanguageChange,
   showVoiceOption,
+  isPreview = false,
+  visitorId,
   skipIntro = false,
   onSelectVoice,
   onSelectAiDrafted,
@@ -41,15 +47,26 @@ export function QrWelcomeExperience({
     skipIntro ? 'select' : 'intro'
   );
 
-  // Step 1 -> Step 2 smooth timed transition (~1.6s, faster under reduced-motion)
+  // Fast, crisp Step 1 -> Step 2 transition (~880ms, faster under reduced-motion)
   useEffect(() => {
     if (phase !== 'intro') return;
-    const delayMs = shouldReduceMotion ? 650 : 1650;
+    const delayMs = shouldReduceMotion ? 320 : 880;
     const timer = window.setTimeout(() => {
       setPhase('select');
     }, delayMs);
     return () => window.clearTimeout(timer);
   }, [phase, shouldReduceMotion]);
+
+  // Preload studio female TTS greeting in background so tapping Voice plays in 0ms
+  useEffect(() => {
+    if (!showVoiceOption || isPreview) return;
+    const greeting = buildVoiceWelcomeGreeting(language, profile.name);
+    void prefetchVoiceResponse(greeting, language, {
+      businessId: profile.businessId,
+      businessName: profile.name,
+      visitorId,
+    });
+  }, [isPreview, language, profile.businessId, profile.name, showVoiceOption, visitorId]);
 
   const availableLangs = LANGUAGE_LABELS.filter((item) =>
     allowedLanguages.includes(item.id)
@@ -67,30 +84,47 @@ export function QrWelcomeExperience({
         {phase === 'intro' ? (
           <motion.div
             key="qr-welcome-intro"
-            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
-            transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             onClick={() => setPhase('select')}
-            className="flex flex-col items-center justify-center text-center min-h-[58vh] cursor-pointer select-none px-4"
+            className="relative flex flex-col items-center justify-center text-center min-h-[54vh] cursor-pointer select-none px-4"
           >
-            <motion.h1
+            {/* Soft ambient halo behind unboxed greeting */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute w-64 h-64 sm:w-80 sm:h-80 rounded-full bg-sky-400/12 blur-3xl"
+            />
+
+            <motion.div
               initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.55, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-              className="font-manrope text-[30px] sm:text-[42px] font-bold tracking-[-0.03em] leading-[1.16] text-white max-w-lg"
+              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+              className="relative flex flex-col items-center gap-2 max-w-xl"
             >
-              Thank you for visiting{' '}
-              <span className="text-sky-200">{profile.name}</span>
-            </motion.h1>
+              <p className="font-glass-serif italic text-[26px] sm:text-[34px] leading-none text-sky-200/95 tracking-wide">
+                Thank you for visiting
+              </p>
+              <h1 className="font-glass-display text-[34px] sm:text-[48px] font-extrabold tracking-[-0.035em] leading-[1.08] bg-gradient-to-b from-white via-white to-sky-200 bg-clip-text text-transparent">
+                {profile.name}
+              </h1>
+              <motion.span
+                aria-hidden="true"
+                initial={shouldReduceMotion ? { scaleX: 1 } : { scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: 0.45, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+                className="mt-2.5 h-[2px] w-16 rounded-full bg-gradient-to-r from-transparent via-sky-300/80 to-transparent"
+              />
+            </motion.div>
           </motion.div>
         ) : (
           <motion.div
             key="qr-welcome-select"
-            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
-            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
             className="w-full space-y-6"
           >
             {/* Unboxed minimal business header & compact language switcher */}
@@ -99,7 +133,7 @@ export function QrWelcomeExperience({
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-sky-300/80">
                   {profile.category}
                 </p>
-                <h1 className="font-manrope text-[26px] sm:text-[34px] font-bold tracking-[-0.03em] leading-tight text-white">
+                <h1 className="font-glass-display text-[28px] sm:text-[36px] font-bold tracking-[-0.03em] leading-tight text-white">
                   {profile.name}
                 </h1>
               </div>

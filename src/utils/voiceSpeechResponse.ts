@@ -96,13 +96,13 @@ export function buildVoiceWelcomeGreeting(
   const cleanName = (businessName || '').trim() || 'ReviewFlow';
   switch (language) {
     case 'hi':
-      return `${cleanName} में आने के लिए धन्यवाद! कृपया अपने अनुभव के बारे में बताएं। बस सहज रूप से बोलें, और हम आपका रिव्यू तैयार कर देंगे।`;
+      return `${cleanName} आने के लिए धन्यवाद! कृपया अपना अनुभव बताएं।`;
     case 'mr':
-      return `${cleanName} ला भेट दिल्याबद्दल धन्यवाद! कृपया तुमच्या अनुभवाबद्दल सांगा. फक्त सहज बोला, आम्ही तुमचा रिव्ह्यू तयार करू.`;
+      return `${cleanName} ला भेट दिल्याबद्दल धन्यवाद! तुमचा अनुभव सांगा.`;
     case 'hinglish':
-      return `Thank you for visiting ${cleanName}! Apne experience ke baare mein bataiye. Bas naturally boliye, hum aapke words ko ek badhiya review mein badal denge.`;
+      return `Thank you for visiting ${cleanName}! Apna experience share karein.`;
     default:
-      return `Thank you for visiting ${cleanName}! Tell us about your experience. Just speak naturally, and we'll help turn your words into a review.`;
+      return `Thank you for visiting ${cleanName}! Share your experience.`;
   }
 }
 
@@ -139,12 +139,13 @@ export function buildVoiceThankYouResponse(
 export function buildPostGenerationThankYou(language: ReviewLanguage): string {
   switch (language) {
     case 'hi':
-      return 'अपना अनुभव साझा करने के लिए धन्यवाद!';
+      return 'धन्यवाद! कृपया अपना रिव्यू कॉपी करें और Google पर पोस्ट करें।';
     case 'mr':
-      return 'तुमचा अनुभव शेअर केल्याबद्दल धन्यवाद!';
+      return 'धन्यवाद! कृपया तुमचा रिव्ह्यू कॉपी करा आणि Google वर पोस्ट करा.';
     case 'hinglish':
+      return 'Thank you! Please review copy karke Google par post karein.';
     default:
-      return 'Thank you for sharing your experience!';
+      return 'Thank you! Please copy and post your review on Google.';
   }
 }
 
@@ -154,6 +155,8 @@ const HINGLISH_PHONETIC_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\bThank you\b/gi, 'थैंक यू'],
   [/\bPlease\b/gi, 'प्लीज़'],
   [/\bGoogle par paste karein\b/gi, 'गूगल पर पेस्ट करें'],
+  [/\bGoogle par post karein\b/gi, 'गूगल पर पोस्ट करें'],
+  [/\bshare karein\b/gi, 'शेयर करें'],
   [/\bvisit karne ke liye\b/gi, 'विज़िट करने के लिए'],
   [/\bke baare mein\b/gi, 'के बारे में'],
   [/\bke liye\b/gi, 'के लिए'],
@@ -164,6 +167,8 @@ const HINGLISH_PHONETIC_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\bcopy karke\b/gi, 'कॉपी करके'],
   [/\bApne\b/g, 'अपने'],
   [/\bapne\b/g, 'अपने'],
+  [/\bApna\b/g, 'अपना'],
+  [/\bapna\b/g, 'अपना'],
   [/\bexperience\b/gi, 'एक्सपीरियंस'],
   [/\bbataiye\b/gi, 'बताइए'],
   [/\bBas naturally boliye\b/gi, 'बस नैचुरली बोलिए'],
@@ -175,6 +180,7 @@ const HINGLISH_PHONETIC_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\bek badhiya\b/gi, 'एक बढ़िया'],
   [/\breview mein\b/gi, 'रिव्यू में'],
   [/\breview ready\b/gi, 'रिव्यू रेडी'],
+  [/\breview\b/gi, 'रिव्यू'],
   [/\bneeche\b/gi, 'नीचे'],
 ];
 
@@ -193,6 +199,31 @@ export function toPronounceableSpeechText(
     out = out.replace(pattern, replacement);
   }
   return out;
+}
+
+const CLIENT_MARATHI_DEVANAGARI_RE =
+  /(?:^|\s)(?:आहे|आहेत|होते|होता|होती|खूप|छान|चांगले|चांगली|माझं|माझे|तुम्ही|आम्ही|मला|पुन्हा|सर्व्हिस|अप्रतिम|येथे|झालं|केलं|दिलं|लागलं|आवडलं)(?=\s|$|[.,!?।])/u;
+const CLIENT_HINGLISH_LATIN_RE =
+  /\b(?:bahut|bhot|accha|acha|badiya|badhiya|mast|tha|thi|the|hai|hain|nahi|nhi|kaafi|kafi|laga|lagi|humne|maine|aap|yaar|bhai|ekdam|paisa|vasool|behtareen|swad|swadisht|khana|thoda|bilkul|zaroor|shukriya|dhanyawad|seva|jagah|maza|mazaa|khush|bekar|mehenga|mehnga)\b/i;
+const CLIENT_MARATHI_LATIN_RE =
+  /\b(?:khup|chhan|chaan|aahe|ahet|hote|bhari|majha|punha|avdl|aavadla|changla|changli|mastach)\b/i;
+
+export function detectLiveSpokenLanguage(
+  text: string,
+  allowedLanguages: ReviewLanguage[] = ['en', 'hi', 'mr', 'hinglish'],
+  fallback: ReviewLanguage = 'en'
+): ReviewLanguage {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!clean) return fallback;
+  let detected: ReviewLanguage = 'en';
+  if (/[\u0900-\u097F]/.test(clean)) {
+    detected = CLIENT_MARATHI_DEVANAGARI_RE.test(clean) ? 'mr' : 'hi';
+  } else if (CLIENT_MARATHI_LATIN_RE.test(clean) && !CLIENT_HINGLISH_LATIN_RE.test(clean)) {
+    detected = 'mr';
+  } else if (CLIENT_HINGLISH_LATIN_RE.test(clean)) {
+    detected = 'hinglish';
+  }
+  return allowedLanguages.includes(detected) ? detected : fallback;
 }
 
 export function isProbablyMaleVoiceName(name: string): boolean {

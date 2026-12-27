@@ -54,6 +54,7 @@ import {
 import {
   BusinessContextService,
   CORE_VOICE_SYSTEM_PROMPT,
+  detectSpokenLanguageFromText,
   ExperienceAnalysisService,
   SEOKeywordMatcher,
   SpeechToTextService,
@@ -98,7 +99,9 @@ export interface GenerateReviewBody {
     | 'instant_pool_fetch'
     | 'instant_pool_mark_used'
     | 'translate_questions'
+    | 'translate_review'
     | 'voice_transcribe'
+    | 'voice_audio_to_review'
     | 'voice_review'
     | 'voice_tts';
   voiceTtsText?: string;
@@ -109,6 +112,9 @@ export interface GenerateReviewBody {
   speechDurationMs?: number;
   voiceAcoustics?: VoiceAcousticMetrics;
   vocalEmotionHint?: SpokenEmotionType;
+  autoDetectLanguage?: boolean;
+  allowedLanguages?: ReviewLanguage[];
+  reviewTextToTranslate?: string;
   googleReviewUrl?: string;
   count?: number;
   refreshWithAi?: boolean;
@@ -2922,19 +2928,23 @@ async function processGenerateReviewCore(
     const mode =
       body.mode === 'translate_questions'
         ? 'translate_questions'
-        : body.mode === 'voice_tts'
-          ? 'voice_tts'
-          : body.mode === 'voice_transcribe'
-            ? 'voice_transcribe'
-            : body.mode === 'voice_review'
-              ? 'voice_review'
-              : body.mode === 'instant_pool_mark_used'
-                ? 'instant_pool_mark_used'
-                : body.mode === 'instant_pool_fetch'
-                  ? 'instant_pool_fetch'
-                  : body.mode === 'instant_batch'
-                    ? 'instant_batch'
-                    : 'guided';
+        : body.mode === 'translate_review'
+          ? 'translate_review'
+          : body.mode === 'voice_tts'
+            ? 'voice_tts'
+            : body.mode === 'voice_transcribe'
+              ? 'voice_transcribe'
+              : body.mode === 'voice_audio_to_review'
+                ? 'voice_audio_to_review'
+                : body.mode === 'voice_review'
+                  ? 'voice_review'
+                  : body.mode === 'instant_pool_mark_used'
+                    ? 'instant_pool_mark_used'
+                    : body.mode === 'instant_pool_fetch'
+                      ? 'instant_pool_fetch'
+                      : body.mode === 'instant_batch'
+                        ? 'instant_batch'
+                        : 'guided';
 
     const poolBusinessId = businessId || 'default';
     const rawExcludeDrafts = Array.isArray(body.excludeDrafts)
@@ -3151,6 +3161,304 @@ async function processGenerateReviewCore(
       }
     }
 
+    if (mode === 'voice_audio_to_review') {
+      if (packageTier !== 'standard_plus') {
+        return {
+          status: 403,
+          data: { error: 'AI Voice-to-Review is exclusive to the ₹4,000 Standard Plus package.' },
+        };
+      }
+      const startedAt = Date.now();
+      if (businessId && visitorId) {
+        const slot = await consumePersistentRateLimitSlot(
+          `voice_rev:${businessId}:${visitorId}`,
+          12,
+          10 * 60 * 1000,
+        );
+        if (!slot.allowed) {
+          return {
+            status: 429,
+            data: { error: 'Rate limit reached for this session. Please wait a minute before trying again.' },
+          };
+        }
+      }
+
+      const liveHint = sanitizePromptInput(body.voiceTranscript, 1200);
+      const allowedLangs: ReviewLanguage[] = Array.isArray(body.allowedLanguages) && body.allowedLanguages.length > 0
+        ? body.allowedLanguages.filter((l): l is ReviewLanguage => l === 'en' || l === 'hi' || l === 'mr' || l === 'hinglish')
+        : ['en', 'hi', 'mr', 'hinglish'];
+
+      const { context, cacheHit } = BusinessContextService.resolveAndCache({
+        businessId,
+        businessName,
+        category,
+        subcategoryName,
+        address: typeof body.address === 'string' ? body.address : '',
+        locality,
+        city,
+        productsOffered,
+        servicesOffered,
+        seoKeywords: promptSeoKeywords,
+        googleReviewUrl: typeof body.googleReviewUrl === 'string' ? body.googleReviewUrl : '',
+        language,
+      });
+
+      const audioCheck = SpeechToTextService.validateAudioInput(
+        body.voiceAudioBase64,
+        body.voiceAudioMimeType,
+        body.voiceDurationSec,
+      );
+      if (!audioCheck.ok && !liveHint) {
+        return {
+          status: 400,
+          data: { error: audioCheck.error || 'Invalid audio input.' },
+        };
+      }
+
+      const geminiKey = getGeminiApiKey();
+      const canUseGeminiAudio = Boolean(geminiKey && geminiKey !== 'MY_GEMINI_API_KEY' && audioCheck.ok && audioCheck.base64Data && audioCheck.mimeType);
+
+      let transcript = liveHint;
+      let detectedLanguage: ReviewLanguage = detectSpokenLanguageFromText(liveHint, language);
+      let finalReview = '';
+      let source: 'ai-voice' | 'template-fallback' = 'template-fallback';
+      let modelId = 'deterministic-voice-fallback';
+      let estimatedCostUsd = 0;
+      let aiFailed = false;
+      let vocalEmotionHint: SpokenEmotionType | undefined;
+
+      if (canUseGeminiAudio && audioCheck.base64Data && audioCheck.mimeType) {
+        try {
+          const singlePassInstruction = VoiceReviewGenerator.buildSinglePassAudioToReviewPrompt({
+            context,
+            allowedLanguages: allowedLangs,
+            preferredLanguage: language,
+            liveTranscriptHint: liveHint,
+            variationSeed,
+          });
+          const aiRaw = await generateGeminiContentWithFallback(
+            [
+              { text: 'Listen to this customer voice note, detect their spoken language, transcribe faithfully, and craft one grounded Google review.' },
+              {
+                inlineData: {
+                  mimeType: audioCheck.mimeType,
+                  data: audioCheck.base64Data,
+                },
+              },
+            ],
+            {
+              systemInstruction: singlePassInstruction,
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  transcript: { type: Type.STRING },
+                  detectedLanguage: { type: Type.STRING },
+                  vocalEmotion: { type: Type.STRING },
+                  sentiment: { type: Type.STRING },
+                  starRating: { type: Type.NUMBER },
+                  review: { type: Type.STRING },
+                },
+                required: ['transcript', 'detectedLanguage', 'review'],
+              },
+              temperature: variationSeed > 1 ? 0.55 : 0.4,
+              maxOutputTokens: 480,
+            },
+            1,
+          );
+
+          const parsed = JSON.parse(aiRaw.text || '{}') as {
+            transcript?: unknown;
+            detectedLanguage?: unknown;
+            vocalEmotion?: unknown;
+            review?: unknown;
+          };
+
+          const aiTranscript = sanitizePromptInput(
+            typeof parsed.transcript === 'string' ? parsed.transcript : '',
+            2000,
+          );
+          if (aiTranscript) {
+            transcript = aiTranscript;
+          }
+
+          const rawLang = typeof parsed.detectedLanguage === 'string' ? parsed.detectedLanguage.trim().toLowerCase() : '';
+          if (
+            (rawLang === 'en' || rawLang === 'hi' || rawLang === 'mr' || rawLang === 'hinglish') &&
+            allowedLangs.includes(rawLang)
+          ) {
+            detectedLanguage = rawLang;
+          } else {
+            const heuristic = detectSpokenLanguageFromText(transcript, language);
+            detectedLanguage = allowedLangs.includes(heuristic) ? heuristic : language;
+          }
+
+          const rawEmo = typeof parsed.vocalEmotion === 'string' ? parsed.vocalEmotion.trim() : '';
+          const validEmotions = new Set([
+            'excited_delighted',
+            'warm_grateful',
+            'calm_satisfied',
+            'mixed_honest',
+            'disappointed_frustrated',
+            'neutral_factual',
+          ]);
+          if (validEmotions.has(rawEmo)) {
+            vocalEmotionHint = rawEmo as SpokenEmotionType;
+          }
+
+          const aiReviewCandidate = typeof parsed.review === 'string' ? parsed.review.trim() : '';
+          if (transcript && aiReviewCandidate) {
+            const checkAnalysis = ExperienceAnalysisService.analyzeTranscript({
+              transcript,
+              context,
+              language: detectedLanguage,
+            });
+            if (!checkAnalysis.sufficient) {
+              return {
+                status: 422,
+                data: {
+                  error: checkAnalysis.insufficientReason || 'Please share a bit more detail about your visit.',
+                  insufficientDetails: true,
+                  transcript,
+                  language: detectedLanguage,
+                },
+              };
+            }
+            const validation = VoiceReviewGenerator.validateGeneratedReview({
+              reviewText: aiReviewCandidate,
+              language: detectedLanguage,
+              analysis: checkAnalysis,
+              context,
+              transcript,
+            });
+            if (validation.valid && validation.cleaned) {
+              finalReview = validation.cleaned;
+              source = 'ai-voice';
+              modelId = aiRaw.modelId;
+              estimatedCostUsd = calculateEstimatedCostUsd(
+                aiRaw.modelId,
+                aiRaw.inputTokens,
+                aiRaw.outputTokens,
+              );
+            } else {
+              aiFailed = true;
+            }
+          }
+
+          if (policy?.found && businessId && policy.ownerId) {
+            const estCost = calculateEstimatedCostUsd(aiRaw.modelId, aiRaw.inputTokens, aiRaw.outputTokens);
+            void writeServerAiUsageLog({
+              businessId,
+              ownerId: policy.ownerId,
+              clientEmail: policy.clientEmail,
+              operationType: 'customer_review',
+              provider: 'gemini',
+              modelName: aiRaw.modelId,
+              inputTokens: aiRaw.inputTokens,
+              outputTokens: aiRaw.outputTokens,
+              totalTokens: aiRaw.totalTokens,
+              estimatedCostUsd: estCost,
+            });
+          }
+        } catch {
+          aiFailed = true;
+        }
+      }
+
+      if (!transcript || transcript.length < 3) {
+        return {
+          status: 422,
+          data: {
+            error: 'No clear speech was detected in your recording. Please try speaking closer to the mic.',
+            noSpeechDetected: true,
+            speechDurationMs: Date.now() - startedAt,
+          },
+        };
+      }
+
+      if (!allowedLangs.includes(detectedLanguage)) {
+        detectedLanguage = allowedLangs[0] || 'en';
+      }
+
+      const rawAcoustics =
+        body.voiceAcoustics && typeof body.voiceAcoustics === 'object'
+          ? body.voiceAcoustics
+          : undefined;
+      const sanitizedAcoustics: VoiceAcousticMetrics | undefined = rawAcoustics
+        ? {
+            energyLevel: Math.max(0, Math.min(100, Number(rawAcoustics.energyLevel || 0) || 0)),
+            peakEnergy: Math.max(0, Math.min(100, Number(rawAcoustics.peakEnergy || 0) || 0)),
+            pitchVariance: Math.max(0, Math.min(100, Number(rawAcoustics.pitchVariance || 0) || 0)),
+            speakingPaceWpm: Math.max(0, Math.min(300, Number(rawAcoustics.speakingPaceWpm || 0) || 0)),
+          }
+        : undefined;
+
+      const analysis = ExperienceAnalysisService.analyzeTranscript({
+        transcript,
+        context,
+        language: detectedLanguage,
+        acoustics: sanitizedAcoustics,
+      });
+      if (!analysis.sufficient) {
+        return {
+          status: 422,
+          data: {
+            error: analysis.insufficientReason || 'Please add a little more detail about your visit.',
+            insufficientDetails: true,
+            transcript,
+            language: detectedLanguage,
+          },
+        };
+      }
+
+      const seoBudget = SEOKeywordMatcher.nextVoiceSeoKeywordBudget(
+        context.businessId,
+        analysis.sentiment,
+      );
+      const matchedKeywords = SEOKeywordMatcher.matchRelevantKeywords({
+        transcript,
+        context,
+        maxResults: seoBudget,
+      });
+
+      if (!finalReview) {
+        finalReview = VoiceReviewGenerator.buildDeterministicFallback({
+          transcript,
+          language: detectedLanguage,
+          context,
+          matchedKeywords,
+          seoBudget,
+          analysis,
+        });
+      }
+
+      const totalDurationMs = Date.now() - startedAt;
+      return {
+        status: 200,
+        data: {
+          transcript,
+          review: finalReview,
+          language: detectedLanguage,
+          detectedLanguage,
+          sentiment: analysis.sentiment,
+          starRating: analysis.starRating,
+          emotion: vocalEmotionHint || analysis.emotion.primary,
+          emotionLabel: analysis.emotion.label,
+          seoBudget,
+          mentionedItems: analysis.mentionedItems,
+          matchedKeywords,
+          source,
+          modelId,
+          estimatedCostUsd,
+          generationDurationMs: totalDurationMs,
+          speechDurationMs: Math.max(0, Math.round(Number(body.speechDurationMs || 0)) || totalDurationMs),
+          totalDurationMs,
+          cacheHit,
+          aiFailed,
+        },
+      };
+    }
+
     if (mode === 'voice_review') {
       if (packageTier !== 'standard_plus') {
         return {
@@ -3179,6 +3487,16 @@ async function processGenerateReviewCore(
       }
 
       const confirmedTranscript = sanitizePromptInput(body.voiceTranscript, 2200);
+      const allowedLangs: ReviewLanguage[] = Array.isArray(body.allowedLanguages) && body.allowedLanguages.length > 0
+        ? body.allowedLanguages.filter((l): l is ReviewLanguage => l === 'en' || l === 'hi' || l === 'mr' || l === 'hinglish')
+        : ['en', 'hi', 'mr', 'hinglish'];
+      const detectedFromTranscript = body.autoDetectLanguage
+        ? detectSpokenLanguageFromText(confirmedTranscript, language)
+        : language;
+      const effectiveVoiceLang: ReviewLanguage = allowedLangs.includes(detectedFromTranscript)
+        ? detectedFromTranscript
+        : language;
+
       const rawAcoustics =
         body.voiceAcoustics && typeof body.voiceAcoustics === 'object'
           ? body.voiceAcoustics
@@ -3204,13 +3522,13 @@ async function processGenerateReviewCore(
         servicesOffered,
         seoKeywords: promptSeoKeywords,
         googleReviewUrl: typeof body.googleReviewUrl === 'string' ? body.googleReviewUrl : '',
-        language,
+        language: effectiveVoiceLang,
       });
 
       const analysis = ExperienceAnalysisService.analyzeTranscript({
         transcript: confirmedTranscript,
         context,
-        language,
+        language: effectiveVoiceLang,
         acoustics: sanitizedAcoustics,
       });
       if (!analysis.sufficient) {
@@ -3248,7 +3566,7 @@ async function processGenerateReviewCore(
         try {
           const singlePrompt = VoiceReviewGenerator.buildSingleRequestPrompt({
             transcript: confirmedTranscript,
-            language,
+            language: effectiveVoiceLang,
             context,
             matchedKeywords,
             seoBudget,
@@ -3277,7 +3595,7 @@ async function processGenerateReviewCore(
           const candidate = typeof parsed.review === 'string' ? parsed.review.trim() : '';
           const validation = VoiceReviewGenerator.validateGeneratedReview({
             reviewText: candidate,
-            language,
+            language: effectiveVoiceLang,
             analysis,
             context,
             transcript: confirmedTranscript,
@@ -3317,7 +3635,7 @@ async function processGenerateReviewCore(
       if (!finalReview) {
         finalReview = VoiceReviewGenerator.buildDeterministicFallback({
           transcript: confirmedTranscript,
-          language,
+          language: effectiveVoiceLang,
           context,
           matchedKeywords,
           seoBudget,
@@ -3332,7 +3650,8 @@ async function processGenerateReviewCore(
         status: 200,
         data: {
           review: finalReview,
-          language,
+          language: effectiveVoiceLang,
+          detectedLanguage: effectiveVoiceLang,
           sentiment: analysis.sentiment,
           starRating: analysis.starRating,
           emotion: analysis.emotion.primary,
@@ -3350,6 +3669,68 @@ async function processGenerateReviewCore(
           aiFailed,
         },
       };
+    }
+
+    if (mode === 'translate_review') {
+      const sourceReview = sanitizePromptInput(body.reviewTextToTranslate, 1500);
+      if (!sourceReview || sourceReview.length < 5) {
+        return { status: 400, data: { error: 'Missing review text to translate.' } };
+      }
+
+      const geminiKey = getGeminiApiKey();
+      const canUseAi =
+        AI_PROVIDER === 'openai' || (Boolean(geminiKey) && geminiKey !== 'MY_GEMINI_API_KEY');
+      if (!canUseAi) {
+        return {
+          status: 200,
+          data: { review: sourceReview, language, source: 'unchanged-offline' },
+        };
+      }
+
+      try {
+        const prompt = VoiceReviewGenerator.buildTranslateReviewPrompt({
+          reviewText: sourceReview,
+          targetLanguage: language,
+          businessName: businessName || 'this business',
+        });
+        const aiRaw =
+          AI_PROVIDER === 'openai'
+            ? await callOpenAIJson(
+                'You translate customer reviews faithfully without changing meaning, facts, sentiment, or shop name.',
+                prompt,
+              )
+            : await generateGeminiContentWithFallback(
+                prompt,
+                {
+                  systemInstruction:
+                    'You translate customer reviews faithfully without changing meaning, facts, sentiment, or shop name.',
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: { review: { type: Type.STRING } },
+                    required: ['review'],
+                  },
+                  temperature: 0.25,
+                  maxOutputTokens: 320,
+                },
+                1,
+              );
+        const parsed = JSON.parse(aiRaw.text || '{}') as { review?: unknown };
+        const translated = typeof parsed.review === 'string' ? parsed.review.trim() : '';
+        return {
+          status: 200,
+          data: {
+            review: translated || sourceReview,
+            language,
+            source: translated ? 'ai-translate' : 'unchanged-fallback',
+          },
+        };
+      } catch {
+        return {
+          status: 200,
+          data: { review: sourceReview, language, source: 'unchanged-fallback' },
+        };
+      }
     }
 
     if (mode === 'translate_questions') {

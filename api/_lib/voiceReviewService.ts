@@ -827,4 +827,110 @@ export const VoiceReviewGenerator = {
 
     return output.trim();
   },
+
+  buildSinglePassAudioToReviewPrompt(params: {
+    context: CachedBusinessContext;
+    allowedLanguages: ReviewLanguage[];
+    preferredLanguage?: ReviewLanguage;
+    liveTranscriptHint?: string;
+    variationSeed?: number;
+  }): string {
+    const hints = [
+      params.context.businessName,
+      params.context.locality,
+      ...params.context.catalogueItems.slice(0, 12),
+    ]
+      .filter(Boolean)
+      .join(', ');
+
+    const allowedList = params.allowedLanguages.length > 0
+      ? params.allowedLanguages.join(', ')
+      : 'en, hi, mr, hinglish';
+
+    const teacherCat = detectTeacherCategory({
+      category: params.context.category,
+      subcategoryName: params.context.subcategoryName,
+      businessName: params.context.businessName,
+      productsOffered: params.context.catalogueItems,
+    });
+    const curriculum = SHORTLISTED_CATEGORY_CURRICULUM[teacherCat];
+
+    return [
+      'You are listening to a customer voice note right after their visit.',
+      'Do ALL of the following in ONE fast JSON response:',
+      `1. AUTO-DETECT the exact language spoken by the customer from allowed languages [${allowedList}]:`,
+      '   - "hi" if spoken primarily in Hindi (output Devanagari script).',
+      '   - "mr" if spoken primarily in Marathi (output Devanagari script).',
+      '   - "hinglish" if spoken in mixed conversational Hindi+English / Indian colloquial mix (output Roman script ONLY, zero Devanagari).',
+      '   - "en" if spoken in English (output natural conversational English).',
+      '2. Transcribe accurately what the customer actually said into "transcript" in that detectedLanguage.',
+      '3. Detect vocal emotion into "vocalEmotion": "excited_delighted" | "warm_grateful" | "calm_satisfied" | "mixed_honest" | "disappointed_frustrated" | "neutral_factual".',
+      '4. Detect "sentiment": "positive" | "neutral" | "mixed" | "negative" and "starRating" (2..5).',
+      '5. Craft ONE authentic, concise, emotionally real Google review into "review" in the EXACT detectedLanguage, anchored to the Shop Name below.',
+      '',
+      `Shop Name (Primary Anchor): ${params.context.businessName}`,
+      `Category: ${params.context.category}${params.context.subcategoryName ? ` (${params.context.subcategoryName})` : ''}`,
+      hints ? `Context spelling hints (use ONLY if clearly spoken by customer): ${hints}` : '',
+      `Category guidance (${curriculum.datasetCategoryName}): ${curriculum.emotionalHooks[0]}`,
+      params.liveTranscriptHint
+        ? `Optional browser live-caption hint (trust actual audio if audio differs): "${cleanToken(params.liveTranscriptHint, 600)}"`
+        : '',
+      params.variationSeed && params.variationSeed > 1
+        ? `Variation Seed: ${params.variationSeed}`
+        : '',
+      'STRICT RULES: Never invent unmentioned items/services; never turn negative feedback positive; never add promo hype ("best", "#1", "hidden gem", "must visit"); if no clear human speech is heard, return transcript "" and review "".',
+      'Return ONLY valid JSON: {"transcript": string, "detectedLanguage": "en"|"hi"|"mr"|"hinglish", "vocalEmotion": string, "sentiment": "positive"|"neutral"|"mixed"|"negative", "starRating": number, "review": string}.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  },
+
+  buildTranslateReviewPrompt(params: {
+    reviewText: string;
+    targetLanguage: ReviewLanguage;
+    businessName: string;
+  }): string {
+    const targetDesc =
+      params.targetLanguage === 'hi'
+        ? 'Hindi (natural everyday spoken Hindi in Devanagari script ONLY)'
+        : params.targetLanguage === 'mr'
+          ? 'Marathi (natural everyday spoken Marathi in Devanagari script ONLY)'
+          : params.targetLanguage === 'hinglish'
+            ? 'Hinglish (natural conversational Hindi + English in Roman letters ONLY, ZERO Devanagari)'
+            : 'English (natural conversational English)';
+
+    return [
+      `Translate the following customer review into ${targetDesc}.`,
+      `Keep the Shop Name "${params.businessName}" intact.`,
+      'CRITICAL: Keep the EXACT SAME meaning, customer facts, mentioned items, tone, emotion, and sentiment. Do NOT add new compliments, new items, or promo hype.',
+      `Original review:\n"${cleanToken(params.reviewText, 1200)}"`,
+      'Return ONLY valid JSON: {"review": string}.',
+    ].join('\n');
+  },
 };
+
+const MARATHI_DEVANAGARI_RE =
+  /(?:^|\s)(?:आहे|आहेत|होते|होता|होती|खूप|छान|चांगले|चांगली|माझं|माझे|तुम्ही|आम्ही|मला|पुन्हा|सर्व्हिस|अप्रतिम|येथे|नाहीतर|झालं|केलं|दिलं|लागलं|आवडलं)(?=\s|$|[.,!?।])/u;
+const HINGLISH_LATIN_RE =
+  /\b(?:bahut|bhot|accha|acha|badiya|badhiya|mast|tha|thi|the|hai|hain|nahi|nhi|kaafi|kafi|laga|lagi|humne|maine|aap|yaar|bhai|ekdam|paisa|vasool|behtareen|swad|swadisht|khana|thoda|bilkul|zaroor|shukriya|dhanyawad|seva|jagah|maza|mazaa|khush|bekar|mehenga|mehnga)\b/i;
+const MARATHI_LATIN_RE =
+  /\b(?:khup|chhan|chaan|aahe|ahet|hote|bhari|majha|punha|avdl|aavadla|changla|changli|mastach)\b/i;
+
+export function detectSpokenLanguageFromText(
+  text: string,
+  fallback: ReviewLanguage = 'en',
+): ReviewLanguage {
+  const clean = cleanToken(text, 2000);
+  if (!clean) return fallback;
+  if (/[\u0900-\u097F]/.test(clean)) {
+    return MARATHI_DEVANAGARI_RE.test(clean) ? 'mr' : 'hi';
+  }
+  if (MARATHI_LATIN_RE.test(clean) && !HINGLISH_LATIN_RE.test(clean)) {
+    return 'mr';
+  }
+  if (HINGLISH_LATIN_RE.test(clean)) {
+    return 'hinglish';
+  }
+  return 'en';
+}
+

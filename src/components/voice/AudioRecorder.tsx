@@ -4,7 +4,6 @@ import {
   ExternalLink,
   Mic,
   RotateCcw,
-  Square,
 } from 'lucide-react';
 import { ReviewLanguage } from '../../types';
 import { getSpeechRecognitionLocale } from '../../services/voiceReviewService';
@@ -16,6 +15,7 @@ import {
   LiveVoiceEmotionIndicator,
 } from '../../utils/voiceEmotionPure';
 import {
+  detectLiveSpokenLanguage,
   primeVoiceSpeechSynthesis,
   stopVoiceResponse,
 } from '../../utils/voiceSpeechResponse';
@@ -68,11 +68,13 @@ interface SpeechRecognitionInstance extends EventTarget {
 
 interface AudioRecorderProps {
   language: ReviewLanguage;
+  allowedLanguages?: ReviewLanguage[];
   status: RecordingLifecycleStatus;
   primaryColor: string;
   isDarkTemplate?: boolean;
   centerTitle?: string;
   liveTranscript?: string;
+  isAssistantGreetingPlaying?: boolean;
   autoStartTrigger?: number;
   autoStopOnSilence?: boolean;
   onStatusChange: (status: RecordingLifecycleStatus) => void;
@@ -80,14 +82,22 @@ interface AudioRecorderProps {
   onRecordingComplete: (payload: RecordingCompleteResult) => void;
   onRecordingStarted?: () => void;
   onResetTranscript?: () => void;
+  onInterruptGreeting?: () => void;
   onError: (msg: string) => void;
   onFallbackToEditor?: () => void;
 }
 
 export const MAX_RECORDING_SECONDS = 60;
-export const AUTO_SILENCE_STOP_MS = 1700;
+export const AUTO_SILENCE_STOP_MS = 1400;
 
 const WAVEFORM_BAR_COUNT = 18;
+
+const LIVE_LANGUAGE_LABEL: Record<ReviewLanguage, string> = {
+  en: 'English',
+  hi: 'हिन्दी',
+  mr: 'मराठी',
+  hinglish: 'Hinglish',
+};
 
 function pickBestSupportedMimeType(): string {
   if (typeof MediaRecorder === 'undefined') return 'audio/webm';
@@ -123,7 +133,10 @@ function isAppleTouchDevice(): boolean {
 
 export function AudioRecorder({
   language,
+  allowedLanguages = ['en', 'hi', 'mr', 'hinglish'],
   status,
+  liveTranscript = '',
+  isAssistantGreetingPlaying = false,
   autoStartTrigger = 0,
   autoStopOnSilence = true,
   onStatusChange,
@@ -131,6 +144,7 @@ export function AudioRecorder({
   onRecordingComplete,
   onRecordingStarted,
   onResetTranscript,
+  onInterruptGreeting,
   onError,
   onFallbackToEditor,
 }: AudioRecorderProps) {
@@ -679,9 +693,20 @@ export function AudioRecorder({
     if (isListening) {
       stopRecordingSession(true);
     } else if (isReady) {
+      if (isAssistantGreetingPlaying) {
+        onInterruptGreeting?.();
+      }
       void startRecordingSession();
     }
   };
+
+  const detectedLiveLang = useMemo(
+    () =>
+      liveTranscript.trim()
+        ? detectLiveSpokenLanguage(liveTranscript, allowedLanguages, language)
+        : null,
+    [allowedLanguages, language, liveTranscript]
+  );
 
   const formatTimer = (sec: number) => {
     const mins = Math.floor(sec / 60);
@@ -713,7 +738,9 @@ export function AudioRecorder({
               ? pauseDetected
                 ? 'bg-amber-400/15 border border-amber-300/35 text-amber-200'
                 : 'bg-sky-400/18 border border-sky-300/40 text-sky-200 shadow-[0_0_20px_rgba(56,189,248,0.22)]'
-              : 'rf-glass-pill text-slate-300'
+              : isAssistantGreetingPlaying
+                ? 'bg-sky-400/15 border border-sky-300/35 text-sky-200'
+                : 'rf-glass-pill text-slate-300'
           }`}
         >
           <span
@@ -722,17 +749,23 @@ export function AudioRecorder({
                 ? pauseDetected
                   ? 'bg-amber-300 animate-pulse'
                   : 'bg-sky-300 animate-ping'
-                : 'bg-slate-400'
+                : isAssistantGreetingPlaying
+                  ? 'bg-sky-300 animate-pulse'
+                  : 'bg-slate-400'
             }`}
           />
           <span>
-            {isListening ? `Listening • ${formatTimer(elapsedSeconds)}` : 'Ready'}
+            {isListening
+              ? `Listening • ${formatTimer(elapsedSeconds)}`
+              : isAssistantGreetingPlaying
+                ? 'Welcome — mic opens next'
+                : 'Ready'}
           </span>
         </span>
       </div>
 
       {/* Minimal Heading */}
-      <h1 className="relative font-manrope text-2xl sm:text-[30px] font-bold tracking-[-0.025em] text-white leading-tight">
+      <h1 className="relative font-glass-display text-2xl sm:text-[32px] font-bold tracking-[-0.025em] text-white leading-tight">
         Share your experience
       </h1>
 
@@ -773,27 +806,59 @@ export function AudioRecorder({
         ))}
       </div>
 
-      {/* Manual Control Backup */}
-      <div className="mt-6 flex flex-col items-center">
+      {/* Live Speech-to-Text Transcript Caption Box */}
+      {isListening && (
+        <div
+          aria-live="polite"
+          className="mt-4 w-full rounded-2xl bg-white/[0.045] border border-white/12 px-4 py-3 text-left space-y-1.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-300/85">
+              {liveTranscript.trim() ? 'Live Transcript' : 'Listening...'}
+            </span>
+            {detectedLiveLang && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-400/15 border border-sky-300/30 text-sky-200">
+                {LIVE_LANGUAGE_LABEL[detectedLiveLang]}
+              </span>
+            )}
+          </div>
+          {liveTranscript.trim() ? (
+            <p className="text-sm text-slate-100 leading-relaxed review-text-multilingual break-words">
+              {liveTranscript}
+              <span className="inline-block w-1.5 h-4 ml-1 align-middle bg-sky-300/80 animate-pulse rounded-xs" />
+            </p>
+          ) : (
+            <p className="text-xs text-slate-400">
+              {isAppleTouchDevice()
+                ? 'Capturing your voice — stops automatically when you pause.'
+                : 'Your words appear here as you speak...'}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Auto-Stop Status / Start Action */}
+      <div className="mt-5 flex flex-col items-center">
         {isListening ? (
-          <button
-            type="button"
-            onClick={() => stopRecordingSession(true)}
-            aria-label="Finished speaking"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl text-sm font-semibold rf-glass-pill text-white hover:bg-white/15 hover:border-sky-300/45 transition-all cursor-pointer"
-          >
-            <Square className="w-3.5 h-3.5 fill-white" />
-            <span>Finished speaking</span>
-          </button>
+          <p className="text-xs font-medium text-slate-400 tracking-wide">
+            {pauseDetected
+              ? 'Finishing up...'
+              : 'Stops automatically when you stop speaking'}
+          </p>
         ) : (
           <button
             type="button"
-            onClick={() => void startRecordingSession()}
+            onClick={() => {
+              if (isAssistantGreetingPlaying) {
+                onInterruptGreeting?.();
+              }
+              void startRecordingSession();
+            }}
             disabled={isProcessing}
             className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl text-sm font-semibold rf-glass-cta disabled:opacity-45 cursor-pointer"
           >
             <Mic className="w-4 h-4" />
-            <span>Tap to Speak</span>
+            <span>{isAssistantGreetingPlaying ? 'Speak Now' : 'Tap to Speak'}</span>
           </button>
         )}
       </div>

@@ -640,7 +640,15 @@
    ========================================================= */
 
 .font-manrope {
-  font-family: 'Manrope', 'Plus Jakarta Sans', 'Inter', 'Noto Sans Devanagari', sans-serif;
+  font-family: 'Outfit', 'Plus Jakarta Sans', 'DM Sans', 'Noto Sans Devanagari', sans-serif;
+}
+
+.font-glass-display {
+  font-family: 'Outfit', 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+}
+
+.font-glass-serif {
+  font-family: 'Instrument Serif', Georgia, serif;
 }
 
 html {
@@ -657,7 +665,7 @@ html {
     radial-gradient(ellipse 65% 50% at 88% 12%, rgba(56, 189, 248, 0.16) 0%, transparent 58%),
     radial-gradient(ellipse 60% 45% at 75% 92%, rgba(255, 61, 139, 0.11) 0%, transparent 60%);
   color: #f8fafc;
-  font-family: 'Manrope', 'Plus Jakarta Sans', 'Inter', 'Noto Sans Devanagari', sans-serif;
+  font-family: 'DM Sans', 'Plus Jakarta Sans', 'Inter', 'Noto Sans Devanagari', sans-serif;
   overflow-x: clip;
   -webkit-overflow-scrolling: touch;
 }

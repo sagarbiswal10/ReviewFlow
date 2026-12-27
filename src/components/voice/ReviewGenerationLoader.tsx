@@ -22,7 +22,7 @@ export function ReviewGenerationLoader({
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setStepIndex(1);
-    }, 1450);
+    }, 650);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -40,11 +40,11 @@ export function ReviewGenerationLoader({
         <AnimatePresence mode="wait">
           <motion.p
             key={activeMessage}
-            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
-            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="font-manrope text-lg sm:text-xl font-semibold tracking-tight text-white"
+            exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="font-glass-display text-lg sm:text-xl font-semibold tracking-tight text-white"
           >
             {activeMessage}
           </motion.p>

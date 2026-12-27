@@ -18,6 +18,7 @@ import { BUILTIN_DEMO_PROFILE } from './data/categoryPresets';
 import {
   checkIsAdmin,
   getPublicProfileBySlug,
+  readCachedPublicProfile,
   subscribeToAllBusinesses,
   subscribeToAllBusinessStats,
   subscribeToAllEvents,
@@ -192,7 +193,7 @@ export default function App() {
     parseRoute(window.location.pathname, window.location.search),
   );
 
-  // Public customer route state
+  // Public customer route state — hydrate cached or demo profile synchronously for zero-wait QR startup
   const [reviewReloadSeq, setReviewReloadSeq] = useState(0);
   const [publicState, setPublicState] = useState<{
     loading: boolean;
@@ -200,11 +201,38 @@ export default function App() {
     profile: PublicProfile | null;
     isBuiltinDemo: boolean;
     errorMessage?: string;
-  }>({
-    loading: false,
-    status: 'not_found',
-    profile: null,
-    isBuiltinDemo: false,
+  }>(() => {
+    if (route.kind === 'review') {
+      if (route.slug === BUILTIN_DEMO_PROFILE.slug) {
+        return {
+          loading: false,
+          status: 'found',
+          profile: BUILTIN_DEMO_PROFILE,
+          isBuiltinDemo: true,
+        };
+      }
+      const cached = readCachedPublicProfile(route.slug);
+      if (cached) {
+        return {
+          loading: false,
+          status: 'found',
+          profile: cached,
+          isBuiltinDemo: false,
+        };
+      }
+      return {
+        loading: true,
+        status: 'not_found',
+        profile: null,
+        isBuiltinDemo: false,
+      };
+    }
+    return {
+      loading: false,
+      status: 'not_found',
+      profile: null,
+      isBuiltinDemo: false,
+    };
   });
 
   // Auth & Role state
@@ -269,11 +297,12 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Load public profile when on /review/:slug
+  // Load public profile when on /review/:slug (preloading CustomerReviewFlow bundle in parallel)
   const reviewSlug = route.kind === 'review' ? route.slug : '';
   useEffect(() => {
     if (route.kind !== 'review' || !reviewSlug) return;
     let cancelled = false;
+    void import('./components/CustomerReviewFlow');
 
     const loadProfile = async () => {
       if (reviewSlug === BUILTIN_DEMO_PROFILE.slug) {
@@ -286,24 +315,36 @@ export default function App() {
         return;
       }
 
-      setPublicState({
-        loading: true,
-        status: 'not_found',
-        profile: null,
-        isBuiltinDemo: false,
-      });
+      const cached = readCachedPublicProfile(reviewSlug);
+      if (cached) {
+        setPublicState({
+          loading: false,
+          status: 'found',
+          profile: cached,
+          isBuiltinDemo: false,
+        });
+      } else {
+        setPublicState({
+          loading: true,
+          status: 'not_found',
+          profile: null,
+          isBuiltinDemo: false,
+        });
+      }
 
       try {
         const res = await getPublicProfileBySlug(reviewSlug);
         if (cancelled) return;
 
         if (res.status === 'found' && res.profile) {
-          setPublicState({
-            loading: false,
-            status: 'found',
-            profile: res.profile,
-            isBuiltinDemo: false,
-          });
+          if (!cached || JSON.stringify(cached) !== JSON.stringify(res.profile)) {
+            setPublicState({
+              loading: false,
+              status: 'found',
+              profile: res.profile,
+              isBuiltinDemo: false,
+            });
+          }
           return;
         }
 
@@ -334,7 +375,7 @@ export default function App() {
           isBuiltinDemo: false,
         });
       } catch (err) {
-        if (cancelled) return;
+        if (cancelled || cached) return;
         if (reviewSlug === BUILTIN_DEMO_PROFILE.slug) {
           setPublicState({
             loading: false,

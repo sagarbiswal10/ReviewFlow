@@ -32,6 +32,8 @@ export interface VoiceTranscriptionResponse {
 export interface VoiceReviewGenerationResponse {
   ok: boolean;
   review: string;
+  transcript?: string;
+  detectedLanguage?: ReviewLanguage;
   sentiment: 'positive' | 'neutral' | 'mixed' | 'negative';
   starRating: number;
   emotion?: SpokenEmotionKey;
@@ -200,9 +202,252 @@ export const VoiceReviewClientService = {
     }
   },
 
+  async processAudioToReview(params: {
+    profile: PublicProfile;
+    language: ReviewLanguage;
+    allowedLanguages?: ReviewLanguage[];
+    audioBlob: Blob | null;
+    durationSec: number;
+    liveTranscript?: string;
+    voiceAcoustics?: ClientVoiceAcousticMetrics;
+    variationSeed?: number;
+    visitorId?: string;
+    standId?: string;
+    sessionId?: string;
+    isPreview?: boolean;
+  }): Promise<VoiceReviewGenerationResponse> {
+    const cleanHint = (params.liveTranscript || '').trim();
+    const recMs = Math.max(400, (params.durationSec || 1) * 1000);
+    const allowedLangs =
+      params.allowedLanguages && params.allowedLanguages.length > 0
+        ? params.allowedLanguages
+        : ([params.language] as ReviewLanguage[]);
+
+    if (params.isPreview || !params.profile.businessId) {
+      return VoiceReviewClientService.generateReviewFromTranscript({
+        profile: params.profile,
+        language: params.language,
+        allowedLanguages: allowedLangs,
+        autoDetectLanguage: true,
+        transcript: cleanHint,
+        speechDurationMs: recMs,
+        voiceAcoustics: params.voiceAcoustics,
+        variationSeed: params.variationSeed,
+        isPreview: params.isPreview,
+      });
+    }
+
+    const reqStart = Date.now();
+    try {
+      const base64Audio =
+        params.audioBlob && params.audioBlob.size > 0
+          ? await blobToBase64(params.audioBlob)
+          : '';
+      const ctx = buildCachedBusinessContextPayload(params.profile, params.language);
+      const packageTier: PackageTier = sanitizePackageTier(params.profile.packageTier);
+
+      const res = await apiFetch('/api/generate-review', {
+        method: 'POST',
+        body: JSON.stringify({
+          mode: base64Audio ? 'voice_audio_to_review' : 'voice_review',
+          ...ctx,
+          packageTier,
+          language: params.language,
+          allowedLanguages: allowedLangs,
+          autoDetectLanguage: true,
+          voiceTranscript: cleanHint,
+          ...(base64Audio
+            ? {
+                voiceAudioBase64: base64Audio,
+                voiceAudioMimeType: params.audioBlob?.type || 'audio/webm',
+                voiceDurationSec: params.durationSec,
+              }
+            : {}),
+          speechDurationMs: recMs,
+          ...(params.voiceAcoustics ? { voiceAcoustics: params.voiceAcoustics } : {}),
+          variationSeed: params.variationSeed || 1,
+          visitorId: params.visitorId,
+          standId: params.standId,
+          sessionId: params.sessionId,
+          responses: [],
+          style: 'short',
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        transcript?: unknown;
+        review?: unknown;
+        language?: unknown;
+        detectedLanguage?: unknown;
+        sentiment?: unknown;
+        starRating?: unknown;
+        emotion?: unknown;
+        emotionLabel?: unknown;
+        seoBudget?: unknown;
+        mentionedItems?: unknown;
+        matchedKeywords?: unknown;
+        source?: unknown;
+        generationDurationMs?: unknown;
+        speechDurationMs?: unknown;
+        totalDurationMs?: unknown;
+        aiFailed?: unknown;
+        insufficientDetails?: unknown;
+        noSpeechDetected?: unknown;
+        error?: unknown;
+      };
+
+      const detectedLang =
+        data.detectedLanguage === 'en' ||
+        data.detectedLanguage === 'hi' ||
+        data.detectedLanguage === 'mr' ||
+        data.detectedLanguage === 'hinglish'
+          ? data.detectedLanguage
+          : data.language === 'en' ||
+              data.language === 'hi' ||
+              data.language === 'mr' ||
+              data.language === 'hinglish'
+            ? data.language
+            : params.language;
+
+      const resolvedTranscript =
+        typeof data.transcript === 'string' && data.transcript.trim()
+          ? data.transcript.trim()
+          : cleanHint;
+
+      if (!res.ok) {
+        if (res.status === 422 && (data.insufficientDetails || data.noSpeechDetected)) {
+          return {
+            ok: false,
+            review: '',
+            transcript: resolvedTranscript,
+            detectedLanguage: detectedLang,
+            sentiment: 'neutral',
+            starRating: 3,
+            mentionedItems: [],
+            matchedKeywords: [],
+            source: 'template-fallback',
+            generationDurationMs: Date.now() - reqStart,
+            speechDurationMs: recMs,
+            totalDurationMs: Date.now() - reqStart,
+            aiFailed: false,
+            insufficientDetails: true,
+            errorMessage:
+              typeof data.error === 'string' && data.error.trim()
+                ? data.error.trim()
+                : 'We could not catch clear speech. Please try again or type your review.',
+          };
+        }
+        return VoiceReviewClientService.generateReviewFromTranscript({
+          profile: params.profile,
+          language: detectedLang,
+          allowedLanguages: allowedLangs,
+          autoDetectLanguage: true,
+          transcript: resolvedTranscript,
+          speechDurationMs: recMs,
+          voiceAcoustics: params.voiceAcoustics,
+          variationSeed: params.variationSeed,
+          isPreview: true,
+        });
+      }
+
+      const reviewText = typeof data.review === 'string' ? data.review.trim() : '';
+      if (!reviewText) {
+        return VoiceReviewClientService.generateReviewFromTranscript({
+          profile: params.profile,
+          language: detectedLang,
+          allowedLanguages: allowedLangs,
+          autoDetectLanguage: true,
+          transcript: resolvedTranscript,
+          speechDurationMs: recMs,
+          voiceAcoustics: params.voiceAcoustics,
+          variationSeed: params.variationSeed,
+          isPreview: true,
+        });
+      }
+
+      const sentiment =
+        data.sentiment === 'mixed' || data.sentiment === 'negative' || data.sentiment === 'neutral'
+          ? data.sentiment
+          : 'positive';
+
+      return {
+        ok: true,
+        review: reviewText,
+        transcript: resolvedTranscript,
+        detectedLanguage: detectedLang,
+        sentiment,
+        starRating: typeof data.starRating === 'number' ? data.starRating : 5,
+        emotion: typeof data.emotion === 'string' ? (data.emotion as SpokenEmotionKey) : undefined,
+        emotionLabel: typeof data.emotionLabel === 'string' ? data.emotionLabel : undefined,
+        seoBudget: typeof data.seoBudget === 'number' ? data.seoBudget : undefined,
+        mentionedItems: Array.isArray(data.mentionedItems)
+          ? data.mentionedItems.filter((x): x is string => typeof x === 'string')
+          : [],
+        matchedKeywords: Array.isArray(data.matchedKeywords)
+          ? data.matchedKeywords.filter((x): x is string => typeof x === 'string')
+          : [],
+        source: data.source === 'ai-voice' ? 'ai-voice' : 'template-fallback',
+        generationDurationMs: Number(data.generationDurationMs) || Date.now() - reqStart,
+        speechDurationMs: Number(data.speechDurationMs) || recMs,
+        totalDurationMs: Number(data.totalDurationMs) || Date.now() - reqStart,
+        aiFailed: Boolean(data.aiFailed),
+      };
+    } catch {
+      return VoiceReviewClientService.generateReviewFromTranscript({
+        profile: params.profile,
+        language: params.language,
+        allowedLanguages: allowedLangs,
+        autoDetectLanguage: true,
+        transcript: cleanHint,
+        speechDurationMs: recMs,
+        voiceAcoustics: params.voiceAcoustics,
+        variationSeed: params.variationSeed,
+        isPreview: true,
+      });
+    }
+  },
+
+  async translateGeneratedReview(params: {
+    profile: PublicProfile;
+    reviewText: string;
+    targetLanguage: ReviewLanguage;
+    isPreview?: boolean;
+  }): Promise<string> {
+    const clean = params.reviewText.trim();
+    if (!clean) return clean;
+    if (params.isPreview || !params.profile.businessId) {
+      return clean;
+    }
+    try {
+      const ctx = buildCachedBusinessContextPayload(params.profile, params.targetLanguage);
+      const packageTier: PackageTier = sanitizePackageTier(params.profile.packageTier);
+      const res = await apiFetch('/api/generate-review', {
+        method: 'POST',
+        body: JSON.stringify({
+          mode: 'translate_review',
+          ...ctx,
+          packageTier,
+          language: params.targetLanguage,
+          reviewTextToTranslate: clean,
+          responses: [],
+          style: 'short',
+        }),
+      });
+      if (!res.ok) return clean;
+      const data = (await res.json().catch(() => ({}))) as { review?: unknown };
+      return typeof data.review === 'string' && data.review.trim()
+        ? data.review.trim()
+        : clean;
+    } catch {
+      return clean;
+    }
+  },
+
   async generateReviewFromTranscript(params: {
     profile: PublicProfile;
     language: ReviewLanguage;
+    allowedLanguages?: ReviewLanguage[];
+    autoDetectLanguage?: boolean;
     transcript: string;
     speechDurationMs: number;
     voiceAcoustics?: ClientVoiceAcousticMetrics;
@@ -239,6 +484,8 @@ export const VoiceReviewClientService = {
       return {
         ok: Boolean(base && base.split(/\s+/).length >= 3),
         review,
+        transcript: base,
+        detectedLanguage: params.language,
         sentiment: liveEmotion.key === 'disappointed_frustrated' ? 'negative' : 'positive',
         starRating: liveEmotion.key === 'disappointed_frustrated' ? 2 : 5,
         emotion: liveEmotion.key,
@@ -272,6 +519,8 @@ export const VoiceReviewClientService = {
           ...ctx,
           packageTier,
           language: params.language,
+          ...(params.allowedLanguages ? { allowedLanguages: params.allowedLanguages } : {}),
+          ...(params.autoDetectLanguage ? { autoDetectLanguage: true } : {}),
           voiceTranscript: cleanTranscript,
           speechDurationMs: params.speechDurationMs,
           ...(params.voiceAcoustics ? { voiceAcoustics: params.voiceAcoustics } : {}),
@@ -286,6 +535,8 @@ export const VoiceReviewClientService = {
 
       const data = (await res.json().catch(() => ({}))) as {
         review?: unknown;
+        language?: unknown;
+        detectedLanguage?: unknown;
         sentiment?: unknown;
         starRating?: unknown;
         emotion?: unknown;
@@ -335,6 +586,19 @@ export const VoiceReviewClientService = {
         return buildLocalOfflineFallback();
       }
 
+      const detectedLang =
+        data.detectedLanguage === 'en' ||
+        data.detectedLanguage === 'hi' ||
+        data.detectedLanguage === 'mr' ||
+        data.detectedLanguage === 'hinglish'
+          ? data.detectedLanguage
+          : data.language === 'en' ||
+              data.language === 'hi' ||
+              data.language === 'mr' ||
+              data.language === 'hinglish'
+            ? data.language
+            : params.language;
+
       const sentiment =
         data.sentiment === 'mixed' || data.sentiment === 'negative' || data.sentiment === 'neutral'
           ? data.sentiment
@@ -343,6 +607,8 @@ export const VoiceReviewClientService = {
       return {
         ok: true,
         review: reviewText,
+        transcript: cleanTranscript,
+        detectedLanguage: detectedLang,
         sentiment,
         starRating: typeof data.starRating === 'number' ? data.starRating : 5,
         emotion: typeof data.emotion === 'string' ? (data.emotion as SpokenEmotionKey) : undefined,

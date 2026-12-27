@@ -2338,9 +2338,10 @@ async function fetchPublicProfileViaSameOriginProxy(normalized: string): Promise
 const PUBLIC_PROFILE_CACHE_PREFIX = 'rf_pub_profile_cache_v1_';
 const PUBLIC_PROFILE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
-function readCachedPublicProfile(normalized: string): PublicProfile | null {
+export function readCachedPublicProfile(slugOrNormalized: string): PublicProfile | null {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return null;
+    const normalized = sanitizeSlug(slugOrNormalized);
     const raw = window.localStorage.getItem(`${PUBLIC_PROFILE_CACHE_PREFIX}${normalized}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { savedAt?: number; profile?: PublicProfile };

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   BusinessContextService,
+  detectSpokenLanguageFromText,
   EmotionDetectionService,
   ExperienceAnalysisService,
   SEOKeywordMatcher,
@@ -20,6 +21,7 @@ import {
   buildPostGenerationThankYou,
   buildVoicePreparingConfirmation,
   buildVoiceWelcomeGreeting,
+  detectLiveSpokenLanguage,
   selectStrictFemaleBrowserVoice,
   toPronounceableSpeechText,
 } from '../src/utils/voiceSpeechResponse';
@@ -607,10 +609,11 @@ test('TC-VOICE-11: Reliable end-of-speech auto-generate and animated Google Past
     path.resolve(process.cwd(), 'src/components/voice/AudioRecorder.tsx'),
     'utf8',
   );
-  assert.ok(recorderSrc.includes('AUTO_SILENCE_STOP_MS = 1700'));
+  assert.ok(recorderSrc.includes('AUTO_SILENCE_STOP_MS = 1400'));
   assert.ok(recorderSrc.includes('voiceAvg'));
   assert.ok(recorderSrc.includes('pauseDetected'));
-  assert.ok(recorderSrc.includes('Finished speaking'));
+  assert.ok(recorderSrc.includes('Live Transcript'));
+  assert.equal(recorderSrc.includes('Finished speaking'), false);
   assert.ok(recorderSrc.includes('onspeechend'));
 
   const modalSrc = fs.readFileSync(
@@ -628,6 +631,8 @@ test('TC-VOICE-11: Reliable end-of-speech auto-generate and animated Google Past
   );
   assert.ok(voicePreviewSrc.includes('Your Review Is Ready!'));
   assert.ok(voicePreviewSrc.includes('Copy &amp; Post Review') || voicePreviewSrc.includes('Copy & Post Review'));
+  assert.ok(voicePreviewSrc.includes('Regenerate'));
+  assert.ok(voicePreviewSrc.includes('Edit'));
 
   const flowSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/CustomerReviewFlow.tsx'),
@@ -700,7 +705,7 @@ test('TC-VOICE-12: Adaptive VadEngine DSP silence auto-stop & strict female voic
     assert.equal(r.shouldAutoStop, false);
   }
 
-  // Continuous silence > hangover (320ms) + 1700ms -> shouldAutoStop becomes true!
+  // Continuous silence > hangover (300ms) + 1700ms -> shouldAutoStop becomes true!
   let autoStoppedAt: number | null = null;
   for (let t = 2250; t <= 4600; t += 50) {
     const r = vad.processFrame({
@@ -742,7 +747,7 @@ test('TC-VOICE-12: Adaptive VadEngine DSP silence auto-stop & strict female voic
     toPronounceableSpeechText(
       buildVoiceWelcomeGreeting('hinglish', 'Cream Cafe'),
       'hinglish'
-    ).includes('बताइए')
+    ).includes('थैंक यू')
   );
   assert.ok(buildVoicePreparingConfirmation('en').includes('preparing your review'));
 });
@@ -795,7 +800,7 @@ test('TC-VOICE-14: VadEngine expires external speech hint cleanly, rejects brief
     });
   }
 
-  // Two brief clink frames (< 5 frames) must NOT trigger speech onset
+  // Two brief clink frames (< 4 frames) must NOT trigger speech onset
   for (const t of [450, 500]) {
     const r = vad.processFrame({
       frequencyData: makeFreq(140),
@@ -806,7 +811,7 @@ test('TC-VOICE-14: VadEngine expires external speech hint cleanly, rejects brief
     assert.equal(r.isSpeechFrame, false);
   }
 
-  // Notify external speech recognition at t=600 -> must NOT lock VAD open past 500ms TTL + hangover + silenceTimeoutMs
+  // Notify external speech recognition at t=600 -> must NOT lock VAD open past 420ms TTL + hangover + silenceTimeoutMs
   vad.notifyExternalSpeechActivity(600, 12);
   let stoppedAfterExpiry: number | null = null;
   for (let t = 650; t <= 3500; t += 50) {
@@ -822,5 +827,116 @@ test('TC-VOICE-14: VadEngine expires external speech hint cleanly, rejects brief
     }
   }
   assert.ok(stoppedAfterExpiry !== null && stoppedAfterExpiry >= 2300 && stoppedAfterExpiry <= 3200);
-  assert.equal(buildPostGenerationThankYou('en'), 'Thank you for sharing your experience!');
+  assert.equal(
+    buildPostGenerationThankYou('en'),
+    'Thank you! Please copy and post your review on Google.',
+  );
+});
+
+test('TC-VOICE-15: Auto language detection across EN/HI/MR/Hinglish, single-pass audio fallback, and immediate-speech VAD calibration', async () => {
+  assert.equal(detectSpokenLanguageFromText('Coffee and pastries were super fresh!'), 'en');
+  assert.equal(detectSpokenLanguageFromText('यहाँ की कॉफी बहुत अच्छी थी और स्टाफ भी अच्छा है।'), 'hi');
+  assert.equal(detectSpokenLanguageFromText('इथली सर्व्हिस खूप छान आहे आणि कॉफी मस्त होती.'), 'mr');
+  assert.equal(detectSpokenLanguageFromText('Yahan ki coffee bahut mast thi aur staff bhi accha tha'), 'hinglish');
+
+  assert.equal(detectLiveSpokenLanguage('Yahan ka cold coffee bahut accha laga'), 'hinglish');
+  assert.equal(detectLiveSpokenLanguage('खूप छान अनुभव होता'), 'mr');
+
+  // Immediate talking during initial 200ms must not push noiseFloor high enough to block detection
+  const makeFreq = (speechBinLevel: number) => {
+    const arr = new Uint8Array(256);
+    for (let i = 3; i <= 40; i += 1) arr[i] = speechBinLevel;
+    return arr;
+  };
+  const makeTime = (amplitude: number) => {
+    const arr = new Uint8Array(512);
+    for (let i = 0; i < arr.length; i += 1) {
+      arr[i] = i % 2 === 0 ? 128 + amplitude : 128 - amplitude;
+    }
+    return arr;
+  };
+  const immediateVad = new VadEngine();
+  immediateVad.reset(0);
+  for (let t = 40; t <= 400; t += 40) {
+    immediateVad.processFrame({
+      frequencyData: makeFreq(125),
+      timeDomainData: makeTime(34),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+  }
+  let stoppedSoon = false;
+  for (let t = 440; t <= 2400; t += 40) {
+    const res = immediateVad.processFrame({
+      frequencyData: makeFreq(8),
+      timeDomainData: makeTime(1),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+    if (res.shouldAutoStop) {
+      stoppedSoon = true;
+      break;
+    }
+  }
+  assert.equal(stoppedSoon, true);
+
+  const prevGemini = process.env.GEMINI_API_KEY;
+  const prevApiKey = process.env.API_KEY;
+  process.env.GEMINI_API_KEY = '';
+  process.env.API_KEY = '';
+  BusinessContextService.clearForTest();
+
+  try {
+    const autoRes = await processGenerateReview({
+      businessId: 'auto-lang-cafe',
+      businessName: 'Cream Cafe',
+      category: 'Cafes & Coffee Shops',
+      packageTier: 'standard_plus',
+      mode: 'voice_review',
+      language: 'en',
+      autoDetectLanguage: true,
+      allowedLanguages: ['en', 'hi', 'mr', 'hinglish'],
+      voiceTranscript: 'Yahan ka cappuccino bahut mast tha aur staff bahut friendly tha',
+      responses: [],
+      style: 'short',
+    });
+    assert.equal(autoRes.status, 200);
+    assert.equal(autoRes.data.detectedLanguage, 'hinglish');
+    assert.equal(autoRes.data.language, 'hinglish');
+
+    const singlePassRes = await processGenerateReview({
+      businessId: 'auto-lang-cafe',
+      businessName: 'Cream Cafe',
+      category: 'Cafes & Coffee Shops',
+      packageTier: 'standard_plus',
+      mode: 'voice_audio_to_review',
+      language: 'en',
+      allowedLanguages: ['en', 'hi', 'mr', 'hinglish'],
+      voiceTranscript: 'कॉफी बहुत बढ़िया थी और माहौल शांत था।',
+      responses: [],
+      style: 'short',
+    });
+    assert.equal(singlePassRes.status, 200);
+    assert.equal(singlePassRes.data.detectedLanguage, 'hi');
+
+    const translateOfflineRes = await processGenerateReview({
+      businessId: 'auto-lang-cafe',
+      businessName: 'Cream Cafe',
+      category: 'Cafes & Coffee Shops',
+      packageTier: 'standard_plus',
+      mode: 'translate_review',
+      language: 'mr',
+      reviewTextToTranslate: 'Loved the cappuccino at Cream Cafe!',
+      responses: [],
+      style: 'short',
+    });
+    assert.equal(translateOfflineRes.status, 200);
+    assert.equal(translateOfflineRes.data.language, 'mr');
+  } finally {
+    BusinessContextService.clearForTest();
+    if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prevGemini;
+    if (prevApiKey === undefined) delete process.env.API_KEY;
+    else process.env.API_KEY = prevApiKey;
+  }
 });
