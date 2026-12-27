@@ -554,8 +554,8 @@ async function speakViaStrictFemaleWebSpeech(
     const voices = await waitForVoicesLoaded();
     const utterance = new SpeechSynthesisUtterance(spokenText);
     utterance.lang = getSpeechLangTag(language);
-    utterance.rate = language === 'hi' || language === 'mr' || language === 'hinglish' ? 0.94 : 0.97;
-    utterance.pitch = 1.06;
+    utterance.rate = language === 'hi' || language === 'mr' || language === 'hinglish' ? 0.91 : 0.94;
+    utterance.pitch = 1.02;
     utterance.volume = 1;
 
     const chosen = selectStrictFemaleBrowserVoice(voices, language);

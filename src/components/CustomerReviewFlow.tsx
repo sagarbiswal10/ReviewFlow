@@ -5,6 +5,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  ListChecks,
   Loader2,
   Mic,
   Pencil,
@@ -266,11 +267,10 @@ export function CustomerReviewFlow({
   const visitorId = useMemo(() => getOrCreateVisitorId(isPreview), [isPreview]);
 
   const activeTemplate: FormTemplateId = sanitizeFormTemplate(profile.formTemplate);
-  const isDarkTemplate =
-    activeTemplate === 'emoji_checklist_dark' || activeTemplate === 'obsidian_cyber_3d';
-  const isEmojiChecklist =
-    activeTemplate === 'emoji_checklist_light' || activeTemplate === 'emoji_checklist_dark';
-  const skin = getDraftSkin(activeTemplate);
+  // All businesses now render the unified futuristic mode-specific UIs (legacy template skins retired)
+  const isDarkTemplate = true;
+  const isEmojiChecklist = true;
+  const skin = getDraftSkin('emoji_checklist_dark');
 
   const isDemoPreviewProfile = profile.businessId === 'demo-stylish-hair-studio';
   const packageTier = sanitizePackageTier(profile.packageTier);
@@ -2335,15 +2335,15 @@ export function CustomerReviewFlow({
       '0 24px 60px -22px rgba(244, 63, 94, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16)';
 
     const headerCardClass =
-      'relative rf-glass-card rounded-[28px] p-5 sm:p-7 space-y-4 text-white overflow-hidden';
+      'relative rf-draft-card rounded-[28px] p-5 sm:p-7 space-y-4 text-rose-50 overflow-hidden';
 
     const draftCardClass =
-      'relative rf-glass-card rounded-[26px] p-4 sm:p-6 space-y-3.5 text-slate-100 transition-all hover:border-white/25';
+      'relative rf-draft-card rounded-[26px] p-4 sm:p-6 space-y-3.5 text-rose-50 transition-all hover:border-rose-300/40';
 
-    const headerSubtextClass = 'text-slate-300/80';
+    const headerSubtextClass = 'text-rose-100/70';
 
     const refreshBtnClass =
-      'px-3.5 py-2 rounded-xl rf-glass-pill text-sky-200 hover:text-white hover:border-sky-300/45 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
+      'px-3.5 py-2 rounded-xl bg-rose-400/12 border border-rose-300/30 text-rose-100 hover:bg-rose-400/20 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
 
     const headerInner = (
       <div
@@ -2354,24 +2354,18 @@ export function CustomerReviewFlow({
           aria-hidden="true"
           className="pointer-events-none absolute -top-20 -right-16 w-52 h-52 rounded-full blur-3xl opacity-30"
           style={{
-            backgroundColor: isCyber3d
-              ? '#22D3EE'
-              : isDarkTemplate
-                ? '#38BDF8'
-                : templateAccentColor || '#38BDF8',
+            backgroundColor: isCyber3d ? '#FB7185' : '#F59E0B',
           }}
         />
-        {isGlass3d && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-16 -left-16 w-44 h-44 rounded-full bg-blue-500/15 blur-3xl"
-          />
-        )}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-16 -left-16 w-44 h-44 rounded-full bg-rose-500/16 blur-3xl"
+        />
 
         <div className="relative flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-1.5">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-400/12 border border-sky-300/25 text-sky-200 text-[10px] font-semibold uppercase tracking-[0.14em]">
-              <Sparkles className="w-3 h-3" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-rose-400/18 to-amber-400/18 border border-rose-300/35 text-rose-100 text-[10px] font-semibold uppercase tracking-[0.16em]">
+              <Sparkles className="w-3 h-3 text-amber-300" />
               <span>
                 {isCyber3d
                   ? formUi.holo3dBadge
@@ -2382,8 +2376,8 @@ export function CustomerReviewFlow({
                       : isWarmEditorial || isSplitExec
                         ? `${profile.category} · ${profile.name}`
                         : isExpress || isPulseLight
-                          ? 'AI Drafted Studio'
-                          : 'AI Drafted Studio'}
+                          ? 'Prism AI Studio'
+                          : 'Prism AI Studio'}
               </span>
             </span>
             <h1 className="font-manrope text-xl sm:text-2xl font-bold tracking-tight text-white">
@@ -2455,8 +2449,8 @@ export function CustomerReviewFlow({
                   }}
                   className={`min-h-[42px] px-3 py-2 rounded-xl text-center text-sm transition-all cursor-pointer ${
                     active
-                      ? 'bg-sky-400/20 text-white border border-sky-300/45 font-semibold shadow-[0_0_18px_rgba(56,189,248,0.2)]'
-                      : 'rf-glass-pill text-slate-300 hover:text-white hover:border-white/25 font-medium'
+                      ? 'bg-gradient-to-r from-rose-500/28 to-amber-500/24 text-white border border-rose-300/50 font-semibold shadow-[0_0_18px_rgba(244,63,94,0.26)]'
+                      : 'bg-white/[0.045] border border-white/10 text-rose-100/75 hover:text-white hover:border-rose-300/35 font-medium'
                   }`}
                 >
                   <span lang={lang.id}>{lang.nativeLabel}</span>
@@ -2805,7 +2799,7 @@ export function CustomerReviewFlow({
                           className={`w-full sm:w-auto sm:flex-1 sm:min-w-[180px] min-h-[44px] px-4 py-2.5 rounded-2xl font-semibold text-sm transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                             isCopiedThis
                               ? 'bg-emerald-500/20 border border-emerald-400/55 text-emerald-200 shadow-[0_0_24px_rgba(16,185,129,0.28)]'
-                              : 'rf-glass-cta'
+                              : 'rf-draft-cta'
                           }`}
                         >
                           {isCopiedThis ? (
@@ -2882,44 +2876,26 @@ export function CustomerReviewFlow({
     );
   };
 
-  const isVoiceGlassActive =
+  const isVoiceModeActive =
     reviewFlowMode === 'voice_review' ||
-    reviewFlowMode === 'ai_drafted_instant' ||
-    (isVoiceAllowedForPackage && showVoiceOverlay);
+    (isVoiceAllowedForPackage && (showVoiceOverlay || customerEntryStep === 'voice'));
+  const isDraftsModeActive =
+    !isVoiceModeActive &&
+    reviewFlowMode === 'ai_drafted_instant' &&
+    customerEntryStep === 'drafts';
+  const isVoiceGlassActive = isVoiceModeActive || isDraftsModeActive;
 
-  const outerShellClass = isVoiceGlassActive
-    ? 'rf-glass-shell text-slate-100 flex flex-col relative overflow-x-hidden'
-    : activeTemplate === 'emoji_checklist_dark'
-      ? 'min-h-screen bg-[#0B1221] text-slate-100 flex flex-col relative overflow-x-hidden'
-      : activeTemplate === 'obsidian_cyber_3d'
-        ? 'min-h-screen bg-[#060812] text-slate-100 flex flex-col relative overflow-x-hidden cyber-3d-grid'
-        : activeTemplate === 'spatial_glass_3d'
-          ? 'min-h-screen bg-gradient-to-br from-[#EEF2FF] via-[#F8FAFC] to-[#ECFEFF] text-slate-900 flex flex-col relative overflow-x-hidden'
-          : activeTemplate === 'neo_brutal_3d'
-            ? 'min-h-screen bg-[#FFFBEB] text-slate-950 flex flex-col relative overflow-x-hidden neo-brutal-dots'
-            : activeTemplate === 'clay_soft_3d'
-              ? 'min-h-screen bg-[#FFF1EE] text-slate-900 flex flex-col relative overflow-x-hidden'
-              : activeTemplate === 'warm_editorial'
-                ? 'min-h-screen bg-[#FAF7F2] text-stone-900 flex flex-col relative overflow-x-hidden'
-                : activeTemplate === 'quick_tap_express'
-                  ? 'min-h-screen bg-[#F0FDFA] text-slate-900 flex flex-col relative overflow-x-hidden'
-                  : 'min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col relative overflow-x-hidden';
+  const outerShellClass = isVoiceModeActive
+    ? 'rf-futuristic-voice text-slate-100 flex flex-col relative overflow-x-clip'
+    : isDraftsModeActive
+      ? 'rf-futuristic-drafts text-rose-50 flex flex-col relative overflow-x-clip'
+      : 'rf-futuristic-questions text-slate-100 flex flex-col relative overflow-x-clip';
 
-  const headerClass = isVoiceGlassActive
-    ? 'sticky top-0 z-30 rf-glass-header'
-    : activeTemplate === 'obsidian_cyber_3d'
-      ? 'sticky top-0 z-30 bg-[#060812]/90 backdrop-blur-xl border-b border-cyan-500/25'
-      : isDarkTemplate
-        ? 'sticky top-0 z-30 bg-[#0B1221]/95 backdrop-blur-md border-b border-slate-800/80'
-        : activeTemplate === 'neo_brutal_3d'
-          ? 'sticky top-0 z-30 bg-[#FEF08A] border-b-2 border-slate-900'
-          : activeTemplate === 'spatial_glass_3d'
-            ? 'sticky top-0 z-30 bg-white/70 backdrop-blur-xl border-b border-white/80 shadow-xs'
-            : activeTemplate === 'clay_soft_3d'
-              ? 'sticky top-0 z-30 bg-[#FFF1EE]/90 backdrop-blur-md border-b border-rose-200/70'
-              : activeTemplate === 'warm_editorial'
-                ? 'sticky top-0 z-30 bg-[#FAF7F2]/95 backdrop-blur-md border-b border-stone-200/80'
-                : 'sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80';
+  const headerClass = isVoiceModeActive
+    ? 'sticky top-0 z-30 rf-futuristic-header-voice'
+    : isDraftsModeActive
+      ? 'sticky top-0 z-30 rf-futuristic-header-drafts'
+      : 'sticky top-0 z-30 rf-futuristic-header-questions';
 
   const renderLanguageSelectorBlock = (compact = false) => {
     if (isDarkTemplate) {
@@ -3360,31 +3336,27 @@ export function CustomerReviewFlow({
       const { ratingQuestion, checklistQuestions, textQuestions } = classifiedQuestions;
       return (
         <form onSubmit={handleGenerateSubmit} className="space-y-5">
-          <div
-            className={`rounded-3xl p-5 sm:p-8 space-y-6 ${
-              isDarkTemplate
-                ? 'bg-[#131C31] border border-slate-800/90 shadow-2xl'
-                : 'bg-white border border-slate-200/90 shadow-sm'
-            }`}
-          >
+          <div className="rf-q-card rounded-[28px] p-5 sm:p-8 space-y-6 relative overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-20 -right-16 w-48 h-48 rounded-full bg-violet-500/16 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-16 -left-16 w-44 h-44 rounded-full bg-emerald-400/12 blur-3xl"
+            />
             {/* Top card headline */}
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-medium">
-                <span className={isDarkTemplate ? 'text-slate-400' : 'text-slate-500'}>
-                  {profile.name}
+            <div className="relative space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-violet-500/20 to-emerald-400/18 border border-emerald-300/30 text-emerald-200 text-[10px] font-semibold uppercase tracking-[0.16em]">
+                  <ListChecks className="w-3 h-3 text-emerald-300" />
+                  <span>Guided Deck</span>
                 </span>
-                <span aria-hidden="true" className={isDarkTemplate ? 'text-slate-600' : 'text-slate-300'}>
-                  ·
-                </span>
-                <span className={isDarkTemplate ? 'text-slate-400' : 'text-slate-500'}>
-                  {profile.category}
-                </span>
+                <span className="text-slate-400">{profile.name}</span>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span className="text-slate-400">{profile.category}</span>
               </div>
-              <h1
-                className={`text-2xl sm:text-[28px] font-display font-bold tracking-tight ${
-                  isDarkTemplate ? 'text-white' : 'text-slate-950'
-                }`}
-              >
+              <h1 className="text-2xl sm:text-[28px] font-display font-bold tracking-tight text-white">
                 {formUi.shareFeedbackHeading}
               </h1>
               {(profile.branding?.welcomeMessage || selectedLanguage !== 'en') && (
@@ -3503,8 +3475,7 @@ export function CustomerReviewFlow({
                 type="submit"
                 disabled={isPreview || isGenerating || (hasReachedGenerationLimit && quotaResetAt > nowMs)}
                 title={isPreview ? 'Review generation is disabled in Preview Mode' : undefined}
-                style={{ backgroundColor: templateAccentColor }}
-                className="w-full min-h-[52px] px-6 py-3.5 rounded-2xl text-white font-semibold text-base shadow-sm hover:opacity-95 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+                className="w-full min-h-[52px] px-6 py-3.5 rounded-2xl rf-q-cta font-semibold text-base hover:brightness-105 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
               >
                 {isGenerating ? (
                   <>

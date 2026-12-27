@@ -940,3 +940,93 @@ test('TC-VOICE-15: Auto language detection across EN/HI/MR/Hinglish, single-pass
     else process.env.API_KEY = prevApiKey;
   }
 });
+
+test('TC-VOICE-16: VadEngine auto-stops cleanly under constant background noise (cafe/AC/crowd) and after mid-session noise elevation', () => {
+  const makeFreq = (speechBinLevel: number) => {
+    const arr = new Uint8Array(256);
+    for (let i = 3; i <= 40; i += 1) arr[i] = speechBinLevel;
+    return arr;
+  };
+  const makeTime = (amplitude: number) => {
+    const arr = new Uint8Array(512);
+    for (let i = 0; i < arr.length; i += 1) {
+      arr[i] = i % 2 === 0 ? 128 + amplitude : 128 - amplitude;
+    }
+    return arr;
+  };
+
+  // Scenario A: Constant loud café/fan ambient noise (level 42 / amp 10 — previously bypassed noiseFloor!)
+  const vad = new VadEngine({ silenceTimeoutMs: 1400 });
+  vad.reset(0);
+
+  for (let t = 50; t <= 350; t += 50) {
+    vad.processFrame({
+      frequencyData: makeFreq(42),
+      timeDomainData: makeTime(10),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+  }
+
+  // User speaks clearly above the background noise for 600ms
+  for (let t = 400; t <= 1000; t += 50) {
+    const r = vad.processFrame({
+      frequencyData: makeFreq(155),
+      timeDomainData: makeTime(38),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+    assert.equal(r.shouldAutoStop, false);
+  }
+
+  // User stops speaking while the exact same steady noisy background (42 / 10) continues
+  let stoppedUnderNoise = false;
+  for (let t = 1050; t <= 3500; t += 50) {
+    const r = vad.processFrame({
+      frequencyData: makeFreq(42),
+      timeDomainData: makeTime(10),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+    if (r.shouldAutoStop) {
+      stoppedUnderNoise = true;
+      break;
+    }
+  }
+  assert.equal(stoppedUnderNoise, true, 'VAD must auto-stop when user stops talking even under steady background noise');
+
+  // Scenario B: Noise jumps up flatly mid-session right after speech ends
+  const vadB = new VadEngine({ silenceTimeoutMs: 1400 });
+  vadB.reset(0);
+  for (let t = 50; t <= 300; t += 50) {
+    vadB.processFrame({
+      frequencyData: makeFreq(10),
+      timeDomainData: makeTime(2),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+  }
+  for (let t = 350; t <= 900; t += 50) {
+    vadB.processFrame({
+      frequencyData: makeFreq(130),
+      timeDomainData: makeTime(34),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+  }
+  let stoppedAfterNoiseJump = false;
+  for (let t = 950; t <= 6200; t += 50) {
+    const r = vadB.processFrame({
+      frequencyData: makeFreq(55),
+      timeDomainData: makeTime(13),
+      sampleRate: 48000,
+      nowMs: t,
+    });
+    if (r.shouldAutoStop) {
+      stoppedAfterNoiseJump = true;
+      break;
+    }
+  }
+  assert.equal(stoppedAfterNoiseJump, true, 'VAD must adapt floor upward and auto-stop when flat elevated noise persists');
+});
+

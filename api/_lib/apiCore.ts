@@ -1215,8 +1215,8 @@ async function generateGeminiFemaleTtsAudio(
   const cleanText = text.replace(/\s+/g, ' ').trim().slice(0, 420);
   if (!cleanText) return null;
 
-  const voiceName = 'Aoede';
-  const cacheKey = `${language}:${voiceName}:v2:${cleanText}`;
+  const voiceName = 'Leda';
+  const cacheKey = `${language}:${voiceName}:v3:${cleanText}`;
   const cached = voiceTtsCache.get(cacheKey);
   if (cached) return cached;
 
@@ -1224,12 +1224,12 @@ async function generateGeminiFemaleTtsAudio(
   const endpointModes = getVertexEndpointModes();
   const deliveryPrefix =
     language === 'hi'
-      ? 'Speak clearly, warmly, and naturally in an Indian female Hindi voice at a bright, well-projected volume: '
+      ? 'Speak softly, warmly, and naturally with a gentle smile like a polite Indian cafe host in clear Hindi at a calm, unhurried pace: '
       : language === 'mr'
-        ? 'Speak clearly, warmly, and naturally in a Maharashtrian female Marathi voice at a bright, well-projected volume: '
+        ? 'Speak softly, warmly, and naturally with a gentle smile like a polite Maharashtrian host in clear Marathi at a calm, unhurried pace: '
         : language === 'hinglish'
-          ? 'Speak clearly and warmly like a friendly Indian woman speaking natural Hinglish at a bright, well-projected volume: '
-          : 'Speak warmly, clearly, and cheerfully in a polite Indian English female voice: ';
+          ? 'Speak softly, warmly, and naturally with a gentle smile like a friendly young Indian woman speaking smooth everyday Hinglish at a calm pace: '
+          : 'Speak softly, warmly, and genuinely with a gentle smile like a welcoming boutique host in clear, natural Indian English at a calm, unhurried pace: ';
   const promptText = `${deliveryPrefix}${cleanText}`;
 
   for (const useVertexAi of endpointModes) {

@@ -986,32 +986,33 @@ test('TC-DOM-15: Blocks instant draft Refresh after 1 use across reloads until a
   assert.equal(rescanServerRefresh.status, 200);
 });
 
-test('TC-TEMPLATES-AI-01: AI Drafts view supports all 10 Form Templates in CustomerReviewFlow', () => {
+test('TC-TEMPLATES-AI-01: Customer flow uses 3 distinct futuristic UIs (Voice, Questions, AI Drafted) with no duplicate welcome language tabs', () => {
   const flowSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/CustomerReviewFlow.tsx'),
     'utf8',
   );
-  const start = flowSrc.indexOf('const renderInstantReadyReviewsView = () => {');
-  const end = flowSrc.indexOf('const outerShellClass =', start);
-  assert.ok(start > 0 && end > start, 'Expected renderInstantReadyReviewsView block');
-  const instantSlice = flowSrc.slice(start, end);
+  const welcomeSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/customer/QrWelcomeExperience.tsx'),
+    'utf8',
+  );
+  const cssSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
 
-  for (const tplCheck of [
-    'spatial_glass_3d',
-    'neo_brutal_3d',
-    'obsidian_cyber_3d',
-    'clay_soft_3d',
-    'warm_editorial',
-    'split_executive',
-    'quick_tap_express',
-    'emoji_checklist_light',
-    'isDarkTemplate',
+  for (const token of [
+    'rf-futuristic-voice',
+    'rf-futuristic-questions',
+    'rf-futuristic-drafts',
+    'rf-draft-card',
+    'rf-draft-cta',
+    'rf-q-card',
+    'rf-q-cta',
   ]) {
-    assert.ok(
-      instantSlice.includes(tplCheck),
-      `Expected renderInstantReadyReviewsView to handle template token "${tplCheck}"`,
-    );
+    assert.ok(flowSrc.includes(token), `Expected CustomerReviewFlow to use "${token}"`);
+    assert.ok(cssSrc.includes(`.${token}`), `Expected src/index.css to define ".${token}"`);
   }
+
+  // Post-QR welcome screen must not duplicate language switcher tabs already inside each mode
+  assert.equal(welcomeSrc.includes('Globe2'), false);
+  assert.equal(welcomeSrc.includes('LANGUAGE_LABELS'), false);
 });
 
 test('TC-ANALYTICS-PORTAL-01: Opening review page from Client/Admin portal skips QR scan analytics while QR codes still track scans', () => {

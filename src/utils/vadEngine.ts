@@ -35,24 +35,25 @@ export interface VadFrameResult {
 }
 
 export interface VadEngineOptions {
-  /** Minimum continuous silence after meaningful speech before shouldAutoStop triggers (default 1700ms) */
+  /** Minimum continuous silence after meaningful speech before shouldAutoStop triggers (default 1400ms) */
   silenceTimeoutMs?: number;
-  /** Initial noise floor calibration period in ms (default 380ms) */
+  /** Initial noise floor calibration period in ms (default 240ms) */
   calibrationMs?: number;
-  /** Hangover duration in ms to bridge brief inter-word / thinking pauses (default 380ms) */
+  /** Hangover duration in ms to bridge brief inter-word / thinking pauses (default 300ms) */
   hangoverMs?: number;
-  /** Minimum speech duration required before auto-stop is allowed (default 420ms) */
+  /** Minimum speech duration required before auto-stop is allowed (default 260ms) */
   minSpeechMs?: number;
-  /** Consecutive above-threshold frames required to trigger speech onset (default 5) */
+  /** Consecutive above-threshold frames required to trigger speech onset (default 4) */
   onsetFramesRequired?: number;
 }
 
 /**
- * Adaptive Voice Activity Detection (VAD) engine.
- * Isolates human speech frequencies (250 Hz – 3600 Hz), calibrates ambient noise floor during silence,
- * prevents short transient noises via multi-frame onset hysteresis, tolerates brief inter-word/sentence
- * pauses with hangover, auto-expires external SpeechRecognition hints so timers never lock up,
- * and emits shouldAutoStop after ~1.7s of continuous post-speech silence.
+ * Adaptive Voice Activity Detection (VAD) engine hardened for noisy venues (cafes, salons, restaurants).
+ * - Isolates human speech frequencies (250 Hz – 3600 Hz) while penalizing low-frequency rumble (<190 Hz).
+ * - Strictly compares speech energy and peak spikes against the adaptive `noiseFloor` (never hardcoded blind thresholds).
+ * - Continuously tracks steady background noise even if ambient noise rises mid-session (rolling minimum energy window),
+ *   so constant AC, fan, music, or crowd chatter never prevents auto-stop and automatic review generation.
+ * - Auto-expires external SpeechRecognition hints so a stalled browser event can never lock recording open.
  */
 export class VadEngine {
   private readonly silenceTimeoutMs: number;
@@ -72,9 +73,15 @@ export class VadEngine {
   private hasSpoken = false;
   private externalSpeechExpiresAtMs = 0;
 
+  // Tracks steady background noise while `isCurrentlySpeaking` so flat elevated hum never traps VAD open
+  private continuousSpeakingMs = 0;
+  private inSpeechWindowMin = 100;
+  private inSpeechWindowMax = 0;
+  private inSpeechWindowStartedAtMs: number | null = null;
+
   constructor(options: VadEngineOptions = {}) {
     this.silenceTimeoutMs = options.silenceTimeoutMs ?? 1400;
-    this.calibrationMs = options.calibrationMs ?? 200;
+    this.calibrationMs = options.calibrationMs ?? 240;
     this.hangoverMs = options.hangoverMs ?? 300;
     this.minSpeechMs = options.minSpeechMs ?? 260;
     this.onsetFramesRequired = options.onsetFramesRequired ?? 4;
@@ -91,6 +98,10 @@ export class VadEngine {
     this.totalSpeechMs = 0;
     this.hasSpoken = false;
     this.externalSpeechExpiresAtMs = 0;
+    this.continuousSpeakingMs = 0;
+    this.inSpeechWindowMin = 100;
+    this.inSpeechWindowMax = 0;
+    this.inSpeechWindowStartedAtMs = null;
   }
 
   /**
@@ -142,7 +153,7 @@ export class VadEngine {
       if (val > voicePeak) voicePeak = val;
     }
 
-    // Discount low-frequency rumble / handling thumps (<190Hz)
+    // Discount low-frequency rumble / handling thumps / AC drone (<190Hz)
     let rumbleSum = 0;
     let rumbleBins = 0;
     const rumbleEnd = Math.min(binCount - 1, Math.max(0, Math.floor(190 / hzPerBin)));
@@ -153,7 +164,7 @@ export class VadEngine {
     const rumbleAvg255 = rumbleBins > 0 ? rumbleSum / rumbleBins : 0;
     const speechAvg255 = speechBins > 0 ? speechSum / speechBins : 0;
 
-    // Time-domain RMS (0..100) captures crisp consonants even against soft room ambiance
+    // Time-domain RMS (0..100)
     let rmsSq = 0;
     if (timeDomainData.length > 0) {
       for (let i = 0; i < timeDomainData.length; i += 1) {
@@ -168,43 +179,74 @@ export class VadEngine {
 
     const rawVoiceAvg = Math.min(100, (speechAvg255 / 255) * 145);
     const voicePeakNorm = Math.min(100, (voicePeak / 255) * 100);
-    const rumblePenalty = rumbleAvg255 > speechAvg255 * 1.85 ? 0.65 : 1;
+    const rumblePenalty = rumbleAvg255 > speechAvg255 * 1.85 ? 0.62 : 1;
     const speechEnergy = Math.min(
       100,
       (rawVoiceAvg * 0.72 + Math.min(voicePeakNorm, 85) * 0.28 + Math.min(timeRms, 40) * 0.15) *
         rumblePenalty
     );
 
-    // 2. Adaptive noise floor calibration — cap speech spikes so immediate talking never skews noise floor
+    // 2. Adaptive noise floor calibration
+    // - During initial window, ignore clear loud immediate speech spikes so speaking immediately never skews floor.
+    // - Allow higher venue noise ceiling (up to 58) for noisy cafes, salons, and streets.
+    // - During prolonged speech, detect steady flat ambient noise (low modulation variance) and adapt floor upward so VAD never gets trapped.
     if (elapsedMs < this.calibrationMs) {
-      if (speechEnergy <= Math.max(22, this.noiseFloor * 1.7)) {
-        const boundedEnergy = Math.min(24, Math.max(3, speechEnergy));
+      if (speechEnergy <= Math.max(36, this.noiseFloor * 1.85)) {
+        const boundedEnergy = Math.min(36, Math.max(3, speechEnergy));
         this.noiseFloor =
-          elapsedMs < 50
+          elapsedMs < 60
             ? boundedEnergy
-            : this.noiseFloor * 0.75 + boundedEnergy * 0.25;
+            : this.noiseFloor * 0.62 + boundedEnergy * 0.38;
       }
       if (elapsedMs >= this.calibrationMs - 40) {
         this.calibrated = true;
       }
     } else if (!this.isCurrentlySpeaking) {
-      const targetFloor = Math.min(30, Math.max(3, speechEnergy));
-      const alpha = targetFloor < this.noiseFloor ? 0.08 : 0.02;
+      const targetFloor = Math.min(58, Math.max(3, speechEnergy));
+      const alpha = targetFloor < this.noiseFloor ? 0.1 : 0.045;
       this.noiseFloor = this.noiseFloor * (1 - alpha) + targetFloor * alpha;
+      this.continuousSpeakingMs = 0;
+      this.inSpeechWindowMin = 100;
+      this.inSpeechWindowMax = 0;
+      this.inSpeechWindowStartedAtMs = null;
+    } else {
+      this.continuousSpeakingMs += frameDeltaMs;
+      if (this.inSpeechWindowStartedAtMs === null) {
+        this.inSpeechWindowStartedAtMs = nowMs;
+      }
+      if (speechEnergy < this.inSpeechWindowMin) this.inSpeechWindowMin = speechEnergy;
+      if (speechEnergy > this.inSpeechWindowMax) this.inSpeechWindowMax = speechEnergy;
+
+      // Every 850ms of continuous active state, check if energy is flat ambient noise (crowd/fan/music)
+      if (nowMs - this.inSpeechWindowStartedAtMs >= 850) {
+        const spread = this.inSpeechWindowMax - this.inSpeechWindowMin;
+        const steadyBackground = spread < Math.max(6.5, this.inSpeechWindowMin * 0.22);
+        if (steadyBackground && this.hasSpoken && this.inSpeechWindowMin > this.noiseFloor) {
+          const drifted = Math.min(58, this.inSpeechWindowMin * 1.05);
+          this.noiseFloor = this.noiseFloor * 0.45 + drifted * 0.55;
+        }
+        this.inSpeechWindowMin = 100;
+        this.inSpeechWindowMax = 0;
+        this.inSpeechWindowStartedAtMs = nowMs;
+      }
     }
 
-    // 3. Dynamic SNR thresholds with time-bounded external SpeechRecognition hint
-    const onsetThreshold = Math.max(this.noiseFloor * 1.5 + 4.0, 9.2);
-    const sustainThreshold = Math.max(this.noiseFloor * 1.25 + 2.2, 6.8);
+    // 3. Strictly noise-floor-relative SNR thresholds (NO hardcoded blind voicePeak/timeRms bypass)
+    const onsetThreshold = Math.max(this.noiseFloor * 1.48 + 4.2, 10.0);
+    const sustainThreshold = Math.max(this.noiseFloor * 1.24 + 2.8, 7.2);
     const speechSignal = Math.max(0, speechEnergy - this.noiseFloor);
     const externalActive = nowMs < this.externalSpeechExpiresAtMs;
 
-    const frameExceedsOnset =
-      speechEnergy >= onsetThreshold || (voicePeak >= 42 && timeRms >= 5.2);
+    const peakAboveFloorOnset =
+      voicePeakNorm >= Math.max(this.noiseFloor * 1.42 + 14, 24) &&
+      timeRms >= Math.max(this.noiseFloor * 0.45, 5.0);
+    const peakAboveFloorSustain =
+      voicePeakNorm >= Math.max(this.noiseFloor * 1.25 + 10, 18) &&
+      timeRms >= Math.max(this.noiseFloor * 0.36, 3.8);
+
+    const frameExceedsOnset = speechEnergy >= onsetThreshold || peakAboveFloorOnset;
     const frameExceedsSustain =
-      speechEnergy >= sustainThreshold ||
-      (voicePeak >= 28 && timeRms >= 3.6) ||
-      externalActive;
+      speechEnergy >= sustainThreshold || peakAboveFloorSustain || externalActive;
 
     if (!this.isCurrentlySpeaking) {
       if (frameExceedsOnset) {

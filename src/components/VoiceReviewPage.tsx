@@ -174,21 +174,41 @@ export function VoiceReviewPage({
 
     const greetingText = buildVoiceWelcomeGreeting(effectiveLang, profile.name);
     let completed = false;
+    let micDelayTimer: number | null = null;
+    const maxSpeechDurationMs = Math.max(12000, greetingText.length * 165);
     const completeOnce = () => {
       if (completed) return;
       completed = true;
-      finishGreetingAndStartMic(autoStartOnMount);
+      if (greetingSafetyTimerRef.current !== null) {
+        window.clearTimeout(greetingSafetyTimerRef.current);
+        greetingSafetyTimerRef.current = null;
+      }
+      if (autoStartOnMount) {
+        // Brief 280ms pause so speaker tail fades cleanly before the Allow/mic prompt opens
+        micDelayTimer = window.setTimeout(() => {
+          finishGreetingAndStartMic(true);
+        }, 280);
+      } else {
+        finishGreetingAndStartMic(false);
+      }
     };
 
     setIsAssistantGreetingPlaying(true);
-    greetingSafetyTimerRef.current = window.setTimeout(completeOnce, 3600);
+    // Start-watchdog only triggers if audio playback fails to begin at all (e.g. blocked/offline)
+    greetingSafetyTimerRef.current = window.setTimeout(completeOnce, 5500);
 
     void speakVoiceResponse(greetingText, effectiveLang, {
       businessId: profile.businessId,
       businessName: profile.name,
       visitorId,
       onStart: () => {
-        if (!completed) setIsAssistantGreetingPlaying(true);
+        if (completed) return;
+        setIsAssistantGreetingPlaying(true);
+        // Once playback actually starts, cancel the short start-watchdog and let the FULL sentence finish
+        if (greetingSafetyTimerRef.current !== null) {
+          window.clearTimeout(greetingSafetyTimerRef.current);
+        }
+        greetingSafetyTimerRef.current = window.setTimeout(completeOnce, maxSpeechDurationMs);
       },
       onEnd: completeOnce,
       onError: completeOnce,
@@ -202,6 +222,10 @@ export function VoiceReviewPage({
       if (greetingSafetyTimerRef.current !== null) {
         window.clearTimeout(greetingSafetyTimerRef.current);
         greetingSafetyTimerRef.current = null;
+      }
+      if (micDelayTimer !== null) {
+        window.clearTimeout(micDelayTimer);
+        micDelayTimer = null;
       }
     };
   }, [

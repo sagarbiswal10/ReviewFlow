@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, Globe2, Mic, Wand2 } from 'lucide-react';
+import { ArrowRight, ListChecks, Mic, Wand2 } from 'lucide-react';
 import { PublicProfile, ReviewLanguage } from '../../types';
 import {
   buildVoiceWelcomeGreeting,
@@ -22,18 +22,9 @@ interface QrWelcomeExperienceProps {
   onSelectGuidedQuestions?: () => void;
 }
 
-const LANGUAGE_LABELS: Array<{ id: ReviewLanguage; label: string }> = [
-  { id: 'en', label: 'English' },
-  { id: 'hi', label: 'हिन्दी' },
-  { id: 'mr', label: 'मराठी' },
-  { id: 'hinglish', label: 'Hinglish' },
-];
-
 export function QrWelcomeExperience({
   profile,
   language,
-  allowedLanguages,
-  onLanguageChange,
   showVoiceOption,
   isPreview = false,
   visitorId,
@@ -67,10 +58,6 @@ export function QrWelcomeExperience({
       visitorId,
     });
   }, [isPreview, language, profile.businessId, profile.name, showVoiceOption, visitorId]);
-
-  const availableLangs = LANGUAGE_LABELS.filter((item) =>
-    allowedLanguages.includes(item.id)
-  );
 
   const handleVoiceSelect = () => {
     // Synchronously unlock iOS/Android Safari audio playback inside user gesture
@@ -127,41 +114,17 @@ export function QrWelcomeExperience({
             transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
             className="w-full space-y-6"
           >
-            {/* Unboxed minimal business header & compact language switcher */}
-            <div className="flex flex-col items-center text-center space-y-3">
-              <div className="space-y-1">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-sky-300/80">
-                  {profile.category}
-                </p>
-                <h1 className="font-glass-display text-[28px] sm:text-[36px] font-bold tracking-[-0.03em] leading-tight text-white">
-                  {profile.name}
-                </h1>
-              </div>
-
-              {availableLangs.length > 1 && (
-                <div className="inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-full rf-glass-pill">
-                  <span className="inline-flex items-center pl-2 pr-0.5 text-sky-300/75">
-                    <Globe2 className="w-3.5 h-3.5" />
-                  </span>
-                  {availableLangs.map((langOption) => {
-                    const active = language === langOption.id;
-                    return (
-                      <button
-                        key={langOption.id}
-                        type="button"
-                        onClick={() => onLanguageChange(langOption.id)}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-sky-400/22 text-white border border-sky-300/45 shadow-[0_0_14px_rgba(56,189,248,0.2)]'
-                            : 'text-slate-300/75 hover:text-white border border-transparent'
-                        }`}
-                      >
-                        {langOption.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+            {/* Unboxed minimal business header (language tabs live inside each mode) */}
+            <div className="flex flex-col items-center text-center space-y-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-sky-300/80">
+                {profile.category}
+              </p>
+              <h1 className="font-glass-display text-[28px] sm:text-[38px] font-bold tracking-[-0.03em] leading-tight text-white">
+                {profile.name}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300/70">
+                Choose how you&apos;d like to share your experience
+              </p>
             </div>
 
             {/* Two Futuristic Glass Interactive Surfaces */}
@@ -289,15 +252,40 @@ export function QrWelcomeExperience({
             </div>
 
             {onSelectGuidedQuestions && (
-              <div className="text-center">
-                <button
-                  type="button"
-                  onClick={onSelectGuidedQuestions}
-                  className="text-xs font-medium text-slate-400 hover:text-white underline underline-offset-4 decoration-white/20 hover:decoration-white/60 transition-colors cursor-pointer"
-                >
-                  Prefer guided questions?
-                </button>
-              </div>
+              <motion.button
+                type="button"
+                onClick={onSelectGuidedQuestions}
+                initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.42, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={shouldReduceMotion ? undefined : { y: -3, scale: 1.008 }}
+                whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
+                aria-label="Questions — Guided quick taps"
+                className="group relative w-full text-left rounded-[26px] p-5 sm:p-6 overflow-hidden rf-glass-panel hover:border-emerald-300/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer transition-all"
+              >
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-12 -right-12 w-40 h-40 rounded-full bg-emerald-400/16 blur-3xl opacity-60 group-hover:opacity-95 transition-opacity"
+                />
+                <div className="relative flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-11 h-11 rounded-2xl flex items-center justify-center bg-gradient-to-br from-violet-500/28 via-indigo-500/22 to-emerald-400/22 border border-emerald-300/35 shadow-[0_0_20px_rgba(52,211,153,0.22)] shrink-0">
+                      <ListChecks className="w-5 h-5 text-emerald-200" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
+                        Questions
+                      </span>
+                      <h2 className="font-manrope text-base sm:text-lg font-bold tracking-[-0.02em] text-white truncate">
+                        Guided quick-tap deck.
+                      </h2>
+                    </div>
+                  </div>
+                  <span className="shrink-0 w-9 h-9 rounded-full bg-white/[0.07] border border-white/[0.12] flex items-center justify-center text-emerald-200 transition-transform duration-300 group-hover:translate-x-1 group-hover:bg-emerald-400/20 group-hover:border-emerald-300/40">
+                    <ArrowRight className="w-4 h-4" />
+                  </span>
+                </div>
+              </motion.button>
             )}
           </motion.div>
         )}
