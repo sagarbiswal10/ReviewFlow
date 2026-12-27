@@ -11,6 +11,7 @@ interface VoiceOrbProps {
   disabled?: boolean;
   ariaLabel?: string;
   isDarkTemplate?: boolean;
+  accentColor?: string;
 }
 
 export function VoiceOrb({
@@ -20,6 +21,7 @@ export function VoiceOrb({
   onClick,
   disabled = false,
   ariaLabel,
+  accentColor = '#38BDF8',
 }: VoiceOrbProps) {
   const shouldReduceMotion = useReducedMotion();
   const clampedEnergy = Math.max(0, Math.min(1, energyLevel));
@@ -41,7 +43,7 @@ export function VoiceOrb({
         ? 1.03
         : 1;
 
-  const glowIntensity = isListening ? 0.36 + clampedEnergy * 0.45 : isProcessing ? 0.38 : 0.24;
+  const glowIntensity = isListening ? 0.36 + clampedEnergy * 0.42 : isProcessing ? 0.36 : 0.24;
 
   const ButtonOrDiv = onClick ? motion.button : motion.div;
 
@@ -49,14 +51,14 @@ export function VoiceOrb({
     <div
       className={`relative flex items-center justify-center ${outerDim} select-none`}
     >
-      {/* Ambient spatial glow backdrop */}
+      {/* Ambient spatial glow backdrop (pure radial gradient for smooth mobile performance) */}
       <motion.div
         aria-hidden="true"
         animate={
           shouldReduceMotion
             ? undefined
             : {
-                scale: isListening ? 1 + clampedEnergy * 0.26 : [0.96, 1.06, 0.96],
+                scale: isListening ? 1 + clampedEnergy * 0.24 : [0.96, 1.06, 0.96],
                 opacity: glowIntensity,
               }
         }
@@ -65,13 +67,13 @@ export function VoiceOrb({
             ? { duration: 0.1, ease: 'easeOut' }
             : { duration: 3.4, repeat: Infinity, ease: 'easeInOut' }
         }
-        className="pointer-events-none absolute inset-1 rounded-full blur-2xl"
+        className="pointer-events-none absolute inset-0 rounded-full"
         style={{
           background: isProcessing
-            ? 'radial-gradient(circle, rgba(56,189,248,0.52) 0%, rgba(255,61,139,0.28) 55%, transparent 74%)'
+            ? `radial-gradient(circle, ${accentColor}80 0%, rgba(255,255,255,0.08) 52%, transparent 74%)`
             : isListening
-              ? 'radial-gradient(circle, rgba(56,189,248,0.65) 0%, rgba(36,84,255,0.45) 56%, transparent 76%)'
-              : 'radial-gradient(circle, rgba(36,84,255,0.45) 0%, rgba(56,189,248,0.25) 58%, transparent 76%)',
+              ? `radial-gradient(circle, ${accentColor}99 0%, ${accentColor}40 52%, transparent 74%)`
+              : `radial-gradient(circle, ${accentColor}66 0%, ${accentColor}22 54%, transparent 74%)`,
         }}
       />
 
@@ -84,11 +86,11 @@ export function VoiceOrb({
             : isListening
               ? {
                   scale: 0.94 + clampedEnergy * 0.28,
-                  opacity: 0.28 + clampedEnergy * 0.45,
+                  opacity: 0.30 + clampedEnergy * 0.45,
                 }
               : isProcessing
                 ? { rotate: 360 }
-                : { scale: [0.94, 1.04, 0.94], opacity: [0.22, 0.42, 0.22] }
+                : { scale: [0.94, 1.04, 0.94], opacity: [0.24, 0.46, 0.24] }
         }
         transition={
           isListening
@@ -97,9 +99,10 @@ export function VoiceOrb({
               ? { duration: 6, repeat: Infinity, ease: 'linear' }
               : { duration: 3.2, repeat: Infinity, ease: 'easeInOut' }
         }
-        className="pointer-events-none absolute inset-3 rounded-full border border-sky-300/30"
+        className="pointer-events-none absolute inset-3 rounded-full border"
         style={{
-          boxShadow: 'inset 0 0 24px rgba(56, 189, 248, 0.14)',
+          borderColor: `${accentColor}55`,
+          boxShadow: `inset 0 0 22px ${accentColor}24`,
         }}
       />
 
@@ -112,11 +115,11 @@ export function VoiceOrb({
             : isListening
               ? {
                   scale: 0.86 + clampedEnergy * 0.22,
-                  opacity: 0.45 + clampedEnergy * 0.45,
+                  opacity: 0.48 + clampedEnergy * 0.42,
                 }
               : isProcessing
                 ? { rotate: -360 }
-                : { scale: [1, 1.06, 1], opacity: [0.25, 0.5, 0.25] }
+                : { scale: [1, 1.06, 1], opacity: [0.28, 0.52, 0.28] }
         }
         transition={
           isListening
@@ -125,7 +128,8 @@ export function VoiceOrb({
               ? { duration: 4.5, repeat: Infinity, ease: 'linear' }
               : { duration: 2.8, repeat: Infinity, ease: 'easeInOut', delay: 0.3 }
         }
-        className="pointer-events-none absolute inset-7 rounded-full border border-dashed border-sky-200/35"
+        className="pointer-events-none absolute inset-7 rounded-full border border-dashed"
+        style={{ borderColor: `${accentColor}66` }}
       />
 
       {/* Volumetric Glass Orb Core */}
@@ -152,16 +156,16 @@ export function VoiceOrb({
         }`}
         style={{
           background: isListening
-            ? 'radial-gradient(circle at 32% 28%, rgba(186,230,253,0.42) 0%, rgba(36,84,255,0.88) 48%, rgba(10,17,40,0.96) 100%)'
+            ? `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.45) 0%, ${accentColor} 48%, rgba(10,17,32,0.92) 100%)`
             : isProcessing
-              ? 'radial-gradient(circle at 32% 28%, rgba(251,207,232,0.38) 0%, rgba(36,84,255,0.85) 50%, rgba(10,17,40,0.96) 100%)'
+              ? `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.4) 0%, ${accentColor} 50%, rgba(12,18,32,0.94) 100%)`
               : isPaused
-                ? 'radial-gradient(circle at 32% 28%, rgba(253,230,138,0.35) 0%, rgba(37,99,235,0.82) 52%, rgba(10,17,40,0.95) 100%)'
-                : 'radial-gradient(circle at 32% 28%, rgba(186,230,253,0.35) 0%, rgba(29,78,216,0.78) 54%, rgba(9,14,32,0.95) 100%)',
-          border: '1px solid rgba(255, 255, 255, 0.34)',
+                ? 'radial-gradient(circle at 32% 28%, rgba(253,230,138,0.45) 0%, #D97706 54%, rgba(18,14,10,0.95) 100%)'
+                : `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.36) 0%, ${accentColor}CC 52%, rgba(10,16,28,0.94) 100%)`,
+          border: '1px solid rgba(255, 255, 255, 0.36)',
           boxShadow: isListening
-            ? `inset 0 2px 10px rgba(255,255,255,0.45), 0 0 ${Math.round(32 + clampedEnergy * 38)}px rgba(56,189,248,0.6)`
-            : 'inset 0 2px 10px rgba(255,255,255,0.34), 0 18px 42px -10px rgba(36,84,255,0.58)',
+            ? `inset 0 2px 10px rgba(255,255,255,0.45), 0 0 ${Math.round(28 + clampedEnergy * 34)}px ${accentColor}99`
+            : `inset 0 2px 10px rgba(255,255,255,0.34), 0 18px 38px -12px ${accentColor}88`,
         }}
       >
         {/* Top specular refraction highlight */}
@@ -181,3 +185,4 @@ export function VoiceOrb({
     </div>
   );
 }
+

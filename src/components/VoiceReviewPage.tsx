@@ -31,6 +31,7 @@ import {
   speakVoiceResponse,
   stopVoiceResponse,
 } from '../utils/voiceSpeechResponse';
+import { VOICE_SECTION_THEMES, type SectionThemeDefinition } from '../data/sectionTemplates';
 
 export interface VoiceAnalyticsEventPayload {
   eventType: 'form_start' | 'generate' | 'copy_redirect';
@@ -53,6 +54,7 @@ export interface VoiceReviewPageProps {
   visitorId?: string;
   standId?: string;
   sessionId?: string;
+  theme?: SectionThemeDefinition;
   onReviewGenerated?: () => void;
   onAnalyticsEvent?: (payload: VoiceAnalyticsEventPayload) => void;
 }
@@ -80,10 +82,12 @@ export function VoiceReviewPage({
   visitorId,
   standId,
   sessionId,
+  theme,
   onReviewGenerated,
   onAnalyticsEvent,
 }: VoiceReviewPageProps) {
   const shouldReduceMotion = useReducedMotion();
+  const activeTheme = theme ?? VOICE_SECTION_THEMES[0];
   const packageTier: PackageTier = sanitizePackageTier(profile.packageTier);
   const allowedLanguages = useMemo(
     () => getAllowedLanguagesForTier(packageTier),
@@ -94,7 +98,7 @@ export function VoiceReviewPage({
     ? language
     : allowedLanguages[0] || 'en';
 
-  const primaryColor = profile.branding?.primaryColor || '#38BDF8';
+  const primaryColor = activeTheme.accent || profile.branding?.primaryColor || '#38BDF8';
 
   const [recordingStatus, setRecordingStatus] =
     useState<RecordingLifecycleStatus>('ready');
@@ -669,8 +673,17 @@ export function VoiceReviewPage({
         !isBusyGenerating &&
         !generatedReview &&
         allowedLanguages.length > 1 && (
-          <div className="mb-5 inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-full rf-glass-pill">
-            <span className="inline-flex items-center pl-2 pr-0.5 text-sky-300/80">
+          <div
+            className="mb-5 inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-full"
+            style={{
+              backgroundColor: activeTheme.subtleBg,
+              border: `1px solid ${activeTheme.subtleBorder}`,
+            }}
+          >
+            <span
+              className="inline-flex items-center pl-2 pr-0.5"
+              style={{ color: activeTheme.accentText }}
+            >
               <Globe2 className="w-3.5 h-3.5" />
             </span>
             {LANGUAGE_PILLS.filter((l) => allowedLanguages.includes(l.id)).map((l) => {
@@ -680,11 +693,19 @@ export function VoiceReviewPage({
                   key={l.id}
                   type="button"
                   onClick={() => handleLanguagePick(l.id)}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                  className="px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer"
+                  style={
                     active
-                      ? 'bg-sky-400/20 text-white border border-sky-300/40 shadow-[0_0_14px_rgba(56,189,248,0.22)]'
-                      : 'text-slate-300/75 hover:text-white border border-transparent'
-                  }`}
+                      ? {
+                          backgroundColor: activeTheme.accentSoft,
+                          border: `1px solid ${activeTheme.accentBorder}`,
+                          color: activeTheme.text,
+                        }
+                      : {
+                          border: '1px solid transparent',
+                          color: activeTheme.textMuted,
+                        }
+                  }
                 >
                   {l.label}
                 </button>
@@ -707,7 +728,8 @@ export function VoiceReviewPage({
             {activeStageKey === 'loader' ? (
               <ReviewGenerationLoader
                 primaryColor={primaryColor}
-                isDarkTemplate={true}
+                isDarkTemplate={activeTheme.isDark}
+                theme={activeTheme}
                 label="Crafting your review..."
               />
             ) : activeStageKey === 'preview' ? (
@@ -718,7 +740,8 @@ export function VoiceReviewPage({
                 businessName={profile.name}
                 googleReviewUrl={profile.googleReviewUrl}
                 primaryColor={primaryColor}
-                isDarkTemplate={true}
+                isDarkTemplate={activeTheme.isDark}
+                theme={activeTheme}
                 isPreview={isPreview}
                 isRegenerating={isGenerating}
                 isTranslating={isTranslating}
@@ -741,7 +764,8 @@ export function VoiceReviewPage({
                 transcript={transcript}
                 language={effectiveLang}
                 primaryColor={primaryColor}
-                isDarkTemplate={true}
+                isDarkTemplate={activeTheme.isDark}
+                theme={activeTheme}
                 isBusy={isBusyGenerating}
                 errorMsg={errorMsg}
                 onChangeTranscript={(val) => {
@@ -757,7 +781,8 @@ export function VoiceReviewPage({
                 allowedLanguages={allowedLanguages}
                 status={recordingStatus}
                 primaryColor={primaryColor}
-                isDarkTemplate={true}
+                isDarkTemplate={activeTheme.isDark}
+                theme={activeTheme}
                 centerTitle="Tell us about your experience"
                 liveTranscript={liveSpeakingText}
                 isAssistantGreetingPlaying={isAssistantGreetingPlaying}
@@ -793,3 +818,4 @@ export function VoiceReviewPage({
     </motion.div>
   );
 }
+

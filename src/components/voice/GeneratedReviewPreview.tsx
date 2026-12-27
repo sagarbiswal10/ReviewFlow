@@ -14,6 +14,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { ReviewLanguage } from '../../types';
+import { VOICE_SECTION_THEMES, type SectionThemeDefinition } from '../../data/sectionTemplates';
 import { stopVoiceResponse } from '../../utils/voiceSpeechResponse';
 
 interface GeneratedReviewPreviewProps {
@@ -30,6 +31,7 @@ interface GeneratedReviewPreviewProps {
   spokenTranscript?: string;
   assistantMessage?: string;
   isAssistantSpeaking?: boolean;
+  theme?: SectionThemeDefinition;
   onChangeReviewText: (nextText: string) => void;
   onSwitchLanguage?: (nextLanguage: ReviewLanguage) => void;
   onUpdateSpokenTranscript?: (correctedTranscript: string) => void;
@@ -97,6 +99,7 @@ export function GeneratedReviewPreview({
   isRegenerating,
   isTranslating = false,
   isAssistantSpeaking = false,
+  theme,
   onChangeReviewText,
   onSwitchLanguage,
   onRegenerateWording,
@@ -105,6 +108,7 @@ export function GeneratedReviewPreview({
   onCopiedAndContinue,
 }: GeneratedReviewPreviewProps) {
   const shouldReduceMotion = useReducedMotion();
+  const activeTheme = theme ?? VOICE_SECTION_THEMES[0];
   const [copied, setCopied] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
@@ -139,20 +143,36 @@ export function GeneratedReviewPreview({
       transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
       className="w-full max-w-lg mx-auto"
     >
-      <div className="rf-glass-card rounded-[32px] p-5 sm:p-8 space-y-5 relative overflow-hidden">
+      <div
+        className="rounded-[32px] p-5 sm:p-8 space-y-5 relative overflow-hidden"
+        style={{
+          background: activeTheme.surface,
+          border: `1px solid ${activeTheme.surfaceBorder}`,
+          boxShadow: activeTheme.surfaceShadow,
+        }}
+      >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -right-20 w-48 h-48 rounded-full bg-sky-400/14 blur-3xl"
+          className="pointer-events-none absolute -top-20 -right-20 w-48 h-48 rounded-full"
+          style={{
+            background: `radial-gradient(circle, ${activeTheme.orbA} 0%, transparent 70%)`,
+          }}
         />
 
         {/* Card Header + Mute Button */}
         <div className="relative flex items-start justify-between gap-3">
           <div className="space-y-1">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-300">
+            <span
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em]"
+              style={{ color: activeTheme.accentText }}
+            >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>AI Crafted</span>
+              <span>Voice Crafted</span>
             </span>
-            <h1 className="font-glass-display text-xl sm:text-2xl font-bold tracking-tight text-white">
+            <h1
+              className="font-glass-display text-xl sm:text-2xl font-bold tracking-tight"
+              style={{ color: activeTheme.text }}
+            >
               Your Review Is Ready!
             </h1>
           </div>
@@ -162,7 +182,12 @@ export function GeneratedReviewPreview({
               type="button"
               onClick={() => stopVoiceResponse()}
               aria-label="Stop voice prompt"
-              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full rf-glass-pill text-[11px] font-semibold text-sky-200 hover:text-white transition-colors cursor-pointer"
+              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+              style={{
+                backgroundColor: activeTheme.accentSoft,
+                border: `1px solid ${activeTheme.accentBorder}`,
+                color: activeTheme.accentText,
+              }}
             >
               <VolumeX className="w-3.5 h-3.5" />
               <span>Mute</span>
@@ -170,14 +195,17 @@ export function GeneratedReviewPreview({
           )}
         </div>
 
-        {/* Post-Generation Language Switcher (Preserves exact review content) */}
+        {/* Post-Generation Language Switcher */}
         {switchableLangs.length > 1 && onSwitchLanguage && (
           <div className="relative flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 mr-0.5">
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-medium mr-0.5"
+              style={{ color: activeTheme.accentText }}
+            >
               {isTranslating ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-300" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Globe2 className="w-3.5 h-3.5 text-sky-300/80" />
+                <Globe2 className="w-3.5 h-3.5" />
               )}
             </span>
             {switchableLangs.map((langOption) => {
@@ -191,11 +219,20 @@ export function GeneratedReviewPreview({
                     stopVoiceResponse();
                     onSwitchLanguage(langOption.id);
                   }}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 ${
+                  className="px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                  style={
                     active
-                      ? 'bg-sky-400/22 text-white border border-sky-300/45 shadow-[0_0_12px_rgba(56,189,248,0.2)]'
-                      : 'rf-glass-pill text-slate-300 hover:text-white'
-                  }`}
+                      ? {
+                          backgroundColor: activeTheme.accentSoft,
+                          border: `1px solid ${activeTheme.accentBorder}`,
+                          color: activeTheme.text,
+                        }
+                      : {
+                          backgroundColor: activeTheme.subtleBg,
+                          border: `1px solid ${activeTheme.subtleBorder}`,
+                          color: activeTheme.textMuted,
+                        }
+                  }
                 >
                   {langOption.label}
                 </button>
@@ -205,9 +242,18 @@ export function GeneratedReviewPreview({
         )}
 
         {/* Review Text Container + Inline Edit Toggle */}
-        <div className="relative rounded-2xl bg-white/[0.045] border border-white/15 p-4 sm:p-5 space-y-2.5 focus-within:border-sky-400/45 transition-colors">
+        <div
+          className="relative rounded-2xl p-4 sm:p-5 space-y-2.5 transition-colors"
+          style={{
+            backgroundColor: activeTheme.subtleBg,
+            border: `1px solid ${activeTheme.subtleBorder}`,
+          }}
+        >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+            <span
+              className="text-[11px] font-semibold uppercase tracking-[0.14em]"
+              style={{ color: activeTheme.textSoft }}
+            >
               {isTranslating ? 'Translating review...' : 'Ready to post'}
             </span>
             <button
@@ -217,7 +263,12 @@ export function GeneratedReviewPreview({
                 setIsEditing((prev) => !prev);
               }}
               disabled={isRegenerating || isTranslating}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-300 hover:text-white bg-white/[0.06] border border-white/12 hover:border-white/25 transition-colors cursor-pointer disabled:opacity-45"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-45"
+              style={{
+                backgroundColor: activeTheme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.9)',
+                border: `1px solid ${activeTheme.subtleBorder}`,
+                color: activeTheme.textMuted,
+              }}
             >
               <Pencil className="w-3 h-3" />
               <span>{isEditing ? 'Done' : 'Edit'}</span>
@@ -233,10 +284,14 @@ export function GeneratedReviewPreview({
               }}
               rows={4}
               aria-label="Edit generated review"
-              className="w-full bg-transparent text-[15px] sm:text-base leading-[1.7] text-white focus:outline-none resize-y review-text-multilingual"
+              className="w-full bg-transparent text-[15px] sm:text-base leading-[1.7] focus:outline-none resize-y review-text-multilingual"
+              style={{ color: activeTheme.text }}
             />
           ) : (
-            <p className="text-[15px] sm:text-base leading-[1.75] text-slate-100 whitespace-pre-wrap review-text-multilingual select-all">
+            <p
+              className="text-[15px] sm:text-base leading-[1.75] whitespace-pre-wrap review-text-multilingual select-all"
+              style={{ color: activeTheme.text }}
+            >
               {reviewText}
             </p>
           )}
@@ -249,15 +304,24 @@ export function GeneratedReviewPreview({
             onClick={handleCopyAndPost}
             disabled={isPreview || !reviewText.trim() || isRegenerating || isTranslating}
             whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
-            className={`w-full min-h-[52px] py-3.5 px-6 rounded-2xl font-semibold text-sm sm:text-[15px] flex items-center justify-center gap-2.5 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+            className="w-full min-h-[52px] py-3.5 px-6 rounded-2xl font-semibold text-sm sm:text-[15px] flex items-center justify-center gap-2.5 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            style={
               copied
-                ? 'bg-emerald-500/20 border border-emerald-400/55 text-emerald-200 shadow-[0_0_28px_rgba(16,185,129,0.28)]'
-                : 'rf-glass-cta'
-            }`}
+                ? {
+                    backgroundColor: activeTheme.isDark ? 'rgba(16,185,129,0.22)' : '#ECFDF5',
+                    border: `1px solid ${activeTheme.isDark ? 'rgba(52,211,153,0.55)' : '#6EE7B7'}`,
+                    color: activeTheme.isDark ? '#A7F3D0' : '#065F46',
+                  }
+                : {
+                    background: activeTheme.ctaBg,
+                    color: activeTheme.ctaText,
+                    boxShadow: activeTheme.ctaShadow,
+                  }
+            }
           >
             {copied ? (
               <>
-                <Check className="w-4 h-4 text-emerald-300" />
+                <Check className="w-4 h-4" />
                 <span>Review Copied! Opening Google...</span>
               </>
             ) : (
@@ -276,7 +340,8 @@ export function GeneratedReviewPreview({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.25 }}
-                className="text-center text-xs text-slate-300/85"
+                className="text-center text-xs"
+                style={{ color: activeTheme.textMuted }}
               >
                 Review copied to clipboard — paste and submit it on Google.
               </motion.p>
@@ -284,8 +349,11 @@ export function GeneratedReviewPreview({
           </AnimatePresence>
         </div>
 
-        {/* Secondary Action Pills: Regenerate, Speak More, Start Over */}
-        <div className="pt-2 border-t border-white/[0.08] flex flex-wrap items-center justify-center gap-2">
+        {/* Secondary Action Pills */}
+        <div
+          className="pt-3 flex flex-wrap items-center justify-center gap-2"
+          style={{ borderTop: `1px solid ${activeTheme.subtleBorder}` }}
+        >
           <button
             type="button"
             onClick={() => {
@@ -295,7 +363,12 @@ export function GeneratedReviewPreview({
               onRegenerateWording();
             }}
             disabled={isRegenerating || isTranslating}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold rf-glass-pill text-slate-200 hover:text-white hover:border-sky-300/40 transition-colors cursor-pointer disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-45"
+            style={{
+              backgroundColor: activeTheme.subtleBg,
+              border: `1px solid ${activeTheme.subtleBorder}`,
+              color: activeTheme.textMuted,
+            }}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRegenerating ? 'animate-spin' : ''}`} />
             <span>{isRegenerating ? 'Refreshing...' : 'Regenerate'}</span>
@@ -310,7 +383,12 @@ export function GeneratedReviewPreview({
                 onInterruptAndSpeakMore();
               }}
               disabled={isRegenerating || isTranslating}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold rf-glass-pill text-sky-200 hover:text-white hover:border-sky-300/40 transition-colors cursor-pointer disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-45"
+              style={{
+                backgroundColor: activeTheme.accentSoft,
+                border: `1px solid ${activeTheme.accentBorder}`,
+                color: activeTheme.accentText,
+              }}
             >
               <Mic className="w-3.5 h-3.5" />
               <span>Speak More</span>
@@ -325,7 +403,12 @@ export function GeneratedReviewPreview({
               onRecordAgain();
             }}
             disabled={isRegenerating || isTranslating}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold rf-glass-pill text-slate-300 hover:text-white transition-colors cursor-pointer disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-45"
+            style={{
+              backgroundColor: activeTheme.subtleBg,
+              border: `1px solid ${activeTheme.subtleBorder}`,
+              color: activeTheme.textMuted,
+            }}
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Start Over</span>
@@ -335,3 +418,4 @@ export function GeneratedReviewPreview({
     </motion.div>
   );
 }
+

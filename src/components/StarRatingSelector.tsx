@@ -1,6 +1,11 @@
 import { useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Star } from 'lucide-react';
 import type { FormTemplateId, ReviewLanguage, StarRatingValue } from '../types';
+import {
+  QUESTIONS_SECTION_THEMES,
+  type SectionThemeDefinition,
+} from '../data/sectionTemplates';
 import {
   getStarRatingLabel,
   STAR_RATING_OPTIONS,
@@ -11,72 +16,58 @@ interface StarRatingSelectorProps {
   value: StarRatingValue | null;
   onChange: (stars: StarRatingValue) => void;
   language: ReviewLanguage;
-  activeTemplate: FormTemplateId;
-  accentColor: string;
+  activeTemplate?: FormTemplateId;
+  accentColor?: string;
+  theme?: SectionThemeDefinition;
 }
 
 export function StarRatingSelector({
   value,
   onChange,
   language,
-  activeTemplate,
   accentColor,
+  theme,
 }: StarRatingSelectorProps) {
+  const shouldReduceMotion = useReducedMotion();
   const [hoverStar, setHoverStar] = useState<StarRatingValue | null>(null);
   const effectiveStar = hoverStar ?? value ?? 0;
 
-  const isDark =
-    activeTemplate === 'emoji_checklist_dark' || activeTemplate === 'obsidian_cyber_3d';
-  const isBrutal = activeTemplate === 'neo_brutal_3d';
-  const isGlass = activeTemplate === 'spatial_glass_3d';
-  const isClay = activeTemplate === 'clay_soft_3d';
-  const isWarm = activeTemplate === 'warm_editorial';
-
+  const activeTheme = theme ?? QUESTIONS_SECTION_THEMES[0];
   const headerCopy = STAR_SELECTOR_HEADER[language] || STAR_SELECTOR_HEADER.en;
-
-  const cardClass = isBrutal
-    ? 'bg-white rounded-2xl border-2 border-slate-900 shadow-[6px_6px_0px_#0F172A] p-4 sm:p-6'
-    : activeTemplate === 'obsidian_cyber_3d'
-      ? 'bg-[#0B1022]/90 rounded-2xl border border-cyan-500/30 shadow-[0_0_24px_rgba(34,211,238,0.12)] p-4 sm:p-6'
-      : isDark
-        ? 'bg-[#131C31] rounded-2xl border border-slate-800/90 p-4 sm:p-6'
-        : isGlass
-          ? 'bg-white/75 backdrop-blur-xl rounded-3xl border border-white/80 shadow-[0_14px_34px_rgba(79,70,229,0.08)] p-4 sm:p-6'
-          : isClay
-            ? 'bg-white rounded-[24px] border border-rose-100 shadow-[10px_10px_20px_rgba(244,63,94,0.08),-6px_-6px_14px_rgba(255,255,255,0.95)] p-4 sm:p-6'
-            : isWarm
-              ? 'bg-[#FFFDF9] rounded-2xl border border-stone-200/90 shadow-xs p-4 sm:p-6'
-              : 'bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-6';
+  const starHighlight = activeTheme.isDark ? '#FBBF24' : '#D97706';
 
   return (
-    <div className={`${cardClass} space-y-3.5`}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="space-y-1">
+    <div
+      className="rounded-2xl p-4 sm:p-5 space-y-3.5 transition-colors"
+      style={{
+        backgroundColor: activeTheme.subtleBg,
+        border: `1px solid ${activeTheme.subtleBorder}`,
+      }}
+    >
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="space-y-1 min-w-0">
           <h2
             lang={language}
-            className={`text-base sm:text-lg font-semibold leading-snug review-text-multilingual ${
-              isDark ? 'text-white' : isBrutal ? 'text-slate-950 font-black' : 'text-slate-900'
-            }`}
+            className="text-base sm:text-[17px] font-semibold leading-snug review-text-multilingual"
+            style={{ color: activeTheme.text }}
           >
             {headerCopy.heading}
           </h2>
           <p
             lang={language}
-            className={`text-xs leading-relaxed review-text-multilingual ${
-              isDark ? 'text-slate-400' : 'text-slate-500'
-            }`}
+            className="text-xs leading-relaxed review-text-multilingual"
+            style={{ color: activeTheme.textMuted }}
           >
             {headerCopy.helper}
           </p>
         </div>
         <span
-          className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0 ${
-            isBrutal
-              ? 'bg-[#FDE047] border-2 border-slate-900 text-slate-950'
-              : isDark
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
-                : 'bg-amber-50 text-amber-800 border border-amber-200'
-          }`}
+          className="text-[10px] font-semibold uppercase tracking-[0.12em] px-2.5 py-1 rounded-full shrink-0"
+          style={{
+            backgroundColor: activeTheme.accentSoft,
+            border: `1px solid ${activeTheme.accentBorder}`,
+            color: activeTheme.accentText,
+          }}
         >
           {headerCopy.requiredBadge}
         </span>
@@ -92,7 +83,7 @@ export function StarRatingSelector({
           const isSelected = value === opt.stars;
           const isLit = effectiveStar >= opt.stars;
           return (
-            <button
+            <motion.button
               key={opt.stars}
               type="button"
               role="radio"
@@ -100,66 +91,107 @@ export function StarRatingSelector({
               aria-label={opt.label[language] || opt.label.en}
               onMouseEnter={() => setHoverStar(opt.stars)}
               onClick={() => onChange(opt.stars)}
-              className={`min-h-[60px] px-1.5 py-2 rounded-xl flex flex-col items-center justify-center gap-1 transition-all cursor-pointer active:scale-95 ${
-                isBrutal
-                  ? isSelected
-                    ? 'border-2 border-slate-900 bg-[#FDE047] text-slate-950 shadow-[2px_2px_0px_#0F172A]'
-                    : isLit
-                      ? 'border-2 border-slate-900 bg-[#FFF7CC] text-slate-950 shadow-[3px_3px_0px_#0F172A]'
-                      : 'border-2 border-slate-900 bg-white text-slate-700 shadow-[3px_3px_0px_#0F172A]'
-                  : isSelected
-                    ? isDark
-                      ? 'border-2 border-amber-400 bg-amber-500/20 text-amber-200'
-                      : 'border-2 border-amber-400 bg-amber-50 text-amber-950 shadow-xs'
-                    : isDark
-                      ? 'border border-slate-700 bg-[#0F172A] text-slate-300 hover:border-amber-400/60'
-                      : 'border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-amber-300 hover:bg-amber-50/40'
-              }`}
+              whileHover={shouldReduceMotion ? undefined : { y: -2, scale: 1.03 }}
+              whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+              className="min-h-[62px] px-1.5 py-2 rounded-2xl flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors"
+              style={{
+                backgroundColor: isSelected
+                  ? activeTheme.isDark
+                    ? 'rgba(251, 191, 36, 0.16)'
+                    : 'rgba(251, 191, 36, 0.14)'
+                  : isLit
+                    ? activeTheme.isDark
+                      ? 'rgba(255, 255, 255, 0.075)'
+                      : 'rgba(255, 255, 255, 0.92)'
+                    : activeTheme.isDark
+                      ? 'rgba(255, 255, 255, 0.03)'
+                      : 'rgba(255, 255, 255, 0.72)',
+                border: isSelected
+                  ? `1.5px solid ${starHighlight}`
+                  : isLit
+                    ? `1px solid ${activeTheme.isDark ? 'rgba(251,191,36,0.42)' : 'rgba(217,119,6,0.38)'}`
+                    : `1px solid ${activeTheme.subtleBorder}`,
+                boxShadow: isSelected
+                  ? activeTheme.isDark
+                    ? '0 8px 22px -10px rgba(251,191,36,0.42)'
+                    : '0 8px 18px -10px rgba(217,119,6,0.32)'
+                  : 'none',
+                color: isSelected
+                  ? activeTheme.isDark
+                    ? '#FDE68A'
+                    : '#92400E'
+                  : activeTheme.textMuted,
+              }}
             >
-              <Star
-                className={`w-6 h-6 sm:w-7 sm:h-7 transition-colors ${
-                  isLit
-                    ? 'fill-amber-400 text-amber-500'
-                    : isDark
-                      ? 'text-slate-600'
-                      : 'text-slate-300'
-                }`}
-              />
+              <motion.span
+                animate={
+                  shouldReduceMotion
+                    ? undefined
+                    : isSelected
+                      ? { scale: [1, 1.22, 1], rotate: [0, -8, 0] }
+                      : { scale: isLit ? 1.08 : 1 }
+                }
+                transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                className="inline-flex"
+              >
+                <Star
+                  className="w-6 h-6 sm:w-7 sm:h-7 transition-colors"
+                  style={{
+                    fill: isLit ? '#FBBF24' : 'transparent',
+                    color: isLit
+                      ? '#F59E0B'
+                      : activeTheme.isDark
+                        ? 'rgba(148,163,184,0.45)'
+                        : 'rgba(100,116,139,0.42)',
+                  }}
+                />
+              </motion.span>
               <span className="text-[11px] font-bold tabular-nums">{opt.stars}</span>
-            </button>
+            </motion.button>
           );
         })}
       </div>
 
       {/* Selected or active star meaning pill */}
-      {value !== null ? (
-        <div
-          className={`rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 review-text-multilingual ${
-            isBrutal
-              ? 'border-2 border-slate-900 bg-[#FEF08A] text-slate-950'
-              : isDark
-                ? 'bg-amber-500/15 border border-amber-400/30 text-amber-200'
-                : 'bg-amber-50 border border-amber-200 text-amber-950'
-          }`}
-        >
-          <span lang={language}>{getStarRatingLabel(value, language)}</span>
-          <span
-            className="w-2 h-2 rounded-full shrink-0"
-            style={{ backgroundColor: accentColor || '#F59E0B' }}
-          />
-        </div>
-      ) : (
-        <p
-          lang={language}
-          className={`text-xs font-medium text-center py-1 review-text-multilingual ${
-            isDark ? 'text-amber-300/90' : 'text-amber-800'
-          }`}
-        >
-          {headerCopy.unlockHint}
-        </p>
-      )}
+      <AnimatePresence mode="wait">
+        {value !== null ? (
+          <motion.div
+            key={`rating-pill-${value}`}
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 4, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 review-text-multilingual"
+            style={{
+              backgroundColor: activeTheme.accentSoft,
+              border: `1px solid ${activeTheme.accentBorder}`,
+              color: activeTheme.text,
+            }}
+          >
+            <span lang={language}>{getStarRatingLabel(value, language)}</span>
+            <span
+              className="w-2 h-2 rounded-full shrink-0"
+              style={{ backgroundColor: activeTheme.accent || accentColor || '#10B981' }}
+            />
+          </motion.div>
+        ) : (
+          <motion.p
+            key="rating-hint"
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            lang={language}
+            className="text-xs font-medium text-center py-0.5 review-text-multilingual"
+            style={{ color: activeTheme.textMuted }}
+          >
+            {headerCopy.unlockHint}
+          </motion.p>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
 export default StarRatingSelector;
+

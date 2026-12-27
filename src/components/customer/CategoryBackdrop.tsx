@@ -40,12 +40,18 @@ interface CategoryBackdropProps {
   businessName: string;
   category?: string;
   subcategoryName?: string;
+  isDark?: boolean;
+  orbA?: string;
+  orbB?: string;
 }
 
 export function CategoryBackdrop({
   businessName,
   category,
   subcategoryName,
+  isDark = true,
+  orbA,
+  orbB,
 }: CategoryBackdropProps) {
   const shouldReduceMotion = useReducedMotion();
 
@@ -61,30 +67,30 @@ export function CategoryBackdrop({
       ? {
           primary: 'bg-amber-500/[0.12]',
           secondary: 'bg-orange-400/[0.08]',
-          accentStroke: 'rgba(251, 191, 36, 0.14)',
+          accentStroke: isDark ? 'rgba(251, 191, 36, 0.14)' : 'rgba(140, 98, 68, 0.14)',
         }
       : domain === 'restaurant'
         ? {
             primary: 'bg-orange-500/[0.11]',
             secondary: 'bg-rose-400/[0.08]',
-            accentStroke: 'rgba(251, 146, 60, 0.14)',
+            accentStroke: isDark ? 'rgba(251, 146, 60, 0.14)' : 'rgba(154, 90, 58, 0.14)',
           }
         : domain === 'salon'
           ? {
               primary: 'bg-rose-400/[0.11]',
               secondary: 'bg-sky-400/[0.10]',
-              accentStroke: 'rgba(244, 114, 182, 0.14)',
+              accentStroke: isDark ? 'rgba(244, 114, 182, 0.14)' : 'rgba(157, 23, 77, 0.12)',
             }
           : domain === 'fashion'
             ? {
                 primary: 'bg-indigo-400/[0.12]',
                 secondary: 'bg-amber-300/[0.08]',
-                accentStroke: 'rgba(165, 180, 252, 0.14)',
+                accentStroke: isDark ? 'rgba(165, 180, 252, 0.14)' : 'rgba(71, 85, 105, 0.14)',
               }
             : {
                 primary: 'bg-sky-500/[0.12]',
                 secondary: 'bg-blue-500/[0.10]',
-                accentStroke: 'rgba(56, 189, 248, 0.14)',
+                accentStroke: isDark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(15, 23, 42, 0.11)',
               };
 
   return (
@@ -92,17 +98,31 @@ export function CategoryBackdrop({
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 overflow-hidden select-none z-0"
     >
-      {/* Dynamic category ambient lighting */}
+      {/* Dynamic category ambient lighting (pure CSS radial gradients for fast mobile rendering) */}
       <div
-        className={`absolute -top-24 left-1/2 -translate-x-1/2 w-[540px] h-[360px] rounded-full blur-[120px] ${glowColors.primary}`}
+        className={`absolute -top-24 left-1/2 -translate-x-1/2 w-[540px] h-[360px] rounded-full ${orbA ? '' : `blur-[96px] ${glowColors.primary}`}`}
+        style={
+          orbA
+            ? { background: `radial-gradient(circle, ${orbA} 0%, transparent 70%)` }
+            : undefined
+        }
       />
       <div
-        className={`absolute bottom-10 -right-24 w-[340px] h-[340px] rounded-full blur-[105px] ${glowColors.secondary}`}
+        className={`absolute bottom-10 -right-24 w-[340px] h-[340px] rounded-full ${orbB ? '' : `blur-[88px] ${glowColors.secondary}`}`}
+        style={
+          orbB
+            ? { background: `radial-gradient(circle, ${orbB} 0%, transparent 70%)` }
+            : undefined
+        }
       />
 
       {/* Giant subtle background watermark of business name */}
       <div className="absolute inset-x-0 top-12 sm:top-10 px-4 text-center">
-        <span className="block font-manrope font-extrabold uppercase tracking-[-0.05em] leading-[0.88] text-[clamp(3rem,14vw,7rem)] text-white/[0.04] break-words">
+        <span
+          className={`block font-manrope font-extrabold uppercase tracking-[-0.05em] leading-[0.88] text-[clamp(3rem,14vw,7rem)] break-words ${
+            isDark ? 'text-white/[0.04]' : 'text-slate-900/[0.045]'
+          }`}
+        >
           {businessName}
         </span>
       </div>
@@ -112,20 +132,28 @@ export function CategoryBackdrop({
         <motion.span
           animate={shouldReduceMotion ? undefined : { y: [0, -8, 0] }}
           transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-          className="text-[10px] sm:text-xs font-mono tracking-[0.28em] text-white/15 uppercase"
+          className={`text-[10px] sm:text-xs font-mono tracking-[0.28em] uppercase ${
+            isDark ? 'text-white/15' : 'text-slate-900/20'
+          }`}
         >
           {floatingWords[0]}
         </motion.span>
         <motion.span
           animate={shouldReduceMotion ? undefined : { y: [0, 8, 0] }}
           transition={{ duration: 8.5, repeat: Infinity, ease: 'easeInOut', delay: 0.6 }}
-          className="text-[10px] sm:text-xs font-mono tracking-[0.28em] text-white/15 uppercase"
+          className={`text-[10px] sm:text-xs font-mono tracking-[0.28em] uppercase ${
+            isDark ? 'text-white/15' : 'text-slate-900/20'
+          }`}
         >
           {floatingWords[1]}
         </motion.span>
       </div>
       <div className="hidden sm:flex absolute inset-x-0 bottom-16 justify-center opacity-35">
-        <span className="text-xs font-mono tracking-[0.34em] text-white/15 uppercase">
+        <span
+          className={`text-xs font-mono tracking-[0.34em] uppercase ${
+            isDark ? 'text-white/15' : 'text-slate-900/20'
+          }`}
+        >
           {floatingWords[2]}
         </span>
       </div>

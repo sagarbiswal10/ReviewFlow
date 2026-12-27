@@ -19,6 +19,7 @@ import {
   primeVoiceSpeechSynthesis,
   stopVoiceResponse,
 } from '../../utils/voiceSpeechResponse';
+import { VOICE_SECTION_THEMES, type SectionThemeDefinition } from '../../data/sectionTemplates';
 import { VadEngine } from '../../utils/vadEngine';
 import { VoiceOrb } from './VoiceOrb';
 
@@ -77,6 +78,7 @@ interface AudioRecorderProps {
   isAssistantGreetingPlaying?: boolean;
   autoStartTrigger?: number;
   autoStopOnSilence?: boolean;
+  theme?: SectionThemeDefinition;
   onStatusChange: (status: RecordingLifecycleStatus) => void;
   onLiveTranscriptChange?: (transcript: string) => void;
   onRecordingComplete: (payload: RecordingCompleteResult) => void;
@@ -139,6 +141,7 @@ export function AudioRecorder({
   isAssistantGreetingPlaying = false,
   autoStartTrigger = 0,
   autoStopOnSilence = true,
+  theme,
   onStatusChange,
   onLiveTranscriptChange,
   onRecordingComplete,
@@ -148,6 +151,7 @@ export function AudioRecorder({
   onError,
   onFallbackToEditor,
 }: AudioRecorderProps) {
+  const activeTheme = theme ?? VOICE_SECTION_THEMES[0];
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [energyLevel, setEnergyLevel] = useState(0);
   const [pauseDetected, setPauseDetected] = useState(false);
@@ -719,10 +723,20 @@ export function AudioRecorder({
     : '';
 
   return (
-    <div className="w-full max-w-lg mx-auto rf-glass-card rounded-[32px] p-6 sm:p-8 flex flex-col items-center text-center relative overflow-hidden">
+    <div
+      className="w-full max-w-lg mx-auto rounded-[32px] p-6 sm:p-8 flex flex-col items-center text-center relative overflow-hidden"
+      style={{
+        background: activeTheme.surface,
+        border: `1px solid ${activeTheme.surfaceBorder}`,
+        boxShadow: activeTheme.surfaceShadow,
+      }}
+    >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-sky-400/12 blur-3xl"
+        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full"
+        style={{
+          background: `radial-gradient(circle, ${activeTheme.orbA} 0%, transparent 70%)`,
+        }}
       />
 
       {/* Hidden internal analytics emotion label */}
@@ -733,26 +747,52 @@ export function AudioRecorder({
       {/* Minimal Status Indicator */}
       <div className="relative mb-5">
         <span
-          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors"
+          style={
             isListening
               ? pauseDetected
-                ? 'bg-amber-400/15 border border-amber-300/35 text-amber-200'
-                : 'bg-sky-400/18 border border-sky-300/40 text-sky-200 shadow-[0_0_20px_rgba(56,189,248,0.22)]'
+                ? {
+                    backgroundColor: activeTheme.isDark ? 'rgba(251,191,36,0.16)' : '#FEF3C7',
+                    border: `1px solid ${activeTheme.isDark ? 'rgba(251,191,36,0.38)' : '#FCD34D'}`,
+                    color: activeTheme.isDark ? '#FDE68A' : '#92400E',
+                  }
+                : {
+                    backgroundColor: activeTheme.accentSoft,
+                    border: `1px solid ${activeTheme.accentBorder}`,
+                    color: activeTheme.accentText,
+                  }
               : isAssistantGreetingPlaying
-                ? 'bg-sky-400/15 border border-sky-300/35 text-sky-200'
-                : 'rf-glass-pill text-slate-300'
-          }`}
+                ? {
+                    backgroundColor: activeTheme.accentSoft,
+                    border: `1px solid ${activeTheme.accentBorder}`,
+                    color: activeTheme.accentText,
+                  }
+                : {
+                    backgroundColor: activeTheme.subtleBg,
+                    border: `1px solid ${activeTheme.subtleBorder}`,
+                    color: activeTheme.textMuted,
+                  }
+          }
         >
           <span
             className={`w-2 h-2 rounded-full ${
               isListening
                 ? pauseDetected
-                  ? 'bg-amber-300 animate-pulse'
-                  : 'bg-sky-300 animate-ping'
+                  ? 'animate-pulse'
+                  : 'animate-ping'
                 : isAssistantGreetingPlaying
-                  ? 'bg-sky-300 animate-pulse'
-                  : 'bg-slate-400'
+                  ? 'animate-pulse'
+                  : ''
             }`}
+            style={{
+              backgroundColor: isListening
+                ? pauseDetected
+                  ? '#F59E0B'
+                  : activeTheme.accent
+                : isAssistantGreetingPlaying
+                  ? activeTheme.accent
+                  : activeTheme.textSoft,
+            }}
           />
           <span>
             {isListening
@@ -765,7 +805,10 @@ export function AudioRecorder({
       </div>
 
       {/* Minimal Heading */}
-      <h1 className="relative font-glass-display text-2xl sm:text-[32px] font-bold tracking-[-0.025em] text-white leading-tight">
+      <h1
+        className="relative font-glass-display text-2xl sm:text-[32px] font-bold tracking-[-0.025em] leading-tight"
+        style={{ color: activeTheme.text }}
+      >
         Share your experience
       </h1>
 
@@ -775,6 +818,7 @@ export function AudioRecorder({
           state={isListening ? 'listening' : isProcessing ? 'processing' : 'ready'}
           energyLevel={energyLevel}
           size="lg"
+          accentColor={activeTheme.accent}
           onClick={handleOrbTap}
           disabled={isProcessing}
           ariaLabel={isListening ? 'Stop recording' : 'Start speaking'}
@@ -784,7 +828,11 @@ export function AudioRecorder({
       {/* Real-Time GPU-Accelerated Waveform Equalizer */}
       <div
         aria-hidden="true"
-        className="w-full max-w-xs h-14 rounded-2xl bg-white/[0.035] border border-white/[0.09] px-4 flex items-center justify-center gap-1.5"
+        className="w-full max-w-xs h-14 rounded-2xl px-4 flex items-center justify-center gap-1.5"
+        style={{
+          backgroundColor: activeTheme.subtleBg,
+          border: `1px solid ${activeTheme.subtleBorder}`,
+        }}
       >
         {Array.from({ length: WAVEFORM_BAR_COUNT }).map((_, idx) => (
           <span
@@ -792,15 +840,16 @@ export function AudioRecorder({
             ref={(el) => {
               waveBarRefs.current[idx] = el;
             }}
-            className={`w-1.5 rounded-full origin-center transition-colors duration-200 ${
-              isListening
-                ? 'bg-gradient-to-t from-blue-500 via-sky-400 to-cyan-200'
-                : 'bg-white/25'
-            }`}
+            className="w-1.5 rounded-full origin-center transition-colors duration-200"
             style={{
               height: '36px',
               transform: 'scaleY(0.18)',
               willChange: 'transform',
+              backgroundColor: isListening
+                ? activeTheme.accent
+                : activeTheme.isDark
+                  ? 'rgba(255,255,255,0.22)'
+                  : 'rgba(28,25,23,0.18)',
             }}
           />
         ))}
@@ -810,25 +859,45 @@ export function AudioRecorder({
       {isListening && (
         <div
           aria-live="polite"
-          className="mt-4 w-full rounded-2xl bg-white/[0.045] border border-white/12 px-4 py-3 text-left space-y-1.5"
+          className="mt-4 w-full rounded-2xl px-4 py-3 text-left space-y-1.5"
+          style={{
+            backgroundColor: activeTheme.subtleBg,
+            border: `1px solid ${activeTheme.subtleBorder}`,
+          }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-300/85">
+            <span
+              className="text-[10px] font-semibold uppercase tracking-[0.14em]"
+              style={{ color: activeTheme.accentText }}
+            >
               {liveTranscript.trim() ? 'Live Transcript' : 'Listening...'}
             </span>
             {detectedLiveLang && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-400/15 border border-sky-300/30 text-sky-200">
+              <span
+                className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                style={{
+                  backgroundColor: activeTheme.accentSoft,
+                  border: `1px solid ${activeTheme.accentBorder}`,
+                  color: activeTheme.accentText,
+                }}
+              >
                 {LIVE_LANGUAGE_LABEL[detectedLiveLang]}
               </span>
             )}
           </div>
           {liveTranscript.trim() ? (
-            <p className="text-sm text-slate-100 leading-relaxed review-text-multilingual break-words">
+            <p
+              className="text-sm leading-relaxed review-text-multilingual break-words"
+              style={{ color: activeTheme.text }}
+            >
               {liveTranscript}
-              <span className="inline-block w-1.5 h-4 ml-1 align-middle bg-sky-300/80 animate-pulse rounded-xs" />
+              <span
+                className="inline-block w-1.5 h-4 ml-1 align-middle animate-pulse rounded-xs"
+                style={{ backgroundColor: activeTheme.accent }}
+              />
             </p>
           ) : (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs" style={{ color: activeTheme.textSoft }}>
               {isAppleTouchDevice()
                 ? 'Capturing your voice — stops automatically when you pause.'
                 : 'Your words appear here as you speak...'}
@@ -840,7 +909,7 @@ export function AudioRecorder({
       {/* Auto-Stop Status / Start Action */}
       <div className="mt-5 flex flex-col items-center">
         {isListening ? (
-          <p className="text-xs font-medium text-slate-400 tracking-wide">
+          <p className="text-xs font-medium tracking-wide" style={{ color: activeTheme.textMuted }}>
             {pauseDetected
               ? 'Finishing up...'
               : 'Stops automatically when you stop speaking'}
@@ -855,7 +924,12 @@ export function AudioRecorder({
               void startRecordingSession();
             }}
             disabled={isProcessing}
-            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl text-sm font-semibold rf-glass-cta disabled:opacity-45 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl text-sm font-semibold disabled:opacity-45 cursor-pointer transition-opacity hover:opacity-95"
+            style={{
+              background: activeTheme.ctaBg,
+              color: activeTheme.ctaText,
+              boxShadow: activeTheme.ctaShadow,
+            }}
           >
             <Mic className="w-4 h-4" />
             <span>{isAssistantGreetingPlaying ? 'Speak Now' : 'Tap to Speak'}</span>
@@ -867,11 +941,23 @@ export function AudioRecorder({
       {micPermissionError && (
         <div
           role="alert"
-          className="mt-5 w-full rounded-2xl p-4 bg-rose-500/12 border border-rose-400/30 text-left space-y-3"
+          className="mt-5 w-full rounded-2xl p-4 text-left space-y-3"
+          style={{
+            backgroundColor: activeTheme.isDark ? 'rgba(244,63,94,0.12)' : '#FFF1F2',
+            border: `1px solid ${activeTheme.isDark ? 'rgba(251,113,133,0.34)' : '#FECDD3'}`,
+          }}
         >
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
-            <p className="text-xs text-rose-100 leading-relaxed">{micPermissionError}</p>
+            <AlertCircle
+              className="w-4 h-4 shrink-0 mt-0.5"
+              style={{ color: activeTheme.isDark ? '#FDA4AF' : '#E11D48' }}
+            />
+            <p
+              className="text-xs leading-relaxed"
+              style={{ color: activeTheme.isDark ? '#FFE4E6' : '#881337' }}
+            >
+              {micPermissionError}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -880,7 +966,12 @@ export function AudioRecorder({
                 setMicPermissionError(null);
                 void startRecordingSession();
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              style={{
+                backgroundColor: activeTheme.isDark ? 'rgba(255,255,255,0.14)' : '#FFFFFF',
+                border: `1px solid ${activeTheme.subtleBorder}`,
+                color: activeTheme.text,
+              }}
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Retry</span>
@@ -889,7 +980,12 @@ export function AudioRecorder({
             {chromeIntentHref && (
               <a
                 href={chromeIntentHref}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/25 border border-sky-300/35 text-sky-100 hover:bg-sky-500/35 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors"
+                style={{
+                  backgroundColor: activeTheme.accentSoft,
+                  border: `1px solid ${activeTheme.accentBorder}`,
+                  color: activeTheme.accentText,
+                }}
               >
                 <span>Open in Chrome</span>
                 <ExternalLink className="w-3 h-3" />
@@ -900,7 +996,8 @@ export function AudioRecorder({
               <button
                 type="button"
                 onClick={onFallbackToEditor}
-                className="text-xs font-medium text-slate-300 hover:text-white underline underline-offset-2 ml-auto cursor-pointer"
+                className="text-xs font-medium underline underline-offset-2 ml-auto cursor-pointer"
+                style={{ color: activeTheme.textMuted }}
               >
                 Type instead
               </button>
@@ -911,3 +1008,4 @@ export function AudioRecorder({
     </div>
   );
 }
+

@@ -1896,3 +1896,190 @@ a,
     -webkit-backdrop-filter: none !important;
   }
 }
+
+
+/* =========================================================
+   Scrib-inspired review-flow typography & shapes
+   (blocky display + wide sans + mono, all caps, pill CTAs)
+   Scoped to .rf-scrib so landing / portals are untouched.
+   ========================================================= */
+.rf-scrib {
+  --scrib-display: 'Bungee', 'Krona One', 'Noto Sans Devanagari', sans-serif;
+  --scrib-wide: 'Krona One', 'Noto Sans Devanagari', sans-serif;
+  --scrib-mono: 'Space Mono', 'JetBrains Mono', 'Noto Sans Devanagari', ui-monospace, monospace;
+  --scrib-pink: #dfb0ca;
+  --scrib-ease: cubic-bezier(0.19, 1, 0.22, 1);
+  font-family: var(--scrib-mono);
+  letter-spacing: 0.01em;
+  font-synthesis: none;
+}
+
+/* Big blocky display (welcome titles, voice prompts) */
+.rf-scrib .font-glass-display {
+  font-family: var(--scrib-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0;
+  line-height: 0.98;
+  overflow-wrap: anywhere;
+}
+.rf-scrib .font-glass-display.text-\[38px\] { font-size: clamp(1.7rem, 9vw, 2.6rem); }
+
+/* Wide sans for headings & question prompts */
+.rf-scrib h1,
+.rf-scrib h2,
+.rf-scrib h3,
+.rf-scrib .font-display,
+.rf-scrib .font-manrope {
+  font-family: var(--scrib-wide);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.rf-scrib h1 { font-size: clamp(1rem, 4.6vw, 1.5rem); }
+.rf-scrib h2 { font-size: clamp(0.82rem, 3.8vw, 1.05rem); }
+.rf-scrib h3 { font-size: clamp(0.8rem, 3.4vw, 0.95rem); }
+
+/* Italic serif kicker becomes a mono eyebrow label */
+.rf-scrib .font-glass-serif {
+  font-family: var(--scrib-mono);
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.78rem !important;
+}
+
+/* Mono UI chrome */
+.rf-scrib button,
+.rf-scrib label,
+.rf-scrib input,
+.rf-scrib textarea,
+.rf-scrib select {
+  font-family: var(--scrib-mono);
+  font-synthesis: none;
+}
+.rf-scrib button { text-transform: uppercase; letter-spacing: 0.04em; }
+.rf-scrib textarea,
+.rf-scrib input { text-transform: none; letter-spacing: 0.005em; }
+.rf-scrib ::placeholder { text-transform: none; }
+.rf-scrib .font-black,
+.rf-scrib .font-extrabold,
+.rf-scrib .font-bold { font-synthesis: none; }
+
+/* Pill CTAs, 16px hairline cards, flat (no heavy shadows -> fast on phones) */
+.rf-scrib .rf-q-cta,
+.rf-scrib .rf-draft-cta {
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  font-family: var(--scrib-mono);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  box-shadow: none;
+}
+.rf-scrib .rf-q-card,
+.rf-scrib .rf-draft-card {
+  border-radius: 16px;
+  box-shadow: none;
+}
+.rf-scrib .rf-q-card,
+.rf-scrib .rf-draft-card,
+.rf-scrib .rf-q-option,
+.rf-scrib textarea {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Static halftone dot texture in the top-right corner (GPU-cheap, no blur) */
+.rf-scrib::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: min(86vw, 520px);
+  height: min(60vh, 460px);
+  pointer-events: none;
+  z-index: 0;
+  background-image: radial-gradient(currentColor 1px, transparent 1.4px);
+  background-size: 7px 7px;
+  opacity: 0.16;
+  -webkit-mask-image: radial-gradient(ellipse 80% 80% at 100% 0%, #000 0%, transparent 70%);
+  mask-image: radial-gradient(ellipse 80% 80% at 100% 0%, #000 0%, transparent 70%);
+}
+
+/* Infinite marquee strip (Scrib signature) */
+@keyframes rf-scrib-marquee {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+.rf-scrib-marquee { display: flex; overflow: hidden; white-space: nowrap; }
+.rf-scrib-marquee > div {
+  display: flex;
+  flex-shrink: 0;
+  min-width: 200%;
+  animation: rf-scrib-marquee 22s linear infinite;
+  will-change: transform;
+}
+.rf-scrib-outline {
+  color: transparent !important;
+  -webkit-text-stroke: 1px currentColor;
+}
+.rf-scrib-outline { -webkit-text-stroke-color: var(--scrib-pink); }
+
+/* Corner-bracket frame (chamfered tech corners) */
+.rf-scrib-brackets { position: relative; }
+.rf-scrib-brackets::before,
+.rf-scrib-brackets::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(currentColor, currentColor) top left / 12px 1px no-repeat,
+    linear-gradient(currentColor, currentColor) top left / 1px 12px no-repeat,
+    linear-gradient(currentColor, currentColor) top right / 12px 1px no-repeat,
+    linear-gradient(currentColor, currentColor) top right / 1px 12px no-repeat;
+  opacity: 0.9;
+}
+.rf-scrib-brackets::after {
+  background:
+    linear-gradient(currentColor, currentColor) bottom left / 12px 1px no-repeat,
+    linear-gradient(currentColor, currentColor) bottom left / 1px 12px no-repeat,
+    linear-gradient(currentColor, currentColor) bottom right / 12px 1px no-repeat,
+    linear-gradient(currentColor, currentColor) bottom right / 1px 12px no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-scrib-marquee > div { animation: none; }
+}
+
+.rf-scrib [class*="rounded-[28px]"],
+.rf-scrib [class*="rounded-[26px]"],
+.rf-scrib [class*="rounded-3xl"] {
+  border-radius: 16px !important;
+}
+
+/* Scrib: multilingual helper text uses mono; headings keep the wide display face */
+.rf-scrib .review-text-multilingual {
+  font-family: var(--scrib-mono);
+  line-height: 1.6;
+}
+.rf-scrib h1.review-text-multilingual,
+.rf-scrib h2.review-text-multilingual,
+.rf-scrib h3.review-text-multilingual {
+  font-family: var(--scrib-wide);
+  line-height: 1.18;
+}
+.rf-scrib .tabular-nums { font-family: var(--scrib-mono); }
+/* Let long Krona headings wrap instead of ellipsis on small phones */
+.rf-scrib .font-manrope.truncate,
+.rf-scrib h1.truncate,
+.rf-scrib h2.truncate,
+.rf-scrib h3.truncate {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}

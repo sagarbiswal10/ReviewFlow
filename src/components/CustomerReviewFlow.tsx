@@ -90,8 +90,10 @@ import {
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { BusinessLogo } from './BusinessLogo';
 import { SpatialTilt } from './ui/spatial-tilt';
+import { motion } from 'motion/react';
 import { QrWelcomeExperience } from './customer/QrWelcomeExperience';
 import { CategoryBackdrop } from './customer/CategoryBackdrop';
+import { resolveSectionTheme } from '../data/sectionTemplates';
 import { stopVoiceResponse } from '../utils/voiceSpeechResponse';
 
 interface CustomerReviewFlowProps {
@@ -267,10 +269,25 @@ export function CustomerReviewFlow({
   const visitorId = useMemo(() => getOrCreateVisitorId(isPreview), [isPreview]);
 
   const activeTemplate: FormTemplateId = sanitizeFormTemplate(profile.formTemplate);
-  // All businesses now render the unified futuristic mode-specific UIs (legacy template skins retired)
-  const isDarkTemplate = true;
+  const initialTheme = useMemo(
+    () => resolveSectionTheme('initial', profile.customAttributes),
+    [profile.customAttributes],
+  );
+  const voiceTheme = useMemo(
+    () => resolveSectionTheme('voice', profile.customAttributes),
+    [profile.customAttributes],
+  );
+  const draftsTheme = useMemo(
+    () => resolveSectionTheme('aiDrafted', profile.customAttributes),
+    [profile.customAttributes],
+  );
+  const questionsTheme = useMemo(
+    () => resolveSectionTheme('questions', profile.customAttributes),
+    [profile.customAttributes],
+  );
+  const isDarkTemplate = questionsTheme.isDark;
   const isEmojiChecklist = true;
-  const skin = getDraftSkin('emoji_checklist_dark');
+  const skin = getDraftSkin(questionsTheme.isDark ? 'emoji_checklist_dark' : 'emoji_checklist_light');
 
   const isDemoPreviewProfile = profile.businessId === 'demo-stylish-hair-studio';
   const packageTier = sanitizePackageTier(profile.packageTier);
@@ -533,19 +550,13 @@ export function CustomerReviewFlow({
 
   const primaryColor = profile.branding?.primaryColor || '#0F766E';
   const secondaryColor = profile.branding?.secondaryColor || '#0F172A';
-  const questionTextColor = profile.branding?.questionColor || undefined;
-  const formBackgroundColor = profile.branding?.backgroundColor || undefined;
-  const questionTextStyle = questionTextColor ? { color: questionTextColor } : undefined;
+  const questionTextStyle = { color: questionsTheme.text };
   const formUi = useMemo(
     () => getLocalizedFormUiStrings(selectedLanguage),
     [selectedLanguage],
   );
   const getLocQ = (question: FeedbackQuestion) => localizeQuestion(question, selectedLanguage);
-  const templateAccentColor = isEmojiChecklist
-    ? primaryColor === '#0F766E' && isPreview === false
-      ? primaryColor
-      : primaryColor || '#2563EB'
-    : primaryColor;
+  const templateAccentColor = questionsTheme.accent || primaryColor || '#10B981';
 
   const activeQuestions = useMemo(() => {
     const guidedOnly = filterGuidedQuestions(profile.questions);
@@ -2331,59 +2342,60 @@ export function CustomerReviewFlow({
     const isExpress = activeTemplate === 'quick_tap_express';
     const isPulseLight = activeTemplate === 'emoji_checklist_light';
 
-    const clayBoxShadow =
-      '0 24px 60px -22px rgba(244, 63, 94, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16)';
+    const clayBoxShadow = draftsTheme.surfaceShadow;
+    const draftCardStyle = {
+      background: draftsTheme.surface,
+      border: `1px solid ${draftsTheme.surfaceBorder}`,
+      boxShadow: draftsTheme.surfaceShadow,
+      color: draftsTheme.text,
+    };
 
     const headerCardClass =
-      'relative rf-draft-card rounded-[28px] p-5 sm:p-7 space-y-4 text-rose-50 overflow-hidden';
+      'relative rf-draft-card rounded-[28px] p-5 sm:p-7 space-y-4 overflow-hidden';
 
     const draftCardClass =
-      'relative rf-draft-card rounded-[26px] p-4 sm:p-6 space-y-3.5 text-rose-50 transition-all hover:border-rose-300/40';
-
-    const headerSubtextClass = 'text-rose-100/70';
-
-    const refreshBtnClass =
-      'px-3.5 py-2 rounded-xl bg-rose-400/12 border border-rose-300/30 text-rose-100 hover:bg-rose-400/20 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
+      'relative rf-draft-card rounded-[26px] p-4 sm:p-6 space-y-3.5 transition-all';
 
     const headerInner = (
       <div
         className={headerCardClass}
-        style={isClay3d ? { boxShadow: clayBoxShadow } : undefined}
+        style={draftCardStyle}
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -right-16 w-52 h-52 rounded-full blur-3xl opacity-30"
+          className="pointer-events-none absolute -top-20 -right-16 w-52 h-52 rounded-full"
           style={{
-            backgroundColor: isCyber3d ? '#FB7185' : '#F59E0B',
+            background: `radial-gradient(circle, ${draftsTheme.orbA} 0%, transparent 70%)`,
           }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-16 -left-16 w-44 h-44 rounded-full bg-rose-500/16 blur-3xl"
+          className="pointer-events-none absolute -bottom-16 -left-16 w-44 h-44 rounded-full"
+          style={{
+            background: `radial-gradient(circle, ${draftsTheme.orbB} 0%, transparent 70%)`,
+          }}
         />
 
         <div className="relative flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-1.5">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-rose-400/18 to-amber-400/18 border border-rose-300/35 text-rose-100 text-[10px] font-semibold uppercase tracking-[0.16em]">
-              <Sparkles className="w-3 h-3 text-amber-300" />
-              <span>
-                {isCyber3d
-                  ? formUi.holo3dBadge
-                  : isBrutal3d
-                    ? formUi.quickFeedbackBadge
-                    : isClay3d
-                      ? formUi.softTouchBadge
-                      : isWarmEditorial || isSplitExec
-                        ? `${profile.category} · ${profile.name}`
-                        : isExpress || isPulseLight
-                          ? 'Prism AI Studio'
-                          : 'Prism AI Studio'}
-              </span>
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[0.16em]"
+              style={{
+                backgroundColor: draftsTheme.accentSoft,
+                border: `1px solid ${draftsTheme.accentBorder}`,
+                color: draftsTheme.accentText,
+              }}
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>{profile.name}</span>
             </span>
-            <h1 className="font-manrope text-xl sm:text-2xl font-bold tracking-tight text-white">
+            <h1
+              className="font-manrope text-xl sm:text-2xl font-bold tracking-tight"
+              style={{ color: draftsTheme.text }}
+            >
               {instantUi.instantHeaderTitle}
             </h1>
-            <p className={`text-xs sm:text-sm mt-1 ${headerSubtextClass}`}>
+            <p className="text-xs sm:text-sm mt-1" style={{ color: draftsTheme.textMuted }}>
               {instantUi.instantReadySubtitle}
             </p>
           </div>
@@ -2398,7 +2410,12 @@ export function CustomerReviewFlow({
                   : 'Refresh AI drafts (1 per scan)'
             }
             onClick={handleRefreshInstantAiDrafts}
-            className={`${refreshBtnClass} justify-center w-full sm:w-auto shrink-0`}
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer w-full sm:w-auto shrink-0 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            style={{
+              backgroundColor: draftsTheme.accentSoft,
+              border: `1px solid ${draftsTheme.accentBorder}`,
+              color: draftsTheme.accentText,
+            }}
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${isRefreshingInstantAi ? 'animate-spin' : ''}`}
@@ -2414,14 +2431,21 @@ export function CustomerReviewFlow({
         </div>
 
         {hasUsedInstantRefresh && !isPreview && (
-          <div className="rounded-2xl px-3.5 py-2.5 text-xs font-medium border border-amber-400/30 bg-amber-400/10 text-amber-200">
+          <div
+            className="rounded-2xl px-3.5 py-2.5 text-xs font-medium"
+            style={{
+              backgroundColor: draftsTheme.isDark ? 'rgba(245,158,11,0.12)' : '#FEF3C7',
+              border: `1px solid ${draftsTheme.isDark ? 'rgba(251,191,36,0.3)' : '#FCD34D'}`,
+              color: draftsTheme.isDark ? '#FDE68A' : '#92400E',
+            }}
+          >
             Refresh limit reached (1/1 used for this scan). Scan the QR code again to get new drafts, or edit and copy any review below.
           </div>
         )}
 
         {/* Plan-enforced Language Selector (Standard = English only; Standard Plus = All 4 languages) */}
         <div className="space-y-1.5 relative">
-          <span className="text-xs font-medium block text-slate-300/80">
+          <span className="text-xs font-medium block" style={{ color: draftsTheme.textMuted }}>
             {packageTier === 'standard'
               ? 'Available Language (Standard Plan · English)'
               : 'Select Review Language'}
@@ -2448,10 +2472,21 @@ export function CustomerReviewFlow({
                     setEditedInstantOverrides({});
                   }}
                   className={`min-h-[42px] px-3 py-2 rounded-xl text-center text-sm transition-all cursor-pointer ${
-                    active
-                      ? 'bg-gradient-to-r from-rose-500/28 to-amber-500/24 text-white border border-rose-300/50 font-semibold shadow-[0_0_18px_rgba(244,63,94,0.26)]'
-                      : 'bg-white/[0.045] border border-white/10 text-rose-100/75 hover:text-white hover:border-rose-300/35 font-medium'
+                    active ? 'font-semibold' : 'font-medium'
                   }`}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: draftsTheme.accentSoft,
+                          border: `1.5px solid ${draftsTheme.accentBorder}`,
+                          color: draftsTheme.text,
+                        }
+                      : {
+                          backgroundColor: draftsTheme.subtleBg,
+                          border: `1px solid ${draftsTheme.subtleBorder}`,
+                          color: draftsTheme.textMuted,
+                        }
+                  }
                 >
                   <span lang={lang.id}>{lang.nativeLabel}</span>
                 </button>
@@ -2533,16 +2568,21 @@ export function CustomerReviewFlow({
             { id: 'poor', label: 'Poor' },
           ];
 
-          const boxClass =
-            'rounded-2xl border border-white/12 bg-white/[0.04] backdrop-blur-md p-3.5 sm:p-4 space-y-3';
-
           return (
-            <div className={boxClass}>
+            <div
+              className="rounded-2xl p-3.5 sm:p-4 space-y-3"
+              style={{
+                backgroundColor: draftsTheme.subtleBg,
+                border: `1px solid ${draftsTheme.subtleBorder}`,
+              }}
+            >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-100">
+                  <span className="text-xs font-semibold" style={{ color: draftsTheme.text }}>
                     {itemPromptText}{' '}
-                    <span className="font-normal text-slate-400">(updates drafts automatically)</span>
+                    <span className="font-normal" style={{ color: draftsTheme.textSoft }}>
+                      (updates drafts automatically)
+                    </span>
                   </span>
                   {(selectedInstantItems.length > 0 || customInstantItemInput.trim()) && (
                     <button
@@ -2552,7 +2592,8 @@ export function CustomerReviewFlow({
                         setCustomInstantItemInput('');
                         setEditedInstantOverrides({});
                       }}
-                      className="text-[11px] font-semibold text-sky-300 hover:text-sky-200 underline cursor-pointer shrink-0"
+                      className="text-[11px] font-semibold underline cursor-pointer shrink-0"
+                      style={{ color: draftsTheme.accentText }}
                     >
                       Clear
                     </button>
@@ -2577,11 +2618,22 @@ export function CustomerReviewFlow({
                             );
                             setEditedInstantOverrides({});
                           }}
-                          className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                          className="px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer"
+                          style={
                             active
-                              ? 'bg-sky-400/22 border border-sky-300/45 text-white shadow-[0_0_14px_rgba(56,189,248,0.2)]'
-                              : 'rf-glass-pill text-slate-300 hover:text-white hover:border-white/25'
-                          }`}
+                              ? {
+                                  backgroundColor: draftsTheme.accentSoft,
+                                  border: `1px solid ${draftsTheme.accentBorder}`,
+                                  color: draftsTheme.text,
+                                }
+                              : {
+                                  backgroundColor: draftsTheme.isDark
+                                    ? 'rgba(255,255,255,0.05)'
+                                    : 'rgba(255,255,255,0.85)',
+                                  border: `1px solid ${draftsTheme.subtleBorder}`,
+                                  color: draftsTheme.textMuted,
+                                }
+                          }
                         >
                           {active ? `✓ ${itemName}` : itemName}
                         </button>
@@ -2607,12 +2659,22 @@ export function CustomerReviewFlow({
                           : 'Or type another product / item (optional)...'
                         : 'Or type another item / service (optional)...'
                   }
-                  className="w-full rounded-xl border border-white/15 bg-white/[0.05] px-3.5 py-2 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-sky-400/50 focus:ring-1 focus:ring-sky-400/40"
+                  className="w-full rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:ring-2"
+                  style={{
+                    backgroundColor: draftsTheme.isDark
+                      ? 'rgba(255,255,255,0.06)'
+                      : 'rgba(255,255,255,0.92)',
+                    border: `1px solid ${draftsTheme.subtleBorder}`,
+                    color: draftsTheme.text,
+                  }}
                 />
               </div>
 
-              <div className="space-y-2 pt-2.5 border-t border-white/[0.08]">
-                <span className="text-xs font-semibold block text-slate-100">
+              <div
+                className="space-y-2 pt-2.5"
+                style={{ borderTop: `1px solid ${draftsTheme.subtleBorder}` }}
+              >
+                <span className="text-xs font-semibold block" style={{ color: draftsTheme.text }}>
                   {expPromptText}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -2624,11 +2686,22 @@ export function CustomerReviewFlow({
                         type="button"
                         aria-pressed={active}
                         onClick={() => setSelectedInstantExperienceFilter(pill.id)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                        className="px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer"
+                        style={
                           active
-                            ? 'bg-rose-400/22 border border-rose-300/45 text-white shadow-[0_0_14px_rgba(255,61,139,0.2)]'
-                            : 'rf-glass-pill text-slate-300 hover:text-white hover:border-white/25'
-                        }`}
+                            ? {
+                                background: draftsTheme.ctaBg,
+                                color: draftsTheme.ctaText,
+                                border: '1px solid transparent',
+                              }
+                            : {
+                                backgroundColor: draftsTheme.isDark
+                                  ? 'rgba(255,255,255,0.05)'
+                                  : 'rgba(255,255,255,0.85)',
+                                border: `1px solid ${draftsTheme.subtleBorder}`,
+                                color: draftsTheme.textMuted,
+                              }
+                        }
                       >
                         {pill.label}
                       </button>
@@ -2649,17 +2722,32 @@ export function CustomerReviewFlow({
             <div
               key={`loading-instant-${idx}`}
               className={`${draftCardClass} animate-pulse`}
-              style={isClay3d ? { boxShadow: clayBoxShadow } : undefined}
+              style={draftCardStyle}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="h-3 w-24 rounded bg-white/15" />
-                <div className="h-6 w-14 rounded-lg bg-white/10" />
+                <div
+                  className="h-3 w-24 rounded"
+                  style={{ backgroundColor: draftsTheme.subtleBorder }}
+                />
+                <div
+                  className="h-6 w-14 rounded-lg"
+                  style={{ backgroundColor: draftsTheme.subtleBg }}
+                />
               </div>
               <div className="space-y-2">
-                <div className="h-3.5 w-full rounded bg-white/12" />
-                <div className="h-3.5 w-5/6 rounded bg-white/10" />
+                <div
+                  className="h-3.5 w-full rounded"
+                  style={{ backgroundColor: draftsTheme.subtleBorder }}
+                />
+                <div
+                  className="h-3.5 w-5/6 rounded"
+                  style={{ backgroundColor: draftsTheme.subtleBg }}
+                />
               </div>
-              <div className="h-11 w-full rounded-xl bg-white/10" />
+              <div
+                className="h-11 w-full rounded-xl"
+                style={{ backgroundColor: draftsTheme.subtleBg }}
+              />
             </div>
           ))
         ) : (
@@ -2690,9 +2778,9 @@ export function CustomerReviewFlow({
               <>
                 {selectedInstantExperienceFilter !== 'all' && (
                   <div className="flex items-center justify-between gap-2 px-1">
-                    <span className="text-xs font-medium text-slate-300">
+                    <span className="text-xs font-medium" style={{ color: draftsTheme.textMuted }}>
                       Showing{' '}
-                      <strong className="text-white">
+                      <strong style={{ color: draftsTheme.text }}>
                         {SLOT_TIERS.find((t) => t.key === selectedInstantExperienceFilter)?.badge}
                       </strong>{' '}
                       draft
@@ -2700,7 +2788,8 @@ export function CustomerReviewFlow({
                     <button
                       type="button"
                       onClick={() => setSelectedInstantExperienceFilter('all')}
-                      className="text-xs font-semibold text-sky-300 hover:text-sky-200 underline cursor-pointer"
+                      className="text-xs font-semibold underline cursor-pointer"
+                      style={{ color: draftsTheme.accentText }}
                     >
                       Show all 5 drafts
                     </button>
@@ -2727,14 +2816,27 @@ export function CustomerReviewFlow({
                   const isCopiedThis = copiedInstantIdx === idx;
 
                   return (
-                    <div
+                    <motion.div
                       key={`${effectiveInstantLanguage}-${instantSeed}-${idx}`}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3, delay: Math.min(idx * 0.05, 0.25), ease: [0.22, 1, 0.36, 1] }}
                       className={draftCardClass}
-                      style={isClay3d ? { boxShadow: clayBoxShadow } : undefined}
+                      style={{ ...draftCardStyle, boxShadow: isClay3d ? clayBoxShadow : draftCardStyle.boxShadow }}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
+                      <div
+                        className="flex flex-wrap items-center justify-between gap-2 pb-2.5"
+                        style={{ borderBottom: `1px solid ${draftsTheme.subtleBorder}` }}
+                      >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-sky-400/20 border border-sky-300/35 font-mono text-[10px] font-bold text-sky-200 shrink-0">
+                          <span
+                            className="inline-flex items-center justify-center w-5 h-5 rounded-full font-mono text-[10px] font-bold shrink-0"
+                            style={{
+                              backgroundColor: draftsTheme.accentSoft,
+                              border: `1px solid ${draftsTheme.accentBorder}`,
+                              color: draftsTheme.accentText,
+                            }}
+                          >
                             {isWarmEditorial || isCyber3d
                               ? String(idx + 1).padStart(2, '0')
                               : isBrutal3d || isPulseLight
@@ -2743,22 +2845,39 @@ export function CustomerReviewFlow({
                           </span>
                           <span
                             lang={effectiveInstantLanguage}
-                            className="text-[11px] font-semibold uppercase tracking-wider truncate text-slate-300"
+                            className="text-[11px] font-semibold uppercase tracking-wider truncate"
+                            style={{ color: draftsTheme.textMuted }}
                           >
                             {instantUi.instantReviewCardLabel(idx + 1)}
                           </span>
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0 bg-white/[0.08] border border-white/15 text-sky-200">
+                          <span
+                            className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+                            style={{
+                              backgroundColor: draftsTheme.subtleBg,
+                              border: `1px solid ${draftsTheme.subtleBorder}`,
+                              color: draftsTheme.accentText,
+                            }}
+                          >
                             {tierBadge}
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setEditingInstantIdx(isEditingThis ? null : idx)}
-                          className={`px-2.5 py-1 rounded-xl text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors ${
+                          className="px-2.5 py-1 rounded-xl text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                          style={
                             isEditingThis
-                              ? 'bg-sky-400/25 border border-sky-300/50 text-white'
-                              : 'rf-glass-pill text-slate-300 hover:text-white'
-                          }`}
+                              ? {
+                                  backgroundColor: draftsTheme.accentSoft,
+                                  border: `1px solid ${draftsTheme.accentBorder}`,
+                                  color: draftsTheme.text,
+                                }
+                              : {
+                                  backgroundColor: draftsTheme.subtleBg,
+                                  border: `1px solid ${draftsTheme.subtleBorder}`,
+                                  color: draftsTheme.textMuted,
+                                }
+                          }
                         >
                           <Pencil className="w-3 h-3" />
                           <span>{isEditingThis ? 'Done' : 'Edit'}</span>
@@ -2775,12 +2894,18 @@ export function CustomerReviewFlow({
                             setEditedInstantOverrides((prev) => ({ ...prev, [idx]: nextVal }));
                             if (copiedInstantIdx === idx) setCopiedInstantIdx(null);
                           }}
-                          className="w-full rounded-2xl p-3.5 text-sm sm:text-base review-text-multilingual resize-y bg-white/[0.05] text-white border border-sky-400/55 focus:outline-none focus:ring-2 focus:ring-sky-400/40"
+                          className="w-full rounded-2xl p-3.5 text-sm sm:text-base review-text-multilingual resize-y focus:outline-none focus:ring-2"
+                          style={{
+                            backgroundColor: draftsTheme.subtleBg,
+                            border: `1.5px solid ${draftsTheme.accentBorder}`,
+                            color: draftsTheme.text,
+                          }}
                         />
                       ) : (
                         <p
                           lang={effectiveInstantLanguage}
-                          className="text-sm sm:text-[15px] leading-[1.65] review-text-multilingual break-words text-slate-100"
+                          className="text-sm sm:text-[15px] leading-[1.68] review-text-multilingual break-words"
+                          style={{ color: draftsTheme.text }}
                         >
                           {draft}
                         </p>
@@ -2796,15 +2921,25 @@ export function CustomerReviewFlow({
                               : 'Copy review and open Google Review'
                           }
                           onClick={() => handleCopyAndOpenInstantReview(idx, draft)}
-                          className={`w-full sm:w-auto sm:flex-1 sm:min-w-[180px] min-h-[44px] px-4 py-2.5 rounded-2xl font-semibold text-sm transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                          className="w-full sm:w-auto sm:flex-1 sm:min-w-[180px] min-h-[44px] px-4 py-2.5 rounded-2xl font-semibold text-sm transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed rf-draft-cta"
+                          style={
                             isCopiedThis
-                              ? 'bg-emerald-500/20 border border-emerald-400/55 text-emerald-200 shadow-[0_0_24px_rgba(16,185,129,0.28)]'
-                              : 'rf-draft-cta'
-                          }`}
+                              ? {
+                                  background: draftsTheme.isDark ? 'rgba(16,185,129,0.22)' : '#ECFDF5',
+                                  border: `1px solid ${draftsTheme.isDark ? 'rgba(52,211,153,0.55)' : '#6EE7B7'}`,
+                                  color: draftsTheme.isDark ? '#A7F3D0' : '#065F46',
+                                  boxShadow: 'none',
+                                }
+                              : {
+                                  background: draftsTheme.ctaBg,
+                                  color: draftsTheme.ctaText,
+                                  boxShadow: draftsTheme.ctaShadow,
+                                }
+                          }
                         >
                           {isCopiedThis ? (
                             <>
-                              <Check className="w-4 h-4 text-emerald-300" />
+                              <Check className="w-4 h-4" />
                               <span>{instantUi.copiedButton}</span>
                             </>
                           ) : (
@@ -2822,7 +2957,12 @@ export function CustomerReviewFlow({
                               href={googleUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-2xl border border-emerald-400/35 bg-emerald-400/12 text-emerald-200 hover:bg-emerald-400/20 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-2xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                              style={{
+                                backgroundColor: draftsTheme.isDark ? 'rgba(16,185,129,0.14)' : '#ECFDF5',
+                                border: `1px solid ${draftsTheme.isDark ? 'rgba(52,211,153,0.38)' : '#A7F3D0'}`,
+                                color: draftsTheme.isDark ? '#A7F3D0' : '#065F46',
+                              }}
                             >
                               <span>{instantUi.instantOpenGoogleAgainButton}</span>
                               <ExternalLink className="w-3.5 h-3.5" />
@@ -2835,7 +2975,12 @@ export function CustomerReviewFlow({
                                   language: effectiveInstantLanguage,
                                 })
                               }
-                              className="w-full sm:w-auto min-h-[44px] px-3.5 py-2.5 rounded-2xl rf-glass-pill text-sky-200 hover:text-white hover:border-sky-300/45 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                              className="w-full sm:w-auto min-h-[44px] px-3.5 py-2.5 rounded-2xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                              style={{
+                                backgroundColor: draftsTheme.subtleBg,
+                                border: `1px solid ${draftsTheme.subtleBorder}`,
+                                color: draftsTheme.accentText,
+                              }}
                             >
                               <PlayCircle className="w-4 h-4" />
                               <span>Watch How to Paste</span>
@@ -2843,7 +2988,7 @@ export function CustomerReviewFlow({
                           </>
                         )}
                       </div>
-                    </div>
+                    </motion.div>
                   );
                 })}
               </>
@@ -2883,13 +3028,27 @@ export function CustomerReviewFlow({
     !isVoiceModeActive &&
     reviewFlowMode === 'ai_drafted_instant' &&
     customerEntryStep === 'drafts';
-  const isVoiceGlassActive = isVoiceModeActive || isDraftsModeActive;
+  const isWelcomeModeActive =
+    !isVoiceModeActive &&
+    reviewFlowMode === 'ai_drafted_instant' &&
+    customerEntryStep === 'welcome';
+  const isVoiceGlassActive = isVoiceModeActive || isDraftsModeActive || isWelcomeModeActive;
 
-  const outerShellClass = isVoiceModeActive
-    ? 'rf-futuristic-voice text-slate-100 flex flex-col relative overflow-x-clip'
+  const activeSectionTheme = isVoiceModeActive
+    ? voiceTheme
     : isDraftsModeActive
-      ? 'rf-futuristic-drafts text-rose-50 flex flex-col relative overflow-x-clip'
-      : 'rf-futuristic-questions text-slate-100 flex flex-col relative overflow-x-clip';
+      ? draftsTheme
+      : isWelcomeModeActive
+        ? initialTheme
+        : questionsTheme;
+
+  const scribTypeClass = activeSectionTheme.fontStyle === 'scrib' ? ' rf-scrib' : '';
+  const outerShellClass =
+    (isVoiceModeActive
+      ? 'rf-futuristic-voice min-h-screen flex flex-col relative overflow-x-clip'
+      : isDraftsModeActive
+        ? 'rf-futuristic-drafts min-h-screen flex flex-col relative overflow-x-clip'
+        : 'rf-futuristic-questions min-h-screen flex flex-col relative overflow-x-clip') + scribTypeClass;
 
   const headerClass = isVoiceModeActive
     ? 'sticky top-0 z-30 rf-futuristic-header-voice'
@@ -2898,102 +3057,35 @@ export function CustomerReviewFlow({
       : 'sticky top-0 z-30 rf-futuristic-header-questions';
 
   const renderLanguageSelectorBlock = (compact = false) => {
-    if (isDarkTemplate) {
-      return (
-        <section
-          className={
-            compact
-              ? 'pt-3'
-              : activeTemplate === 'obsidian_cyber_3d'
-                ? 'bg-[#0B1120]/90 rounded-2xl border border-cyan-500/30 shadow-[0_12px_32px_-12px_rgba(34,211,238,0.28)] p-5 sm:p-6'
-                : 'bg-[#131C31] rounded-2xl border border-slate-800 p-5 sm:p-6'
-          }
-        >
-          <div className="mb-3">
-            <h2 className="text-sm sm:text-base font-semibold text-white review-text-multilingual">
-              {formUi.languageSelectorLabel}
-            </h2>
-            {!compact && (
-              <p className="text-xs text-slate-400 mt-0.5 review-text-multilingual">
-                {formUi.languageSelectorHint}
-              </p>
-            )}
-          </div>
-          <div
-            role="radiogroup"
-            aria-label="Review Language"
-            className="grid grid-cols-2 sm:grid-cols-4 gap-2"
-          >
-            {visibleLanguageOptions.map((lang) => {
-              const active = selectedLanguage === lang.id;
-              return (
-                <button
-                  key={lang.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setSelectedLanguage(lang.id)}
-                  style={
-                    active
-                      ? {
-                          borderColor:
-                            activeTemplate === 'obsidian_cyber_3d' ? '#22D3EE' : templateAccentColor,
-                          backgroundColor:
-                            activeTemplate === 'obsidian_cyber_3d'
-                              ? 'rgba(34, 211, 238, 0.16)'
-                              : `${templateAccentColor}26`,
-                        }
-                      : undefined
-                  }
-                  className={`min-h-[48px] px-3 py-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
-                    active
-                      ? 'text-white font-semibold ring-1 ring-cyan-400/50'
-                      : 'bg-[#0F172A] border-slate-700/80 text-slate-300 hover:border-slate-500 hover:text-white'
-                  }`}
-                >
-                  <span lang={lang.id} className="text-sm font-semibold leading-snug">
-                    {lang.nativeLabel}
-                  </span>
-                  {!compact && lang.id !== 'en' && lang.id !== 'hinglish' && lang.englishLabel && (
-                    <span className="text-[11px] text-slate-400 font-normal mt-0.5">
-                      {lang.englishLabel}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      );
-    }
-
     return (
       <section
-        className={
+        className={compact ? 'pt-2' : 'rounded-2xl p-5 sm:p-6'}
+        style={
           compact
-            ? 'pt-2'
-            : activeTemplate === 'warm_editorial'
-              ? 'bg-[#FFFDF9] rounded-2xl border border-stone-200/90 shadow-xs p-5 sm:p-6'
-              : activeTemplate === 'neo_brutal_3d'
-                ? 'bg-white rounded-2xl border-2 border-slate-900 shadow-[5px_5px_0px_#0F172A] p-5 sm:p-6'
-                : activeTemplate === 'spatial_glass_3d'
-                  ? 'bg-white/75 backdrop-blur-xl rounded-3xl border border-white/90 shadow-[0_18px_40px_-16px_rgba(79,70,229,0.2),inset_0_1px_0_rgba(255,255,255,0.95)] p-5 sm:p-6'
-                  : activeTemplate === 'clay_soft_3d'
-                    ? 'bg-white rounded-[26px] border border-rose-100 shadow-[12px_12px_24px_rgba(244,63,94,0.1),-6px_-6px_16px_rgba(255,255,255,0.95),inset_0_-3px_8px_rgba(244,63,94,0.06)] p-5 sm:p-6'
-                    : 'bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6'
+            ? undefined
+            : {
+                background: questionsTheme.surface,
+                border: `1px solid ${questionsTheme.surfaceBorder}`,
+                boxShadow: questionsTheme.surfaceShadow,
+              }
         }
       >
         <div className="mb-3">
-          <h2 className="text-sm sm:text-base font-semibold text-slate-900 review-text-multilingual">
+          <h2
+            className="text-sm sm:text-base font-semibold review-text-multilingual"
+            style={{ color: questionsTheme.text }}
+          >
             {formUi.languageSelectorLabel}
           </h2>
           {!compact && (
-            <p className="text-xs text-slate-500 mt-0.5 review-text-multilingual">
+            <p
+              className="text-xs mt-0.5 review-text-multilingual"
+              style={{ color: questionsTheme.textMuted }}
+            >
               {formUi.languageSelectorHint}
             </p>
           )}
         </div>
-
         <div
           role="radiogroup"
           aria-label="Review Language"
@@ -3011,23 +3103,28 @@ export function CustomerReviewFlow({
                 style={
                   active
                     ? {
-                        borderColor: templateAccentColor,
-                        backgroundColor: `${templateAccentColor}12`,
-                        color: secondaryColor,
+                        border: `1.5px solid ${questionsTheme.accentBorder}`,
+                        backgroundColor: questionsTheme.accentSoft,
+                        color: questionsTheme.text,
                       }
-                    : undefined
+                    : {
+                        border: `1px solid ${questionsTheme.subtleBorder}`,
+                        backgroundColor: questionsTheme.subtleBg,
+                        color: questionsTheme.textMuted,
+                      }
                 }
-                className={`min-h-[48px] px-3 py-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
-                  active
-                    ? 'font-semibold ring-1'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                className={`min-h-[46px] px-3 py-2 rounded-xl text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
+                  active ? 'font-semibold' : 'font-medium'
                 }`}
               >
                 <span lang={lang.id} className="text-sm font-semibold leading-snug">
                   {lang.nativeLabel}
                 </span>
                 {!compact && lang.id !== 'en' && lang.id !== 'hinglish' && lang.englishLabel && (
-                  <span className="text-[11px] text-slate-500 font-normal mt-0.5">
+                  <span
+                    className="text-[11px] font-normal mt-0.5"
+                    style={{ color: questionsTheme.textSoft }}
+                  >
                     {lang.englishLabel}
                   </span>
                 )}
@@ -3138,7 +3235,7 @@ export function CustomerReviewFlow({
   const renderRatingOrBooleanControl = (
     question: FeedbackQuestion,
     loc: { options: Array<{ canonicalValue: string; displayLabel: string }> },
-    dark = false,
+    _dark = false,
   ) => {
     const selectedValues = answers[question.id] ?? [];
 
@@ -3169,21 +3266,34 @@ export function CustomerReviewFlow({
                   type="button"
                   onClick={() => toggleOption(question.id, optItem.canonicalValue, 'single')}
                   aria-pressed={isSelected}
-                  className={`min-h-[54px] px-1.5 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer review-text-multilingual ${
+                  className="min-h-[54px] px-1.5 py-2 rounded-xl flex flex-col items-center justify-center gap-1 transition-all cursor-pointer review-text-multilingual"
+                  style={
                     isSelected
-                      ? dark
-                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                        : 'bg-amber-50 border-amber-400 text-amber-900 shadow-xs'
-                      : dark
-                        ? 'bg-slate-900/60 border-slate-700 text-slate-400 hover:border-amber-400/50'
-                        : 'bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-amber-50/40 hover:border-amber-300'
-                  }`}
+                      ? {
+                          backgroundColor: questionsTheme.isDark
+                            ? 'rgba(251,191,36,0.16)'
+                            : 'rgba(251,191,36,0.14)',
+                          border: `1.5px solid ${questionsTheme.isDark ? '#FBBF24' : '#D97706'}`,
+                          color: questionsTheme.isDark ? '#FDE68A' : '#92400E',
+                        }
+                      : {
+                          backgroundColor: questionsTheme.subtleBg,
+                          border: `1px solid ${questionsTheme.subtleBorder}`,
+                          color: questionsTheme.textMuted,
+                        }
+                  }
                 >
                   <div className="flex items-center gap-0.5">
                     <Star
-                      className={`w-5 h-5 ${
-                        isLit ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
-                      }`}
+                      className="w-5 h-5"
+                      style={{
+                        fill: isLit ? '#FBBF24' : 'transparent',
+                        color: isLit
+                          ? '#F59E0B'
+                          : questionsTheme.isDark
+                            ? 'rgba(148,163,184,0.45)'
+                            : 'rgba(100,116,139,0.4)',
+                      }}
                     />
                     <span className="text-[11px] font-bold">{starNumber}</span>
                   </div>
@@ -3223,19 +3333,17 @@ export function CustomerReviewFlow({
               style={
                 isSelected
                   ? {
-                      backgroundColor: isPositive ? primaryColor : '#334155',
-                      borderColor: isPositive ? primaryColor : '#334155',
-                      color: '#FFFFFF',
+                      background: isPositive ? questionsTheme.ctaBg : '#334155',
+                      border: '1px solid transparent',
+                      color: isPositive ? questionsTheme.ctaText : '#FFFFFF',
                     }
-                  : undefined
+                  : {
+                      backgroundColor: questionsTheme.subtleBg,
+                      border: `1px solid ${questionsTheme.subtleBorder}`,
+                      color: questionsTheme.textMuted,
+                    }
               }
-              className={`min-h-[48px] px-4 py-2.5 rounded-xl border text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer review-text-multilingual ${
-                isSelected
-                  ? 'shadow-xs'
-                  : dark
-                    ? 'bg-slate-900/60 border-slate-700 text-slate-300 hover:border-slate-500'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
+              className="min-h-[48px] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer review-text-multilingual"
             >
               {isSelected && <Check className="w-4 h-4 shrink-0" />}
               <span lang={selectedLanguage}>{optItem.displayLabel}</span>
@@ -3257,16 +3365,13 @@ export function CustomerReviewFlow({
           <h2
             style={questionTextStyle}
             lang={selectedLanguage}
-            className={`text-base font-semibold review-text-multilingual ${
-              isDarkTemplate ? 'text-white' : 'text-slate-900'
-            }`}
+            className="text-base font-semibold review-text-multilingual"
           >
             {loc.prompt}
           </h2>
           <span
-            className={`text-[11px] whitespace-nowrap shrink-0 ${
-              isDarkTemplate ? 'text-slate-400' : 'text-slate-500'
-            }`}
+            className="text-[11px] whitespace-nowrap shrink-0"
+            style={{ color: questionsTheme.textSoft }}
           >
             {question.required ? formUi.requiredLabel : formUi.optionalLabel}
             {question.type === 'multiple' ? ` · ${formUi.selectMultipleLabel}` : ''}
@@ -3277,51 +3382,56 @@ export function CustomerReviewFlow({
           renderRatingOrBooleanControl(question, loc, isDarkTemplate)
         ) : (
         <div
-          className={`divide-y ${
-            isDarkTemplate ? 'divide-slate-800/90 border-t border-b border-slate-800/90' : 'divide-slate-200/80 border-t border-b border-slate-200/80'
-          }`}
+          className="rounded-2xl overflow-hidden"
+          style={{
+            border: `1px solid ${questionsTheme.subtleBorder}`,
+            backgroundColor: questionsTheme.subtleBg,
+          }}
         >
-          {loc.options.map((optItem) => {
+          {loc.options.map((optItem, optIdx) => {
             const isSelected = selectedValues.includes(optItem.canonicalValue);
             return (
-              <button
+              <motion.button
                 key={optItem.canonicalValue}
                 type="button"
                 onClick={() => toggleOption(question.id, optItem.canonicalValue, mode)}
                 aria-pressed={isSelected}
-                className={`w-full min-h-[48px] py-3 px-1 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-                  isDarkTemplate
-                    ? 'hover:bg-white/[0.03]'
-                    : 'hover:bg-slate-50/80'
-                }`}
+                whileTap={{ scale: 0.992 }}
+                className="w-full min-h-[50px] py-3 px-4 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+                style={{
+                  borderTop: optIdx > 0 ? `1px solid ${questionsTheme.subtleBorder}` : 'none',
+                  backgroundColor: isSelected ? questionsTheme.accentSoft : 'transparent',
+                }}
               >
                 <span
                   lang={selectedLanguage}
                   className={`text-sm sm:text-[15px] leading-snug review-text-multilingual ${
-                    isSelected
-                      ? isDarkTemplate
-                        ? 'text-white font-medium'
-                        : 'text-slate-950 font-medium'
-                      : isDarkTemplate
-                        ? 'text-slate-300'
-                        : 'text-slate-600'
+                    isSelected ? 'font-semibold' : 'font-normal'
                   }`}
+                  style={{ color: isSelected ? questionsTheme.text : questionsTheme.textMuted }}
                 >
                   {optItem.displayLabel}
                 </span>
 
-                <span
-                  className={`w-6 h-6 rounded-full shrink-0 flex items-center justify-center transition-all ${
+                <motion.span
+                  animate={{ scale: isSelected ? [1, 1.15, 1] : 1 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="w-6 h-6 rounded-full shrink-0 flex items-center justify-center transition-colors"
+                  style={
                     isSelected
-                      ? 'bg-[#22C55E] text-white shadow-xs'
-                      : isDarkTemplate
-                        ? 'border-2 border-slate-600 bg-transparent'
-                        : 'border-2 border-slate-300 bg-white'
-                  }`}
+                      ? {
+                          backgroundColor: questionsTheme.accent,
+                          color: questionsTheme.isDark ? '#0B1220' : '#FFFFFF',
+                        }
+                      : {
+                          border: `1.5px solid ${questionsTheme.isDark ? 'rgba(148,163,184,0.45)' : 'rgba(100,116,139,0.42)'}`,
+                          backgroundColor: 'transparent',
+                        }
+                  }
                 >
                   {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                </span>
-              </button>
+                </motion.span>
+              </motion.button>
             );
           })}
         </div>
@@ -3331,39 +3441,61 @@ export function CustomerReviewFlow({
   };
 
   const renderFeedbackFormBody = () => {
-    // 1. Pulse Light OR Midnight Dark (Emoji + Checklist template modeled faithfully on user design)
     if (isEmojiChecklist) {
       const { ratingQuestion, checklistQuestions, textQuestions } = classifiedQuestions;
       return (
         <form onSubmit={handleGenerateSubmit} className="space-y-5">
-          <div className="rf-q-card rounded-[28px] p-5 sm:p-8 space-y-6 relative overflow-hidden">
+          <div
+            className="rf-q-card rounded-[28px] p-5 sm:p-8 space-y-6 relative overflow-hidden"
+            style={{
+              background: questionsTheme.surface,
+              border: `1px solid ${questionsTheme.surfaceBorder}`,
+              boxShadow: questionsTheme.surfaceShadow,
+              color: questionsTheme.text,
+            }}
+          >
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -top-20 -right-16 w-48 h-48 rounded-full bg-violet-500/16 blur-3xl"
+              className="pointer-events-none absolute -top-20 -right-16 w-48 h-48 rounded-full"
+              style={{
+                background: `radial-gradient(circle, ${questionsTheme.orbA} 0%, transparent 70%)`,
+              }}
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -bottom-16 -left-16 w-44 h-44 rounded-full bg-emerald-400/12 blur-3xl"
+              className="pointer-events-none absolute -bottom-16 -left-16 w-44 h-44 rounded-full"
+              style={{
+                background: `radial-gradient(circle, ${questionsTheme.orbB} 0%, transparent 70%)`,
+              }}
             />
             {/* Top card headline */}
             <div className="relative space-y-2">
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-violet-500/20 to-emerald-400/18 border border-emerald-300/30 text-emerald-200 text-[10px] font-semibold uppercase tracking-[0.16em]">
-                  <ListChecks className="w-3 h-3 text-emerald-300" />
+                <span
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[0.16em]"
+                  style={{
+                    backgroundColor: questionsTheme.accentSoft,
+                    border: `1px solid ${questionsTheme.accentBorder}`,
+                    color: questionsTheme.accentText,
+                  }}
+                >
+                  <ListChecks className="w-3 h-3" />
                   <span>Guided Deck</span>
                 </span>
-                <span className="text-slate-400">{profile.name}</span>
-                <span aria-hidden="true" className="text-slate-600">·</span>
-                <span className="text-slate-400">{profile.category}</span>
+                <span style={{ color: questionsTheme.textMuted }}>{profile.name}</span>
+                <span aria-hidden="true" style={{ color: questionsTheme.textSoft }}>·</span>
+                <span style={{ color: questionsTheme.textMuted }}>{profile.category}</span>
               </div>
-              <h1 className="text-2xl sm:text-[28px] font-display font-bold tracking-tight text-white">
+              <h1
+                className="text-2xl sm:text-[28px] font-display font-bold tracking-tight"
+                style={{ color: questionsTheme.text }}
+              >
                 {formUi.shareFeedbackHeading}
               </h1>
               {(profile.branding?.welcomeMessage || selectedLanguage !== 'en') && (
                 <p
-                  className={`text-xs sm:text-sm leading-relaxed ${
-                    isDarkTemplate ? 'text-slate-300' : 'text-slate-600'
-                  }`}
+                  className="text-xs sm:text-sm leading-relaxed"
+                  style={{ color: questionsTheme.textMuted }}
                 >
                   {localizeWelcomeMessage(
                     profile.branding?.welcomeMessage,
@@ -3378,12 +3510,13 @@ export function CustomerReviewFlow({
             {renderLanguageSelectorBlock(true)}
 
             <StarRatingSelector
-            value={selectedStarRating}
-            onChange={handleSelectStarRating}
-            language={selectedLanguage}
-            activeTemplate={activeTemplate}
-            accentColor={templateAccentColor}
-          />
+              value={selectedStarRating}
+              onChange={handleSelectStarRating}
+              language={selectedLanguage}
+              activeTemplate={activeTemplate}
+              accentColor={templateAccentColor}
+              theme={questionsTheme}
+            />
 
             {canShowFeedbackQuestions && (
               <>
@@ -3403,17 +3536,14 @@ export function CustomerReviewFlow({
                       htmlFor={`comment-${question.id}`}
                       style={questionTextStyle}
                       lang={selectedLanguage}
-                      className={`text-base font-semibold review-text-multilingual ${
-                        isDarkTemplate ? 'text-white' : 'text-slate-900'
-                      }`}
+                      className="text-base font-semibold review-text-multilingual"
                     >
                       {loc.prompt}
                     </label>
                     {question.required && (
                       <span
-                        className={`text-[11px] ${
-                          isDarkTemplate ? 'text-slate-400' : 'text-slate-500'
-                        }`}
+                        className="text-[11px]"
+                        style={{ color: questionsTheme.textSoft }}
                       >
                         {formUi.requiredLabel}
                       </span>
@@ -3430,11 +3560,12 @@ export function CustomerReviewFlow({
                       setTextInputs((prev) => ({ ...prev, [question.id]: e.target.value }));
                     }}
                     placeholder={loc.placeholder || formUi.textAreaPlaceholderDefault}
-                    className={`w-full rounded-xl px-4 py-3 text-sm sm:text-base focus:outline-none focus:ring-2 review-text-multilingual ${
-                      isDarkTemplate
-                        ? 'bg-[#0F172A] border border-slate-700/80 text-white placeholder:text-slate-500 focus:ring-blue-500/40'
-                        : 'bg-white border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:ring-blue-500/20'
-                    }`}
+                    className="w-full rounded-2xl px-4 py-3 text-sm sm:text-base focus:outline-none focus:ring-2 review-text-multilingual"
+                    style={{
+                      backgroundColor: questionsTheme.subtleBg,
+                      border: `1px solid ${questionsTheme.subtleBorder}`,
+                      color: questionsTheme.text,
+                    }}
                   />
                 </div>
               );
@@ -3443,11 +3574,12 @@ export function CustomerReviewFlow({
             {(validationError || generateError) && (
               <div
                 role="alert"
-                className={`rounded-xl px-4 py-3 text-sm ${
-                  isDarkTemplate
-                    ? 'border border-red-500/40 bg-red-950/50 text-red-200'
-                    : 'border border-red-200 bg-red-50 text-red-700'
-                }`}
+                className="rounded-xl px-4 py-3 text-sm"
+                style={{
+                  backgroundColor: questionsTheme.isDark ? 'rgba(127,29,29,0.45)' : '#FEF2F2',
+                  border: `1px solid ${questionsTheme.isDark ? 'rgba(239,68,68,0.45)' : '#FECACA'}`,
+                  color: questionsTheme.isDark ? '#FECACA' : '#B91C1C',
+                }}
               >
                 {validationError || generateError}
               </div>
@@ -3457,11 +3589,12 @@ export function CustomerReviewFlow({
             <div className="pt-1 space-y-2.5">
               {hasReachedGenerationLimit && quotaResetAt > nowMs && (
                 <div
-                  className={`rounded-xl px-4 py-3 text-xs sm:text-sm flex items-center justify-between gap-2 ${
-                    isDarkTemplate
-                      ? 'bg-amber-950/40 border border-amber-500/30 text-amber-200'
-                      : 'bg-amber-50 border border-amber-200 text-amber-900'
-                  }`}
+                  className="rounded-xl px-4 py-3 text-xs sm:text-sm flex items-center justify-between gap-2"
+                  style={{
+                    backgroundColor: questionsTheme.isDark ? 'rgba(120,53,15,0.4)' : '#FFFBEB',
+                    border: `1px solid ${questionsTheme.isDark ? 'rgba(245,158,11,0.35)' : '#FDE68A'}`,
+                    color: questionsTheme.isDark ? '#FDE68A' : '#92400E',
+                  }}
                 >
                   <span>5/5 review drafts generated</span>
                   <span className="inline-flex items-center gap-1.5 font-semibold tabular-nums">
@@ -3471,11 +3604,17 @@ export function CustomerReviewFlow({
                 </div>
               )}
 
-              <button
+              <motion.button
                 type="submit"
                 disabled={isPreview || isGenerating || (hasReachedGenerationLimit && quotaResetAt > nowMs)}
                 title={isPreview ? 'Review generation is disabled in Preview Mode' : undefined}
+                whileTap={{ scale: 0.988 }}
                 className="w-full min-h-[52px] px-6 py-3.5 rounded-2xl rf-q-cta font-semibold text-base hover:brightness-105 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+                style={{
+                  background: questionsTheme.ctaBg,
+                  color: questionsTheme.ctaText,
+                  boxShadow: questionsTheme.ctaShadow,
+                }}
               >
                 {isGenerating ? (
                   <>
@@ -3490,7 +3629,7 @@ export function CustomerReviewFlow({
                     <span className="review-text-multilingual">{formUi.generateReviewButton}</span>
                   </>
                 )}
-              </button>
+              </motion.button>
             </div>
               </>
             )}
@@ -4721,15 +4860,21 @@ export function CustomerReviewFlow({
   return (
     <div
       className={outerShellClass}
-      style={
-        !isVoiceGlassActive && formBackgroundColor
-          ? { backgroundColor: formBackgroundColor, backgroundImage: 'none' }
-          : undefined
-      }
+      style={{
+        backgroundColor: activeSectionTheme.bg,
+        backgroundImage: activeSectionTheme.bgImage,
+        color: activeSectionTheme.text,
+      }}
     >
-      {/* Minimal Header (suppressed in spatial glass mode so business identity never duplicates) */}
+      {/* Minimal Header (suppressed on Welcome, Voice, and AI Drafted modes so business identity never duplicates) */}
       {!isVoiceGlassActive && (
-        <header className={headerClass}>
+        <header
+          className={headerClass}
+          style={{
+            backgroundColor: questionsTheme.headerBg,
+            borderBottom: `1px solid ${questionsTheme.subtleBorder}`,
+          }}
+        >
           <div className="max-w-2xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               {(step === 'draft' || onExit) && (
@@ -4742,11 +4887,8 @@ export function CustomerReviewFlow({
                       onExit();
                     }
                   }}
-                  className={`min-h-[40px] min-w-[40px] -ml-2 flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
-                    isDarkTemplate
-                      ? 'text-slate-300 hover:text-white hover:bg-slate-800'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                  }`}
+                  className="min-h-[40px] min-w-[40px] -ml-2 flex items-center justify-center rounded-lg transition-colors cursor-pointer"
+                  style={{ color: questionsTheme.textMuted }}
                   aria-label={step === 'draft' ? 'Back to Step 1 Questions' : 'Back'}
                 >
                   <ArrowLeft className="w-5 h-5" />
@@ -4760,16 +4902,14 @@ export function CustomerReviewFlow({
               />
               <div className="min-w-0">
                 <p
-                  className={`text-sm font-semibold truncate ${
-                    isDarkTemplate ? 'text-white' : 'text-slate-900'
-                  }`}
+                  className="text-sm font-semibold truncate"
+                  style={{ color: questionsTheme.text }}
                 >
                   {profile.name}
                 </p>
                 <p
-                  className={`text-xs truncate ${
-                    isDarkTemplate ? 'text-slate-400' : 'text-slate-500'
-                  }`}
+                  className="text-xs truncate"
+                  style={{ color: questionsTheme.textSoft }}
                 >
                   {profile.category}
                 </p>
@@ -4777,15 +4917,13 @@ export function CustomerReviewFlow({
             </div>
 
             <div
-              className={`flex items-center gap-2.5 shrink-0 text-xs ${
-                isDarkTemplate ? 'text-slate-300' : 'text-slate-500'
-              }`}
+              className="flex items-center gap-2.5 shrink-0 text-xs"
+              style={{ color: questionsTheme.textMuted }}
             >
               {isPreview && (
                 <span
-                  className={`font-medium whitespace-nowrap ${
-                    isDarkTemplate ? 'text-amber-300' : 'text-amber-700'
-                  }`}
+                  className="font-medium whitespace-nowrap"
+                  style={{ color: questionsTheme.accentText }}
                 >
                   Preview
                 </span>
@@ -4818,6 +4956,9 @@ export function CustomerReviewFlow({
           businessName={profile.name}
           category={profile.category}
           subcategoryName={profile.subcategoryName}
+          isDark={activeSectionTheme.isDark}
+          orbA={activeSectionTheme.orbA}
+          orbB={activeSectionTheme.orbB}
         />
       )}
 
@@ -4830,11 +4971,12 @@ export function CustomerReviewFlow({
       >
         {isPreview && (
           <div
-            className={`mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2 ${
-              isVoiceGlassActive
-                ? 'border border-amber-400/28 bg-amber-400/10 text-amber-200 backdrop-blur-md'
-                : 'border border-amber-300/70 bg-amber-50/95 text-amber-900 shadow-xs'
-            }`}
+            className="mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2"
+            style={{
+              backgroundColor: activeSectionTheme.isDark ? 'rgba(245,158,11,0.12)' : '#FFFBEB',
+              border: `1px solid ${activeSectionTheme.isDark ? 'rgba(251,191,36,0.32)' : '#FDE68A'}`,
+              color: activeSectionTheme.isDark ? '#FDE68A' : '#92400E',
+            }}
           >
             <span>
               <strong>Preview Mode:</strong> Review generation, refresh, and Google redirect buttons stay visible for layout testing and are disabled here.
@@ -4843,11 +4985,12 @@ export function CustomerReviewFlow({
         )}
         {!isPreview && shouldSkipAnalytics && (
           <div
-            className={`mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2 ${
-              isVoiceGlassActive
-                ? 'border border-sky-400/28 bg-sky-400/10 text-sky-200 backdrop-blur-md'
-                : 'border border-teal-300/60 bg-teal-50/95 text-teal-900 shadow-xs'
-            }`}
+            className="mb-4 rounded-2xl px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2"
+            style={{
+              backgroundColor: activeSectionTheme.isDark ? 'rgba(56,189,248,0.12)' : '#F0FDFA',
+              border: `1px solid ${activeSectionTheme.isDark ? 'rgba(56,189,248,0.3)' : '#99F6E4'}`,
+              color: activeSectionTheme.isDark ? '#BAE6FD' : '#115E59',
+            }}
           >
             <span>
               <strong>Dashboard View:</strong> QR Scan &amp; analytics counters are paused for portal clicks so your own visits never affect business metrics.
@@ -4856,11 +4999,12 @@ export function CustomerReviewFlow({
         )}
         {tokenMismatch && (
           <div
-            className={`mb-5 rounded-2xl p-4 text-sm ${
-              isVoiceGlassActive
-                ? 'border border-amber-400/30 bg-amber-400/10 text-amber-100 backdrop-blur-md'
-                : 'border border-amber-200 bg-amber-50 text-amber-900'
-            }`}
+            className="mb-5 rounded-2xl p-4 text-sm"
+            style={{
+              backgroundColor: activeSectionTheme.isDark ? 'rgba(245,158,11,0.12)' : '#FFFBEB',
+              border: `1px solid ${activeSectionTheme.isDark ? 'rgba(251,191,36,0.32)' : '#FDE68A'}`,
+              color: activeSectionTheme.isDark ? '#FDE68A' : '#92400E',
+            }}
           >
             Notice: This printed QR code revision has been updated, though you can still share your feedback below.
           </div>
@@ -4868,14 +5012,15 @@ export function CustomerReviewFlow({
 
         {isStandPaused ? (
           <div
-            className={`rounded-3xl p-8 text-center space-y-3 ${
-              isDarkTemplate
-                ? 'bg-[#131C31] border border-slate-800 text-white'
-                : 'bg-white border border-slate-200 text-slate-900 shadow-sm'
-            }`}
+            className="rounded-3xl p-8 text-center space-y-3"
+            style={{
+              background: activeSectionTheme.surface,
+              border: `1px solid ${activeSectionTheme.surfaceBorder}`,
+              color: activeSectionTheme.text,
+            }}
           >
             <h1 className="font-display text-xl font-bold">QR Stand Temporarily Paused</h1>
-            <p className={`text-sm leading-relaxed ${isDarkTemplate ? 'text-slate-300' : 'text-slate-600'}`}>
+            <p className="text-sm leading-relaxed" style={{ color: activeSectionTheme.textMuted }}>
               This in-store QR stand has been paused by {profile.name}. Please ask a staff member or try another stand in the store.
             </p>
           </div>
@@ -4891,7 +5036,12 @@ export function CustomerReviewFlow({
                     setShowVoiceOverlay(false);
                     setCustomerEntryStep('drafts');
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full rf-glass-pill text-slate-200 hover:text-white text-xs font-semibold cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor: voiceTheme.subtleBg,
+                    border: `1px solid ${voiceTheme.subtleBorder}`,
+                    color: voiceTheme.textMuted,
+                  }}
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Standard Form</span>
@@ -4903,7 +5053,8 @@ export function CustomerReviewFlow({
               language={selectedLanguage}
               onLanguageChange={(nextLang) => setSelectedLanguage(nextLang)}
               activeTemplate={activeTemplate}
-              isDarkTemplate={true}
+              isDarkTemplate={voiceTheme.isDark}
+              theme={voiceTheme}
               isPreview={isPreview}
               showBusinessHeader={true}
               visitorId={visitorId}
@@ -4941,7 +5092,12 @@ export function CustomerReviewFlow({
                         setCustomerEntryStep('welcome');
                       }}
                       aria-label="Back to mode selection"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full rf-glass-pill text-slate-300 hover:text-white text-xs font-semibold cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor: voiceTheme.subtleBg,
+                        border: `1px solid ${voiceTheme.subtleBorder}`,
+                        color: voiceTheme.textMuted,
+                      }}
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
                       <span>Back</span>
@@ -4953,7 +5109,8 @@ export function CustomerReviewFlow({
                   language={selectedLanguage}
                   onLanguageChange={(nextLang) => setSelectedLanguage(nextLang)}
                   activeTemplate={activeTemplate}
-                  isDarkTemplate={true}
+                  isDarkTemplate={voiceTheme.isDark}
+                  theme={voiceTheme}
                   isPreview={isPreview}
                   autoStartOnMount={voiceAutoStartOnEnter}
                   onReviewGenerated={() => setVoiceReviewReady(true)}
@@ -4985,6 +5142,7 @@ export function CustomerReviewFlow({
                 isPreview={isPreview}
                 visitorId={visitorId}
                 skipIntro={hasShownWelcomeIntro}
+                theme={initialTheme}
                 onSelectVoice={() => {
                   setHasShownWelcomeIntro(true);
                   setVoiceReviewReady(false);
@@ -5010,7 +5168,12 @@ export function CustomerReviewFlow({
                       setShowVoiceOverlay(false);
                       setCustomerEntryStep('welcome');
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full rf-glass-pill text-slate-200 hover:text-white text-xs font-semibold cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: draftsTheme.subtleBg,
+                      border: `1px solid ${draftsTheme.subtleBorder}`,
+                      color: draftsTheme.textMuted,
+                    }}
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
                     <span>All Modes</span>
@@ -5022,9 +5185,14 @@ export function CustomerReviewFlow({
                         setShowVoiceOverlay(true);
                         setCustomerEntryStep('voice');
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full rf-glass-pill text-sky-200 hover:text-white hover:border-sky-300/45 text-xs font-semibold cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor: draftsTheme.accentSoft,
+                        border: `1px solid ${draftsTheme.accentBorder}`,
+                        color: draftsTheme.accentText,
+                      }}
                     >
-                      <Mic className="w-3.5 h-3.5 text-sky-300" />
+                      <Mic className="w-3.5 h-3.5" />
                       <span>Voice Review</span>
                     </button>
                   )}
@@ -5042,11 +5210,12 @@ export function CustomerReviewFlow({
                     <button
                       type="button"
                       onClick={() => setShowVoiceOverlay(true)}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
-                        isDarkTemplate
-                          ? 'border-slate-700 bg-[#131C31] text-slate-200 hover:bg-slate-800'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shadow-xs'
-                      }`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor: questionsTheme.subtleBg,
+                        border: `1px solid ${questionsTheme.subtleBorder}`,
+                        color: questionsTheme.textMuted,
+                      }}
                     >
                       <Mic className="w-3.5 h-3.5" style={{ color: templateAccentColor }} />
                       <span>Prefer speaking? Try Voice Review</span>
