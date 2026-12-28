@@ -1503,6 +1503,22 @@ export function OnboardingModal({
                           typeId={typeId}
                           subcategoryId={subcategoryId}
                           legacyCategory={category}
+                          secondaryActivities={intelligenceDraft.secondaryActivities}
+                          businessInfoText={[
+                            name,
+                            businessDescription,
+                            aiNarrativeInput,
+                            ...intelligenceDraft.products.map((p) => p.name),
+                            ...intelligenceDraft.services.map((s) => s.name),
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          onChangeSecondaryActivities={(acts) =>
+                            setIntelligenceDraft((prev) => ({
+                              ...prev,
+                              secondaryActivities: acts,
+                            }))
+                          }
                           onSelect={(sel) => {
                             setCategoryId(sel.categoryId);
                             setTypeId(sel.typeId);
@@ -1513,8 +1529,7 @@ export function OnboardingModal({
                             setIntelligenceDraft((prev) => ({
                               ...prev,
                               mainCategory: sel.template.categoryName,
-                              customBusinessType:
-                                prev.customBusinessType.trim() || sel.subcategoryName,
+                              customBusinessType: sel.subcategoryName,
                             }));
                           }}
                         />

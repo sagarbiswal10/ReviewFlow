@@ -1501,6 +1501,8 @@ export async function updateBusiness(
     typeId: string;
     subcategoryId: string;
     subcategoryName: string;
+    customBusinessType: string;
+    secondaryActivities: string[];
     templateVersion: number;
     businessDescription: string;
     operatingHours: string;
@@ -1809,6 +1811,16 @@ export async function updateBusiness(
     const cleanSubName = clampString(updates.subcategoryName, 120);
     businessUpdates.subcategoryName = cleanSubName;
     publicUpdates.subcategoryName = cleanSubName;
+  }
+  if (updates.customBusinessType !== undefined) {
+    const cleanCustomType = clampString(updates.customBusinessType, 120);
+    businessUpdates.customBusinessType = cleanCustomType;
+    publicUpdates.customBusinessType = cleanCustomType;
+  }
+  if (updates.secondaryActivities !== undefined) {
+    const cleanSecondary = sanitizeShortTagList(updates.secondaryActivities, 10, 60);
+    businessUpdates.secondaryActivities = cleanSecondary;
+    publicUpdates.secondaryActivities = cleanSecondary;
   }
   if (updates.templateVersion !== undefined) {
     const cleanVer = Math.max(1, Math.round(Number(updates.templateVersion) || 1));

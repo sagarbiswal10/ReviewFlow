@@ -24,7 +24,7 @@ export function mapToClosestLegacyCategory(input: {
   businessDescription?: string;
 }): BusinessCategory {
   const resolveText = (text: string): BusinessCategory | null => {
-    if (/sports?\s*(shop|store|goods|gear|equipment|mart|zone|house|emporium|centre|center)|cricket\s*(shop|store|gear)|badminton\s*(shop|store)/.test(text)) {
+    if (/sports?\s*(shop|store|goods|gear|equipment|mart|zone|house|emporium|centre|center)|sportswear|activewear|athletic\s*(footwear|wear|store|shop)|cricket\s*(shop|store|gear|bat)|badminton\s*(shop|store|racket)|\b(nike|puma|adidas|reebok|asics|yonex)\b/.test(text)) {
       return 'Sports Shops';
     }
     if (/shawarma|burger|pizza|momo|fast\s*food|street\s*food|qsr|rolls|fries|chaat/.test(text)) {
@@ -179,18 +179,52 @@ export function buildDynamicDashboardConfig(
 
   // 3. Food, Shawarma, Restaurants, Cafes & Bakeries
   if (/shawarma|restaurant|fast\s*food|cafe|coffee|bakery|cake|pizza|burger|biryani|dining|bistro|food|mithai|sweet/.test(haystack)) {
-    const isBakery = /bakery|cake|pastry|mithai|sweet|dessert/.test(haystack);
+    const specificFoodText = [
+      input.customBusinessType || '',
+      ...(input.secondaryActivities || []),
+      input.businessDescription || '',
+      ...(input.products || []).map((p) => `${p.name} ${p.category}`),
+      ...(input.services || []).map((s) => `${s.name} ${s.category}`),
+    ]
+      .join(' ')
+      .toLowerCase();
+    const cakeBakeryText = /\bcake\b|\bcakes\b|\bbakery\b|\bbakeries\b|\bbread\b|\bpuff\b|\bkhari\b|\bcroissant\b|pastry|mithai|sweet|dessert/.test(specificFoodText)
+      ? specificFoodText
+      : haystack;
+    const hasCake = /\bcake\b|\bcakes\b/.test(cakeBakeryText);
+    const hasBakery = /\bbakery\b|\bbakeries\b|\bbread\b|\bpuff\b|\bkhari\b|\bcroissant\b/.test(cakeBakeryText);
+    const isBakery = hasCake || hasBakery || /pastry|mithai|sweet|dessert/.test(cakeBakeryText);
+    const cakeAndBakery = hasCake && hasBakery;
+    const cakeOnly = hasCake && !hasBakery;
     return {
       archetypeLabel:
         input.customBusinessType?.trim() ||
-        (isBakery ? 'Bakery & Dessert Kitchen' : 'Menu & Dining Experience'),
+        (cakeAndBakery
+          ? 'Cake Shop & Bakery'
+          : cakeOnly
+            ? 'Cake Shop'
+            : isBakery
+              ? 'Bakery & Fresh Bakes'
+              : 'Menu & Dining Experience'),
       iconKey: 'Utensils',
       visibleModules: defaultModules,
-      productsSectionTitle: isBakery ? 'Bakes, Cakes & Desserts' : 'Menu Management & Dishes',
-      productsCategoryPresets: isBakery
-        ? ['Cakes', 'Pastries', 'Breads & Viennoiserie', 'Cookies', 'Desserts', 'Gift Boxes']
-        : ['Signature Dishes', 'Starters & Snacks', 'Beverages', 'Combos', 'Add-ons', 'Desserts'],
-      productsEmptyState: 'Add your bestselling dishes, drinks, combos, and add-ons.',
+      productsSectionTitle: cakeAndBakery
+        ? 'Cakes, Breads & Bakery Items'
+        : cakeOnly
+          ? 'Signature & Custom Cakes'
+          : isBakery
+            ? 'Breads, Puffs & Bakery Items'
+            : 'Menu Management & Dishes',
+      productsCategoryPresets: cakeAndBakery
+        ? ['Birthday & Custom Cakes', 'Pastries & Desserts', 'Fresh Breads', 'Puffs & Savouries', 'Cookies & Rusks']
+        : cakeOnly
+          ? ['Birthday Cakes', 'Custom Theme Cakes', 'Eggless Cakes', 'Anniversary Cakes', 'Pastries']
+          : isBakery
+            ? ['Fresh Breads', 'Puffs & Savouries', 'Cookies & Rusks', 'Croissants & Buns', 'Toast & Khari']
+            : ['Signature Dishes', 'Starters & Snacks', 'Beverages', 'Combos', 'Add-ons', 'Desserts'],
+      productsEmptyState: cakeOnly
+        ? 'Add your bestselling celebration cakes, custom flavours, and eggless options.'
+        : 'Add your bestselling dishes, drinks, combos, and add-ons.',
       servicesSectionTitle: 'Dining & Ordering Services',
       servicesCategoryPresets: ['Dine-In', 'Takeaway', 'Delivery', 'Party & Catering Orders', 'Custom Orders'],
       servicesEmptyState: 'Add dine-in, takeaway, delivery, or catering formats.',
@@ -224,7 +258,41 @@ export function buildDynamicDashboardConfig(
     };
   }
 
-  // 5. Gym, Yoga, Sports & Fitness
+  // 4b. Sports Shops, Sportswear & Athletic Gear Retail (MUST run BEFORE Gym/Fitness!)
+  if (/sports?\s*(shop|store|goods|gear|equipment|mart|zone|house|emporium)|sportswear|activewear|athletic\s*(footwear|wear)|\b(nike|puma|adidas|reebok|asics|yonex)\b|cricket\s*(bat|shop|kit|gear)|badminton\s*(racket|shop|stringing)|sports?\s*shoes?|jerseys?|tracksuits?/.test(haystack)) {
+    return {
+      archetypeLabel: input.customBusinessType?.trim() || 'Sports Shop & Athletic Retail',
+      iconKey: 'ShoppingBag',
+      visibleModules: defaultModules,
+      productsSectionTitle: 'Sports Gear, Footwear, Apparel & Brands',
+      productsCategoryPresets: [
+        'Running & Sports Shoes',
+        'Jerseys & Tracksuits',
+        'Activewear & Shorts',
+        'Cricket & Football Gear',
+        'Badminton & Racket Gear',
+        'Bags & Accessories',
+      ],
+      productsEmptyState: 'Add brands (e.g., Nike, Puma, Adidas), shoes, jerseys, and sports equipment stocked in your store.',
+      servicesSectionTitle: 'In-Store Sports Services',
+      servicesCategoryPresets: [
+        'Shoe & Apparel Sizing Help',
+        'Racket Stringing & Gripping',
+        'Bat Knocking & Repair',
+        'Team Jersey Printing',
+        'Easy Size Exchange',
+      ],
+      servicesEmptyState: 'Add fitting help, stringing, bat knocking, jersey printing, or exchange services.',
+      staffSectionTitle: 'Store Advisors & Gear Specialists',
+      staffRoleLabel: 'Store Advisor',
+      staffQuestionPrompt: 'Who helped you choose your shoes, apparel, or sports gear?',
+      specialtiesSectionTitle: 'Brands Carried & Equipment Specialties',
+      amenitiesSectionTitle: 'Trial Area & Store Facilities',
+      dashboardWidgets: ['sports_inventory', 'in_store_services', 'store_team', 'seo_intelligence', 'feedback_pulse'],
+    };
+  }
+
+  // 5. Gym, Yoga & Personal Training (non-retail coaching/workouts)
   if (/gym|fitness|workout|crossfit|yoga|pilates|zumba|trainer|strength|cardio/.test(haystack)) {
     return {
       archetypeLabel: input.customBusinessType?.trim() || 'Fitness, Coaching & Training Club',

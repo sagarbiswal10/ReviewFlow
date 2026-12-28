@@ -31,6 +31,7 @@ import { db } from '../firebase';
 import { useCategoryCatalog } from '../services/categoryCatalogService';
 import { saveBusinessKnowledgeProfile } from '../services/knowledgeProfileService';
 import { synthesizeFallbackKnowledgeProfile } from '../utils/knowledgeProfilePure';
+import { buildDynamicDashboardConfig } from '../utils/dynamicUiEngine';
 import {
   getAllowedLanguagesForTier,
   sanitizePackageTier,
@@ -107,6 +108,9 @@ export function BrandingTab({
   );
   const [subcategoryName, setSubcategoryName] = useState(
     business.subcategoryName || initialTemplate.subcategoryName,
+  );
+  const [secondaryActivities, setSecondaryActivities] = useState<string[]>(
+    business.secondaryActivities || [],
   );
   const [templateVersion, setTemplateVersion] = useState(
     business.templateVersion || initialTemplate.version || 1,
@@ -222,6 +226,7 @@ export function BrandingTab({
     setTypeId(business.typeId || syncedTpl.typeId);
     setSubcategoryId(business.subcategoryId || syncedTpl.subcategoryId);
     setSubcategoryName(business.subcategoryName || syncedTpl.subcategoryName);
+    setSecondaryActivities(business.secondaryActivities || []);
     setTemplateVersion(business.templateVersion || syncedTpl.version || 1);
     setBusinessDescription(business.businessDescription || '');
     setOperatingHours(business.operatingHours || '');
@@ -354,12 +359,15 @@ export function BrandingTab({
         ...seoKeywordsByLanguage,
         en: seoKeywords,
       };
+      const prevSecondaryKey = (business.secondaryActivities || []).join('|');
+      const nextSecondaryKey = secondaryActivities.join('|');
       const categoryChanged =
         isAdmin &&
         (category !== business.category ||
           subcategoryId !== business.subcategoryId ||
           categoryId !== business.categoryId ||
-          typeId !== business.typeId);
+          typeId !== business.typeId ||
+          nextSecondaryKey !== prevSecondaryKey);
 
       const nextSlug = await updateBusiness(
         business,
@@ -374,6 +382,8 @@ export function BrandingTab({
                 typeId,
                 subcategoryId,
                 subcategoryName,
+                customBusinessType: subcategoryName.trim() || category,
+                secondaryActivities,
                 templateVersion,
               }
             : {}),
@@ -431,10 +441,21 @@ export function BrandingTab({
                 category,
                 subcategoryName,
                 customBusinessType: subcategoryName.trim() || category,
+                secondaryActivities,
                 businessDescription: businessDescription.trim(),
               });
           const nextCustomType =
             subcategoryName.trim() || category || baseProfile.businessIdentity.customBusinessType;
+          const nextUiConfig = buildDynamicDashboardConfig({
+            businessName: name.trim(),
+            mainCategory: category,
+            customBusinessType: nextCustomType,
+            secondaryActivities,
+            businessDescription: businessDescription.trim(),
+            products: baseProfile.products,
+            services: baseProfile.services,
+            staffMembers: baseProfile.staffMembers,
+          });
           await saveBusinessKnowledgeProfile(
             {
               ...business,
@@ -447,19 +468,19 @@ export function BrandingTab({
                 businessName: name.trim(),
                 mainCategory: category,
                 customBusinessType: nextCustomType,
+                secondaryActivities,
                 locality: locality.trim(),
                 city: city.trim(),
                 address: address.trim(),
               },
               businessDescription:
                 businessDescription.trim() || baseProfile.businessDescription || '',
-              categories: [category],
-              businessTypes: Array.from(
-                new Set([nextCustomType, ...(baseProfile.businessIdentity.secondaryActivities || [])]),
-              ),
+              categories: Array.from(new Set([category, ...secondaryActivities])),
+              businessTypes: Array.from(new Set([nextCustomType, ...secondaryActivities])),
+              uiConfiguration: nextUiConfig,
             },
             {
-              changeSummary: `Admin updated category to ${category} (${nextCustomType})`,
+              changeSummary: `Admin updated classification to ${[nextCustomType, ...secondaryActivities].join(' + ')}`,
               syncBusinessSummary: true,
             },
           );
@@ -472,7 +493,7 @@ export function BrandingTab({
       setSlug(nextSlug);
       setSavedNotice(
         categoryChanged
-          ? `Category updated to ${category} (${subcategoryName}) and synced with Business Intelligence.`
+          ? `Category updated to ${[subcategoryName, ...secondaryActivities].filter(Boolean).join(' + ')} and synced with Business Intelligence.`
           : isAdmin
             ? 'Business identity, contextual SEO keywords, and writing library saved.'
             : 'Business profile and Customer Form Branding & Messaging saved.',
@@ -826,27 +847,43 @@ export function BrandingTab({
             />
           </div>
 
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">
-              Business Classification (Category → Type → Subcategory)
-            </label>
-            <DynamicCategorySelector
-              categoryId={categoryId}
-              typeId={typeId}
-              subcategoryId={subcategoryId}
-              legacyCategory={category}
-              catalogOverride={catalog}
-              onSelect={(sel) => {
-                isDirtyRef.current = true;
-                setCategoryId(sel.categoryId);
-                setTypeId(sel.typeId);
-                setSubcategoryId(sel.subcategoryId);
-                setSubcategoryName(sel.subcategoryName);
-                setTemplateVersion(sel.template.version || 1);
-                setCategory(sel.legacyCategory);
-              }}
-            />
-          </div>
+          {isAdmin && (
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Business Classification (Admin Only · Info-First Multi-Category)
+              </label>
+              <DynamicCategorySelector
+                categoryId={categoryId}
+                typeId={typeId}
+                subcategoryId={subcategoryId}
+                legacyCategory={category}
+                secondaryActivities={secondaryActivities}
+                businessInfoText={[
+                  name,
+                  businessDescription,
+                  businessHighlights,
+                  ...productsOffered,
+                  ...servicesOffered,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                catalogOverride={catalog}
+                onChangeSecondaryActivities={(acts) => {
+                  isDirtyRef.current = true;
+                  setSecondaryActivities(acts);
+                }}
+                onSelect={(sel) => {
+                  isDirtyRef.current = true;
+                  setCategoryId(sel.categoryId);
+                  setTypeId(sel.typeId);
+                  setSubcategoryId(sel.subcategoryId);
+                  setSubcategoryName(sel.subcategoryName);
+                  setTemplateVersion(sel.template.version || 1);
+                  setCategory(sel.legacyCategory);
+                }}
+              />
+            </div>
+          )}
 
           {isAdmin && (
             <div>

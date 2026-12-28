@@ -670,6 +670,18 @@ export function BusinessIntelligenceWorkspace({
                 ? `${business.name} — Menu, Services & Staff`
                 : `${liveProfile.businessIdentity.customBusinessType || business.name} — Dynamic Workspace`}
             </h2>
+            {!simpleMode && (liveProfile.businessIdentity.secondaryActivities || []).length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {liveProfile.businessIdentity.secondaryActivities.map((act) => (
+                  <span
+                    key={act}
+                    className="inline-flex items-center rounded-full border border-[#8C6E5D]/25 bg-[#8C6E5D]/[0.07] px-2.5 py-0.5 text-[10px] font-semibold text-[#6E5243]"
+                  >
+                    + {act}
+                  </span>
+                ))}
+              </div>
+            )}
             <p className="text-xs text-[#737887]">
               {simpleMode
                 ? 'Manage your items and team here — updates flow automatically into Question Builder and Analytics.'

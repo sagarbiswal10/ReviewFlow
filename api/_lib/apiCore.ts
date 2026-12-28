@@ -2147,6 +2147,9 @@ function buildIndianMasterPromptGuidance(input: {
   category?: string;
   subcategoryName?: string;
   businessName?: string;
+  customBusinessType?: string;
+  secondaryActivities?: string[];
+  businessDescription?: string;
   servicesOffered?: string[];
   productsOffered?: string[];
   locality?: string;
@@ -2157,6 +2160,9 @@ function buildIndianMasterPromptGuidance(input: {
   const haystack = [
     input.category || '',
     input.subcategoryName || '',
+    input.customBusinessType || '',
+    ...(input.secondaryActivities || []),
+    input.businessDescription || '',
     input.businessName || '',
     ...(input.servicesOffered || []),
     ...(input.productsOffered || []),
@@ -2169,6 +2175,9 @@ function buildIndianMasterPromptGuidance(input: {
   if (/\b(shawarma|roll|rolls|wrap|wraps|momos|burger|burgers|fries|vada pav|chaat|frankie|fast food|street food|kebab|biryani|tikka|snack bar|food truck)\b/.test(haystack)) {
     domainCue =
       'Priority Domain (Fast Food / Street Food / Shawarma & Quick Bites): highlight piping-hot freshness right off the grill/pan, juicy balanced sauces/filling, clean prep counter, pocket-friendly portion size, and warm casual recommendations anchored to the shop name.';
+  } else if (/\b(sports\s*shop|sports\s*store|sports\s*goods|sports\s*gear|sportswear|activewear|nike|puma|adidas|reebok|asics|yonex|cricket\s*bat|badminton\s*racket|shuttlecock|football\s*boots|running\s*shoes?|jersey|jerseys|tracksuit)\b/.test(haystack)) {
+    domainCue =
+      'Priority Domain (Sports Shop & Sportswear Retail): highlight original branded sports gear/footwear/apparel (ONLY mention brands listed in business info or chosen by customer, such as Nike/Puma/Adidas), true sizing & comfort fit, good variety across sizes, fair transparent billing, and helpful staff — NEVER describe this shop as a gym workout, yoga class, or turf coaching academy.';
   } else if (/\b(clothing|apparel|garment|garments|menswear|womenswear|boutique|saree|sarees|lehenga|kurti|kurta|ethnic wear|readymade|fashion|denim|jeans|textile)\b/.test(haystack)) {
     domainCue =
       'Priority Domain (Clothing & Apparel Store): highlight breathable fabric comfort, sharp fitting/alterations, fresh collection across sizes, neat trial rooms, and patient zero-pressure staff — NEVER use food words ("dishes", "tasty", "delicious").';
@@ -2176,10 +2185,17 @@ function buildIndianMasterPromptGuidance(input: {
     domainCue =
       "Priority Domain (Men's Hair Salon & Barbershop): highlight clean fade blending, sharp beard trim line-up, barber checking length in the mirror midway instead of rushing, sanitized clippers/capes, and fair transparent rates.";
   } else if (/\b(cake|cakes|bakery|bake|pastry|pastries|patisserie|confection|cupcake|dessert|mithai)\b/.test(haystack)) {
+    const hasCake = /\bcake\b|\bcakes\b/.test(haystack);
+    const hasBakery = /\bbakery\b|\bbakeries\b|\bbread\b|\bpuff\b|\bkhari\b|\bcroissant\b/.test(haystack);
+    const scopeLabel = hasCake && hasBakery
+      ? 'Cake Shop & Bakery (covers both celebration cakes AND fresh bakery breads/puffs/bakes)'
+      : hasCake
+        ? 'Cake Shop ONLY (focus on celebration cakes, sponge texture, custom design & packing — do NOT assume breads/puffs unless listed)'
+        : 'Bakery (focus on fresh breads, puffs, cookies, crisp bakes & aroma)';
     domainCue =
       input.language === 'en'
-        ? 'Priority Domain (Cake Shop / Bakery): highlight taste, fresh sponge texture, custom finish, neat sturdy packing, timely pickup/delivery, and celebration feel if relevant.'
-        : 'Priority Domain (Cake Shop / Bakery): capture warm emotional celebration context cleanly — mention taste/swaad, sponge freshness, custom design/finish, sturdy neat packing, timely delivery/pickup, and occasion where natural.';
+        ? `Priority Domain (${scopeLabel}): highlight taste, freshness, neat sturdy packing, timely pickup/delivery, and genuine customer feel.`
+        : `Priority Domain (${scopeLabel}): capture warm emotional context cleanly — mention taste/swaad, freshness, neat sturdy packing, and timely pickup/delivery where natural.`;
   } else if (/\b(cafe|café|coffee|espresso|bistro|roast|cappuccino|latte|chai)\b/.test(haystack)) {
     domainCue =
       'Priority Domain (Cafe / Coffee Shop): capture genuine hangout emotion — real roasted coffee aroma/taste (not overly sugary milk), cozy seating, chill playlist/vibe where you lose track of time, crisp hot snacks, and courteous staff who never rush your table.';
@@ -4321,6 +4337,11 @@ async function processGenerateReviewCore(
               language,
               category,
               subcategoryName,
+              customBusinessType: sanitizePromptInput((body as { customBusinessType?: string }).customBusinessType, 120),
+              secondaryActivities: Array.isArray((body as { secondaryActivities?: string[] }).secondaryActivities)
+                ? (body as { secondaryActivities?: string[] }).secondaryActivities!.map((s) => sanitizePromptInput(s, 60)).filter(Boolean)
+                : [],
+              businessDescription,
               businessName,
               servicesOffered,
               productsOffered,
@@ -4706,8 +4727,15 @@ async function processGenerateReviewCore(
         ?.answers.join(', ') ||
       '';
 
+    const cleanSecondaryActs = Array.isArray(body.secondaryActivities)
+      ? body.secondaryActivities.map((s) => sanitizePromptInput(s, 60)).filter(Boolean)
+      : [];
+    const cleanCustomBizType = sanitizePromptInput(body.customBusinessType, 120);
     const identityLines = [
-      `Shop Name (Primary Anchor — prefer over city name): ${businessName}${category ? ` (${category}${subcategoryName ? ` · ${subcategoryName}` : ''})` : ''}`,
+      `Shop Name (Primary Anchor — prefer over city name): ${businessName}${category ? ` (${category}${subcategoryName ? ` · ${subcategoryName}` : ''}${cleanCustomBizType && cleanCustomBizType !== subcategoryName ? ` · ${cleanCustomBizType}` : ''})` : ''}`,
+      cleanSecondaryActs.length > 0
+        ? `Additional Business Categories / Offerings (reflect only when relevant): ${cleanSecondaryActs.join(', ')}`
+        : '',
       locality
         ? `Optional Neighborhood (mention ONLY occasionally & ALWAYS paired with "${businessName}", never standalone city "${city || ''}"): ${locality}`
         : '',
@@ -4844,6 +4872,9 @@ async function processGenerateReviewCore(
         language,
         category,
         subcategoryName,
+        customBusinessType: cleanCustomBizType,
+        secondaryActivities: cleanSecondaryActs,
+        businessDescription,
         businessName,
         servicesOffered,
         productsOffered,

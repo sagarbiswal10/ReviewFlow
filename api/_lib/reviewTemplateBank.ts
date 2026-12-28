@@ -110,6 +110,7 @@ export function extractShortArea(
 type BusinessReviewDomain =
   | 'salon'
   | 'mens_salon'
+  | 'sports_shop'
   | 'clothing'
   | 'bakery'
   | 'cafe'
@@ -133,6 +134,9 @@ function detectBusinessDomain(
 
   if (/\b(shawarma|roll|rolls|wrap|wraps|momos|burger|burgers|fries|vada pav|chaat|frankie|fast food|street food|kebab|biryani|tikka|snack bar|food truck)\b/.test(haystack)) {
     return 'fast_food';
+  }
+  if (/\b(sports\s*shop|sports\s*store|sports\s*goods|sports\s*gear|sportswear|activewear|nike|puma|adidas|reebok|asics|yonex|cricket\s*bat|badminton\s*racket|shuttlecock|football\s*boots|running\s*shoes?|jersey|jerseys|tracksuit)\b/.test(haystack)) {
+    return 'sports_shop';
   }
   if (/\b(clothing|apparel|garment|garments|menswear|womenswear|kidswear|boutique|saree|sarees|lehenga|kurti|kurta|ethnic wear|readymade|suiting|shirting|denim|jeans|linen shirt|textile|textiles)\b/.test(haystack)) {
     return 'clothing';
@@ -173,6 +177,7 @@ function defaultServiceNoun(
   const lower = (category || '').toLowerCase();
   if (language === 'hi') {
     if (domain === 'fast_food') return 'रैप्स और स्नैक्स';
+    if (domain === 'sports_shop') return 'स्पोर्ट्स शूज़ और गियर';
     if (domain === 'bakery') return 'केक और पेस्ट्री';
     if (domain === 'cafe') return 'कॉफी और स्नैक्स';
     if (domain === 'mens_salon') return 'हेयरकट और बियर्ड ग्रूमिंग';
@@ -190,6 +195,7 @@ function defaultServiceNoun(
   }
   if (language === 'mr') {
     if (domain === 'fast_food') return 'रॅप्स आणि स्नॅक्स';
+    if (domain === 'sports_shop') return 'स्पोर्ट्स शूज आणि साहित्य';
     if (domain === 'bakery') return 'केक आणि पेस्ट्री';
     if (domain === 'cafe') return 'कॉफी आणि स्नॅक्स';
     if (domain === 'mens_salon') return 'हेअरकट आणि दाढी ग्रूमिंग';
@@ -207,6 +213,7 @@ function defaultServiceNoun(
   }
   if (language === 'hinglish') {
     if (domain === 'fast_food') return 'garam snacks aur rolls';
+    if (domain === 'sports_shop') return 'sports shoes aur gear';
     if (domain === 'bakery') return 'cake aur pastry';
     if (domain === 'cafe') return 'coffee aur snacks';
     if (domain === 'mens_salon') return 'baal cutting aur daadhi set';
@@ -223,6 +230,7 @@ function defaultServiceNoun(
     return 'kaam';
   }
   if (domain === 'fast_food') return 'quick bites';
+  if (domain === 'sports_shop') return 'sports shoes and gear';
   if (domain === 'bakery') return 'custom cake';
   if (domain === 'cafe') return 'coffee and snacks';
   if (domain === 'mens_salon') return 'haircut and beard trim';
@@ -1180,6 +1188,49 @@ const DOMAIN_SPECIALIZED_BANKS: Record<
         `Shaam ko bheed hone par bhi${f.useBiz ? ` ${s.biz} ke` : ' idhr ke'} barber ne jaldbazi nahi dikhayi. Side fade aur gardan ki finishing bhot bariki se ki, ab har baar idhrich aane ka pakka hai.`,
       (s, f) =>
         `Pehli baar${f.useBiz ? ` ${s.biz}` : ' idhr'} aya tha haircut aur beard setting ke liye. Jaisa photo dikhaya tha bilkul waisa hi look set kar ke diya, sabka bartaav bhi ekdm jhakaas rha.`,
+    ],
+  },
+
+  sports_shop: {
+    en: [
+      (s, f) =>
+        `Picked up${f.useProduct && s.product ? ` ${s.product}` : ' sports shoes and gear'}${f.useBiz ? ` from ${s.biz}` : ''}${f.useArea && f.useBiz ? ` in ${s.area}` : ''}. Original branded stock, proper size availability, and the staff helped check the fit properly without rushing.`,
+      (s, f) =>
+        `Visited${f.useBiz ? ` ${s.biz}` : ' this sports shop'} looking for comfortable footwear and jerseys. Good variety across brands and sizes, honest guidance on what suits your playing style, and straightforward billing.`,
+      (s, f) =>
+        `Really happy with my shopping visit${f.useBiz ? ` at ${s.biz}` : ''}. ${f.useProduct && s.product ? `${s.product} felt authentic and comfortable right away.` : 'Everything felt genuine and well-stocked.'} ${f.useSeo && s.seo ? `A reliable spot for ${s.seo}` : 'Fair prices and helpful counter team'}.`,
+      (s, f) =>
+        `Zero pushy selling${f.useBiz ? ` at ${s.biz}` : ''}${f.useOwner ? ` — ${s.owner} helped compare options patiently` : ' — staff patiently showed multiple sizes and models'}. Walked out with exactly the gear I needed.`,
+    ],
+    hi: [
+      (s, f) =>
+        `${f.useBiz ? `${s.biz}` : 'यहाँ'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} से ${f.useProduct && s.product ? s.product : 'स्पोर्ट्स शूज़ और सामान'} लिया। बिल्कुल ओरिजिनल ब्रांडेड स्टॉक है और स्टाफ ने बिना जल्दबाजी के सही साइज चुनने में मदद की।`,
+      (s, f) =>
+        `अच्छे स्पोर्ट्स शूज़ और जर्सी ढूँढते हुए${f.useBiz ? ` ${s.biz}` : ' इस शॉप'} पर आया था। वैरायटी बहुत अच्छी है, रेट बिल्कुल सही हैं और बिलिंग भी एकदम साफ रही।`,
+      (s, f) =>
+        `${f.useBiz ? `${s.biz} पर ` : ''}${f.useSeo && s.seo ? s.seo : s.service} का कलेक्शन बहुत बढ़िया लगा। क्वालिटी पर भरोसा बनता है और हर साइज आसानी से मिल गया।`,
+      (s, f) =>
+        `कोई फालतू महंगी चीज़ थोपने की कोशिश नहीं की।${f.useOwner ? ` ${s.owner} ने खुद सही फिटिंग और ऑप्शन बताए।` : ' स्टाफ ने बड़े धैर्य से अलग-अलग मॉडल दिखाए।'} आगे से स्पोर्ट्स सामान के लिए यहीं आना है।`,
+    ],
+    mr: [
+      (s, f) =>
+        `${f.useBiz ? `${s.biz}` : 'इथे'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} मधून ${f.useProduct && s.product ? s.product : 'स्पोर्ट्स शूज आणि साहित्य'} घेतलं. ओरिजिनल ब्रँडेड स्टॉक आहे आणि स्टाफने घाई न करता योग्य साईज निवडायला मदत केली.`,
+      (s, f) =>
+        `चांगले स्पोर्ट्स शूज आणि जर्सीसाठी${f.useBiz ? ` ${s.biz}` : ' या दुकानात'} गेलो होतो. भरपूर व्हरायटी आहे, दर योग्य आहेत आणि बिलिंग सुद्धा एकदम स्पष्ट होतं.`,
+      (s, f) =>
+        `${f.useBiz ? `${s.biz} मध्ये ` : ''}${f.useSeo && s.seo ? s.seo : s.service} चा दर्जा खूप छान वाटला. सर्व साईज आणि मॉडेल्स सहज उपलब्ध होते.`,
+      (s, f) =>
+        `उगाच महागडे प्रॉडक्ट घेण्याचा आग्रह नाही केला.${f.useOwner ? ` ${s.owner} यांनी स्वतः योग्य फिटिंग आणि पर्याय दाखवले.` : ' स्टाफने संयमाने वेगवेगळे मॉडेल्स दाखवले.'} पुन्हा खरेदीसाठी नक्की येईन.`,
+    ],
+    hinglish: [
+      (s, f) =>
+        `${f.useBiz ? `${s.biz}` : 'Idhr'}${f.useArea && f.useBiz ? ` (${s.area})` : ''} se ${f.useProduct && s.product ? s.product : 'sports shoes aur saman'} liya. Ekdm original branded stock hai aur staff ne sahi size check karne mein bhot madad ki.`,
+      (s, f) =>
+        `Sports shoes aur jersey lene gaya tha${f.useBiz ? ` ${s.biz}` : ' is shop'} par. Variety mast hai, daam bhi sahi lagaya aur billing mein koi jhanjhat nahi rha.`,
+      (s, f) =>
+        `${f.useBiz ? `${s.biz} pe ` : ''}${f.useSeo && s.seo ? s.seo : s.service} ka collection bhot badhiya laga. Fitting aur comfort dono ekdm sahi nikle.`,
+      (s, f) =>
+        `Koi zabardasti mehenga saman chipkane ki koshish nahi ki.${f.useOwner ? ` ${s.owner} ne khud ache options bataye.` : ' Staff ne aaram se sab sizes dikhaye.'} Agli baar bhi yahin aane ka.`,
     ],
   },
 

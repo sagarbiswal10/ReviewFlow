@@ -711,6 +711,8 @@ export function CustomerReviewFlow({
         category: profile.category,
         subcategoryId: profile.subcategoryId || resolvedPoolTpl.subcategoryId,
         subcategoryName: profile.subcategoryName || resolvedPoolTpl.subcategoryName,
+        customBusinessType: profile.customBusinessType,
+        secondaryActivities: profile.secondaryActivities,
         businessDescription: profile.businessDescription,
         customAttributes: profile.customAttributes,
         aiInstructions: resolvedPoolTpl.aiInstructions,

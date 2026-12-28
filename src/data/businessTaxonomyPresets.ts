@@ -1297,4 +1297,81 @@ export const SUBCATEGORY_ARCHETYPE_PRESETS: Record<string, SubcategoryArchetypeP
       }),
     ],
   },
+
+  sports_retail: {
+    legacyCategory: 'Sports Shops',
+    sampleBusinessName: 'ProPlay Sports & Footwear',
+    sampleDescription: 'Multi-brand sports shop offering Nike, Puma, Adidas running shoes, jerseys, tracksuits, cricket bats, badminton rackets, and athletic gear.',
+    uiConfiguration: {
+      icon: 'ShoppingBag',
+      badgeText: 'Sports Shop & Athletic Retail',
+      nameLabel: 'Sports Shop Name',
+      typeLabel: 'Store Focus',
+      showProductsFirst: true,
+      highlightsLabel: 'Authenticity & Fitting Highlights',
+      highlightsPlaceholder: '100% original branded stock (Nike, Puma, Adidas), honest shoe sizing & bat balance guidance, racket stringing, fair pricing',
+    },
+    productsSchema: {
+      enabled: true,
+      label: 'Sports Gear, Footwear, Apparel & Brands',
+      hint: 'Add brands and sports items you sell (e.g., Nike shoes, Puma tracksuits, jerseys, cricket bats, Yonex rackets).',
+      placeholder: 'e.g., Nike Running Shoes, Puma Jerseys, Adidas Football Boots, English Willow Bats, Yonex Rackets',
+      emptyState: 'Add your core sports brands, footwear, jerseys, and equipment.',
+      suggestions: [
+        'Running & Training Shoes',
+        'Sports Jerseys & Tracksuits',
+        'Cricket Bats & Kits',
+        'Badminton Rackets & Shuttles',
+        'Footballs & Turf Boots',
+        'Gym Bags & Accessories',
+        'Activewear & Shorts',
+        'Grip, Guards & Socks',
+      ],
+    },
+    servicesSchema: {
+      enabled: true,
+      label: 'In-Store Sports Services',
+      hint: 'Sizing advice, racket stringing, bat knocking, team jersey printing, or easy exchange.',
+      placeholder: 'e.g., Shoe Fit Guidance, Racket Stringing & Gripping, Bat Knocking, Team Jersey Printing',
+      emptyState: 'Add fitting, repair, or customization services offered in your store.',
+      suggestions: [
+        'Shoe & Apparel Sizing Guidance',
+        'Racket Stringing & Gripping',
+        'Bat Knocking & Repair',
+        'Team Jersey Printing',
+        'Easy Size Exchange',
+      ],
+    },
+    customFields: [
+      { key: 'operatingHours', label: 'Store Hours', placeholder: 'e.g., 10:30 AM – 9:30 PM', type: 'text' },
+      { key: 'brandsCarried', label: 'Brands Carried', placeholder: 'e.g., Nike, Puma, Adidas, Asics, Yonex, SG, SS', type: 'text' },
+    ],
+    seoConfiguration: {
+      primaryPatterns: ['{subcategory} in {locality}', 'Sports Shop in {locality}', 'Branded Sportswear in {city}'],
+      secondaryKeywords: ['Sports Shoes & Sneakers', 'Branded Sportswear', 'Cricket & Badminton Gear', 'Original Sports Apparel'],
+      locationPatterns: ['Sports Shop Near {locality}', 'Athletic Footwear in {locality}', 'Sports Goods Store in {city}'],
+      hinglishPhrases: ['{locality} mein original sports shoes aur gear', 'sahi rate mein branded sportswear', 'cricket aur badminton ka asli saman'],
+    },
+    aiInstructions:
+      'Focus strictly on sports retail shopping — original branded footwear/apparel/equipment (only mention brands the business carries or customer chose), true sizing & comfort guidance, neat display, fair pricing, and helpful staff. NEVER describe it as a gym workout, yoga class, or coaching turf session.',
+    questionBank: [
+      q('q-products', 'What did you shop for today?', 'multiple', ['Sports Shoes / Sneakers', 'Jerseys / Activewear / Tracksuits', 'Cricket / Football Gear', 'Badminton / Racket Gear', 'Gym Bags / Accessories'], true, {
+        hi: { prompt: 'आज आपने किस तरह का स्पोर्ट्स सामान खरीदा?', options: ['स्पोर्ट्स शूज़ / स्नीकर्स', 'जर्सी / एक्टिववियर / ट्रैकसूट', 'क्रिकेट / फुटबॉल गियर', 'बैडमिंटन / रैकेट गियर', 'जिम बैग / एक्सेसरीज़'] },
+        mr: { prompt: 'आज तुम्ही कोणते स्पोर्ट्स साहित्य घेतले?', options: ['स्पोर्ट्स शूज / स्नीकर्स', 'जर्सी / ट्रॅकसूट / कपडे', 'क्रिकेट / फुटबॉल साहित्य', 'बॅडमिंटन / रॅकेट साहित्य', 'जिम बॅग / ॲक्सेसरीज'] },
+        hinglish: { prompt: 'Aaj aapne kya sports saman liya?', options: ['Sports Shoes / Sneakers', 'Jersey / Tracksuit / Clothes', 'Cricket / Football Gear', 'Badminton / Racket Saman', 'Gym Bag / Accessories'] },
+      }),
+      makeRatingQ('q-experience', 'How were the product quality, variety & fit?', 'प्रोडक्ट की क्वालिटी, वैरायटी और फिटिंग कैसी लगी?', 'प्रॉडक्टचा दर्जा, व्हरायटी आणि फिटिंग कशी वाटली?', 'Quality, variety aur fitting kaisi lagi?'),
+      q('q-highlights', 'What stood out about your shopping experience?', 'multiple', ['Original Branded Stock', 'Great Size & Model Variety', 'Helpful Sizing Guidance', 'Fair Transparent Pricing', 'Quick Stringing / Exchange', 'Limited Sizes Available'], false, {
+        hi: { prompt: 'शॉपिंग के दौरान सबसे अच्छा क्या लगा?', options: ['ओरिजिनल ब्रांडेड सामान', 'बढ़िया साइज़ और मॉडल वैरायटी', 'सही साइज़ की मदद', 'सही और साफ दाम', 'तेज़ स्ट्रिंगिंग / एक्सचेंज', 'कुछ साइज़ कम थे'] },
+        mr: { prompt: 'खरेदीदरम्यान तुम्हाला सर्वात जास्त काय आवडलं?', options: ['ओरिजिनल ब्रँडेड माल', 'भरपूर साईज आणि मॉडेल्स', 'योग्य साईजचे मार्गदर्शन', 'योग्य आणि पारदर्शक दर', 'जलद एक्सचेंज / सर्व्हिस', 'काही साईज उपलब्ध नव्हते'] },
+        hinglish: { prompt: 'Shopping mein sabse badhiya kya laga?', options: ['Original Branded Stock', 'Acchi Size aur Variety', 'Sahi Size Bataya', 'Sahi Daam', 'Jaldi Exchange / Service', 'Kuch Size Kam The'] },
+      }),
+      makeBoolQ('q-return', 'Would you shop here again for sports gear or shoes?', 'क्या आप स्पोर्ट्स सामान या शूज़ के लिए दोबारा यहाँ आएंगे?', 'स्पोर्ट्स साहित्य किंवा शूजसाठी तुम्ही पुन्हा इथे याल का?', 'Kya aap sports gear ya shoes ke liye dobara yahan aayenge?'),
+      q('q-comments', 'Any brand, shoe, or gear detail to mention? (Optional)', 'text', [], false, {
+        hi: { prompt: 'कोई ब्रांड, शूज़ या गियर के बारे में लिखें (वैकल्पिक)', options: [], placeholder: 'जैसे: रनिंग शूज़ की फिटिंग और क्वालिटी बहुत बढ़िया लगी...' },
+        mr: { prompt: 'कोणता ब्रँड, शूज किंवा गियरबद्दल लिहा (ऐच्छिक)', options: [], placeholder: 'उदा: शूजची फिटिंग आणि दर्जा खूप छान आहे...' },
+        hinglish: { prompt: 'Brand, shoes ya gear ke baare mein kuch likhein (Optional)', options: [], placeholder: 'Apna anubhav yahan likhein...' },
+      }),
+    ],
+  },
 };
