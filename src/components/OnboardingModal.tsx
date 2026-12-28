@@ -116,7 +116,7 @@ export function OnboardingModal({
 }: OnboardingModalProps) {
   const { catalog } = useCategoryCatalog();
   const initialTemplate = useMemo(
-    () => getResolvedSubcategoryTemplate('small_hair_salon', 'Hair Salons'),
+    () => getResolvedSubcategoryTemplate('other_general_business', 'Other Businesses'),
     [],
   );
 
@@ -142,8 +142,8 @@ export function OnboardingModal({
   const [formTemplate] = useState<FormTemplateId>('classic_cards');
   const [defaultStyle, setDefaultStyle] = useState<ReviewStyle>('short');
 
-  // Taxonomy fallback & category config compatibility
-  const [category, setCategory] = useState<BusinessCategory>('Hair Salons');
+  // Taxonomy fallback & category config compatibility (defaults to Other Businesses so detailed info drives reviews)
+  const [category, setCategory] = useState<BusinessCategory>('Other Businesses');
   const [categoryId, setCategoryId] = useState(initialTemplate.categoryId);
   const [typeId, setTypeId] = useState(initialTemplate.typeId);
   const [subcategoryId, setSubcategoryId] = useState(initialTemplate.subcategoryId);
@@ -176,7 +176,7 @@ export function OnboardingModal({
 
   const [intelligenceDraft, setIntelligenceDraft] = useState<EditableIntelligenceDraft>(() => ({
     customBusinessType: '',
-    mainCategory: 'Hair Salons',
+    mainCategory: 'Other Businesses',
     secondaryActivities: [],
     businessDescription: '',
     products: [],
@@ -1510,13 +1510,12 @@ export function OnboardingModal({
                             setSubcategoryName(sel.subcategoryName);
                             setCategory(sel.legacyCategory);
                             setTemplateVersion(sel.template.version || 1);
-                            if (!intelligenceDraft.customBusinessType) {
-                              setIntelligenceDraft((prev) => ({
-                                ...prev,
-                                customBusinessType: sel.subcategoryName,
-                                mainCategory: sel.template.categoryName,
-                              }));
-                            }
+                            setIntelligenceDraft((prev) => ({
+                              ...prev,
+                              mainCategory: sel.template.categoryName,
+                              customBusinessType:
+                                prev.customBusinessType.trim() || sel.subcategoryName,
+                            }));
                           }}
                         />
                         <div className="flex justify-end">

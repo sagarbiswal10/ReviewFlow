@@ -163,129 +163,134 @@ export function DynamicCategorySelector({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4 space-y-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="w-7 h-7 rounded-lg bg-indigo-600/10 text-indigo-700 flex items-center justify-center shrink-0">
+    <div className="rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
+      {/* Executive Header Bar */}
+      <div className="px-4 py-3.5 bg-gradient-to-r from-slate-50 via-white to-indigo-50/40 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm">
             {renderCategoryIcon(resolvedTemplate.uiConfiguration.icon, 'w-4 h-4')}
           </span>
-          <div>
-            <p className="text-xs font-bold text-slate-900">
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold text-slate-900 leading-tight truncate">
               {resolvedTemplate.uiConfiguration.badgeText || resolvedTemplate.subcategoryName}
             </p>
-            <p className="text-[11px] text-slate-500 flex items-center gap-1 flex-wrap">
+            <p className="text-[11px] text-slate-500 flex items-center gap-1 flex-wrap mt-0.5">
               <span>{resolvedTemplate.categoryName}</span>
-              <ChevronRight className="w-3 h-3 text-slate-400" />
+              <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
               <span>{resolvedTemplate.typeName}</span>
-              <ChevronRight className="w-3 h-3 text-slate-400" />
+              <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
               <span className="font-semibold text-indigo-700">{resolvedTemplate.subcategoryName}</span>
             </p>
           </div>
         </div>
-        <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-semibold text-slate-600">
-          Dynamic UI Active
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200/80 text-[10px] font-semibold uppercase tracking-[0.06em] text-indigo-700 shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+          BI &amp; AI Synced
         </span>
       </div>
 
-      {/* Quick Search Bar across 100+ subcategories */}
-      <div className="relative">
-        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <input
-          type="text"
-          disabled={disabled}
-          value={searchQuery}
-          onFocus={() => setShowSearchResults(true)}
-          onBlur={() => setTimeout(() => setShowSearchResults(false), 180)}
-          onChange={(e) => {
-            setSearchQuery(e.target.value);
-            setShowSearchResults(true);
-          }}
-          placeholder="Quick search business type (e.g., Shawarma, Dental, Gym, Salon, Boutique, Garage...)"
-          className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600/15 focus:border-indigo-600 disabled:bg-slate-100"
-        />
-        {showSearchResults && searchResults.length > 0 && (
-          <div className="absolute z-30 left-0 right-0 mt-1 rounded-xl border border-slate-200 bg-white shadow-lg max-h-60 overflow-y-auto divide-y divide-slate-100">
-            {searchResults.map((tpl) => (
-              <button
-                key={tpl.subcategoryId}
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  emitSelection(tpl);
-                  setSearchQuery('');
-                  setShowSearchResults(false);
-                }}
-                className="w-full px-3 py-2 text-left hover:bg-indigo-50/70 flex items-center justify-between gap-2 cursor-pointer"
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 truncate">{tpl.subcategoryName}</p>
-                  <p className="text-[10px] text-slate-500 truncate">
-                    {tpl.categoryName} · {tpl.typeName}
-                  </p>
-                </div>
-                <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
-                  Select
-                </span>
-              </button>
-            ))}
+      <div className="p-4 space-y-4">
+        {/* Quick Search Bar across all subcategories */}
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            disabled={disabled}
+            value={searchQuery}
+            onFocus={() => setShowSearchResults(true)}
+            onBlur={() => setTimeout(() => setShowSearchResults(false), 180)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setShowSearchResults(true);
+            }}
+            placeholder="Search business type (e.g., Sports Shop, Restaurant, Dental, Gym, Salon, Other...)"
+            className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-600/15 focus:border-indigo-500 transition-colors disabled:bg-slate-100"
+          />
+          {showSearchResults && searchResults.length > 0 && (
+            <div className="absolute z-30 left-0 right-0 mt-1.5 rounded-xl border border-slate-200 bg-white shadow-xl max-h-64 overflow-y-auto divide-y divide-slate-100">
+              {searchResults.map((tpl) => (
+                <button
+                  key={tpl.subcategoryId}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    emitSelection(tpl);
+                    setSearchQuery('');
+                    setShowSearchResults(false);
+                  }}
+                  className="w-full px-3.5 py-2.5 text-left hover:bg-indigo-50/60 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 truncate">{tpl.subcategoryName}</p>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      {tpl.categoryName} · {tpl.typeName}
+                      {tpl.legacyCategory ? ` → ${tpl.legacyCategory}` : ''}
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-slate-900 text-white shrink-0">
+                    Select
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 3-Level Cascading Selectors */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1.5">
+              1. Main Category
+            </label>
+            <select
+              disabled={disabled}
+              value={activeCategoryId}
+              onChange={(e) => handleCategoryChange(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-600/15 focus:border-indigo-500 transition-colors disabled:bg-slate-100"
+            >
+              {activeCategories.map((cat) => (
+                <option key={cat.categoryId} value={cat.categoryId}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
           </div>
-        )}
-      </div>
 
-      {/* 3-Level Cascading Selectors */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-            1. Main Category
-          </label>
-          <select
-            disabled={disabled}
-            value={activeCategoryId}
-            onChange={(e) => handleCategoryChange(e.target.value)}
-            className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-600/15 disabled:bg-slate-100"
-          >
-            {activeCategories.map((cat) => (
-              <option key={cat.categoryId} value={cat.categoryId}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
-        </div>
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1.5">
+              2. Business Type
+            </label>
+            <select
+              disabled={disabled}
+              value={activeTypeId}
+              onChange={(e) => handleTypeChange(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-600/15 focus:border-indigo-500 transition-colors disabled:bg-slate-100"
+            >
+              {availableTypes.map((t) => (
+                <option key={t.typeId} value={t.typeId}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-            2. Business Type
-          </label>
-          <select
-            disabled={disabled}
-            value={activeTypeId}
-            onChange={(e) => handleTypeChange(e.target.value)}
-            className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-600/15 disabled:bg-slate-100"
-          >
-            {availableTypes.map((t) => (
-              <option key={t.typeId} value={t.typeId}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-            3. Business Subcategory
-          </label>
-          <select
-            disabled={disabled}
-            value={activeSubcategoryId}
-            onChange={(e) => handleSubcategoryChange(e.target.value)}
-            className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600/15 disabled:bg-slate-100"
-          >
-            {availableSubcategories.map((sub) => (
-              <option key={sub.subcategoryId} value={sub.subcategoryId}>
-                {sub.subcategoryName}
-              </option>
-            ))}
-          </select>
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1.5">
+              3. Subcategory
+            </label>
+            <select
+              disabled={disabled}
+              value={activeSubcategoryId}
+              onChange={(e) => handleSubcategoryChange(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-indigo-200 bg-indigo-50/40 text-xs font-semibold text-indigo-950 hover:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-600/15 focus:border-indigo-500 transition-colors disabled:bg-slate-100"
+            >
+              {availableSubcategories.map((sub) => (
+                <option key={sub.subcategoryId} value={sub.subcategoryId}>
+                  {sub.subcategoryName}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
     </div>

@@ -453,6 +453,7 @@ const VALID_BUSINESS_CATEGORIES = new Set<BusinessCategory>([
   'Clothing & Apparel',
   'Jewelry & Gold Shops',
   'Local Shops & Stores',
+  'Sports Shops',
   'Automobile Services',
   'Other Businesses',
 ]);

@@ -12,6 +12,7 @@ export const BUSINESS_CATEGORIES = [
   'Clothing & Apparel',
   'Jewelry & Gold Shops',
   'Local Shops & Stores',
+  'Sports Shops',
   'Automobile Services',
   'Other Businesses',
 ] as const;

@@ -709,7 +709,7 @@ const SUBCATEGORY_SPECS: SubcategoryOverrideSpec[] = [
   { id: 'grocery_kirana_store', name: 'Grocery & Kirana Store', typeId: 'type_daily_specialty_retail', archetype: 'clothing_fashion', legacyCategory: 'Local Shops & Stores', badgeText: 'Grocery & Daily Store', productsLabel: 'Fresh Staples & Daily Essentials', productsSuggestions: ['Organic Pulses & Rice', 'Cold-Pressed Oils', 'Fresh Dairy & Bread', 'Monthly Ration Packs'], servicesSuggestions: ['WhatsApp Order List', 'Quick Home Delivery', 'Fair MRP & Fresh Stock'], seoPrimaryPatterns: ['grocery store in {locality}', 'fresh kirana delivery in {city}'], sampleBusinessName: 'FreshBasket Mart' },
   { id: 'supermarket', name: 'Supermarket', typeId: 'type_daily_specialty_retail', archetype: 'clothing_fashion', legacyCategory: 'Retail Stores', productsSuggestions: ['Fresh Produce', 'Imported Pantry Goods', 'Household Cleaning', 'Gourmet Snacks'], servicesSuggestions: ['Express Checkout Counters', 'Wide Aisle Parking', 'Same-Day Home Delivery'], sampleBusinessName: 'CityValue Supermarket' },
   { id: 'gift_stationery_shop', name: 'Gift & Stationery Shop', typeId: 'type_daily_specialty_retail', archetype: 'clothing_fashion', legacyCategory: 'Local Shops & Stores', productsSuggestions: ['Art & School Supplies', 'Corporate Gift Hampers', 'Greeting Cards', 'Custom Mugs & Frames'], sampleBusinessName: 'PaperCraft & Gifts' },
-  { id: 'sports_goods_store', name: 'Sports Goods Store', typeId: 'type_daily_specialty_retail', archetype: 'clothing_fashion', legacyCategory: 'Retail Stores', productsSuggestions: ['English Willow Cricket Bats', 'Badminton Rackets & Gutting', 'Gym Dumbbells', 'Footballs & Jerseys'], servicesSuggestions: ['Racket Stringing', 'Kit Sizing Guidance'], sampleBusinessName: 'ProPlay Sports' },
+  { id: 'sports_goods_store', name: 'Sports Goods Store', typeId: 'type_daily_specialty_retail', archetype: 'clothing_fashion', legacyCategory: 'Sports Shops', badgeText: 'Sports Shop & Gear Store', productsLabel: 'Sports Gear, Equipment & Apparel', productsSuggestions: ['English Willow Cricket Bats', 'Badminton Rackets & Gutting', 'Footballs & Turf Shoes', 'Gym Dumbbells & Bands', 'Sports Jerseys & Kits'], servicesSuggestions: ['Racket Stringing & Gripping', 'Bat Knocking & Repair', 'Kit Sizing Guidance', 'Team Jersey Printing'], seoPrimaryPatterns: ['sports shop in {locality}', 'sports goods store in {city}', 'cricket and badminton shop near {locality}'], aiInstructions: 'Highlight original branded sports gear, honest balance/sizing guidance, racket stringing or bat knocking, fair prices, and good variety for players.', sampleBusinessName: 'ProPlay Sports' },
   { id: 'furniture_home_decor', name: 'Furniture & Home Decor Store', typeId: 'type_daily_specialty_retail', archetype: 'clothing_fashion', legacyCategory: 'Retail Stores', productsSuggestions: ['Solid Teak Dining Sets', 'Ergonomic Office Chairs', 'Custom Modular Sofas', 'Lighting & Rugs'], servicesSuggestions: ['Custom Fabric & Polish', 'Home Delivery & Assembly'], sampleBusinessName: 'CraftWood Living' },
   { id: 'hardware_paint_store', name: 'Hardware & Paint Store', typeId: 'type_daily_specialty_retail', archetype: 'clothing_fashion', legacyCategory: 'Local Shops & Stores', productsSuggestions: ['Washable Interior Emulsions', 'Waterproofing Compounds', 'Bathroom Fittings', 'Power Tools'], servicesSuggestions: ['Computerized Shade Mixing', 'Contractor Quantity Estimate'], sampleBusinessName: 'ColourBuild Hardware' },
 
@@ -940,6 +940,7 @@ const LEGACY_CATEGORY_DEFAULT_SUBCATEGORY: Record<BusinessCategory, string> = {
   'Clothing & Apparel': 'clothing_store',
   'Jewelry & Gold Shops': 'jewellery_store',
   'Local Shops & Stores': 'grocery_kirana_store',
+  'Sports Shops': 'sports_goods_store',
   'Automobile Services': 'car_service_centre',
   'Other Businesses': 'other_general_business',
 };
@@ -955,6 +956,11 @@ const SUBCATEGORY_ALIASES: Record<string, string> = {
   salon: 'unisex_salon',
   gym: 'gym',
   fitness: 'gym',
+  'sports shop': 'sports_goods_store',
+  'sports store': 'sports_goods_store',
+  'sports goods': 'sports_goods_store',
+  'sports goods store': 'sports_goods_store',
+  'cricket shop': 'sports_goods_store',
   'clothing store': 'clothing_store',
   'car service centre': 'car_service_centre',
   'car service center': 'car_service_centre',

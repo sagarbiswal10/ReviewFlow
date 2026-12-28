@@ -532,6 +532,60 @@ export function createCategoryQuestions(category: BusinessCategory): FeedbackQue
         },
       ];
 
+    case 'Sports Shops':
+      return [
+        {
+          id: 'q-item',
+          prompt: 'What sports gear or service did you visit for?',
+          type: 'multiple',
+          options: [
+            'Cricket Gear & Bats',
+            'Badminton / Tennis Rackets',
+            'Football & Turf Gear',
+            'Sports Shoes & Apparel',
+            'Gym & Fitness Equipment',
+            'Racket Stringing / Bat Repair',
+          ],
+          required: true,
+        },
+        {
+          id: 'q-experience',
+          prompt: 'How was your shopping experience?',
+          type: 'single',
+          options: ['Excellent', 'Very Good', 'Good', 'Average', 'Okay'],
+          required: true,
+        },
+        {
+          id: 'q-highlights',
+          prompt: 'What stood out about the store?',
+          type: 'multiple',
+          options: [
+            'Original Branded Stock',
+            'Helpful Sizing Advice',
+            'Fair Pricing',
+            'Good Variety',
+            'Quick Stringing / Fitting',
+            'Clean & Organized Display',
+          ],
+          required: false,
+        },
+        {
+          id: 'q-return',
+          prompt: 'Would you buy sports gear here again?',
+          type: 'single',
+          options: ['Yes', 'Maybe', 'No'],
+          required: false,
+        },
+        {
+          id: 'q-comments',
+          prompt: 'Any brand, gear, or note? (Optional)',
+          type: 'text',
+          options: [],
+          required: false,
+          placeholder: 'Optional: mention the bat, racket, shoes, or how staff helped...',
+        },
+      ];
+
     case 'Automobile Services':
       return [
         {
@@ -797,6 +851,7 @@ export const DEFAULT_SEO_KEYWORDS_BY_CATEGORY: Record<BusinessCategory, string[]
   'Clothing & Apparel': ['clothing store', 'fashion boutique', 'ethnic wear', 'quality fabric', 'garment shop', 'tailoring and fitting'],
   'Jewelry & Gold Shops': ['gold jewellery', 'hallmark gold shop', 'jewellery showroom', 'silver and diamond jewellery', 'bridal jewellery'],
   'Local Shops & Stores': ['local shop', 'daily essentials store', 'neighbourhood store', 'quality products', 'fair pricing'],
+  'Sports Shops': ['sports shop', 'sports goods store', 'cricket bat and gear', 'badminton racket stringing', 'football shoes', 'gym equipment'],
   'Automobile Services': ['auto service', 'car repair', 'vehicle maintenance', 'oil change', 'car detailing'],
   'Other Businesses': ['local business', 'quality service', 'customer experience', 'reliable service'],
 };

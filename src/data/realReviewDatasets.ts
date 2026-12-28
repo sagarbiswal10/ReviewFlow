@@ -520,6 +520,49 @@ export function getStarterReferenceReviewsForCategory(
     return INDIA_CLOTHING_STORE_REVIEW_DATASET.map((item) => ({ ...item }));
   }
   if (
+    category === 'Sports Shops' ||
+    /\b(sports?\s*shop|sports?\s*store|sports?\s*goods|cricket\s*shop|badminton\s*shop|proplay|athletics?\s*store)\b/.test(nameLower)
+  ) {
+    return [
+      {
+        id: 'sp-en-1',
+        language: 'en',
+        sentiment: 'positive',
+        text: 'Picked up a cricket bat and batting gloves here. They let me check the balance properly and gave honest advice instead of pushing the costliest model. Original stuff and fair rates.',
+      },
+      {
+        id: 'sp-en-2',
+        language: 'en',
+        sentiment: 'positive',
+        text: 'Got my badminton racket restrung quickly and picked up a pair of non-marking court shoes. Good variety of genuine brands and the staff actually understands the gear.',
+      },
+      {
+        id: 'sp-en-3',
+        language: 'en',
+        sentiment: 'positive',
+        text: 'Reliable sports shop with solid stock for cricket, football, and gym gear. Clean store, decent pricing, and smooth billing. Will definitely come back before our next tournament.',
+      },
+      {
+        id: 'sp-hinglish-1',
+        language: 'hinglish',
+        sentiment: 'positive',
+        text: 'Cricket bat aur shoes lene gaya tha. Staff ne genuine advice di aur saare brands ke options achhe the. Price bhi kaafi reasonable laga.',
+      },
+      {
+        id: 'sp-hi-1',
+        language: 'hi',
+        sentiment: 'positive',
+        text: 'खेल के सामान की बहुत अच्छी दुकान है। ओरिजिनल ब्रांड के बैट, रैकेट और जूते सही दाम पर मिल जाते हैं। स्टाफ की सलाह भी बहुत काम की रही।',
+      },
+      {
+        id: 'sp-mr-1',
+        language: 'mr',
+        sentiment: 'positive',
+        text: 'क्रीडा साहित्यासाठी अतिशय चांगले दुकान आहे. बॅट, रॅकेट आणि शूजचे ओरिजिनल पर्याय योग्य दरात मिळतात आणि कर्मचारी व्यवस्थित मार्गदर्शन करतात.',
+      },
+    ];
+  }
+  if (
     category === 'Jewelry & Gold Shops' ||
     category === 'Local Shops & Stores' ||
     category === 'Retail Stores'

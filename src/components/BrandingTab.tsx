@@ -26,7 +26,11 @@ import {
   sanitizeSlug,
   updateBusiness,
 } from '../services/businessService';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../firebase';
 import { useCategoryCatalog } from '../services/categoryCatalogService';
+import { saveBusinessKnowledgeProfile } from '../services/knowledgeProfileService';
+import { synthesizeFallbackKnowledgeProfile } from '../utils/knowledgeProfilePure';
 import {
   getAllowedLanguagesForTier,
   sanitizePackageTier,
@@ -350,18 +354,29 @@ export function BrandingTab({
         ...seoKeywordsByLanguage,
         en: seoKeywords,
       };
+      const categoryChanged =
+        isAdmin &&
+        (category !== business.category ||
+          subcategoryId !== business.subcategoryId ||
+          categoryId !== business.categoryId ||
+          typeId !== business.typeId);
+
       const nextSlug = await updateBusiness(
         business,
         {
           name: name.trim(),
           ownerName: ownerName.trim(),
           ...(canSwitchFlowMode ? { reviewFlowMode } : {}),
-          category,
-          categoryId,
-          typeId,
-          subcategoryId,
-          subcategoryName,
-          templateVersion,
+          ...(isAdmin
+            ? {
+                category,
+                categoryId,
+                typeId,
+                subcategoryId,
+                subcategoryName,
+                templateVersion,
+              }
+            : {}),
           businessDescription: businessDescription.trim(),
           operatingHours: operatingHours.trim(),
           customAttributes,
@@ -402,12 +417,65 @@ export function BrandingTab({
         },
         { isAdmin },
       );
+
+      // Keep Business Intelligence profile synchronized when Admin updates category/classification
+      if (categoryChanged) {
+        try {
+          const profileRef = doc(db, 'businessKnowledgeProfiles', business.id);
+          const snap = await getDoc(profileRef);
+          const baseProfile = snap.exists()
+            ? (snap.data() as ReturnType<typeof synthesizeFallbackKnowledgeProfile>)
+            : synthesizeFallbackKnowledgeProfile({
+                ...business,
+                name: name.trim(),
+                category,
+                subcategoryName,
+                customBusinessType: subcategoryName.trim() || category,
+                businessDescription: businessDescription.trim(),
+              });
+          const nextCustomType =
+            subcategoryName.trim() || category || baseProfile.businessIdentity.customBusinessType;
+          await saveBusinessKnowledgeProfile(
+            {
+              ...business,
+              slug: nextSlug,
+            },
+            {
+              ...baseProfile,
+              businessIdentity: {
+                ...baseProfile.businessIdentity,
+                businessName: name.trim(),
+                mainCategory: category,
+                customBusinessType: nextCustomType,
+                locality: locality.trim(),
+                city: city.trim(),
+                address: address.trim(),
+              },
+              businessDescription:
+                businessDescription.trim() || baseProfile.businessDescription || '',
+              categories: [category],
+              businessTypes: Array.from(
+                new Set([nextCustomType, ...(baseProfile.businessIdentity.secondaryActivities || [])]),
+              ),
+            },
+            {
+              changeSummary: `Admin updated category to ${category} (${nextCustomType})`,
+              syncBusinessSummary: true,
+            },
+          );
+        } catch (biErr) {
+          console.warn('BI sync after category update failed:', biErr);
+        }
+      }
+
       isDirtyRef.current = false;
       setSlug(nextSlug);
       setSavedNotice(
-        isAdmin
-          ? 'Business identity, contextual SEO keywords, and writing library saved.'
-          : 'Business profile and Customer Form Branding & Messaging saved.',
+        categoryChanged
+          ? `Category updated to ${category} (${subcategoryName}) and synced with Business Intelligence.`
+          : isAdmin
+            ? 'Business identity, contextual SEO keywords, and writing library saved.'
+            : 'Business profile and Customer Form Branding & Messaging saved.',
       );
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     } catch (err) {

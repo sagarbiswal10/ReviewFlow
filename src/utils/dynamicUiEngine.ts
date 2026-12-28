@@ -23,54 +23,67 @@ export function mapToClosestLegacyCategory(input: {
   customBusinessType?: string;
   businessDescription?: string;
 }): BusinessCategory {
-  const text = [
-    input.mainCategory || '',
-    input.customBusinessType || '',
-    input.businessDescription || '',
-  ]
-    .join(' ')
-    .toLowerCase();
+  const resolveText = (text: string): BusinessCategory | null => {
+    if (/sports?\s*(shop|store|goods|gear|equipment|mart|zone|house|emporium|centre|center)|cricket\s*(shop|store|gear)|badminton\s*(shop|store)/.test(text)) {
+      return 'Sports Shops';
+    }
+    if (/shawarma|burger|pizza|momo|fast\s*food|street\s*food|qsr|rolls|fries|chaat/.test(text)) {
+      return 'Fast Food & Street Food';
+    }
+    if (/cafe|coffee|bakery|cake|pastry|sweet|mithai|tea\s*shop|dessert|ice\s*cream/.test(text)) {
+      return 'Cafes & Bakeries';
+    }
+    if (/restaurant|dining|bistro|dhaba|kitchen|biryani|thali|catering/.test(text)) {
+      return 'Restaurants';
+    }
+    if (/hair\s*salon|barber|mens?\s*salon|unisex\s*salon|hair\s*studio|haircut/.test(text)) {
+      return 'Hair Salons';
+    }
+    if (/beauty|makeup|bridal|nail|lash|brow|skincare|facial|tattoo/.test(text)) {
+      return 'Beauty Salons';
+    }
+    if (/spa|massage|reflexology|wellness\s*retreat/.test(text)) {
+      return 'Spas';
+    }
+    if (/gym|fitness|crossfit|yoga|pilates|zumba|martial|workout|sports?\s*academy|turf/.test(text)) {
+      return 'Gyms';
+    }
+    if (/dental|dentist|clinic|hospital|doctor|medical|physio|pathology|diagnostic|eye|pharmacy|vet/.test(text)) {
+      return 'Healthcare';
+    }
+    if (/hotel|resort|homestay|hostel|villa|stay|guest\s*house|lodge/.test(text)) {
+      return 'Hotels';
+    }
+    if (/jewel|gold|diamond|silver|ornament/.test(text)) {
+      return 'Jewelry & Gold Shops';
+    }
+    if (/clothing|apparel|boutique|fashion|saree|kurti|menswear|womenswear|footwear|tailor/.test(text)) {
+      return 'Clothing & Apparel';
+    }
+    if (/car\s*service|bike\s*service|garage|mechanic|auto|tyre|detailing|ppf|vehicle|ev\s*showroom/.test(text)) {
+      return 'Automobile Services';
+    }
+    if (/computer|laptop|mobile|electronics|appliance|supermarket|retail|hardware|furniture|book|gift|store|shop/.test(text)) {
+      return 'Retail Stores';
+    }
+    return null;
+  };
 
-  if (/shawarma|burger|pizza|momo|fast\s*food|street\s*food|qsr|rolls|fries|chaat/.test(text)) {
-    return 'Fast Food & Street Food';
-  }
-  if (/cafe|coffee|bakery|cake|pastry|sweet|mithai|tea\s*shop|dessert|ice\s*cream/.test(text)) {
-    return 'Cafes & Bakeries';
-  }
-  if (/restaurant|dining|bistro|dhaba|kitchen|biryani|thali|catering/.test(text)) {
-    return 'Restaurants';
-  }
-  if (/hair\s*salon|barber|mens?\s*salon|unisex\s*salon|hair\s*studio|haircut/.test(text)) {
-    return 'Hair Salons';
-  }
-  if (/beauty|makeup|bridal|nail|lash|brow|skincare|facial|tattoo/.test(text)) {
-    return 'Beauty Salons';
-  }
-  if (/spa|massage|reflexology|wellness\s*retreat/.test(text)) {
-    return 'Spas';
-  }
-  if (/gym|fitness|crossfit|yoga|pilates|zumba|martial|sports|workout/.test(text)) {
-    return 'Gyms';
-  }
-  if (/dental|dentist|clinic|hospital|doctor|medical|physio|pathology|diagnostic|eye|pharmacy|vet/.test(text)) {
-    return 'Healthcare';
-  }
-  if (/hotel|resort|homestay|hostel|villa|stay|guest\s*house|lodge/.test(text)) {
-    return 'Hotels';
-  }
-  if (/jewel|gold|diamond|silver|ornament/.test(text)) {
-    return 'Jewelry & Gold Shops';
-  }
-  if (/clothing|apparel|boutique|fashion|saree|kurti|menswear|womenswear|footwear|tailor/.test(text)) {
-    return 'Clothing & Apparel';
-  }
-  if (/car\s*service|bike\s*service|garage|mechanic|auto|tyre|detailing|ppf|vehicle|ev\s*showroom/.test(text)) {
-    return 'Automobile Services';
-  }
-  if (/computer|laptop|mobile|electronics|appliance|supermarket|retail|hardware|furniture|book|gift|store|shop/.test(text)) {
-    return 'Retail Stores';
-  }
-  return 'Other Businesses';
+  // Explicit customBusinessType takes top priority so stale defaults never override it.
+  const customMatch = input.customBusinessType
+    ? resolveText(input.customBusinessType.toLowerCase())
+    : null;
+  if (customMatch) return customMatch;
+
+  const mainMatch = input.mainCategory
+    ? resolveText(input.mainCategory.toLowerCase())
+    : null;
+  if (mainMatch) return mainMatch;
+
+  const descMatch = input.businessDescription
+    ? resolveText(input.businessDescription.toLowerCase())
+    : null;
+  return descMatch ?? 'Other Businesses';
 }
 
 export function buildDynamicDashboardConfig(
