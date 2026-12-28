@@ -40,6 +40,7 @@ export default defineConfig(() => {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return undefined;
+            if (id.includes('/three/')) return 'vendor-cafe';
             if (id.includes('firebase')) return 'vendor-firebase';
             if (id.includes('jspdf') || id.includes('html2canvas') || id.includes('canvg') || id.includes('qrcode')) {
               return 'vendor-pdf';

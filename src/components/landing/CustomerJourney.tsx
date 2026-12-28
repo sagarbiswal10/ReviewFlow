@@ -1,213 +1,157 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  Coffee,
-  Copy,
-  RotateCcw,
-  X,
-} from 'lucide-react';
-import { CafeScene, Sign } from './CafeScene';
-import { JourneySound } from './JourneySound';
+import { Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
+import { soundtrack } from './JourneySound';
 import './journey.css';
 
-const steps = [
-  'Step inside',
-  'At the counter',
-  'Scan the code',
-  'Choose a review',
-  'Copy your words',
-  'Paste into Google',
-  'See it on the profile',
-];
-const review =
-  'Loved the flat white and the warm almond croissant. Such a friendly team!';
-const clamp = (n: number) => Math.max(0, Math.min(1, n));
-const ease = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n));
-
-function Phone({ step }: { step: number }) {
-  return (
-    <div className={`cj-phone cj-step-${step}`}>
-      <div className="cj-hand" />
-      <div className="cj-screen">
-        <div className="cj-status">
-          9:41 <span>▴▴▴　▰</span>
-        </div>
-        {step < 3 ? (
-          <div className="cj-scan">
-            <Sign />
-            <i />
-          </div>
-        ) : (
-          <div key={step} className="cj-content">
-            {step < 5 ? (
-              <>
-                <b className="cj-brand">
-                  <img src="/reviewflow-logo.png" alt="" /> ReviewFlow
-                </b>
-                <h3>Pick your review</h3>
-                <small>ReviewFlow Café</small>
-                <p className="cj-picked">
-                  <Check size="1.2em" />
-                  {review}
-                </p>
-                <p>Great coffee and a lovely spot for breakfast.</p>
-                <strong>
-                  {step === 3 ? (
-                    <>
-                      <Copy size="1em" /> Copy review
-                    </>
-                  ) : (
-                    <>
-                      <Check size="1em" /> Copied!
-                    </>
-                  )}
-                </strong>
-              </>
-            ) : (
-              <>
-                <b style={{ color: '#1967d2' }}>Google</b>
-                {step === 6 && (
-                  <div className="cj-cover">
-                    <Coffee size="3em" />
-                  </div>
-                )}
-                <h3>ReviewFlow Café</h3>
-                {step === 6 ? (
-                  <>
-                    <small>
-                      4.9　<span>★★★★★</span>　(128)
-                    </small>
-                    <div>Coffee shop · Open now</div>
-                    <hr />
-                    <b>Reviews</b>
-                    <p>
-                      <b>You · Just now</b>
-                      <br />
-                      <span>★★★★★</span>
-                      <br />
-                      {review}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <small>Posting publicly</small>
-                    <div className="cj-stars">★★★★★</div>
-                    <p className="cj-paste">{review}</p>
-                    <strong>Post</strong>
-                  </>
-                )}
-              </>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
+const duration = 26.5;
 export function CustomerJourney({ onClose }: { onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const scroll = useRef<HTMLDivElement>(null);
-  const [step, setStep] = useState(0);
-
+  const dialog = useRef<HTMLDialogElement>(null),
+    canvas = useRef<HTMLCanvasElement>(null);
+  const clock = useRef(0);
+  const [time, setTime] = useState(0);
+  const [status, setStatus] = useState<
+    'loading' | 'playing' | 'paused' | 'error'
+  >('loading');
+  const [muted, setMuted] = useState(false);
+  const sound = useRef<ReturnType<typeof soundtrack> | null>(null);
+  const world = useRef<Awaited<
+    ReturnType<typeof import('./CafeScene').createCafe>
+  > | null>(null);
+  const playing = status === 'playing';
+  function seek(value: number) {
+    clock.current = Math.max(0, Math.min(duration, value));
+    setTime(clock.current);
+    if (!playing) world.current?.render(clock.current);
+    else if (!muted) sound.current?.play(clock.current, () => setMuted(true));
+  }
   useEffect(() => {
     const modal = dialog.current!;
-    const track = scroll.current!;
     modal.showModal();
-    track.focus();
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let frame = 0;
-    let position = 0;
-    function draw() {
-      const target = track.scrollTop / track.clientHeight;
-      position =
-        reduced.matches || Math.abs(target - position) < 0.001
-          ? target
-          : position + (target - position) * 0.15;
-      const p = reduced.matches ? Math.round(position) : position;
-      const walk = ease((p - 0.25) / 0.48);
-      const lift = ease((p - 1.18) / 0.82);
-      const close = ease((p - 2.12) / 0.65);
-      const style = modal.style;
-      style.setProperty('--walk', String(walk));
-      style.setProperty('--approach', String(ease(p / 0.85)));
-      style.setProperty('--lift', String(lift));
-      style.setProperty('--close', String(close));
-      style.setProperty('--progress', clamp(p / 6) * 100 + '%');
-      setStep(Math.min(6, Math.round(p)));
-      frame = position === target ? 0 : requestAnimationFrame(draw);
-    }
-    const update = () => {
-      if (!frame) frame = requestAnimationFrame(draw);
+    let disposed = false;
+    sound.current = soundtrack();
+    import('./CafeScene')
+      .then(async ({ createCafe }) => {
+        if (disposed) return;
+        const view = await createCafe(canvas.current!);
+        if (disposed) {
+          view.dispose();
+          return;
+        }
+        world.current = view;
+        view.render(0);
+        setStatus(
+          matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'paused'
+            : 'playing',
+        );
+      })
+      .catch((err) => {
+        if (!disposed) {
+          console.error(err);
+          setStatus('error');
+        }
+      });
+    const visibility = () => {
+      if (document.hidden) setStatus((s) => (s === 'playing' ? 'paused' : s));
     };
-    track.addEventListener('scroll', update);
-    window.addEventListener('resize', update);
-    draw();
+    document.addEventListener('visibilitychange', visibility);
     return () => {
-      cancelAnimationFrame(frame);
-      track.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
+      disposed = true;
+      document.removeEventListener('visibilitychange', visibility);
+      sound.current?.pause();
+      world.current?.dispose();
       modal.close();
     };
   }, []);
-
-  function go(index: number) {
-    const track = scroll.current!;
-    track.scrollTop = index * track.clientHeight;
-  }
-
+  useEffect(() => {
+    if (!playing) return;
+    if (!muted) sound.current?.play(clock.current, () => setMuted(true));
+    let frame = 0,
+      last = performance.now();
+    function tick(now: number) {
+      const t = (clock.current = Math.min(
+        duration,
+        clock.current + Math.max(0, now - last) / 1000,
+      ));
+      last = now;
+      sound.current?.mix(t);
+      world.current?.render(t);
+      setTime(t);
+      if (t >= duration) setStatus('paused');
+      else frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      sound.current?.pause();
+    };
+  }, [playing, muted]);
+  const ready = playing || status === 'paused';
   return (
     <dialog
-      ref={dialog}
       className="cj"
-      aria-label="ReviewFlow customer experience"
-      onCancel={onClose}
+      ref={dialog}
       data-lenis-prevent
+      onCancel={onClose}
+      aria-label="ReviewFlow café experience"
+      onWheel={(e) => {
+        if (ready) seek(clock.current + e.deltaY * 0.003);
+      }}
     >
-      <div
-        ref={scroll}
-        tabIndex={0}
-        className="cj-scroll"
-        aria-label="Scroll through the customer journey"
-      >
-        <div className="cj-stage">
-          <CafeScene step={step} />
-          <Phone step={step} />
-        </div>
-      </div>
+      <canvas ref={canvas} aria-label="First-person visit to ReviewFlow Café" />
+      {!ready && (
+        <p>
+          {status === 'error'
+            ? 'Unable to load the café. Check your connection and WebGL support.'
+            : 'Opening ReviewFlow Café…'}
+        </p>
+      )}
       <header>
-        <span className="cj-brand">
-          <img src="/reviewflow-logo.png" alt="" />
-          ReviewFlow
-        </span>
-        <JourneySound step={step} />
+        <img src="/reviewflow-logo.png" alt="" />
+        ReviewFlow
+        <span />
+        <button
+          aria-label={muted ? 'Enable sound' : 'Mute sound'}
+          onClick={() => setMuted(!muted)}
+        >
+          {muted ? <VolumeX /> : <Volume2 />}
+        </button>
         <button aria-label="Close experience" onClick={onClose}>
           <X />
         </button>
       </header>
-      <footer>
-        <div aria-live="polite">
-          <small>
-            0{step + 1} / 07　{step === 0 && 'SCROLL TO EXPLORE'}
-          </small>
-          <h2>{steps[step]}</h2>
-        </div>
-        <button
-          disabled={!step}
-          aria-label="Previous scene"
-          onClick={() => go(step - 1)}
-        >
-          <ArrowUp />
-        </button>
-        <button
-          aria-label={step === 6 ? 'Replay' : 'Next scene'}
-          onClick={() => go((step + 1) % 7)}
-        >
-          {step === 6 ? <RotateCcw /> : <ArrowDown />}
-        </button>
-      </footer>
+      {ready && (
+        <footer>
+          <div role="status">
+            {time >= 8.2 && time < 11.67
+              ? 'Barista · Thanks for visiting! Would you mind leaving us a review?'
+              : time >= 11.8 && time < 13.5
+                ? 'You · Sure!'
+                : ''}
+          </div>
+          <button
+            aria-label={
+              playing ? 'Pause' : time === duration ? 'Replay' : 'Play'
+            }
+            onClick={() => {
+              if (time === duration) seek(0);
+              setStatus(playing ? 'paused' : 'playing');
+            }}
+          >
+            {playing ? <Pause /> : time === duration ? <RotateCcw /> : <Play />}
+          </button>
+          <input
+            type="range"
+            aria-label="Experience timeline"
+            min={0}
+            max={duration}
+            step={0.01}
+            value={time}
+            onChange={(e) => seek(e.target.valueAsNumber)}
+          />
+          <span>0:{String(Math.floor(time)).padStart(2, '0')}</span>
+        </footer>
+      )}
     </dialog>
   );
 }
