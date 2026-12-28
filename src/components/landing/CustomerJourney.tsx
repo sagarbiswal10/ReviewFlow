@@ -8,10 +8,13 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
+import { CafeScene, Sign } from './CafeScene';
+import { JourneySound } from './JourneySound';
 import './journey.css';
 
 const steps = [
   'Step inside',
+  'At the counter',
   'Scan the code',
   'Choose a review',
   'Copy your words',
@@ -23,68 +26,6 @@ const review =
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const ease = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n));
 
-function Cafe() {
-  return (
-    <div className="cj-world" aria-hidden="true">
-      <div className="cj-floor" />
-      <div className="cj-wall">
-        <div className="cj-menu">
-          ESPRESSO　 3　 /　 FLAT WHITE　 4　 /　 POUR OVER　 5
-        </div>
-        <div className="cj-shelf">
-          {Array.from({ length: 19 }, (_, i) => (
-            <i key={i} style={{ height: 6 + (i % 3) + 'em' }} />
-          ))}
-        </div>
-        <div className="cj-machine">MONO</div>
-      </div>
-      {[-125, -73, -22].map((z, i) => (
-        <div
-          key={z}
-          className="cj-lights"
-          style={{
-            transform: `perspective(85em) translateZ(calc((${z} + var(--travel))*1em))`,
-          }}
-        >
-          <i />
-          <i />
-          {i === 0 && <i />}
-        </div>
-      ))}
-      <div className="cj-bar">
-        <div className="cj-sign">
-          MONO
-          <svg viewBox="0 0 21 21">
-            {Array.from({ length: 441 }, (_, i) => {
-              const x = i % 21,
-                y = Math.floor(i / 21);
-              const a = x >= 14 ? x - 14 : x,
-                b = y >= 14 ? y - 14 : y;
-              const edge = Math.min(a, b, 6 - a, 6 - b);
-              const finder = edge >= 0 && (x < 7 || y < 7);
-              return (
-                (finder ? edge !== 1 : Math.sin(i * i) > 0) && (
-                  <rect key={i} x={x} y={y} width="1" height="1" />
-                )
-              );
-            })}
-          </svg>
-          HOW WAS IT?
-        </div>
-        <div className="cj-cup">✳</div>
-      </div>
-      <div className="cj-front">
-        <div className="cj-name">
-          MONO <Coffee size="0.78em" /> COFFEE
-        </div>
-        <div className="cj-door">
-          <span>OPEN</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function Phone({ step }: { step: number }) {
   return (
     <div className={`cj-phone cj-step-${step}`}>
@@ -93,24 +34,27 @@ function Phone({ step }: { step: number }) {
         <div className="cj-status">
           9:41 <span>▴▴▴　▰</span>
         </div>
-        {step < 2 ? (
+        {step < 3 ? (
           <div className="cj-scan">
+            <Sign />
             <i />
           </div>
         ) : (
           <div key={step} className="cj-content">
-            {step < 4 ? (
+            {step < 5 ? (
               <>
-                <b className="cj-brand">✳ ReviewFlow</b>
+                <b className="cj-brand">
+                  <img src="/reviewflow-logo.png" alt="" /> ReviewFlow
+                </b>
                 <h3>Pick your review</h3>
-                <small>Mono Coffee</small>
+                <small>ReviewFlow Café</small>
                 <p className="cj-picked">
                   <Check size="1.2em" />
                   {review}
                 </p>
                 <p>Great coffee and a lovely spot for breakfast.</p>
                 <strong>
-                  {step === 2 ? (
+                  {step === 3 ? (
                     <>
                       <Copy size="1em" /> Copy review
                     </>
@@ -124,13 +68,13 @@ function Phone({ step }: { step: number }) {
             ) : (
               <>
                 <b style={{ color: '#1967d2' }}>Google</b>
-                {step === 5 && (
+                {step === 6 && (
                   <div className="cj-cover">
                     <Coffee size="3em" />
                   </div>
                 )}
-                <h3>Mono Coffee</h3>
-                {step === 5 ? (
+                <h3>ReviewFlow Café</h3>
+                {step === 6 ? (
                   <>
                     <small>
                       4.9　<span>★★★★★</span>　(128)
@@ -159,7 +103,6 @@ function Phone({ step }: { step: number }) {
           </div>
         )}
       </div>
-      <div className="cj-thumb" />
     </div>
   );
 }
@@ -184,16 +127,16 @@ export function CustomerJourney({ onClose }: { onClose: () => void }) {
           ? target
           : position + (target - position) * 0.15;
       const p = reduced.matches ? Math.round(position) : position;
-      const walk = ease(p / 0.92);
-      const lift = ease((p - 0.56) / 0.44);
-      const close = ease((p - 1.12) / 0.65);
+      const walk = ease((p - 0.25) / 0.48);
+      const lift = ease((p - 1.18) / 0.82);
+      const close = ease((p - 2.12) / 0.65);
       const style = modal.style;
       style.setProperty('--walk', String(walk));
-      style.setProperty('--door', String(ease(p / 0.45)));
+      style.setProperty('--approach', String(ease(p / 0.85)));
       style.setProperty('--lift', String(lift));
       style.setProperty('--close', String(close));
-      style.setProperty('--progress', clamp(p / 5) * 100 + '%');
-      setStep(p < 0.65 ? 0 : p < 1.55 ? 1 : Math.min(5, Math.round(p)));
+      style.setProperty('--progress', clamp(p / 6) * 100 + '%');
+      setStep(Math.min(6, Math.round(p)));
       frame = position === target ? 0 : requestAnimationFrame(draw);
     }
     const update = () => {
@@ -230,12 +173,16 @@ export function CustomerJourney({ onClose }: { onClose: () => void }) {
         aria-label="Scroll through the customer journey"
       >
         <div className="cj-stage">
-          <Cafe />
+          <CafeScene step={step} />
           <Phone step={step} />
         </div>
       </div>
       <header>
-        <span>ReviewFlow　/　Demo</span>
+        <span className="cj-brand">
+          <img src="/reviewflow-logo.png" alt="" />
+          ReviewFlow
+        </span>
+        <JourneySound step={step} />
         <button aria-label="Close experience" onClick={onClose}>
           <X />
         </button>
@@ -243,7 +190,7 @@ export function CustomerJourney({ onClose }: { onClose: () => void }) {
       <footer>
         <div aria-live="polite">
           <small>
-            0{step + 1} / 06　{step === 0 && 'SCROLL TO EXPLORE'}
+            0{step + 1} / 07　{step === 0 && 'SCROLL TO EXPLORE'}
           </small>
           <h2>{steps[step]}</h2>
         </div>
@@ -255,10 +202,10 @@ export function CustomerJourney({ onClose }: { onClose: () => void }) {
           <ArrowUp />
         </button>
         <button
-          aria-label={step === 5 ? 'Replay' : 'Next scene'}
-          onClick={() => go((step + 1) % 6)}
+          aria-label={step === 6 ? 'Replay' : 'Next scene'}
+          onClick={() => go((step + 1) % 7)}
         >
-          {step === 5 ? <RotateCcw /> : <ArrowDown />}
+          {step === 6 ? <RotateCcw /> : <ArrowDown />}
         </button>
       </footer>
     </dialog>
