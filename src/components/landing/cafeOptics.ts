@@ -29,10 +29,11 @@ export function cafeOptics(
   camera: T.PerspectiveCamera,
   lamps: T.Vector3[],
 ) {
+  const hdr = renderer.extensions.has('EXT_color_buffer_float');
   const target = new T.WebGLRenderTarget(1, 1, {
     depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
-    samples: Math.min(2, renderer.capabilities.maxSamples),
-    colorSpace: T.SRGBColorSpace,
+    type: hdr ? T.HalfFloatType : T.UnsignedByteType,
+    colorSpace: hdr ? T.LinearSRGBColorSpace : T.SRGBColorSpace,
   });
   const uniforms = {
     frame: { value: target.texture },
@@ -86,7 +87,7 @@ export function cafeOptics(
       float z=distanceAt(coord);
       vec3 rgb=texture2D(frame,coord).rgb;
       // Thin-lens circle of confusion with a small in-focus tolerance.
-      float radius=min(8.,aperture*max(0.,abs(1.-focus/z)-.07));
+      float radius=min(13.,aperture*max(0.,abs(1.-focus/z)-.07));
       if(radius>.45){
         vec2 tap=vec2(1.,0.);
         float weight=1.;
@@ -109,6 +110,9 @@ export function cafeOptics(
         mist+=scatter(eye[3].xyz,ray,limit,lamps[i]);
       }
       rgb+=vec3(.105,.052,.021)*mist;
+      // Roll bright highlights into display range after depth filtering.
+      vec3 peak=max(rgb-.72,vec3(0.));
+      rgb=min(rgb,vec3(.72))+.28*peak/(peak+.28);
       gl_FragColor=vec4(rgb,1.);
       #include <colorspace_fragment>
     }
@@ -119,6 +123,11 @@ export function cafeOptics(
   return {
     render(scene: T.Scene, t: number, phoneDepth: number | undefined) {
       renderer.getDrawingBufferSize(size);
+      // Avoid multisample color and depth allocations at UHD.
+      target.samples =
+        size.x * size.y > 2500000
+          ? 0
+          : Math.min(2, renderer.capabilities.maxSamples);
       target.setSize(size.x, size.y);
       uniforms.pixel.value.set(1 / size.x, 1 / size.y);
       const portrait = T.MathUtils.smootherstep(t, 5.4, 8);
@@ -139,7 +148,7 @@ export function cafeOptics(
         rack,
       );
       uniforms.aperture.value =
-        (1.7 + portrait * 5 + 1.8 * rack) * Math.min(size.y / 800, 1.4);
+        (1.7 + portrait * 7 - 1.2 * rack) * Math.min(size.y / 760, 2.75);
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);

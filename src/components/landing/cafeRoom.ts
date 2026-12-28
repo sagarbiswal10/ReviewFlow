@@ -1,3 +1,4 @@
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { walnut, timberSlats, foliage } from './cafeSurfaces';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -265,6 +266,28 @@ export function room(
     block(wood, side * 0.79, 1.28, -1.38, 0.53, 0.032, 0.18);
   }
 
+  // Recessed display behind the host. Keep the light strips beneath the lip.
+  const tin = solid('#422236', 0.34, 0.52);
+  for (const y of [1.28, 1.62, 1.96]) {
+    block(wood, 0, y, -1.33, 1.01, 0.034, 0.25);
+    block(gold, 0, y, -1.202, 1.01, 0.005, 0.006);
+    if (y > 1.3) block(warm, 0, y - 0.021, -1.26, 0.97, 0.008, 0.025);
+    if (y > 1.9) continue;
+    for (let i = 0; i < 6; i++) {
+      const x = (i - 2.5) * 0.155;
+      const height = 0.142 + 0.044 * Math.sin(i * 4 + y * 11);
+      cyl(
+        i % 3 === 1 ? ceramic : tin,
+        x,
+        y + 0.017 + height / 2,
+        -1.32,
+        0.061,
+        height,
+      );
+      cyl(gold, x, y + 0.024 + height, -1.32, 0.063, 0.014);
+      ring(gold, x, y + 0.017 + height * 0.5, -1.259, 0.018, 0.002);
+    }
+  }
   const sign = canvasMap(1536, 256, (c) => {
     c.fillStyle = '#10091b';
     c.fillRect(0, 0, 1536, 256);
@@ -275,8 +298,14 @@ export function room(
     c.font = 'bold 151px Manrope, sans-serif';
     c.fillText('ReviewFlow Café', 305, 181, 1190);
   });
-  plane(set, sign, 0, 3.08, 6.86, 3.25, 0.542);
-  plane(set, sign, 0, 2.32, -1.44, 1.34, 0.224);
+  const lettering = new T.MeshStandardMaterial({
+    color: '#09060d',
+    emissive: 0xffffff,
+    emissiveMap: sign,
+    emissiveIntensity: 1.4,
+  });
+  mesh(set, new T.PlaneGeometry(3.25, 0.542), lettering, 0, 3.08, 6.86);
+  mesh(set, new T.PlaneGeometry(1.34, 0.224), lettering, 0, 2.32, -1.44);
   block(black, 0, 3.15, 6.76, 10, 0.96, 0.16);
   block(violet, 0, 2.69, 6.87, 2.26, 0.033, 0.04);
   const glass = new T.MeshPhysicalMaterial({
@@ -524,19 +553,30 @@ export function room(
       m instanceof T.MeshStandardMaterial &&
       !m.emissive.getHex();
   }
-  scene.add(new T.HemisphereLight(0xffe0ff, 0xb4879c, 0.78));
-  const key = new T.SpotLight(0xffebd3, 20, 7, 1.02, 0.86);
-  key.position.set(-0.55, 2.98, 1.33);
+  scene.add(new T.HemisphereLight(0xd3deff, 0xe1ab95, 0.47));
+  const key = new T.SpotLight(0xfff3ee, 11, 7, 1.02, 0.86);
+  key.position.set(-1.17, 2.54, 1.34);
   key.target.position.set(0, 1.28, 0);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.near = 0.25;
   key.shadow.camera.far = 6;
-  key.shadow.normalBias = 0.004;
-  key.shadow.bias = -0.0004;
+  key.shadow.radius = 3;
+  key.shadow.normalBias = 0.0015;
+  key.shadow.bias = -0.00008;
   scene.add(key, key.target);
+  RectAreaLightUniformsLib.init();
+  // A broad amber rim separates hair from the shelves. The front panel
+  // gives the eyes a distinct reflection without bleaching the forehead.
+  const rim = new T.RectAreaLight(0xffbf83, 10, 1.3, 0.34);
+  rim.position.set(0.38, 2.12, -1.08);
+  rim.lookAt(0, 1.54, -0.25);
+  const softbox = new T.RectAreaLight(0xfff5ec, 4, 0.72, 0.48);
+  softbox.position.set(-0.54, 1.92, 0.86);
+  softbox.lookAt(0, 1.62, -0.2);
+  scene.add(rim, softbox);
   for (const [x, y, z, color, intensity] of [
-    [1, 2, -0.83, 0xb145ff, 6],
+    [0.87, 1.87, 1.02, 0xd6e4ff, 1.65],
     [-0.4, 0.32, 1.14, 0xa824ff, 3],
     [-2.1, 2.2, 3.5, 0xffc681, 21],
     [2.1, 2.2, 3.5, 0xffc681, 21],

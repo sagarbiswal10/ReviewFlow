@@ -29,6 +29,27 @@ const cues: [number, string][] = [
   [2.95, 'FF'],
   [3.04, 'U'],
 ];
+// Tile a mipmapped micro-height field in the character UVs so pores
+// follow facial deformation and filter out at a distance.
+function skinRelief() {
+  const size = 256;
+  const data = new Uint8Array(size * size);
+  let seed = 1327;
+  for (let i = 0; i < data.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const n = seed / 4294967296;
+    data[i] = 178 + 36 * n - 154 * n ** 10;
+  }
+  const texture = new T.DataTexture(data, size, size, T.RedFormat);
+  texture.wrapS = texture.wrapT = T.RepeatWrapping;
+  texture.repeat.set(24, 24);
+  texture.generateMipmaps = true;
+  texture.minFilter = T.LinearMipmapLinearFilter;
+  texture.magFilter = T.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
   const updates: ((t: number, position: number, v: number) => void)[] = [];
   function add(g: GLTF, x: number, z: number, turn: number, id: number) {
@@ -43,9 +64,60 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
     root.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;
       o.frustumCulled = false;
-      o.castShadow = staff;
+      o.castShadow = staff && !o.material.transparent;
+      o.receiveShadow = staff;
       const mat = o.material as T.MeshStandardMaterial;
-      if (mat.name === 'Chef jacket') mat.color.set('#512264');
+      if (mat.map) mat.map.anisotropy = 4;
+      if (mat.name === 'Chef jacket') {
+        mat.color.set('#381e48');
+        mat.normalScale.setScalar(0.62);
+        // Flare the top of the host's collar around the neck in bind space.
+        // The seam and its original bone weights stay attached to the jacket.
+        const pos = o.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i);
+          const edge = T.MathUtils.smoothstep(y, 0.687, 0.734);
+          pos.setXYZ(
+            i,
+            pos.getX(i) * (1 + 0.12 * edge),
+            y + 0.005 * edge,
+            pos.getZ(i) + (pos.getZ(i) + 0.098) * 0.34 * edge,
+          );
+        }
+        pos.needsUpdate = true;
+      }
+      if (mat.name === 'Skin') {
+        mat.color.set('#dfbeae');
+        if (staff) {
+          mat.bumpMap = skinRelief();
+          mat.bumpScale = 0.24;
+        }
+        mat.roughness = 0.77;
+        // Approximate tissue scattering with a warm, wrapped diffuse lobe.
+        // Keep the specular lobe and the light's attenuation/shadow intact.
+        mat.onBeforeCompile = (shader) => {
+          const lighting = T.ShaderChunk.lights_fragment_begin.replaceAll(
+            'RE_Direct( directLight,',
+            `{ float incidence = dot(geometryNormal, directLight.direction);
+             float wrap = max(0., (incidence + .32) / 1.32) - max(0., incidence);
+             reflectedLight.directDiffuse += directLight.color * BRDF_Lambert(material.diffuseColor)
+               * vec3(.86,.38,.23) * wrap; }
+             RE_Direct( directLight,`,
+          );
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <lights_fragment_begin>',
+            lighting,
+          );
+        };
+      }
+      if (mat.name === 'Eyes') {
+        mat.color.set('#d9cabe');
+        mat.roughness = 0.14;
+      }
+      if (mat.name === 'Hair') {
+        mat.alphaTest = 0.34;
+        mat.roughness = 0.48;
+      }
       if (mat.name === 'Outfit' && id > 2) {
         o.material = mat.clone();
         o.material.color.set(id === 3 ? '#c78268' : '#6069a3');
@@ -89,7 +161,10 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
         ? 0.045 * Math.sin(t * 3)
         : 0.09 * Math.cos(t * 2 + id);
       if (!staff) return;
-      const blink = Math.pow(Math.max(0, Math.cos(t * 2.13)), 180);
+      const blink = Math.pow(
+        Math.max(0, Math.cos(t * 2.13 + 2.1 + 0.38 * Math.sin(t * 1.7))),
+        180,
+      );
       for (const m of faces) {
         const weights = m.morphTargetInfluences!,
           indices = m.morphTargetDictionary!;
@@ -97,10 +172,11 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
         function set(name: string, value: number) {
           if (name in indices) weights[indices[name]] = value;
         }
-        set('mouthSmile', 0.52);
-        set('eyeBlinkLeft', blink);
-        set('eyeBlinkRight', blink);
-        set('browInnerUp', 0.16);
+        set('mouthSmile', 0.72 + 0.11 * Math.sin(t * 1.3));
+        const rest = 0.16 + 0.034 * Math.sin(2.41 * t);
+        set('eyeBlinkLeft', rest + (1 - rest) * blink);
+        set('eyeBlinkRight', rest + (1 - rest) * blink);
+        set('browInnerUp', 0.08 + 0.16 * gestureWindow(v, 1.36, 2.58));
         for (const [at, sound] of cues) {
           const amount = Math.max(0, 1 - Math.abs(v - at) / 0.105);
           if (amount > 0) {

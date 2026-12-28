@@ -1,6 +1,5 @@
 import { CustomerJourney } from './landing/CustomerJourney';
 import { useEffect, useRef, useState } from 'react';
-import Lenis from 'lenis';
 import {
   AnimatePresence,
   motion,
@@ -196,7 +195,6 @@ export function LandingPage({
   authActionError = null,
 }: LandingPageProps) {
   const shouldReduceMotion = useReducedMotion();
-  const lenisRef = useRef<Lenis | null>(null);
   const heroRef = useRef<HTMLElement | null>(null);
 
   // Navigation & scroll state
@@ -244,36 +242,6 @@ export function LandingPage({
   const heroQuillY = useTransform(heroProgress, [0, 1], [0, 90]);
   const heroQuillRotate = useTransform(heroProgress, [0, 1], [-8, 10]);
 
-  // Lenis smooth scrolling (disabled under reduced-motion or when auth modal opens)
-  useEffect(() => {
-    if (typeof window === 'undefined' || shouldReduceMotion) return;
-    const lenis = new Lenis({
-      lerp: 0.085,
-      smoothWheel: true,
-      touchMultiplier: 1.5,
-    });
-    lenisRef.current = lenis;
-    let rafId = 0;
-    const raf = (time: number) => {
-      lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
-    };
-    rafId = requestAnimationFrame(raf);
-    return () => {
-      cancelAnimationFrame(rafId);
-      lenis.destroy();
-      lenisRef.current = null;
-    };
-  }, [shouldReduceMotion]);
-
-  useEffect(() => {
-    if (authModalOpen || mobileMenuOpen || journeyOpen) {
-      lenisRef.current?.stop();
-    } else {
-      lenisRef.current?.start();
-    }
-  }, [authModalOpen, mobileMenuOpen, journeyOpen]);
-
   // Compact mobile header logo + active bottom pill nav observer
   useEffect(() => {
     const onScroll = () => {
@@ -314,11 +282,7 @@ export function LandingPage({
     setMobileMenuOpen(false);
     const el = document.querySelector(selector) as HTMLElement | null;
     if (!el) return;
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(el, { duration: 1.05, offset: -16 });
-    } else {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    el.scrollIntoView({ behavior: shouldReduceMotion ? 'instant' : 'smooth', block: 'start' });
   };
 
   const openAuthModal = (initialTab: AuthTab = 'signin') => {

@@ -42,17 +42,27 @@ export async function createCafe(canvas: HTMLCanvasElement) {
   move(0, 0, Infinity);
   await renderer.compileAsync(scene, camera);
   let width = 0,
-    height = 0;
+    height = 0,
+    density = 0;
   function render(t: number, elapsed: number, speech: number) {
-    if (width !== canvas.clientWidth || height !== canvas.clientHeight) {
+    if (
+      width !== canvas.clientWidth ||
+      height !== canvas.clientHeight ||
+      density !== devicePixelRatio
+    ) {
       width = canvas.clientWidth;
       height = canvas.clientHeight;
       camera.aspect = width / Math.max(height, 1);
+      density = devicePixelRatio;
+      // Cap by physical pixels, including Retina and portrait displays.
+      const budget = matchMedia('(pointer: coarse)').matches
+        ? 2560 * 1440
+        : 3840 * 2160;
       renderer.setPixelRatio(
         Math.min(
-          devicePixelRatio,
-          1.5,
-          Math.sqrt(1200000 / Math.max(width * height, 1)),
+          density,
+          renderer.capabilities.maxTextureSize / Math.max(width, height, 1),
+          Math.sqrt(budget / Math.max(width * height, 1)),
         ),
       );
       renderer.setSize(width, height, false);
@@ -60,11 +70,13 @@ export async function createCafe(canvas: HTMLCanvasElement) {
     // One camera spline from the pavement to the counter, then tilt to the code.
     const walk = T.MathUtils.smootherstep(t, -1.8, 8.65);
     const look = T.MathUtils.smootherstep(t, 12.02, 14.28);
+    const portrait = T.MathUtils.smootherstep(t, 5.5, 9) * (1 - look);
     camera.fov =
       60 +
       Math.max(0, 1 - camera.aspect) * 24 -
       18 * T.MathUtils.smootherstep(t, 5.8, 8.6) +
-      look * 9;
+      look * 9 -
+      portrait * (19 + Math.max(0, 1 - camera.aspect) * 13);
     camera.updateProjectionMatrix();
     const sway = (1 - walk) * Math.sin(t * 5.3);
     camera.position.set(
@@ -81,7 +93,12 @@ export async function createCafe(canvas: HTMLCanvasElement) {
       0.035 * Math.sin(T.MathUtils.smoothstep(t, 11.93, 12.64) * Math.PI);
     camera.lookAt(
       glance + 0.28 * look,
-      1.59 - 0.15 * walk - 0.245 * look - (0.51 * glance) / 1.94 - nod,
+      1.59 +
+        0.104 * portrait -
+        0.15 * walk -
+        0.245 * look -
+        (0.51 * glance) / 1.94 -
+        nod,
       Math.max(0.831, camera.position.z - 3.3),
     );
     move(elapsed, t, speech);
