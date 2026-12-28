@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Mic, Play, Pause, QrCode, Star, Upload, Volume2, VolumeX, Wand2 } from 'lucide-react';
+import { Mic, Play, Pause, QrCode, Star, Volume2, VolumeX, Wand2 } from 'lucide-react';
 import { ScribCornerBox, ScribTriDots } from './ScribPrimitives';
 
 /**
@@ -8,7 +8,7 @@ import { ScribCornerBox, ScribTriDots } from './ScribPrimitives';
  * To publish your real demo video: place the file at `public/demo-reviewflow.mp4`
  * (or update this path to your CDN/Firebase Storage video URL).
  */
-export const REVIEWFLOW_DEMO_VIDEO_SRC = '/demo-reviewflow.mp4';
+export const REVIEWFLOW_DEMO_VIDEO_SRC = import.meta.env.VITE_LANDING_VIDEO_URL || '/demo-reviewflow.mp4';
 
 const STORYBOARD_STEPS = [
   {
@@ -49,20 +49,9 @@ export function ScribDemoVideoSection({
   onStepChange?: (idx: number) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [videoSrc, setVideoSrc] = useState<string>(REVIEWFLOW_DEMO_VIDEO_SRC);
   const [videoAvailable, setVideoAvailable] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [isMuted, setIsMuted] = useState<boolean>(true);
-  const [previewObjectUrl, setPreviewObjectUrl] = useState<string | null>(null);
-
-  // Clean up any local preview object URL
-  useEffect(() => {
-    return () => {
-      if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
-    };
-  }, [previewObjectUrl]);
-
   // Auto-advance animated storyboard when no real video is loaded
   useEffect(() => {
     if (videoAvailable) return;
@@ -91,16 +80,6 @@ export function ScribDemoVideoSection({
     setIsMuted(el.muted);
   };
 
-  const handleLocalVideoPick = (file: File | undefined) => {
-    if (!file) return;
-    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
-    const url = URL.createObjectURL(file);
-    setPreviewObjectUrl(url);
-    setVideoSrc(url);
-    setVideoAvailable(true);
-    setIsPlaying(true);
-  };
-
   const step = STORYBOARD_STEPS[activeStep % STORYBOARD_STEPS.length];
   const StepIcon = step.icon;
 
@@ -114,11 +93,7 @@ export function ScribDemoVideoSection({
         <div className="flex items-center gap-2 min-w-0">
           <span className="inline-block w-2 h-2 rounded-full bg-[#DFB0CA] animate-pulse shrink-0" />
           <span className="sl-mono text-[10px] sm:text-[11px] text-[#ECECEC] truncate">
-            {videoAvailable
-              ? previewObjectUrl
-                ? 'DEMO PREVIEW (LOCAL)'
-                : 'PRODUCT DEMO // LIVE'
-              : 'DEMO VIDEO SLOT // READY'}
+            PRODUCT DEMO
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -132,7 +107,7 @@ export function ScribDemoVideoSection({
         {/* Always mount <video> so when /demo-reviewflow.mp4 is uploaded it lights up immediately */}
         <video
           ref={videoRef}
-          src={videoSrc}
+          src={REVIEWFLOW_DEMO_VIDEO_SRC}
           autoPlay
           loop
           muted={isMuted}
@@ -182,7 +157,7 @@ export function ScribDemoVideoSection({
               </AnimatePresence>
             </div>
 
-            {/* Step indicators + upload preview trigger */}
+            {/* Step indicators */}
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 {STORYBOARD_STEPS.map((s, idx) => (
@@ -197,14 +172,6 @@ export function ScribDemoVideoSection({
                   />
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[rgba(223,176,202,0.55)] bg-black/80 hover:bg-[#DFB0CA] hover:text-black text-[#DFB0CA] sl-mono text-[9px] sm:text-[10px] transition-colors cursor-pointer"
-              >
-                <Upload className="w-3 h-3" />
-                <span>Preview Video</span>
-              </button>
             </div>
           </div>
         )}
@@ -230,13 +197,6 @@ export function ScribDemoVideoSection({
                 {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="px-3 py-1.5 rounded-full bg-black/80 border border-[rgba(223,176,202,0.5)] text-[#DFB0CA] sl-mono text-[9px] hover:bg-[#DFB0CA] hover:text-black transition-colors cursor-pointer"
-            >
-              Change Video
-            </button>
           </div>
         )}
       </div>
@@ -244,22 +204,11 @@ export function ScribDemoVideoSection({
       {/* Caption row below player */}
       <div className="pt-3 flex flex-wrap items-center justify-between gap-2 sl-mono text-[9px] sm:text-[10px] text-[#A3A3A3]">
         <span>
-          {videoAvailable
-            ? previewObjectUrl
-              ? 'LOCAL PREVIEW ONLY — PLACE FILE AT PUBLIC/DEMO-REVIEWFLOW.MP4 TO PUBLISH'
-              : 'PLAYING DEMO-REVIEWFLOW.MP4'
-            : 'UPLOAD: PUBLIC/DEMO-REVIEWFLOW.MP4 (AUTO-PLAYS HERE)'}
+          FROM SCAN TO REVIEW
         </span>
         <span className="text-[#DFB0CA]">NO APP NEEDED</span>
       </div>
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="video/mp4,video/webm,video/quicktime"
-        className="hidden"
-        onChange={(e) => handleLocalVideoPick(e.target.files?.[0])}
-      />
     </ScribCornerBox>
   );
 }

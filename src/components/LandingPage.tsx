@@ -1,3 +1,4 @@
+import { CustomerJourney } from './landing/CustomerJourney';
 import { useEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import {
@@ -216,6 +217,7 @@ export function LandingPage({
   const [inquirySent, setInquirySent] = useState(false);
 
   // Auth modal state
+  const [journeyOpen, setJourneyOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(() => Boolean(initialAuthModalOpen && !user));
   const [authTab, setAuthTab] = useState<AuthTab>('signin');
   const [email, setEmail] = useState('');
@@ -265,12 +267,12 @@ export function LandingPage({
   }, [shouldReduceMotion]);
 
   useEffect(() => {
-    if (authModalOpen || mobileMenuOpen) {
+    if (authModalOpen || mobileMenuOpen || journeyOpen) {
       lenisRef.current?.stop();
     } else {
       lenisRef.current?.start();
     }
-  }, [authModalOpen, mobileMenuOpen]);
+  }, [authModalOpen, mobileMenuOpen, journeyOpen]);
 
   // Compact mobile header logo + active bottom pill nav observer
   useEffect(() => {
@@ -431,7 +433,8 @@ export function LandingPage({
   const ActiveFlowIcon = activeFlow.icon;
 
   return (
-    <div className="rf-scrib-landing min-h-screen bg-black text-[#ECECEC] relative selection:bg-[#DFB0CA] selection:text-black">
+    <div className="rf-scrib-landing rf-landing min-h-screen bg-black text-[#ECECEC] relative selection:bg-[#DFB0CA] selection:text-black">
+      {journeyOpen && <CustomerJourney onClose={() => setJourneyOpen(false)} />}
       {/* Intro preloader: counter % + ReviewFlow logo reveal */}
       <ScribPreloader />
 
@@ -728,10 +731,10 @@ export function LandingPage({
             >
               <button
                 type="button"
-                onClick={() => scrollToSection('#demo')}
+                onClick={() => setJourneyOpen(true)}
                 className="inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-[#DFB0CA] hover:bg-[#ECECEC] text-black sl-mono text-[11px] font-bold transition-colors cursor-pointer"
               >
-                <span>WATCH DEMO</span>
+                <span>Discover the experience</span>
                 <ScribPixelArrow direction="right" size={16} color="#000000" />
               </button>
               <button
