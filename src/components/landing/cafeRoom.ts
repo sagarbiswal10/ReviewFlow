@@ -1,3 +1,4 @@
+import { walnut, timberSlats, foliage } from './cafeSurfaces';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -32,7 +33,13 @@ export function mesh(
 }
 export const solid = (color: string, roughness = 0.56, metalness = 0.05) =>
   new T.MeshStandardMaterial({ color, roughness, metalness });
-export const lit = (color: string) => new T.MeshBasicMaterial({ color });
+export const lit = (color: string) =>
+  new T.MeshStandardMaterial({
+    color: '#08050c',
+    emissive: color,
+    emissiveIntensity: 1.65,
+    roughness: 0.32,
+  });
 export const box = (
   p: T.Object3D,
   m: T.Material,
@@ -70,8 +77,7 @@ export function room(
 ) {
   const pastry = solid('#d5883a'),
     crust = solid('#ffca73');
-  const green = solid('#21482f'),
-    olive = solid('#53713c');
+  const plant = foliage(scene);
   const set = new T.Group();
   scene.add(set);
   const black = solid('#16121e'),
@@ -119,20 +125,8 @@ export function room(
     r: number,
     t: number,
   ) => mesh(set, new T.TorusGeometry(r, t, 8, 28), m, x, y, z);
-  const wood = solid('#ffffff');
-  wood.map = canvasMap(512, 512, (c) => {
-    c.fillStyle = '#7d4938';
-    c.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 3000; i++) {
-      c.fillStyle = i % 2 ? '#ffc07918' : '#13071722';
-      c.fillRect(
-        Math.random() * 640 - 128,
-        Math.random() * 512,
-        Math.random() * 170,
-        Math.random() * 2,
-      );
-    }
-  });
+  const wood = walnut();
+  timberSlats(scene, wood);
   const floor = solid('#ffffff', 0.23);
   floor.map = canvasMap(512, 512, (c) => {
     c.fillStyle = '#393343';
@@ -201,9 +195,25 @@ export function room(
     sprite.scale.setScalar(1.2);
     set.add(sprite);
   }
+  const coffee = solid('#38180b', 0.11, 0);
   function cup(x: number, y: number, z: number) {
-    cyl(ceramic, x, y + 0.055, z, 0.059, 0.106, 0.043);
-    cyl(black, x, y + 0.109, z, 0.052, 0.003);
+    const bowl = new T.LatheGeometry(
+      [
+        new T.Vector2(0, 0),
+        new T.Vector2(0.04, 0),
+        new T.Vector2(0.044, 0.006),
+        new T.Vector2(0.052, 0.032),
+        new T.Vector2(0.059, 0.101),
+        new T.Vector2(0.058, 0.11),
+        new T.Vector2(0.055, 0.112),
+        new T.Vector2(0.052, 0.11),
+        new T.Vector2(0.05, 0.088),
+        new T.Vector2(0, 0.08),
+      ],
+      32,
+    );
+    mesh(set, bowl, ceramic, x, y, z);
+    cyl(coffee, x, y + 0.098, z, 0.052, 0.003);
     ring(ceramic, x + 0.057, y + 0.061, z, 0.027, 0.007);
     pool(x, y + 0.002, z, 0.26, 0.16, 'black', 0.88);
   }
@@ -287,8 +297,6 @@ export function room(
       block(black, s * x, 1.4, 6.8, 0.095, 2.8, 0.12);
     block(violet, s * 1.06, 1.34, 6.88, 0.035, 2.68, 0.035);
     pool(s * 1.04, 0.003, 7.75, 1.1, 5, '#9224ff', 0.62);
-    for (let i = 0; i < 24; i++)
-      block(wood, s * 4.28, 1.5, i * 0.31 - 0.72, 0.08, 3, 0.045);
     for (const z of [2.42, 4.95]) {
       const x = 2.12 * s;
       bulb(x, 2.25, z);
@@ -354,29 +362,15 @@ export function room(
       const x = s * (z > 1 ? 1.66 : 3.43);
       cyl(black, x, 0.34, z, 0.33, 0.68, 0.24);
       cyl(gold, x, 0.64, z, 0.338, 0.022);
-      for (let i = 0; i < 29; i++) {
-        const a = i * 2.4,
-          l = 0.24 + Math.random() * 0.39;
-        const leaf = mesh(
-          set,
-          new T.SphereGeometry(1, 8, 6),
-          i % 2 ? green : olive,
-          x + 0.25 * Math.cos(a),
-          0.68 + l * 0.73,
-          z + 0.25 * Math.sin(a),
-        );
-        leaf.scale.set(0.087, l, 0.033);
-        leaf.rotation.set(
-          0,
-          Math.PI / 2 - a,
-          -0.3 - Math.random() * 0.8,
-          'YXZ',
-        );
-      }
+      plant(x, z);
     }
   }
   block(black, 0, 0.49, 0.55, 5.9, 0.98, 0.68);
-  const stone = solid('#ffffff', 0.29);
+  const stone = new T.MeshPhysicalMaterial({
+    roughness: 0.39,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.23,
+  });
   stone.map = canvasMap(2048, 384, (c) => {
     c.fillStyle = '#241f29';
     c.fillRect(0, 0, 2048, 384);
@@ -407,7 +401,7 @@ export function room(
   for (const [surface, scale, repeat] of [
     [stone, 0.00085, 3],
     [floor, 0.0018, 12],
-    [wood, 0.00065, 1],
+
     [steel, 0.00018, 1],
     [gold, 0.00013, 1],
   ] as const) {
@@ -420,7 +414,7 @@ export function room(
         c.fillRect(
           Math.random() * 512,
           Math.random() * 512,
-          brushed ? 95 : surface === wood ? 32 : 2,
+          brushed ? 95 : 2,
           1,
         );
       }
@@ -456,8 +450,6 @@ export function room(
     surface.bumpScale = scale;
   }
   block(stone, 0, 1, 0.55, 6.08, 0.08, 0.86);
-  for (let i = -48; i <= 48; i++)
-    block(wood, i * 0.06, 0.5, 0.9, 0.036, 0.89, 0.04);
   for (const y of [0.082, 0.938]) block(violet, 0, y, 0.93, 5.9, 0.026, 0.036);
   pool(0, 0.003, 1.06, 8, 1.6, '#ad25ff', 0.69);
   for (const x of [1.29, -0.86]) cup(x, 1.042, 0.61);
@@ -527,7 +519,10 @@ export function room(
     const o = mesh(set, mergeGeometries(list), m, 0, 0, 0);
     o.receiveShadow = true;
     o.castShadow =
-      m !== floor && m !== black && m instanceof T.MeshStandardMaterial;
+      m !== floor &&
+      m !== black &&
+      m instanceof T.MeshStandardMaterial &&
+      !m.emissive.getHex();
   }
   scene.add(new T.HemisphereLight(0xffe0ff, 0xb4879c, 0.78));
   const key = new T.SpotLight(0xffebd3, 20, 7, 1.02, 0.86);
@@ -535,7 +530,9 @@ export function room(
   key.target.position.set(0, 1.28, 0);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
-  key.shadow.normalBias = 0.008;
+  key.shadow.camera.near = 0.25;
+  key.shadow.camera.far = 6;
+  key.shadow.normalBias = 0.004;
   key.shadow.bias = -0.0004;
   scene.add(key, key.target);
   for (const [x, y, z, color, intensity] of [
@@ -568,8 +565,8 @@ export function room(
     }),
   );
   scene.add(rain);
-  return (t: number) => {
-    rain.visible = t < 4;
+  return (position: number, t: number) => {
+    rain.visible = position < 4;
     if (rain.visible) {
       for (let i = 1; i < drops.length; i += 6) {
         drops[i] = (i * 0.713 + 5 - ((t * 5.7) % 5)) % 5;

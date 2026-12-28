@@ -35,6 +35,7 @@
 }
 .cj header,
 .cj footer {
+  pointer-events: none;
   position: absolute;
   left: 0;
   width: 100%;
@@ -51,11 +52,11 @@
   width: 34px;
   border-radius: 10px;
 }
-.cj header span,
-.cj input {
+.cj header span {
   flex: 1;
 }
 .cj button {
+  pointer-events: auto;
   display: grid;
   place-items: center;
   width: 42px;
@@ -71,12 +72,7 @@
 .cj footer {
   bottom: 0;
   background: linear-gradient(transparent, #07020bde);
-  font-variant-numeric: tabular-nums;
-}
-.cj input {
-  accent-color: #d6adff;
-  cursor: pointer;
-  min-width: 0;
+  justify-content: center;
 }
 .cj p,
 .cj footer div:not(:empty) {
@@ -94,4 +90,37 @@
 .cj footer div:not(:empty) {
   top: 0;
   transform: translate(-50%, -100%);
+}
+
+.cj-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  scrollbar-width: none;
+}
+.cj-scroll::after {
+  content: '';
+  display: block;
+  height: 800dvh;
+}
+.cj-stage {
+  height: 100%;
+  position: sticky;
+  top: 0;
+}
+.cj .cj-hint {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: auto;
+  border-radius: 28px;
+  padding: 0 20px;
+}
+
+.cj footer:has(:only-child) {
+  background: none;
+}
+.cj-hint[data-return='true'] svg {
+  transform: rotate(180deg);
 }

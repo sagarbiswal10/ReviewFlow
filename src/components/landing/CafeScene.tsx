@@ -39,11 +39,11 @@ export async function createCafe(canvas: HTMLCanvasElement) {
   const move = actors(scene, people),
     lift = phone(camera, logo, view.texture);
   // Prepare the first frame before starting the dialogue clock.
-  move(0);
+  move(0, 0, Infinity);
   await renderer.compileAsync(scene, camera);
   let width = 0,
     height = 0;
-  function render(t: number) {
+  function render(t: number, elapsed: number, speech: number) {
     if (width !== canvas.clientWidth || height !== canvas.clientHeight) {
       width = canvas.clientWidth;
       height = canvas.clientHeight;
@@ -84,9 +84,9 @@ export async function createCafe(canvas: HTMLCanvasElement) {
       1.59 - 0.15 * walk - 0.245 * look - (0.51 * glance) / 1.94 - nod,
       Math.max(0.831, camera.position.z - 3.3),
     );
-    move(t);
+    move(elapsed, t, speech);
     const phoneDepth = lift(t);
-    rain(t);
+    rain(t, elapsed);
     if (t > 12.65 && t < 15.8) {
       camera.visible = false;
       lens.position.set(0.28, 1.5, 1.32);
@@ -103,6 +103,7 @@ export async function createCafe(canvas: HTMLCanvasElement) {
   function dispose() {
     const resources = new Set<{ dispose: () => void }>([logo, qr]);
     scene.traverse((o) => {
+      if (o instanceof T.InstancedMesh) resources.add(o);
       if (o instanceof T.SkinnedMesh) resources.add(o.skeleton);
       if (o instanceof T.SpotLight) resources.add(o.shadow);
       if (

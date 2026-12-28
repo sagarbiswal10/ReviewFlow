@@ -1,36 +1,49 @@
-// Schedule dialogue independently of GPU frame delivery. Only explicit seeks
-// or playback changes should reposition a voice that is already playing.
-export function soundtrack() {
+export function soundtrack(onBlocked: () => void) {
   const tracks = ['rain', 'room', 'greeting', 'sure'].map(
     (name) => new Audio('/cafe/' + name + '.mp3'),
   );
-  const starts = [0, 0, 8, 11.79];
-  const timers: number[] = [];
-  tracks[0].loop = tracks[1].loop = true;
+  const [rain, room, barista, customer] = tracks;
+  rain.loop = room.loop = true;
+  let muted = false,
+    active = false,
+    voice: HTMLAudioElement | undefined;
   function pause() {
-    timers.splice(0).forEach(clearTimeout);
     tracks.forEach((a) => a.pause());
+    active = false;
+    voice = undefined;
   }
-  function mix(t: number) {
-    const inside = Math.min(1, Math.max(0, (t - 2.2) / 1.6));
-    tracks[0].volume = 0.53 - 0.45 * inside;
-    tracks[1].volume = 0.07 + 0.29 * inside;
-  }
-  function play(t: number, onBlocked: () => void) {
-    pause();
-    mix(t);
-    tracks.forEach((a, i) => {
-      const offset = t - starts[i];
-      if (!a.loop && offset >= (a.duration || 4)) return;
-      a.currentTime = Math.max(0, offset) % (a.duration || 100);
-      function start() {
-        a.play().catch((e) => {
-          if (e.name === 'NotAllowedError') onBlocked();
-        });
+  function play(a: HTMLAudioElement) {
+    a.play().catch((e) => {
+      if (e.name === 'NotAllowedError') {
+        mute(true);
+        onBlocked();
       }
-      if (offset < 0) timers.push(window.setTimeout(start, -offset * 1000));
-      else start();
     });
   }
-  return { play, mix, pause };
+  function mute(value: boolean) {
+    muted = value;
+    if (value) pause();
+    else {
+      play(rain);
+      play(room);
+      active = true;
+    }
+  }
+  function update(position: number, speech: number) {
+    if (muted) return;
+    const inside = Math.min(1, Math.max(0, (position - 2.2) / 1.6));
+    rain.volume = 0.53 - 0.45 * inside;
+    room.volume = 0.07 + 0.29 * inside;
+    if (!active) mute(false);
+    const next = speech < 3.78 ? barista : speech < 5.2 ? customer : undefined;
+    if (next !== voice) {
+      voice?.pause();
+      voice = next;
+      if (next) {
+        next.currentTime = Math.max(0, speech - (next === customer ? 3.78 : 0));
+        play(next);
+      }
+    }
+  }
+  return { update, pause, mute };
 }

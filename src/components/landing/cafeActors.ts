@@ -30,7 +30,7 @@ const cues: [number, string][] = [
   [3.04, 'U'],
 ];
 export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
-  const updates: ((t: number) => void)[] = [];
+  const updates: ((t: number, position: number, v: number) => void)[] = [];
   function add(g: GLTF, x: number, z: number, turn: number, id: number) {
     const staff = id === 0;
     const root = clone(g.scene);
@@ -61,16 +61,16 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
         /Spine|Neck|Head|Arm|Hand|Shoulder/.test(k.name),
       );
     const gesture = mix.clipAction(clip).play();
-    const talkStart = 8;
+
     const hips = root.getObjectByName('Hips')!;
     const head = root.getObjectByName('Head')!;
-    updates.push((t) => {
+    updates.push((t, position, v) => {
       // Tables are fully out of view before the conversation starts.
       if (!staff) {
-        root.visible = t < 5.8;
+        root.visible = position < 5.8;
         if (!root.visible) return;
       }
-      const v = t - talkStart;
+
       gesture.setEffectiveWeight(
         staff
           ? 0.72 * gestureWindow(v, -0.45, 3.55)
@@ -117,7 +117,8 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
     add(guest, 2.12 * s, z + 0.78, Math.PI, i * 2 + 1);
     add(friend, 2.12 * s, z - 0.78, 0, i * 2 + 2);
   }
-  return (t: number) => updates.forEach((fn) => fn(t));
+  return (t: number, position: number, speech: number) =>
+    updates.forEach((fn) => fn(t, position, speech));
 }
 function gestureWindow(t: number, a: number, b: number) {
   return (
