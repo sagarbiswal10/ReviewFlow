@@ -1,87 +1,32 @@
+import type { CafeAssets } from './cafeAssets';
 import * as T from 'three';
 import { box, canvasMap, mesh, plane, solid } from './cafeRoom';
 
 export const ease = (t: number, a: number, b: number) =>
   T.MathUtils.smootherstep(t, a, b);
-export function dateTable(scene: T.Scene, logo: T.Texture, qr: T.Texture) {
+export function dateTable(
+  scene: T.Scene,
+  logo: T.Texture,
+  qr: T.Texture,
+  { place }: CafeAssets,
+) {
   const table = new T.Group();
   scene.add(table);
   table.position.set(2.12, 0.796, 2.42);
-  const porcelain = solid('#ede4d8', 0.19),
-    brass = solid('#efbe73', 0.23, 0.84),
+  const brass = solid('#efbe73', 0.23, 0.84),
     linen = solid('#ead1bf', 0.97),
     leather = solid('#281834', 0.48);
-  const dish = new T.LatheGeometry(
-    [
-      [0, 0.004],
-      [0.083, 0.004],
-      [0.131, 0.021],
-      [0.131, 0.026],
-      [0.122, 0.027],
-      [0.081, 0.013],
-      [0, 0.013],
-    ].map(([r, y]) => new T.Vector2(r, y)),
-    48,
-  );
   const fork = new T.Group();
   const portions: T.Object3D[] = [];
   for (const side of [-1, 1]) {
     const z = side * 0.3;
-    const plate = mesh(table, dish, porcelain, 0, 0, z);
-    plate.castShadow = plate.receiveShadow = true;
-    mesh(
-      table,
-      new T.TorusGeometry(0.122, 0.0017, 6, 48),
-      brass,
-      0,
-      0.027,
-      z,
-    ).rotation.x = Math.PI / 2;
+    place(table, 'plate', 0, 0, z, 1.36);
     const food = new T.Group();
     table.add(food);
-    food.position.set(0, 0.014, z);
+    food.position.set(0, 0.012, z);
     portions.push(food);
-    const pasta = new T.InstancedMesh(
-      new T.TorusGeometry(0.046, 0.0037, 6, 36, 5.6),
-      solid(side === 1 ? '#e88e37' : '#a5a442', 0.32),
-      26,
-    );
-    const dummy = new T.Object3D();
-    for (let i = 0; i < 26; i++) {
-      dummy.position.set(
-        0.017 * Math.sin(i * 3),
-        i * 0.0017 + 0.006,
-        0.014 * Math.cos(i * 2),
-      );
-      dummy.rotation.set(1.57 + 0.21 * Math.cos(i), 0.23 * i, i * 0.72);
-      dummy.scale.setScalar(1.27 - i * 0.022);
-      dummy.updateMatrix();
-      pasta.setMatrixAt(i, dummy.matrix);
-    }
-    food.add(pasta);
-    const tomato = solid('#cd3416', 0.22),
-      basil = solid('#57813a');
-    for (let i = 0; i < 7; i++) {
-      const a = i * 2.4;
-      mesh(
-        food,
-        new T.SphereGeometry(0.015, 14, 10),
-        tomato,
-        0.064 * Math.cos(a),
-        0.019,
-        0.064 * Math.sin(a),
-      );
-      const leaf = mesh(
-        food,
-        new T.SphereGeometry(0.014, 10, 8),
-        basil,
-        0.039 * Math.cos(a),
-        0.044,
-        0.035 * Math.sin(a),
-      );
-      leaf.scale.set(0.9, 0.19, 1.8);
-      leaf.rotation.y = a;
-    }
+    if (side === 1) place(food, 'croissant', 0, 0, 0, 0.97, 0.32);
+    else place(food, 'cake', 0, 0, 0, 0.71, -0.18);
     box(table, linen, 0.176, 0.004, z, 0.066, 0.008, 0.181, 0.003);
     const utensil = side === 1 ? fork : new T.Group();
     table.add(utensil);
@@ -101,40 +46,19 @@ export function dateTable(scene: T.Scene, logo: T.Texture, qr: T.Texture) {
         0.034,
         0.001,
       );
-    const glass = new T.MeshPhysicalMaterial({
-      color: '#fff4ef',
-      roughness: 0.08,
-      transparent: true,
-      opacity: 0.3,
-      depthWrite: false,
-      clearcoat: 1,
-    });
-    const x = 0.293;
+    const x = 0.295;
+    place(table, 'saucer', x, 0.001, z * 0.66, 1.02);
+    place(table, 'cup', x, 0.01, z * 0.66, 1, 0);
     mesh(
       table,
-      new T.CylinderGeometry(0.04, 0.032, 0.142, 32, 1, true),
-      glass,
+      new T.CircleGeometry(0.047, 40),
+      solid('#4e2313', 0.21, 0),
       x,
-      0.071,
-      z * 0.69,
-    );
-    mesh(
-      table,
-      new T.TorusGeometry(0.04, 0.0018, 6, 36),
-      porcelain,
-      x,
-      0.142,
-      z * 0.69,
-    ).rotation.x = 1.57;
-    mesh(
-      table,
-      new T.CylinderGeometry(0.036, 0.031, 0.105, 32),
-      solid(side === 1 ? '#e79221' : '#8b182f', 0.18),
-      x,
-      0.055,
-      z * 0.69,
-    );
+      0.066,
+      z * 0.66 - 0.013,
+    ).rotation.x = -Math.PI / 2;
   }
+  place(table, 'pot', 0.32, 0.002, 0, 0.77, 1.55);
   const stand = new T.Group();
   table.add(stand);
   stand.position.set(0.015, 0, -0.091);
@@ -176,8 +100,8 @@ export function dateTable(scene: T.Scene, logo: T.Texture, qr: T.Texture) {
     [
       'BENGALURU     20:48',
       '-------------------',
-      'Pasta × 2      ₹790',
-      'Coolers × 2    ₹320',
+      'Pastries       ₹790',
+      'Coffee × 2     ₹320',
       '-------------------',
       'Total        ₹1,110',
       '',
@@ -215,6 +139,15 @@ export function dateTable(scene: T.Scene, logo: T.Texture, qr: T.Texture) {
   });
   plane(display, graph, 0, 0.142, 0.0062, 0.44, 0.26);
   plane(display, logo, 0, 0.14, -0.0062, 0.065, 0.061).rotation.y = Math.PI;
+  table.traverse((obj) => {
+    if (
+      obj instanceof T.Mesh &&
+      obj.material instanceof T.MeshStandardMaterial
+    ) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
   return (t: number, hands?: { fork: T.Vector3; bill: T.Vector3 }) => {
     const meal = ease(t, 5.7, 7.6);
     portions.forEach((o) => o.scale.setScalar(1 - 0.94 * meal));

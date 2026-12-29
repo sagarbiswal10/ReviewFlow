@@ -12,8 +12,9 @@ function reach(
   amount: number,
 ) {
   if (!amount) return;
-  const hand = root.getObjectByName(side + 'Hand')!;
-  const chain = ['ForeArm', 'Arm'].map((name) =>
+  const hand = root.getObjectByName(side + 'HandMiddle1')!;
+
+  const chain = ['Hand', 'ForeArm', 'Arm'].map((name) =>
     root.getObjectByName(side + name)!,
   );
   const previous = chain.map((b) => b.quaternion.clone());
@@ -60,25 +61,25 @@ function skinRelief() {
   return texture;
 }
 
-export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
+export function actors(scene: T.Scene, [host, guest, friend, waiter]: GLTF[]) {
   const jaw = { value: 0 };
   const props = { fork: new T.Vector3(), bill: new T.Vector3() };
   const updates: ((t: number, position: number) => void)[] = [];
   function add(g: GLTF, x: number, z: number, turn: number, id: number) {
-    const staff = g === host;
+    const staff = g === host || g === waiter;
     const couple = id === 1 || id === 2;
     const root = clone(g.scene);
     root.position.set(x, 0, z);
     root.rotation.y = turn;
-    if (staff) root.scale.setScalar(1.125);
-    if (!staff) root.scale.setScalar(g === guest ? 0.9 : 0.93);
+    if (staff) root.scale.setScalar(g === host ? 1.125 : 1.05);
+    if (!staff) root.scale.setScalar(g === guest ? 1.02 : 1.06);
     scene.add(root);
     const faces: T.Mesh[] = [];
     root.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;
       o.frustumCulled = false;
-      o.castShadow = staff && !o.material.transparent;
-      o.receiveShadow = staff;
+      o.castShadow = (staff || couple) && !o.material.transparent;
+      o.receiveShadow = staff || couple;
       const mat = o.material as T.MeshStandardMaterial;
       if (mat.map) mat.map.anisotropy = 4;
       if (mat.name === 'Chef jacket' && id === 0) {
@@ -99,33 +100,9 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
         }
         pos.needsUpdate = true;
       }
-      if (mat.name === 'Skin' && couple) {
-        o.material = mat.clone();
-        o.material.color.set(id === 1 ? '#ce9276' : '#eabe97');
-      }
-      // The guest rig has no visemes. Weight the lower lip and jaw in its
-      // normalized bind coordinates, before the skeleton moves the head.
-      if (id === 1 && ['Skin', 'Skin details', 'Tongue'].includes(mat.name)) {
-        if (mat === o.material) o.material = mat.clone();
-        (o.material as T.MeshStandardMaterial).onBeforeCompile = (shader) => {
-          shader.uniforms.voiceLevel = jaw;
-          shader.vertexShader =
-            'uniform float voiceLevel;\n' +
-            shader.vertexShader.replace(
-              '#include <begin_vertex>',
-              `
-          #include <begin_vertex>
-          float chin=smoothstep(.73,.765,position.y)*(1.-smoothstep(.786,.801,position.y));
-          vec2 lip=(vec2(abs(position.x),position.y)-vec2(.024,.787))*vec2(66.,97.);
-          transformed.y+=.0055*exp(-dot(lip,lip))*smoothstep(-.03,.01,position.z);
-          transformed.y-=voiceLevel*.008*chin*smoothstep(-.09,.01,position.z);
-          `,
-            );
-        };
-      }
-      if (mat.name === 'Skin' && staff) {
-        mat.color.set('#dfbeae');
-        mat.bumpMap = skinRelief();
+      if (mat.name === 'Skin') {
+        if (g === host) mat.color.set('#dfbeae');
+        mat.bumpMap ??= skinRelief();
         mat.bumpScale = 0.24;
         mat.roughness = 0.77;
         // Approximate tissue scattering with a warm, wrapped diffuse lobe.
@@ -175,10 +152,10 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
     root.traverse((o) => {
       if (o instanceof T.Bone) bones.push(o);
     });
-    const bind = bones.map((b) => b.quaternion.clone());
+    const walking = g.animations.find((clip) => clip.name === 'Walk');
+    const stride = walking ? mix.clipAction(walking).play() : null;
     const pose = bones.map((b) => b.quaternion.clone());
-    const rest = hips.position.clone(),
-      last = rest.clone();
+    const last = hips.position.clone();
     updates.push((t, position) => {
       const leaving = couple && position > 17;
       if (id === 5) {
@@ -193,14 +170,30 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
         if (!root.visible) return;
       }
 
+      const approach = ease(position, 5.8, 7.45);
+      const retreat = ease(position, 9.5, 12);
+      const walkingWeight = leaving
+        ? 1
+        : id === 5
+          ? 0.78 * (Math.sin(Math.PI * approach) + Math.sin(Math.PI * retreat))
+          : 0;
+      stride?.setEffectiveWeight(walkingWeight);
       gesture.setEffectiveWeight(
-        staff ? 0.22 : 0.19 + 0.16 * Math.sin(t * 1.6 + id * 3),
+        (1 - walkingWeight) *
+          (staff ? 0.18 : 0.26 + 0.19 * Math.sin(t * 1.6 + id * 3)),
       );
-      base.setEffectiveWeight(staff ? 1 - gesture.getEffectiveWeight() : 1);
+      base.setEffectiveWeight(1 - walkingWeight - gesture.getEffectiveWeight());
       // Undo procedural offsets before sampling again, even on a held frame.
       bones.forEach((b, i) => b.quaternion.copy(pose[i]));
       hips.position.copy(last);
-      mix.setTime(t * (staff ? 0.86 : 0.78 + id * 0.065) + id * 1.39);
+      const walk = ease(position, 20.1, 24.4);
+      mix.setTime(
+        leaving
+          ? walk * 3.45 + id * 0.32
+          : id === 5
+            ? (approach + retreat) * 1.5
+            : t * (staff ? 0.86 : 0.78 + id * 0.065) + id * 1.39,
+      );
       bones.forEach((b, i) => pose[i].copy(b.quaternion));
       last.copy(hips.position);
       if (!staff) {
@@ -214,41 +207,8 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
         ? 0.045 * Math.sin(t * 3)
         : 0.09 * Math.cos(t * 2 + id);
       if (leaving) {
-        // Start each walking pose from the imported bind transforms.
-        const walk = ease(position, 20.1, 24.4);
-        root.position.set(
-          id === 1 ? -0.39 : 0.39,
-          0.026 * Math.abs(Math.sin(walk * 32)),
-          3 + 4.56 * walk,
-        );
+        root.position.set(id === 1 ? -0.36 : 0.36, 0, 3 + 4.56 * walk);
         root.rotation.y = 0;
-        hips.position.copy(rest);
-        bones.forEach((b, i) => {
-          b.quaternion.copy(bind[i]);
-          const stride =
-            Math.sin(walk * 32) * (b.name.startsWith('Left') ? 1 : -1);
-          if (b.name.endsWith('UpLeg')) b.rotateX(0.38 * stride);
-          if (/^(Left|Right)Leg$/.test(b.name))
-            b.rotateX(0.42 * Math.max(0, -stride));
-          if (/^(Left|Right)Arm$/.test(b.name)) {
-            // Swing around the body's axes, independent of each rig's arm roll.
-            const aim = new T.Vector3(
-              b.name === 'Left' ? 0.14 : -0.14,
-              -1,
-              0.28 * stride,
-            ).normalize();
-            const parent = b
-              .parent!.getWorldQuaternion(new T.Quaternion())
-              .invert();
-            const axis = new T.Vector3(0, 1, 0).applyQuaternion(b.quaternion);
-            b.quaternion.premultiply(
-              new T.Quaternion().setFromUnitVectors(
-                axis,
-                aim.applyQuaternion(parent),
-              ),
-            );
-          }
-        });
       } else if (couple) {
         root.position.x = x;
         root.position.y = 0;
@@ -265,12 +225,18 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
             root,
             'Right',
             new T.Vector3(
-              2.35 - 0.054 * down,
-              1.12 - 0.26 * down,
-              2.98 - 0.11 * down,
+              2.29 - 0.02 * down,
+              1.05 - 0.22 * down,
+              2.84 - 0.08 * down,
             ),
             ease(position, 4, 5) * (1 - ease(position, 7.6, 8.1)),
           );
+          for (const digit of ['Index', 'Middle', 'Ring', 'Pinky']) {
+            for (const link of [2, 3])
+              root
+                .getObjectByName('RightHand' + digit + link)
+                ?.rotateX(0.55 * (1 - down));
+          }
           root
             .getObjectByName('RightHandMiddle1')!
             .getWorldPosition(props.fork);
@@ -299,10 +265,12 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
       }
       if (id === 5)
         root.getObjectByName('LeftHandMiddle1')!.getWorldPosition(props.bill);
-      if (!staff) return;
-      head.rotation.x += id === 5 ? 0.12 : 0.045;
+      if (staff) head.rotation.x += id === 5 ? 0.12 : 0.045;
       const blink = Math.pow(
-        Math.max(0, Math.cos(t * 2.13 + 2.1 + 0.38 * Math.sin(t * 1.7))),
+        Math.max(
+          0,
+          Math.cos(t * 2.13 + id * 1.5 + 2.1 + 0.38 * Math.sin(t * 1.7)),
+        ),
         180,
       );
       for (const m of faces) {
@@ -312,7 +280,22 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
         function set(name: string, value: number) {
           if (name in indices) weights[indices[name]] = value;
         }
-        set('mouthSmile', 0.72 + 0.11 * Math.sin(t * 1.3));
+        const talking = id === 1 && position > 12 && position < 15;
+        const chatter =
+          couple && !leaving && position < 8
+            ? Math.max(0, Math.sin(t * 2 + id * 3)) *
+              (0.12 + 0.09 * Math.sin(t * 18))
+            : 0;
+        set(
+          'mouthSmile',
+          (staff ? 0.54 : 0.41) + 0.13 * Math.sin(t * 1.3 + id),
+        );
+        set('jawOpen', talking ? jaw.value * 0.38 : chatter);
+        if (talking) {
+          set('viseme_aa', jaw.value * 0.42);
+          set('viseme_E', jaw.value * (0.16 + 0.15 * Math.sin(12 * t)));
+          set('viseme_PP', 0.18 * (1 - jaw.value));
+        }
         const rest = 0.16 + 0.034 * Math.sin(2.41 * t);
         set('eyeBlinkLeft', rest + (1 - rest) * blink);
         set('eyeBlinkRight', rest + (1 - rest) * blink);
@@ -320,7 +303,7 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
       }
     });
   }
-  add(host, 2.85, 2.42, -Math.PI / 2, 5);
+  add(waiter, 2.85, 2.42, -Math.PI / 2, 5);
   add(host, 0, -0.33, 0, 0);
   for (const [i, z] of [2.42, 4.95].entries()) {
     const s = i ? -1 : 1;

@@ -24,3 +24,34 @@ mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 
 Characters exported by Ara 3D Gen may be used in commercial and non-commercial
 projects without attribution.
+
+ReviewFlow café environment • public/cafe/art
+
+The dining guests and waiter are custom Ara 3D Gen / MakeHuman exports using
+the license and motion capture credits above. The posed phone grip was baked
+from the male guest’s weighted hand and forearm. Models have been simplified,
+quantized and encoded with Meshopt, with selected face shapes and WebP maps.
+
+Poly Haven assets (CC0 1.0 Universal, https://polyhaven.com/license)
+Retrieved through https://github.com/zuujis-cc0 mirrors. Models were rescaled,
+simplified, retargeted to the café materials and compressed for web display.
+
+chair.glb         https://polyhaven.com/a/dining_chair_02
+table.glb         https://polyhaven.com/a/round_wooden_table_01
+china.glb         https://polyhaven.com/a/tea_set_01
+croissant.glb     https://polyhaven.com/a/croissant
+cake.glb          https://polyhaven.com/a/strawberry_chocolate_cake
+pendant.glb       https://polyhaven.com/a/modern_ceiling_lamp_01
+lantern.glb       https://polyhaven.com/a/street_lamp_01
+night.hdr         https://polyhaven.com/a/modern_buildings_night
+walnut maps       https://polyhaven.com/a/american_walnut_veneer
+granite maps      https://polyhaven.com/a/granite_tile
+plaster maps      https://polyhaven.com/a/clay_plaster
+
+plant.glb adapts DiffuseTransmissionPlant from the Khronos sample assets
+https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DiffuseTransmissionPlant
+Original model © 2021 Rico Cilliers, CC0 1.0, https://polyhaven.com/a/potted_plant_02
+Materials and animation © 2024 Darmstadt Graphics Group GmbH, Eric Chadwick,
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Fireflies, lights and animation were removed. Geometry was simplified into
+two levels of detail, materials adapted and textures compressed.

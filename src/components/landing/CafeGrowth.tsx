@@ -2,7 +2,7 @@ import { MapPin, Phone, Search, Star } from 'lucide-react';
 const months = [128, 134, 139, 148, 162, 178];
 const feedback = [
   'A quiet corner for two.',
-  'Loved the fresh pasta.',
+  'Loved the fresh croissants.',
   'The team made us feel at home.',
 ];
 export function CafeGrowth({ progress }: { progress: number }) {

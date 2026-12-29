@@ -1,3 +1,5 @@
+import { wetPaving } from './cafeSurfaces';
+import { loadCafeAssets } from './cafeAssets';
 import { dateTable, ease } from './cafeDate';
 import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -10,14 +12,16 @@ import { phone } from './cafePhone';
 export async function createCafe(canvas: HTMLCanvasElement) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const textures = new T.TextureLoader();
-  const [people, logo, qr] = await Promise.all([
+  const [people, logo, qr, assets, hand] = await Promise.all([
     Promise.all(
-      ['host', 'guest', 'friend'].map((name) =>
+      ['host', 'guest', 'friend', 'art/waiter'].map((name) =>
         loader.loadAsync('/cafe/' + name + '.glb'),
       ),
     ),
     textures.loadAsync('/reviewflow-logo.png'),
     textures.loadAsync('/cafe/code.svg'),
+    loadCafeAssets(loader, textures),
+    loader.loadAsync('/cafe/art/grip.glb'),
   ]);
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -28,19 +32,29 @@ export async function createCafe(canvas: HTMLCanvasElement) {
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(56, 1, 0.015, 34);
-  scene.background = new T.Color('#110c21');
+  scene.background = assets.sky;
+  scene.backgroundIntensity = 0.028;
+  scene.backgroundBlurriness = 0.035;
+  scene.backgroundRotation.y = 1.8;
+  scene.environment = assets.sky;
+  scene.environmentRotation.y = scene.backgroundRotation.y;
+  scene.environmentIntensity = 0.22;
   scene.fog = new T.FogExp2('#21162e', 0.044);
   scene.add(camera);
   const view = new T.WebGLRenderTarget(320, 660);
   const lens = new T.PerspectiveCamera(76, 320 / 660, 0.025, 12);
   const lamps: T.Vector3[] = [];
-  const rain = room(scene, logo, lamps);
-  const dinner = dateTable(scene, logo, qr);
+  const rain = room(scene, logo, lamps, assets);
+  const dinner = dateTable(scene, logo, qr, assets);
   dinner(0);
+  const updateInstances = assets.batch(scene);
+  updateInstances(new T.Vector3(0, 1.52, 1.85));
   const bounce = bakeRoomLight(renderer, scene);
+  const paving = wetPaving(assets.pavingNormal);
+  scene.add(paving);
   const optics = cafeOptics(renderer, camera, lamps);
   const move = actors(scene, people),
-    lift = phone(camera, view.texture);
+    lift = phone(camera, view.texture, hand.scene);
   // Warm the skinned materials before the opening shot.
   move(0, 0);
   await renderer.compileAsync(scene, camera);
@@ -49,9 +63,9 @@ export async function createCafe(canvas: HTMLCanvasElement) {
     [0, 0, 1.52, 11.9, 0, 1.63, 6.7, 56],
     [3, 0, 1.55, 6.28, 0.29, 1.34, 2.75, 56],
     [4.4, 0.11, 1.47, 3.65, 2.12, 1.08, 2.42, 49],
-    [5.8, 0.23, 1.26, 2.52, 2.12, 1.05, 2.42, 44],
-    [7.6, 0.42, 1.33, 2.24, 2.12, 1.15, 2.42, 50],
-    [9, 0.88, 1.52, 2.68, 2.12, 0.96, 2.42, 49],
+    [5.8, -0.03, 1.19, 2.73, 2.12, 1.1, 2.42, 38],
+    [7.6, 0.04, 1.28, 2.17, 2.12, 1.14, 2.42, 44],
+    [9, 0.89, 1.39, 2.66, 2.12, 0.99, 2.42, 45],
     [10.6, 1.83, 1.34, 2.95, 2.01, 0.896, 2.42, 44],
     [11.8, 2.086, 1.074, 2.868, 2.135, 0.947, 2.335, 41],
     [13.9, 2.135, 1, 2.8, 2.135, 0.947, 2.335, 44],
@@ -127,11 +141,25 @@ export async function createCafe(canvas: HTMLCanvasElement) {
     const mobile = Math.max(0, 1 - camera.aspect);
     camera.position.x -= mobile * 0.64 * ease(t, 3, 5) * (1 - ease(t, 7.8, 10));
     const fov = T.MathUtils.lerp(shots[i][7], shots[i + 1][7], ease(u, 0, 1));
-    camera.fov =
-      fov + mobile * (24 + 90 * ease(t, 3, 5) * (1 - ease(t, 7.95, 10)));
+    const dinnerShot = ease(t, 3, 5) * (1 - ease(t, 7.95, 10));
+    // Preserve the width across the diners without a fisheye portrait lens.
+    const fit = T.MathUtils.radToDeg(
+      2 *
+        Math.atan(
+          1.12 /
+            (Math.max(0.32, camera.aspect) *
+              camera.position.distanceTo(subject)),
+        ),
+    );
+    camera.fov = T.MathUtils.lerp(
+      fov + mobile * 24,
+      Math.max(fov, Math.min(96, fit)),
+      dinnerShot,
+    );
     camera.updateProjectionMatrix();
     camera.lookAt(subject);
     dinner(t, move(elapsed, t, voice));
+    updateInstances(camera.position);
     const phoneDepth = lift(t);
     rain(t, elapsed);
     if (portrait) {
@@ -170,6 +198,7 @@ export async function createCafe(canvas: HTMLCanvasElement) {
       renderer.setRenderTarget(null);
       camera.visible = true;
     }
+    paving.visible = t < 2.9 || (t > 21.3 && t < 24.3);
     optics.render(
       scene,
       camera.position.distanceTo(subject),
@@ -179,7 +208,7 @@ export async function createCafe(canvas: HTMLCanvasElement) {
     renderer.shadowMap.autoUpdate = true;
   }
   function dispose() {
-    const resources = new Set<{ dispose: () => void }>([logo, qr]);
+    const resources = new Set<{ dispose: () => void }>([logo, qr, assets.sky]);
     scene.traverse((o) => {
       if (o instanceof T.InstancedMesh) resources.add(o);
       if (o instanceof T.SkinnedMesh) resources.add(o.skeleton);
@@ -196,6 +225,7 @@ export async function createCafe(canvas: HTMLCanvasElement) {
       }
     });
     resources.forEach((r) => r.dispose());
+    paving.dispose();
     optics.dispose();
     bounce.dispose();
     view.dispose();

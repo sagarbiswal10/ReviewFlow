@@ -15,6 +15,7 @@ export function bakeRoomLight(renderer: T.WebGLRenderer, scene: T.Scene) {
   try {
     probe.update(renderer, scene);
     const bounce = filter.fromCubemap(capture.texture);
+    scene.environmentRotation.set(0, 0, 0);
     scene.environment = bounce.texture;
     scene.environmentIntensity = 0.92;
     return bounce;
@@ -102,6 +103,19 @@ export function cafeOptics(
         }
         rgb/=weight;
       }
+      // Opposed depth taps cancel the gradient on flat, sloping surfaces.
+      // Keep creases near the focus plane and reject distant silhouettes.
+      if(z>.3 && z<5. && radius<1.5){
+        float occlusion=0.;
+        vec2 axis=vec2(.924,.383);
+        for(int i=0;i<4;i++){
+          vec2 shift=axis*pixel*clamp(.007/(z*pixel.y),2.,12.);
+          float a=z-distanceAt(coord+shift), b=z-distanceAt(coord-shift);
+          occlusion+=smoothstep(.0006,.009,a+b)*(1.-smoothstep(.022,.075,max(abs(a),abs(b))));
+          axis=mat2(.707,.707,-.707,.707)*axis;
+        }
+        rgb*=1.-.092*occlusion;
+      }
       vec3 view=(invProjection*vec4(coord*2.-1.,1.,1.)).xyz;
       vec3 ray=mat3(eye)*normalize(view);
       float limit=z*length(view)/abs(view.z);
@@ -110,6 +124,13 @@ export function cafeOptics(
         mist+=scatter(eye[3].xyz,ray,limit,lamps[i]);
       }
       rgb+=vec3(.105,.052,.021)*mist;
+      // Balance the warm pendant light in linear HDR, then apply a gentle
+      // toe and a continuous shoulder. Preserve the luminous phone display.
+      float world=smoothstep(.23,.44,z);
+      vec3 balanced=rgb*vec3(.94,.995,1.06)*.89;
+      balanced=mix(vec3(dot(balanced,vec3(.2126,.7152,.0722))),balanced,.94);
+      balanced=balanced*balanced/(balanced+.007);
+      rgb=mix(rgb,balanced,world);
       // Roll bright highlights into display range after depth filtering.
       vec3 peak=max(rgb-.72,vec3(0.));
       rgb=min(rgb,vec3(.72))+.28*peak/(peak+.28);

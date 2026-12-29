@@ -1,5 +1,6 @@
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
-import { walnut, timberSlats, foliage } from './cafeSurfaces';
+import type { CafeAssets } from './cafeAssets';
+import { timberSlats } from './cafeSurfaces';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -70,10 +71,13 @@ export const plane = (
   h: number,
 ) =>
   mesh(p, new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }), x, y, z);
-export function room(scene: T.Scene, logo: T.Texture, lamps: T.Vector3[]) {
-  const pastry = solid('#d5883a'),
-    crust = solid('#ffca73');
-  const plant = foliage(scene);
+export function room(
+  scene: T.Scene,
+  logo: T.Texture,
+  lamps: T.Vector3[],
+  assets: CafeAssets,
+) {
+  const { place, surface } = assets;
   const set = new T.Group();
   scene.add(set);
   const black = solid('#16121e'),
@@ -121,22 +125,10 @@ export function room(scene: T.Scene, logo: T.Texture, lamps: T.Vector3[]) {
     r: number,
     t: number,
   ) => mesh(set, new T.TorusGeometry(r, t, 8, 28), m, x, y, z);
-  const wood = walnut();
+  const wood = surface('walnut', 1, 1, 0.72, '#f2c2a9');
   timberSlats(scene, wood);
-  const floor = solid('#ffffff', 0.23);
-  floor.map = canvasMap(512, 512, (c) => {
-    c.fillStyle = '#393343';
-    c.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 30000; i++) {
-      c.fillStyle = i % 2 ? '#c6abff0e' : '#09020d16';
-      c.fillRect(Math.random() * 512, Math.random() * 512, 4, 2);
-    }
-    c.strokeStyle = '#19151c';
-    c.lineWidth = 4;
-    c.strokeRect(0, 0, 512, 512);
-  });
-  floor.map.wrapS = floor.map.wrapT = T.RepeatWrapping;
-  floor.map.repeat.set(12, 18);
+  const floor = surface('granite', 6, 9, 0.55, '#9994a0');
+  const plaster = surface('plaster', 3, 1, 0.98, '#715769');
   const glow = canvasMap(128, 128, (c) => {
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
     g.addColorStop(0, 'white');
@@ -175,9 +167,8 @@ export function room(scene: T.Scene, logo: T.Texture, lamps: T.Vector3[]) {
   }
   function bulb(x: number, y: number, z: number) {
     lamps.push(new T.Vector3(x, y, z));
-    cyl(black, x, (3.65 + y) / 2, z, 0.009, 3.65 - y);
-    cyl(gold, x, y + 0.15, z, 0.055, 0.16);
-    mesh(set, new T.SphereGeometry(0.135, 20, 12), warm, x, y, z);
+    place(scene, 'pendant', x, y - 0.46, z, 1.22);
+    cyl(black, x, 3.44, z, 0.006, 0.43);
     const sprite = new T.Sprite(
       new T.SpriteMaterial({
         map: glow,
@@ -191,31 +182,27 @@ export function room(scene: T.Scene, logo: T.Texture, lamps: T.Vector3[]) {
     sprite.scale.setScalar(1.2);
     set.add(sprite);
   }
-  const coffee = solid('#38180b', 0.11, 0);
+
   function cup(x: number, y: number, z: number) {
-    const bowl = new T.LatheGeometry(
-      [
-        new T.Vector2(0, 0),
-        new T.Vector2(0.04, 0),
-        new T.Vector2(0.044, 0.006),
-        new T.Vector2(0.052, 0.032),
-        new T.Vector2(0.059, 0.101),
-        new T.Vector2(0.058, 0.11),
-        new T.Vector2(0.055, 0.112),
-        new T.Vector2(0.052, 0.11),
-        new T.Vector2(0.05, 0.088),
-        new T.Vector2(0, 0.08),
-      ],
-      32,
-    );
-    mesh(set, bowl, ceramic, x, y, z);
-    cyl(coffee, x, y + 0.098, z, 0.052, 0.003);
-    ring(ceramic, x + 0.057, y + 0.061, z, 0.027, 0.007);
-    pool(x, y + 0.002, z, 0.26, 0.16, 'black', 0.88);
+    place(scene, 'cup', x, y, z, 0.95, x * 1.8);
+    pool(x, y + 0.001, z, 0.19, 0.15, 'black', 0.76);
   }
   block(floor, 0, -0.062, 5, 12, 0.12, 18);
   block(black, 0, 3.7, 2.6, 10, 0.16, 9);
-  block(black, 0, 1.8, -1.52, 10, 3.8, 0.12);
+  for (let i = 0; i < 17; i++) {
+    block(wood, 0, 3.56, i * 0.5 - 1.25, 8.6, 0.092, 0.052);
+  }
+  for (const x of [-3.85, -1.22, 1.22, 3.85]) {
+    block(wood, x, 3.44, 2.72, 0.14, 0.19, 8.16);
+    block(warm, x, 3.351, 2.72, 0.028, 0.012, 8.06);
+  }
+  block(plaster, 0, 5, 6.51, 12, 2.9, 0.56);
+  for (const x of [-4.48, 4.48]) block(wood, x, 2.5, 6.84, 0.4, 5, 0.32);
+  block(wood, 0, 3.54, 6.96, 9, 0.13, 0.48);
+  block(gold, 0, 3.47, 7.18, 9, 0.025, 0.04);
+  block(warm, 0, 3.449, 7.07, 8.72, 0.013, 0.025);
+
+  block(plaster, 0, 1.8, -1.52, 10, 3.8, 0.12);
   for (const side of [-1, 1]) {
     const menu = canvasMap(640, 790, (c) => {
       c.fillStyle = '#19171f';
@@ -301,7 +288,12 @@ export function room(scene: T.Scene, logo: T.Texture, lamps: T.Vector3[]) {
   });
   mesh(set, new T.PlaneGeometry(3.25, 0.542), lettering, 0, 3.08, 6.86);
   mesh(set, new T.PlaneGeometry(1.34, 0.224), lettering, 0, 2.32, -1.44);
-  block(black, 0, 3.15, 6.76, 10, 0.96, 0.16);
+  block(wood, 0, 3.15, 6.76, 10, 0.96, 0.16);
+  for (const x of [
+    -3.98, -3.41, -2.84, -2.27, -1.7, 1.7, 2.27, 2.84, 3.41, 3.98,
+  ]) {
+    block(gold, x, 3.08, 6.85, 0.014, 0.7, 0.012);
+  }
   block(violet, 0, 2.69, 6.87, 2.26, 0.033, 0.04);
   const glass = new T.MeshPhysicalMaterial({
     ior: 1.52,
@@ -314,7 +306,14 @@ export function room(scene: T.Scene, logo: T.Texture, lamps: T.Vector3[]) {
     depthWrite: false,
   });
   for (const s of [-1, 1]) {
-    block(black, s * 4.4, 1.8, 2.7, 0.2, 3.8, 9);
+    block(plaster, s * 4.4, 0.46, 2.7, 0.2, 0.92, 9);
+    block(plaster, s * 4.4, 3.27, 2.7, 0.2, 0.8, 9);
+    for (const z of [1.34, 3.98, 6.3]) {
+      place(scene, 'plant', s * 3.87, 0, z, 1.62, s * z);
+    }
+    block(glass, s * 4.4, 1.9, 2.7, 0.03, 2, 9);
+    for (const y of [0.94, 2.87])
+      block(gold, s * 4.26, y, 2.7, 0.09, 0.024, 8.6);
     block(trim, s * 2.79, 0.32, 6.75, 3.4, 0.64, 0.16);
     block(glass, s * 2.79, 1.66, 6.75, 3.4, 2, 0.025);
     for (const x of [1.1, 2.75, 4.3])
@@ -325,29 +324,8 @@ export function room(scene: T.Scene, logo: T.Texture, lamps: T.Vector3[]) {
       const x = 2.12 * s;
       bulb(x, 2.25, z);
       pool(x, 0.002, z, 3, 3, '#ff9034', 0.18);
-      // Rolled edge of the timber tabletop.
-      mesh(
-        set,
-        new T.LatheGeometry(
-          [
-            new T.Vector2(0, -0.03),
-            new T.Vector2(0.498, -0.03),
-            new T.Vector2(0.508, -0.026),
-            new T.Vector2(0.51, -0.018),
-            new T.Vector2(0.51, 0.018),
-            new T.Vector2(0.508, 0.026),
-            new T.Vector2(0.498, 0.03),
-            new T.Vector2(0, 0.03),
-          ],
-          48,
-        ),
-        wood,
-        x,
-        0.765,
-        z,
-      );
-      cyl(gold, x, 0.38, z, 0.043, 0.74);
-      cyl(black, x, 0.03, z, 0.32, 0.05);
+      place(scene, 'table', x, 0, z, 0.73).scale.y = 0.792;
+      pool(x, 0.001, z, 1.4, 1.25, 'black', 0.93);
       if (s !== 1 || z !== 2.42) {
         cup(x, 0.796, z - 0.29);
         cup(x - 0.18 * s, 0.796, z + 0.22);
@@ -356,11 +334,7 @@ export function room(scene: T.Scene, logo: T.Texture, lamps: T.Vector3[]) {
       }
       for (const dir of [-1, 1]) {
         const cz = z + dir * 0.78;
-        box(set, trim, x, 0.435, cz, 0.51, 0.11, 0.52, 0.045);
-        box(set, trim, x, 0.72, cz + dir * 0.25, 0.53, 0.57, 0.085, 0.04);
-        for (const dx of [-0.19, 0.19])
-          for (const dz of [-0.18, 0.18])
-            cyl(black, x + dx, 0.21, cz + dz, 0.021, 0.42);
+        place(scene, 'chair', x, 0, cz, 0.98, dir === 1 ? Math.PI : 0);
         pool(x, 0.001, cz, 1.45, 1.25, 'black', 0.91);
       }
     }
@@ -386,95 +360,22 @@ export function room(scene: T.Scene, logo: T.Texture, lamps: T.Vector3[]) {
     }
     for (const z of [6.98, 0.14]) {
       const x = s * (z > 1 ? 1.66 : 3.43);
-      cyl(black, x, 0.34, z, 0.33, 0.68, 0.24);
-      cyl(gold, x, 0.64, z, 0.338, 0.022);
-      plant(x, z);
+      place(scene, 'plant', x, 0, z, 1.91, s * 0.62);
+      if (z > 1)
+        place(scene, 'plant', x + s * 0.79, 0, z + 0.1, 1.18, -s * 0.92);
+      pool(x, 0.002, z, 1.5, 1.4, 'black', 0.89);
     }
   }
   block(black, 0, 0.49, 0.55, 5.9, 0.98, 0.68);
-  const stone = new T.MeshPhysicalMaterial({
-    roughness: 0.39,
-    clearcoat: 0.45,
-    clearcoatRoughness: 0.23,
-  });
-  stone.map = canvasMap(2048, 384, (c) => {
-    c.fillStyle = '#241f29';
-    c.fillRect(0, 0, 2048, 384);
-    for (let i = 0; i < 50000; i++) {
-      c.fillStyle = i % 2 ? '#f3e3d216' : '#08021236';
-      c.fillRect(
-        Math.random() * 2048,
-        Math.random() * 384,
-        1 + Math.random() * 2,
-        1,
-      );
-    }
-    for (let i = 0; i < 34; i++) {
-      let x = Math.random() * 2200 - 150;
-      c.beginPath();
-      c.moveTo(x, 0);
-      for (let y = 0; y <= 384; y += 3) {
-        x += Math.random() * 10 - 3.5;
-        c.lineTo(x, y);
-      }
-      c.strokeStyle = '#ebcbff10';
-      c.lineWidth = Math.random() * 1.75;
-      c.stroke();
-    }
-  });
-  // Keep color and microstructure separate. Green carries roughness and
-  // red carries the fine height field for the bump shader.
-  for (const [surface, scale, repeat] of [
-    [stone, 0.00085, 3],
-    [floor, 0.0018, 12],
-
-    [steel, 0.00018, 1],
-    [gold, 0.00013, 1],
-  ] as const) {
-    const brushed = surface === steel || surface === gold;
-    const wear = canvasMap(512, 512, (c) => {
-      c.fillStyle = '#80d500';
-      c.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 12000; i++) {
-        c.fillStyle = i % 2 ? '#fffa0028' : '#00200025';
-        c.fillRect(
-          Math.random() * 512,
-          Math.random() * 512,
-          brushed ? 95 : 2,
-          1,
-        );
-      }
-      for (let i = 0; i < 60; i++) {
-        const x = Math.random() * 512,
-          y = Math.random() * 512;
-        c.strokeStyle = '#43710070';
-        c.lineWidth = 0.65;
-        c.beginPath();
-        c.moveTo(x, y);
-        c.lineTo(
-          x + Math.random() * 37,
-          y + (brushed ? 0 : Math.random() * 18 - 9),
-        );
-        c.stroke();
-      }
-      if (surface === stone || surface === floor) {
-        for (let i = 0; i < 16; i++) {
-          const x = Math.random() * 512,
-            y = Math.random() * 512;
-          const smudge = c.createRadialGradient(x, y, 0, x, y, 48);
-          smudge.addColorStop(0, '#807700a0');
-          smudge.addColorStop(1, '#80770000');
-          c.fillStyle = smudge;
-          c.fillRect(x - 48, y - 48, 96, 96);
-        }
-      }
-    });
-    wear.colorSpace = T.NoColorSpace;
-    wear.wrapS = wear.wrapT = T.RepeatWrapping;
-    wear.repeat.set(repeat, surface === floor ? 18 : 1);
-    surface.bumpMap = surface.roughnessMap = wear;
-    surface.bumpScale = scale;
+  const stone = surface('granite', 6, 9, 0.43, '#ada3b5');
+  // The counter uses the same scan as the floor at a different aspect ratio.
+  for (const channel of ['map', 'normalMap', 'roughnessMap'] as const) {
+    const tex = stone[channel]!.clone();
+    tex.repeat.set(3, 0.45);
+    tex.needsUpdate = true;
+    stone[channel] = tex;
   }
+  stone.aoMap = stone.roughnessMap;
   block(stone, 0, 1, 0.55, 6.08, 0.08, 0.86);
   for (const y of [0.082, 0.938]) block(violet, 0, y, 0.93, 5.9, 0.026, 0.036);
   pool(0, 0.003, 1.06, 8, 1.6, '#ad25ff', 0.69);
@@ -490,83 +391,23 @@ export function room(scene: T.Scene, logo: T.Texture, lamps: T.Vector3[]) {
     block(gold, 1.99, y, 0.5, 0.9, 0.022, 0.45);
     if (y < 1.35)
       for (let i = 0; i < 4; i++) {
-        const bun = mesh(
-          set,
-          new T.SphereGeometry(0.095, 20, 10),
-          pastry,
+        place(
+          scene,
+          'croissant',
           1.68 + i * 0.204,
-          y + 0.046,
-          0.6,
+          y + 0.013,
+          0.53,
+          0.88,
+          0.12 * Math.sin(i * 7),
         );
-        bun.scale.y = 0.52;
-        for (let n = 0; n < 3; n++) {
-          const score = mesh(
-            set,
-            new T.TorusGeometry(0.057, 0.007, 6, 16, Math.PI),
-            crust,
-            1.63 + i * 0.204 + n * 0.043,
-            y + 0.036,
-            0.61,
-          );
-          score.rotation.y = Math.PI / 2;
-        }
       }
   }
   for (const x of [1.55, 2.43]) block(trim, x, 1.22, 0.725, 0.02, 0.34, 0.022);
   block(glass, 1.99, 1.225, 0.727, 0.89, 0.335, 0.006);
   block(warm, 1.99, 1.37, 0.714, 0.84, 0.008, 0.008);
-  // A second row of façades across the street catches the last light
-  // through the front windows when the camera turns to follow the diners.
-  const skyline = canvasMap(1536, 640, (c) => {
-    const sky = c.createLinearGradient(0, 0, 0, 640);
-    sky.addColorStop(0, '#1f1a3f');
-    sky.addColorStop(0.68, '#7b5272');
-    sky.addColorStop(1, '#231933');
-    c.fillStyle = sky;
-    c.fillRect(0, 0, 1536, 640);
-    for (let i = 0; i < 14; i++) {
-      const roof = 146 + Math.sin(i * 17) * 104;
-      c.fillStyle = i % 2 ? '#171329' : '#211935';
-      c.fillRect(i * 112, roof, 109, 640);
-      for (let j = 0; j < 48; j++) {
-        const glow = Math.sin(31 * i + j * 77);
-        c.fillStyle =
-          glow > 0.8 ? '#d4a76a' : glow > 0.4 ? '#665f87' : '#302947';
-        c.fillRect(
-          i * 112 + 10 + (j % 4) * 24,
-          roof + 18 + Math.floor(j / 4) * 32,
-          14,
-          20,
-        );
-      }
-    }
-    c.fillStyle = '#151123';
-    c.fillRect(0, 580, 1536, 60);
-    for (let i = 0; i < 44; i++) {
-      const x = (i * 397) % 1536,
-        y = 500 + Math.sin(i * 55) * 62;
-      const color = i % 3 ? '#ffb156' : '#bccbff';
-      c.shadowColor = color;
-      c.shadowBlur = 28;
-      c.fillStyle = color;
-      c.beginPath();
-      c.arc(x, y, 5, 0, 2 * Math.PI);
-      c.fill();
-    }
-  });
-  plane(set, skyline, 0, 4.8, 16, 30, 12).rotation.y = Math.PI;
   for (const side of [-1, 1]) {
-    cyl(black, side * 1.48, 1.34, 9.55, 0.036, 2.68);
-    cyl(gold, side * 1.48, 2.69, 9.55, 0.083, 0.15);
-    mesh(
-      set,
-      new T.SphereGeometry(0.16, 16, 10),
-      warm,
-      side * 1.48,
-      2.87,
-      9.55,
-    );
-    pool(side * 1.48, 0.003, 9.55, 1.2, 4.2, '#ffa856', 0.38);
+    place(scene, 'lantern', side * 2.58, 0, 9.25, 0.87);
+    pool(side * 2.58, 0.003, 9.25, 1.2, 4.2, '#ffa856', 0.29);
   }
   // Batch the static furniture by material to limit draw calls on mobile GPUs.
   const batches = new Map<T.Material, T.BufferGeometry[]>();
@@ -600,6 +441,17 @@ export function room(scene: T.Scene, logo: T.Texture, lamps: T.Vector3[]) {
   key.shadow.normalBias = 0.0015;
   key.shadow.bias = -0.00008;
   scene.add(key, key.target);
+  const dining = new T.SpotLight(0xffe2c5, 5.4, 4, 1.02, 0.85);
+  dining.position.set(1.82, 2.04, 2.44);
+  dining.target.position.set(2.12, 0.79, 2.42);
+  dining.castShadow = true;
+  dining.shadow.mapSize.set(1024, 1024);
+  dining.shadow.camera.near = 0.07;
+  dining.shadow.camera.far = 4;
+  dining.shadow.normalBias = 0.001;
+  dining.shadow.bias = -0.00011;
+  scene.add(dining, dining.target);
+
   RectAreaLightUniformsLib.init();
   // A broad amber rim separates hair from the shelves. The front panel
   // gives the eyes a distinct reflection without bleaching the forehead.
@@ -614,8 +466,8 @@ export function room(scene: T.Scene, logo: T.Texture, lamps: T.Vector3[]) {
     [0.87, 1.87, 1.02, 0xd6e4ff, 1.65],
     [-0.4, 0.32, 1.14, 0xa824ff, 3],
     [-2.1, 2.2, 3.5, 0xffc681, 21],
-    [2.1, 2.2, 3.5, 0xffc681, 12],
-    [1.53, 1.73, 2.36, 0xffeed9, 3.5],
+    [2.1, 2.2, 4.92, 0xffc681, 10],
+    [1.53, 1.73, 2.36, 0xffeed9, 1.45],
     [0, 2.64, 6.58, 0xad34ff, 14],
   ]) {
     const l = new T.PointLight(color, intensity, 5);

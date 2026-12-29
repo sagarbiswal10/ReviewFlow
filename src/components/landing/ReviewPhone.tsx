@@ -359,7 +359,7 @@ export function ReviewPhone({
             </div>
             <b>4.6 ★ · 128 reviews</b>
             <h2>Reviews</h2>
-            <div>“The pasta and coolers were a lovely combination.”</div>
+            <div>“The pastries and coffee were a lovely combination.”</div>
             <button onClick={() => set('rate')}>Write a review</button>
           </>
         )}
