@@ -398,7 +398,15 @@ export function LandingPage({
 
   return (
     <div className="rf-scrib-landing rf-landing min-h-screen bg-black text-[#ECECEC] relative selection:bg-[#DFB0CA] selection:text-black">
-      {journeyOpen && <CustomerJourney onClose={() => setJourneyOpen(false)} />}
+      {journeyOpen && (
+        <CustomerJourney
+          onStart={() => {
+            setJourneyOpen(false);
+            handlePrimaryAction();
+          }}
+          onClose={() => setJourneyOpen(false)}
+        />
+      )}
       {/* Intro preloader: counter % + ReviewFlow logo reveal */}
       <ScribPreloader />
 

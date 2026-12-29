@@ -121,7 +121,12 @@ export function cafeOptics(
   const quad = new FullScreenQuad(material);
   const size = new T.Vector2();
   return {
-    render(scene: T.Scene, t: number, phoneDepth: number | undefined) {
+    render(
+      scene: T.Scene,
+      subject: number,
+      phoneDepth: number | undefined,
+      rack: number,
+    ) {
       renderer.getDrawingBufferSize(size);
       // Avoid multisample color and depth allocations at UHD.
       target.samples =
@@ -130,18 +135,7 @@ export function cafeOptics(
           : Math.min(2, renderer.capabilities.maxSamples);
       target.setSize(size.x, size.y);
       uniforms.pixel.value.set(1 / size.x, 1 / size.y);
-      const portrait = T.MathUtils.smootherstep(t, 5.4, 8);
-      const rack = T.MathUtils.smootherstep(t, 12.9, 14.24);
-      const roomFocus = Math.max(
-        2.4,
-        camera.position.z -
-          T.MathUtils.lerp(6.78, 3.3, T.MathUtils.smoothstep(t, 0, 3.1)),
-      );
-      const subject = T.MathUtils.lerp(
-        roomFocus,
-        camera.position.z + 0.22,
-        portrait,
-      );
+      const portrait = 1 - T.MathUtils.smoothstep(subject, 1.25, 4);
       uniforms.focus.value = T.MathUtils.lerp(
         subject,
         phoneDepth ?? subject,

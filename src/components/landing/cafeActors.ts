@@ -2,33 +2,43 @@ import * as T from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-// Phoneme cues in seconds against greeting.mp3.
-const cues: [number, string][] = [
-  [0.25, 'TH'],
-  [0.37, 'aa'],
-  [0.51, 'SS'],
-  [0.58, 'FF'],
-  [0.65, 'O'],
-  [0.74, 'FF'],
-  [0.84, 'I'],
-  [0.91, 'SS'],
-  [1.04, 'I'],
-  [1.2, 'PP'],
-  [1.57, 'U'],
-  [1.74, 'U'],
-  [1.87, 'PP'],
-  [1.98, 'aa'],
-  [2.14, 'E'],
-  [2.29, 'I'],
-  [2.42, 'FF'],
-  [2.5, 'I'],
-  [2.63, 'aa'],
-  [2.71, 'SS'],
-  [2.78, 'RR'],
-  [2.87, 'I'],
-  [2.95, 'FF'],
-  [3.04, 'U'],
-];
+import { ease } from './cafeDate';
+
+// Rotate the actor's sleeve and forearm toward the shared prop in world space.
+function reach(
+  root: T.Object3D,
+  side: string,
+  point: T.Vector3,
+  amount: number,
+) {
+  if (!amount) return;
+  const hand = root.getObjectByName(side + 'Hand')!;
+  const chain = ['ForeArm', 'Arm'].map((name) =>
+    root.getObjectByName(side + name)!,
+  );
+  const previous = chain.map((b) => b.quaternion.clone());
+  const origin = new T.Vector3(),
+    from = new T.Vector3(),
+    to = new T.Vector3(),
+    q = new T.Quaternion();
+  root.updateMatrixWorld(true);
+  for (let n = 0; n < 5; n++)
+    for (const bone of chain) {
+      bone.getWorldPosition(origin);
+      hand.getWorldPosition(from).sub(origin).normalize();
+      to.copy(point).sub(origin).normalize();
+      const parent = bone.parent!.getWorldQuaternion(q).invert();
+      bone.quaternion.premultiply(
+        new T.Quaternion().setFromUnitVectors(
+          from.applyQuaternion(parent),
+          to.applyQuaternion(parent),
+        ),
+      );
+      bone.updateMatrixWorld(true);
+    }
+  chain.forEach((b, i) => b.quaternion.slerp(previous[i], 1 - amount));
+}
+
 // Tile a mipmapped micro-height field in the character UVs so pores
 // follow facial deformation and filter out at a distance.
 function skinRelief() {
@@ -51,9 +61,12 @@ function skinRelief() {
 }
 
 export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
-  const updates: ((t: number, position: number, v: number) => void)[] = [];
+  const jaw = { value: 0 };
+  const props = { fork: new T.Vector3(), bill: new T.Vector3() };
+  const updates: ((t: number, position: number) => void)[] = [];
   function add(g: GLTF, x: number, z: number, turn: number, id: number) {
-    const staff = id === 0;
+    const staff = g === host;
+    const couple = id === 1 || id === 2;
     const root = clone(g.scene);
     root.position.set(x, 0, z);
     root.rotation.y = turn;
@@ -68,7 +81,7 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
       o.receiveShadow = staff;
       const mat = o.material as T.MeshStandardMaterial;
       if (mat.map) mat.map.anisotropy = 4;
-      if (mat.name === 'Chef jacket') {
+      if (mat.name === 'Chef jacket' && id === 0) {
         mat.color.set('#381e48');
         mat.normalScale.setScalar(0.62);
         // Flare the top of the host's collar around the neck in bind space.
@@ -86,12 +99,34 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
         }
         pos.needsUpdate = true;
       }
-      if (mat.name === 'Skin') {
+      if (mat.name === 'Skin' && couple) {
+        o.material = mat.clone();
+        o.material.color.set(id === 1 ? '#ce9276' : '#eabe97');
+      }
+      // The guest rig has no visemes. Weight the lower lip and jaw in its
+      // normalized bind coordinates, before the skeleton moves the head.
+      if (id === 1 && ['Skin', 'Skin details', 'Tongue'].includes(mat.name)) {
+        if (mat === o.material) o.material = mat.clone();
+        (o.material as T.MeshStandardMaterial).onBeforeCompile = (shader) => {
+          shader.uniforms.voiceLevel = jaw;
+          shader.vertexShader =
+            'uniform float voiceLevel;\n' +
+            shader.vertexShader.replace(
+              '#include <begin_vertex>',
+              `
+          #include <begin_vertex>
+          float chin=smoothstep(.73,.765,position.y)*(1.-smoothstep(.786,.801,position.y));
+          vec2 lip=(vec2(abs(position.x),position.y)-vec2(.024,.787))*vec2(66.,97.);
+          transformed.y+=.0055*exp(-dot(lip,lip))*smoothstep(-.03,.01,position.z);
+          transformed.y-=voiceLevel*.008*chin*smoothstep(-.09,.01,position.z);
+          `,
+            );
+        };
+      }
+      if (mat.name === 'Skin' && staff) {
         mat.color.set('#dfbeae');
-        if (staff) {
-          mat.bumpMap = skinRelief();
-          mat.bumpScale = 0.24;
-        }
+        mat.bumpMap = skinRelief();
+        mat.bumpScale = 0.24;
         mat.roughness = 0.77;
         // Approximate tissue scattering with a warm, wrapped diffuse lobe.
         // Keep the specular lobe and the light's attenuation/shadow intact.
@@ -126,7 +161,7 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
     });
     const mix = new T.AnimationMixer(root);
     const base = mix.clipAction(g.animations[0]).play();
-    const clip = g.animations[id === 4 ? 2 : 1].clone();
+    const clip = g.animations[id === 4 || id === 2 ? 2 : 1].clone();
     // Preserve the seated hip and leg pose while guests talk across the table.
     if (!staff)
       clip.tracks = clip.tracks.filter((k) =>
@@ -136,20 +171,38 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
 
     const hips = root.getObjectByName('Hips')!;
     const head = root.getObjectByName('Head')!;
-    updates.push((t, position, v) => {
-      // Tables are fully out of view before the conversation starts.
+    const bones: T.Bone[] = [];
+    root.traverse((o) => {
+      if (o instanceof T.Bone) bones.push(o);
+    });
+    const bind = bones.map((b) => b.quaternion.clone());
+    const pose = bones.map((b) => b.quaternion.clone());
+    const rest = hips.position.clone(),
+      last = rest.clone();
+    updates.push((t, position) => {
+      const leaving = couple && position > 17;
+      if (id === 5) {
+        root.visible = position > 5.8 && position < 12.1;
+        if (!root.visible) return;
+        const approach = ease(position, 5.8, 7.5) * (1 - ease(position, 9, 12));
+        root.position.x = 3.94 - 1.29 * approach;
+        root.position.z = 2.42 - 1.65 * (1 - approach);
+      }
       if (!staff) {
-        root.visible = position < 5.8;
+        root.visible = couple || position < 16;
         if (!root.visible) return;
       }
 
       gesture.setEffectiveWeight(
-        staff
-          ? 0.72 * gestureWindow(v, -0.45, 3.55)
-          : 0.4 + 0.3 * Math.sin(t * 1.6 + id * 3),
+        staff ? 0.22 : 0.19 + 0.16 * Math.sin(t * 1.6 + id * 3),
       );
       base.setEffectiveWeight(staff ? 1 - gesture.getEffectiveWeight() : 1);
+      // Undo procedural offsets before sampling again, even on a held frame.
+      bones.forEach((b, i) => b.quaternion.copy(pose[i]));
+      hips.position.copy(last);
       mix.setTime(t * (staff ? 0.86 : 0.78 + id * 0.065) + id * 1.39);
+      bones.forEach((b, i) => pose[i].copy(b.quaternion));
+      last.copy(hips.position);
       if (!staff) {
         // The seated motion includes travel back to the original capture chair.
         root.position.z = z - Math.cos(turn) * hips.position.z * root.scale.z;
@@ -160,7 +213,94 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
       head.rotation.x += staff
         ? 0.045 * Math.sin(t * 3)
         : 0.09 * Math.cos(t * 2 + id);
+      if (leaving) {
+        // Start each walking pose from the imported bind transforms.
+        const walk = ease(position, 20.1, 24.4);
+        root.position.set(
+          id === 1 ? -0.39 : 0.39,
+          0.026 * Math.abs(Math.sin(walk * 32)),
+          3 + 4.56 * walk,
+        );
+        root.rotation.y = 0;
+        hips.position.copy(rest);
+        bones.forEach((b, i) => {
+          b.quaternion.copy(bind[i]);
+          const stride =
+            Math.sin(walk * 32) * (b.name.startsWith('Left') ? 1 : -1);
+          if (b.name.endsWith('UpLeg')) b.rotateX(0.38 * stride);
+          if (/^(Left|Right)Leg$/.test(b.name))
+            b.rotateX(0.42 * Math.max(0, -stride));
+          if (/^(Left|Right)Arm$/.test(b.name)) {
+            // Swing around the body's axes, independent of each rig's arm roll.
+            const aim = new T.Vector3(
+              b.name === 'Left' ? 0.14 : -0.14,
+              -1,
+              0.28 * stride,
+            ).normalize();
+            const parent = b
+              .parent!.getWorldQuaternion(new T.Quaternion())
+              .invert();
+            const axis = new T.Vector3(0, 1, 0).applyQuaternion(b.quaternion);
+            b.quaternion.premultiply(
+              new T.Quaternion().setFromUnitVectors(
+                axis,
+                aim.applyQuaternion(parent),
+              ),
+            );
+          }
+        });
+      } else if (couple) {
+        root.position.x = x;
+        root.position.y = 0;
+        root.rotation.y = turn;
+        head.rotation.x += 0.21 * ease(position, 7, 9);
+        if (id === 1) {
+          const speaking = ease(position, 12, 13.7);
+          head.rotation.x -= 0.41 * speaking;
+          head.rotation.y += 0.43 * speaking;
+        }
+        if (id === 1) {
+          const down = ease(position, 5.7, 7.6);
+          reach(
+            root,
+            'Right',
+            new T.Vector3(
+              2.35 - 0.054 * down,
+              1.12 - 0.26 * down,
+              2.98 - 0.11 * down,
+            ),
+            ease(position, 4, 5) * (1 - ease(position, 7.6, 8.1)),
+          );
+          root
+            .getObjectByName('RightHandMiddle1')!
+            .getWorldPosition(props.fork);
+          reach(
+            root,
+            'Left',
+            new T.Vector3(2.02 - 0.17 * ease(position, 9, 10.5), 0.91, 2.61),
+            ease(position, 8.6, 9.3) * (1 - ease(position, 10.4, 11)),
+          );
+        } else
+          reach(
+            root,
+            'Right',
+            new T.Vector3(2.06, 1, 2.21),
+            ease(position, 8.4, 9.6) * (1 - ease(position, 10.1, 11.3)),
+          );
+      }
+      if (id === 5) {
+        const place = ease(position, 7, 9);
+        reach(
+          root,
+          'Left',
+          new T.Vector3(2.71 - 0.55 * place, 1.1 - 0.23 * place, 2.49),
+          ease(position, 6, 7) * (1 - ease(position, 9, 10)),
+        );
+      }
+      if (id === 5)
+        root.getObjectByName('LeftHandMiddle1')!.getWorldPosition(props.bill);
       if (!staff) return;
+      head.rotation.x += id === 5 ? 0.12 : 0.045;
       const blink = Math.pow(
         Math.max(0, Math.cos(t * 2.13 + 2.1 + 0.38 * Math.sin(t * 1.7))),
         180,
@@ -176,29 +316,20 @@ export function actors(scene: T.Scene, [host, guest, friend]: GLTF[]) {
         const rest = 0.16 + 0.034 * Math.sin(2.41 * t);
         set('eyeBlinkLeft', rest + (1 - rest) * blink);
         set('eyeBlinkRight', rest + (1 - rest) * blink);
-        set('browInnerUp', 0.08 + 0.16 * gestureWindow(v, 1.36, 2.58));
-        for (const [at, sound] of cues) {
-          const amount = Math.max(0, 1 - Math.abs(v - at) / 0.105);
-          if (amount > 0) {
-            set('viseme_' + sound, 0.63 * amount);
-            if (/aa|E|O/.test(sound)) set('jawOpen', 0.12 * amount);
-          }
-        }
+        set('browInnerUp', 0.12);
       }
     });
   }
+  add(host, 2.85, 2.42, -Math.PI / 2, 5);
   add(host, 0, -0.33, 0, 0);
   for (const [i, z] of [2.42, 4.95].entries()) {
     const s = i ? -1 : 1;
     add(guest, 2.12 * s, z + 0.78, Math.PI, i * 2 + 1);
     add(friend, 2.12 * s, z - 0.78, 0, i * 2 + 2);
   }
-  return (t: number, position: number, speech: number) =>
-    updates.forEach((fn) => fn(t, position, speech));
-}
-function gestureWindow(t: number, a: number, b: number) {
-  return (
-    T.MathUtils.smoothstep(t, a, a + 0.55) *
-    (1 - T.MathUtils.smoothstep(t, b, b + 0.7))
-  );
+  return (t: number, position: number, voice = 0) => {
+    jaw.value = voice;
+    updates.forEach((fn) => fn(t, position));
+    return props;
+  };
 }

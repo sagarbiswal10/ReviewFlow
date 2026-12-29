@@ -70,12 +70,7 @@ export const plane = (
   h: number,
 ) =>
   mesh(p, new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }), x, y, z);
-export function room(
-  scene: T.Scene,
-  logo: T.Texture,
-  code: T.Texture,
-  lamps: T.Vector3[],
-) {
+export function room(scene: T.Scene, logo: T.Texture, lamps: T.Vector3[]) {
   const pastry = solid('#d5883a'),
     crust = solid('#ffca73');
   const plant = foliage(scene);
@@ -353,10 +348,12 @@ export function room(
       );
       cyl(gold, x, 0.38, z, 0.043, 0.74);
       cyl(black, x, 0.03, z, 0.32, 0.05);
-      cup(x, 0.796, z - 0.29);
-      cup(x - 0.18 * s, 0.796, z + 0.22);
-      cyl(gold, x + 0.19 * s, 0.886, z, 0.055, 0.18);
-      cyl(warm, x + 0.19 * s, 1.01, z, 0.04, 0.07);
+      if (s !== 1 || z !== 2.42) {
+        cup(x, 0.796, z - 0.29);
+        cup(x - 0.18 * s, 0.796, z + 0.22);
+        cyl(gold, x + 0.19 * s, 0.886, z, 0.055, 0.18);
+        cyl(warm, x + 0.19 * s, 1.01, z, 0.04, 0.07);
+      }
       for (const dir of [-1, 1]) {
         const cz = z + dir * 0.78;
         box(set, trim, x, 0.435, cz, 0.51, 0.11, 0.52, 0.045);
@@ -518,21 +515,59 @@ export function room(
   for (const x of [1.55, 2.43]) block(trim, x, 1.22, 0.725, 0.02, 0.34, 0.022);
   block(glass, 1.99, 1.225, 0.727, 0.89, 0.335, 0.006);
   block(warm, 1.99, 1.37, 0.714, 0.84, 0.008, 0.008);
-  const qr = canvasMap(512, 640, (c) => {
-    c.fillStyle = '#170d22';
-    c.fillRect(0, 0, 512, 640);
-    c.drawImage(logo.image, 42, 9, 97, 89);
-    c.font = 'bold 49px sans-serif';
-    c.fillStyle = 'white';
-    c.fillText('ReviewFlow', 152, 72);
-    c.drawImage(code.image, 36, 101, 440, 440);
-    c.font = '36px sans-serif';
-    c.fillText('Scan to review', 139, 604);
+  // A second row of façades across the street catches the last light
+  // through the front windows when the camera turns to follow the diners.
+  const skyline = canvasMap(1536, 640, (c) => {
+    const sky = c.createLinearGradient(0, 0, 0, 640);
+    sky.addColorStop(0, '#1f1a3f');
+    sky.addColorStop(0.68, '#7b5272');
+    sky.addColorStop(1, '#231933');
+    c.fillStyle = sky;
+    c.fillRect(0, 0, 1536, 640);
+    for (let i = 0; i < 14; i++) {
+      const roof = 146 + Math.sin(i * 17) * 104;
+      c.fillStyle = i % 2 ? '#171329' : '#211935';
+      c.fillRect(i * 112, roof, 109, 640);
+      for (let j = 0; j < 48; j++) {
+        const glow = Math.sin(31 * i + j * 77);
+        c.fillStyle =
+          glow > 0.8 ? '#d4a76a' : glow > 0.4 ? '#665f87' : '#302947';
+        c.fillRect(
+          i * 112 + 10 + (j % 4) * 24,
+          roof + 18 + Math.floor(j / 4) * 32,
+          14,
+          20,
+        );
+      }
+    }
+    c.fillStyle = '#151123';
+    c.fillRect(0, 580, 1536, 60);
+    for (let i = 0; i < 44; i++) {
+      const x = (i * 397) % 1536,
+        y = 500 + Math.sin(i * 55) * 62;
+      const color = i % 3 ? '#ffb156' : '#bccbff';
+      c.shadowColor = color;
+      c.shadowBlur = 28;
+      c.fillStyle = color;
+      c.beginPath();
+      c.arc(x, y, 5, 0, 2 * Math.PI);
+      c.fill();
+    }
   });
-  box(set, black, 0.28, 1.193, 0.817, 0.243, 0.31, 0.024, 0.009);
-  plane(set, qr, 0.28, 1.195, 0.831, 0.236, 0.295);
-  block(gold, 0.28, 1.054, 0.81, 0.267, 0.026, 0.115);
-  pool(0.28, 1.043, 0.79, 0.52, 0.28, 'black', 0.99);
+  plane(set, skyline, 0, 4.8, 16, 30, 12).rotation.y = Math.PI;
+  for (const side of [-1, 1]) {
+    cyl(black, side * 1.48, 1.34, 9.55, 0.036, 2.68);
+    cyl(gold, side * 1.48, 2.69, 9.55, 0.083, 0.15);
+    mesh(
+      set,
+      new T.SphereGeometry(0.16, 16, 10),
+      warm,
+      side * 1.48,
+      2.87,
+      9.55,
+    );
+    pool(side * 1.48, 0.003, 9.55, 1.2, 4.2, '#ffa856', 0.38);
+  }
   // Batch the static furniture by material to limit draw calls on mobile GPUs.
   const batches = new Map<T.Material, T.BufferGeometry[]>();
   for (const o of [...set.children])
@@ -579,7 +614,8 @@ export function room(
     [0.87, 1.87, 1.02, 0xd6e4ff, 1.65],
     [-0.4, 0.32, 1.14, 0xa824ff, 3],
     [-2.1, 2.2, 3.5, 0xffc681, 21],
-    [2.1, 2.2, 3.5, 0xffc681, 21],
+    [2.1, 2.2, 3.5, 0xffc681, 12],
+    [1.53, 1.73, 2.36, 0xffeed9, 3.5],
     [0, 2.64, 6.58, 0xad34ff, 14],
   ]) {
     const l = new T.PointLight(color, intensity, 5);
@@ -606,7 +642,7 @@ export function room(
   );
   scene.add(rain);
   return (position: number, t: number) => {
-    rain.visible = position < 4;
+    rain.visible = position < 4 || (position > 21.3 && position < 24.75);
     if (rain.visible) {
       for (let i = 1; i < drops.length; i += 6) {
         drops[i] = (i * 0.713 + 5 - ((t * 5.7) % 5)) % 5;

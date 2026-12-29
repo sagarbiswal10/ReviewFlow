@@ -1,92 +1,126 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, Volume2, VolumeX, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUpRight,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { soundtrack } from './JourneySound';
+import { ReviewPhone } from './ReviewPhone';
+import { CafeGrowth } from './CafeGrowth';
 import './journey.css';
 
-// Scroll position drives the camera and phone. The dialogue runs on its
-// own clock so stopping or reversing a scroll never scrubs a spoken word.
-const pathLength = 26.5;
-export function CustomerJourney({ onClose }: { onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const track = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
-    'loading',
-  );
-  const [muted, setMuted] = useState(false);
-  const [caption, setCaption] = useState('');
-  const [hint, setHint] = useState('Scroll to enter');
-  const sound = useRef<ReturnType<typeof soundtrack> | null>(null);
+const chapters = [
+  [
+    0,
+    4.7,
+    '01   /   Bengaluru, India',
+    'Every great experience deserves to be remembered.',
+  ],
+  [5, 7.3, '02   /   A table for two', 'An evening to remember.'],
+  [7.5, 10.5, '03   /   The bill arrives', 'A little invitation.'],
+  [10.7, 12.25, '04   /   ReviewFlow', 'Scan to share your experience'],
+  [19.2, 21.1, '06   /   Back at the café', 'Feedback finds its way home.'],
+  [
+    21.6,
+    24,
+    '07   /   Until next time',
+    'Two happy guests. One shared memory.',
+  ],
+] as const;
+const clamp = (v: number) => Math.max(0, Math.min(1, v));
+const choice = 14,
+  end = 27;
+export function CustomerJourney({
+  onClose,
+  onStart,
+}: {
+  onClose: () => void;
+  onStart: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null),
+    track = useRef<HTMLDivElement>(null),
+    canvas = useRef<HTMLCanvasElement>(null);
+  const narration = useRef<
+    (canvas: HTMLCanvasElement | null, level: number) => void
+  >(() => {});
+  const audio = useRef<ReturnType<typeof soundtrack> | null>(null);
+  const [status, ready] = useState('loading');
+  const [muted, mute] = useState(false);
+  const [time, show] = useState(0);
+  const [run, restart] = useState(0);
+  const limit = useRef(choice);
+  const active = time >= 13.92 && time < 14.4;
+  function go(t: number) {
+    const el = track.current!;
+    el.scrollTo({
+      top: el.clientHeight * t * 0.54,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
+    });
+  }
+  function extend() {
+    limit.current = end;
+    track.current!.style.setProperty('--length', String(end));
+    track.current!.focus({ preventScroll: true });
+    go(16);
+  }
   useEffect(() => {
     const modal = dialog.current!,
       scroll = track.current!;
     modal.showModal();
     scroll.focus();
-    const audio = soundtrack(() => setMuted(true));
-    sound.current = audio;
+    const sound = soundtrack(() => mute(true));
+    audio.current = sound;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let speaker: HTMLCanvasElement | null = null,
+      level = 0;
+    narration.current = (canvas, value) => {
+      speaker = canvas;
+      level = value;
+      wake();
+    };
     let disposed = false,
-      frame = 0;
+      frame = 0,
+      last = 0,
+      position = 0,
+      elapsed = 0;
     let view:
       Awaited<ReturnType<typeof import('./CafeScene').createCafe>> | undefined;
-    let position = 0,
-      elapsed = 0,
-      last = 0,
-      spoken = false,
-      start = -Infinity;
     function draw(now: number) {
       if (!view || disposed || document.hidden) return;
-      const delta = last ? Math.min(0.12, (now - last) / 1000) : 0;
+      const delta = last ? Math.min(0.18, (now - last) / 1000) : 0;
       last = now;
       elapsed += delta;
       const target =
-        pathLength *
-        Math.min(
-          1,
-          Math.max(
-            0,
-            scroll.scrollTop /
-              Math.max(1, scroll.scrollHeight - scroll.clientHeight),
-          ),
+        limit.current *
+        clamp(
+          scroll.scrollTop /
+            Math.max(1, scroll.scrollHeight - scroll.clientHeight),
         );
-      const moving = Math.abs(target - position) > 0.002;
+      const moving = Math.abs(target - position) > 0.003;
       position =
         reduced.matches || !moving
           ? target
-          : position + (target - position) * (1 - Math.exp(-delta * 12));
-      if (position < 4.8) {
-        spoken = false;
-        start = -Infinity;
+          : position + (target - position) * (1 - Math.exp(-delta * 14));
+      if (position < 0.05 && limit.current === end && target < 0.05) {
+        limit.current = choice;
+        scroll.style.removeProperty('--length');
+        restart((v) => v + 1);
       }
-      if (!spoken && position >= 7.3 && position < 13) {
-        spoken = true;
-        start = now;
-      }
-      const speech = (now - start) / 1000;
-      const talking = speech < 5.2;
-      const message =
-        speech < 3.7
-          ? 'Barista · Thanks for visiting! Would you mind leaving us a review?'
-          : talking
-            ? 'You · Sure!'
-            : '';
-      setCaption(message);
-      setHint(
-        position < 0.32
-          ? 'Scroll to enter'
-          : position > 25
-            ? 'Back to the entrance'
-            : '',
-      );
-      audio.update(position, speech);
-      view.render(position, reduced.matches ? 0 : elapsed, speech);
-      // Hold the last image when there's no visible motion.
-      if (moving || talking || (!reduced.matches && position < 16))
-        frame = requestAnimationFrame(draw);
-      else frame = 0;
+      show(Math.round(position * 100) / 100);
+      sound.update(position);
+      view.render(position, reduced.matches ? 0 : elapsed, speaker, level);
+      const ambient =
+        !reduced.matches &&
+        (position < 13.92 || (position > 18.8 && position < 26.9));
+      frame = moving || ambient ? requestAnimationFrame(draw) : 0;
     }
     function wake() {
-      if (!frame && !document.hidden && view) {
+      if (!frame && view && !document.hidden) {
         last = performance.now();
         frame = requestAnimationFrame(draw);
       }
@@ -95,8 +129,7 @@ export function CustomerJourney({ onClose }: { onClose: () => void }) {
       if (document.hidden) {
         cancelAnimationFrame(frame);
         frame = 0;
-        audio.pause();
-        start = -Infinity;
+        sound.pause();
       } else wake();
     }
     import('./CafeScene')
@@ -107,13 +140,13 @@ export function CustomerJourney({ onClose }: { onClose: () => void }) {
           view.dispose();
           return;
         }
-        setStatus('ready');
+        ready('ready');
         wake();
       })
-      .catch((err) => {
+      .catch((e) => {
         if (!disposed) {
-          console.error(err);
-          setStatus('error');
+          console.error(e);
+          ready('error');
         }
       });
     scroll.addEventListener('scroll', wake, { passive: true });
@@ -121,20 +154,24 @@ export function CustomerJourney({ onClose }: { onClose: () => void }) {
     document.addEventListener('visibilitychange', visibility);
     return () => {
       disposed = true;
+      narration.current = () => {};
       cancelAnimationFrame(frame);
+      sound.pause();
+      view?.dispose();
+      modal.close();
       scroll.removeEventListener('scroll', wake);
       window.removeEventListener('resize', wake);
       document.removeEventListener('visibilitychange', visibility);
-      audio.pause();
-      view?.dispose();
-      modal.close();
     };
   }, []);
+  const chapter = chapters.find(([a, b]) => time >= a && time <= b);
+  const finish = clamp((time - 25.6) / 1.2);
+  const phone = clamp((time - 13.57) / 0.35) * clamp((14.85 - time) / 0.45);
+  const growth = clamp((time - 14.55) / 0.85) * clamp((19.3 - time) / 0.76);
   return (
     <dialog
-      ref={dialog}
       className="cj"
-      data-lenis-prevent
+      ref={dialog}
       onCancel={onClose}
       aria-label="ReviewFlow café experience"
     >
@@ -147,24 +184,96 @@ export function CustomerJourney({ onClose }: { onClose: () => void }) {
         <div className="cj-stage">
           <canvas
             ref={canvas}
-            aria-label="First-person café review demonstration"
+            aria-label="A date at ReviewFlow Café, from dinner to a personal review"
           />
-          {status !== 'ready' && (
+          {status !== 'ready' ? (
             <p>
               {status === 'error'
                 ? 'Unable to load the café. Check your connection and WebGL support.'
                 : 'Opening ReviewFlow Café…'}
             </p>
+          ) : (
+            <>
+              {chapter && (
+                <div
+                  className="rf-chapter"
+                  style={{
+                    opacity: Math.min(
+                      chapter[0] === 0 ? 1 : clamp((time - chapter[0]) * 3),
+                      clamp((chapter[1] - time) * 3),
+                    ),
+                  }}
+                >
+                  <small>{chapter[2]}</small>
+                  <h2>{chapter[3]}</h2>
+                </div>
+              )}
+              <div
+                className="rf-layer"
+                style={{
+                  opacity: phone,
+                  visibility: phone ? 'visible' : 'hidden',
+                  pointerEvents: active ? 'auto' : 'none',
+                  transform: 'scale(' + (0.84 + 0.16 * phone) + ')',
+                }}
+              >
+                <ReviewPhone
+                  narrate={narration.current}
+                  key={run}
+                  muted={muted}
+                  active={active}
+                  onContinue={extend}
+                />
+              </div>
+              {growth > 0 && (
+                <div
+                  className="rf-layer rf-data"
+                  style={{
+                    opacity: growth,
+                    transform: 'scale(' + (0.76 + 0.24 * growth) + ')',
+                  }}
+                >
+                  <CafeGrowth progress={clamp((time - 15.4) / 3)} />
+                </div>
+              )}
+              {finish > 0 && (
+                <div
+                  className="rf-end"
+                  inert={finish < 0.8}
+                  style={{ opacity: finish }}
+                >
+                  <img src="/reviewflow-logo.png" alt="" />
+                  <small>REVIEWFLOW</small>
+                  <h2>Every Happy Customer Has a Story. Let Them Share It.</h2>
+                  <div>Turn Customer Experiences Into Meaningful Reviews.</div>
+                  <button onClick={onStart}>
+                    Make Every Customer Experience Count.{' '}
+                    <ArrowUpRight size={18} />
+                  </button>
+                  <button onClick={() => go(0)}>
+                    <RotateCcw size={15} /> Replay
+                  </button>
+                </div>
+              )}
+              {time < 0.5 && (
+                <button className="cj-hint" onClick={() => go(3)}>
+                  Scroll to enter <ArrowDown size={16} />
+                </button>
+              )}
+              <div
+                className="rf-progress"
+                style={{ transform: 'scaleX(' + time / end + ')' }}
+              />
+            </>
           )}
           <header>
-            <img src="/reviewflow-logo.png" alt="" />
-            ReviewFlow
+            <img src="/reviewflow-logo.png" alt="" /> ReviewFlow
             <span />
             <button
               aria-label={muted ? 'Enable sound' : 'Mute sound'}
               onClick={() => {
-                sound.current?.mute(!muted);
-                setMuted(!muted);
+                audio.current?.mute(!muted);
+                mute(!muted);
               }}
             >
               {muted ? <VolumeX /> : <Volume2 />}
@@ -173,28 +282,6 @@ export function CustomerJourney({ onClose }: { onClose: () => void }) {
               <X />
             </button>
           </header>
-          <footer>
-            <div role="status">{caption}</div>
-            {status === 'ready' && hint && (
-              <button
-                className="cj-hint"
-                data-return={hint.startsWith('Back')}
-                onClick={() => {
-                  const el = track.current!;
-                  el.scrollTo({
-                    top: el.scrollTop > el.clientHeight ? 0 : el.clientHeight,
-                    behavior: matchMedia('(prefers-reduced-motion: reduce)')
-                      .matches
-                      ? 'instant'
-                      : 'smooth',
-                  });
-                }}
-              >
-                {hint}
-                <ArrowDown size={17} />
-              </button>
-            )}
-          </footer>
         </div>
       </div>
     </dialog>
