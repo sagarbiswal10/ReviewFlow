@@ -1,4 +1,5 @@
 import type {
+  AiBusinessClassification,
   Business,
   BusinessKnowledgeProfile,
   FeedbackQuestion,
@@ -457,3 +458,310 @@ export function mergeStaffOptionsIntoQuestions(
   }
   return base;
 }
+
+const GENERIC_SUBCATEGORY_BLACKLIST = new Set([
+  'general',
+  'other',
+  'other business',
+  'other businesses',
+  'local business',
+  'custom local business',
+  'specialized local business',
+  'business',
+  'services',
+  'products',
+  'miscellaneous',
+  'misc',
+  'all',
+  'store',
+  'shop',
+  'retail',
+  'quality service',
+  'good service',
+  'extracted products',
+  'extracted services',
+]);
+
+/** Canonical comparison key for deduplicating category labels across casing, "&" vs "and", and minor punctuation. */
+export function normalizeCategoryKey(raw: string): string {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9\u0900-\u097f]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+/** Deterministic browser/Node-safe FNV-1a hash used to skip redundant Gemini calls when description hasn't changed. */
+export function computeClassificationSourceHash(input: {
+  description: string;
+  businessName?: string;
+  products?: string[];
+  services?: string[];
+}): string {
+  const payload = [
+    (input.businessName || '').trim().toLowerCase(),
+    (input.description || '').replace(/\s+/g, ' ').trim().toLowerCase(),
+    (input.products || []).map((p) => p.trim().toLowerCase()).filter(Boolean).sort().join('|'),
+    (input.services || []).map((s) => s.trim().toLowerCase()).filter(Boolean).sort().join('|'),
+  ].join('::');
+
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < payload.length; i += 1) {
+    const ch = payload.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + (i & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+export interface ValidatedClassificationFields {
+  primaryCategory: string;
+  subcategories: string[];
+  industryTerminology: string[];
+  reviewContextSummary: string;
+  confidenceScore: number;
+}
+
+/** Validates, normalizes, and deduplicates Gemini classification output before saving or syncing to BI. */
+export function validateAndDedupeClassification(
+  raw: {
+    primaryCategory?: unknown;
+    subcategories?: unknown;
+    industryTerminology?: unknown;
+    reviewContextSummary?: unknown;
+    confidenceScore?: unknown;
+  },
+  fallbackPrimary = 'Specialized Local Business',
+): ValidatedClassificationFields {
+  const rawPrimary =
+    typeof raw.primaryCategory === 'string'
+      ? raw.primaryCategory.replace(/\s+/g, ' ').trim().slice(0, 120)
+      : '';
+  const primaryCategory = rawPrimary.length >= 2 ? rawPrimary : fallbackPrimary.trim().slice(0, 120) || 'Specialized Local Business';
+  const primaryKey = normalizeCategoryKey(primaryCategory);
+
+  const seenSubs = new Set<string>();
+  const subcategories: string[] = [];
+  if (Array.isArray(raw.subcategories)) {
+    for (const item of raw.subcategories) {
+      if (typeof item !== 'string') continue;
+      const clean = item.replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (clean.length < 3) continue;
+      const key = normalizeCategoryKey(clean);
+      if (!key || key === primaryKey || GENERIC_SUBCATEGORY_BLACKLIST.has(key)) continue;
+      if (seenSubs.has(key)) continue;
+      seenSubs.add(key);
+      subcategories.push(clean);
+      if (subcategories.length >= 12) break;
+    }
+  }
+
+  const seenTerms = new Set<string>();
+  const industryTerminology: string[] = [];
+  if (Array.isArray(raw.industryTerminology)) {
+    for (const item of raw.industryTerminology) {
+      if (typeof item !== 'string') continue;
+      const clean = item.replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (clean.length < 2) continue;
+      const key = normalizeCategoryKey(clean);
+      if (!key || seenTerms.has(key)) continue;
+      seenTerms.add(key);
+      industryTerminology.push(clean);
+      if (industryTerminology.length >= 15) break;
+    }
+  }
+
+  const reviewContextSummary =
+    typeof raw.reviewContextSummary === 'string'
+      ? raw.reviewContextSummary.replace(/\s+/g, ' ').trim().slice(0, 320)
+      : '';
+
+  const confNum = typeof raw.confidenceScore === 'number' && Number.isFinite(raw.confidenceScore)
+    ? Math.min(0.99, Math.max(0.4, raw.confidenceScore))
+    : 0.86;
+
+  return {
+    primaryCategory,
+    subcategories,
+    industryTerminology,
+    reviewContextSummary,
+    confidenceScore: Number(confNum.toFixed(2)),
+  };
+}
+
+export interface ClassificationReconciliationDiff {
+  primaryChanged: boolean;
+  previousPrimary: string;
+  nextPrimary: string;
+  addedSubcategories: string[];
+  removedSubcategories: string[];
+  keptSubcategories: string[];
+}
+
+/** Compares a newly generated AI classification against the previous one for safe reclassification & UI feedback. */
+export function reconcileBusinessClassification(
+  previous: Pick<AiBusinessClassification, 'primaryCategory' | 'subcategories'> | null | undefined,
+  next: Pick<AiBusinessClassification, 'primaryCategory' | 'subcategories'>,
+): ClassificationReconciliationDiff {
+  const prevPrimary = (previous?.primaryCategory || '').trim();
+  const nextPrimary = (next.primaryCategory || '').trim();
+  const primaryChanged =
+    Boolean(prevPrimary) && normalizeCategoryKey(prevPrimary) !== normalizeCategoryKey(nextPrimary);
+
+  const prevSubs = previous?.subcategories || [];
+  const nextSubs = next.subcategories || [];
+
+  const prevMap = new Map(prevSubs.map((s) => [normalizeCategoryKey(s), s]));
+  const nextMap = new Map(nextSubs.map((s) => [normalizeCategoryKey(s), s]));
+
+  const addedSubcategories: string[] = [];
+  const keptSubcategories: string[] = [];
+  const removedSubcategories: string[] = [];
+
+  for (const [k, label] of nextMap.entries()) {
+    if (prevMap.has(k)) keptSubcategories.push(label);
+    else addedSubcategories.push(label);
+  }
+  for (const [k, label] of prevMap.entries()) {
+    if (!nextMap.has(k)) removedSubcategories.push(label);
+  }
+
+  return {
+    primaryChanged,
+    previousPrimary: prevPrimary,
+    nextPrimary,
+    addedSubcategories,
+    removedSubcategories,
+    keptSubcategories,
+  };
+}
+
+/**
+ * Safely applies a validated AI classification into an existing BusinessKnowledgeProfile
+ * without overwriting owner-confirmed products, services, staff, specialties, amenities, or SEO.
+ */
+export function applyClassificationToKnowledgeProfile(
+  existingProfile: BusinessKnowledgeProfile,
+  classification: AiBusinessClassification,
+  options: {
+    legacyCategory?: string;
+    businessDescription?: string;
+    mergeProducts?: KnowledgeProductItem[];
+    mergeServices?: KnowledgeServiceItem[];
+    mergeSpecialties?: KnowledgeAttributeItem[];
+    mergeAmenities?: KnowledgeAttributeItem[];
+    informationSource?: BusinessKnowledgeProfile['informationSources'][number];
+  } = {},
+): {
+  nextProfile: BusinessKnowledgeProfile;
+  diff: ClassificationReconciliationDiff;
+} {
+  const prevClassification: Pick<AiBusinessClassification, 'primaryCategory' | 'subcategories'> =
+    existingProfile.aiClassification || {
+      primaryCategory:
+        existingProfile.businessIdentity.customBusinessType ||
+        existingProfile.businessIdentity.mainCategory ||
+        '',
+      subcategories: existingProfile.businessIdentity.secondaryActivities || [],
+    };
+
+  const validated = validateAndDedupeClassification(
+    classification,
+    existingProfile.businessIdentity.customBusinessType || 'Specialized Local Business',
+  );
+  const diff = reconcileBusinessClassification(prevClassification, validated);
+
+  const nextDescription = (
+    options.businessDescription ??
+    classification.description ??
+    existingProfile.businessDescription ??
+    ''
+  )
+    .trim()
+    .slice(0, 800);
+
+  // Merge newly discovered items strictly by normalized name so existing owner-confirmed items stay intact
+  const dedupeMerge = <T extends { name: string }>(existing: T[], incoming?: T[]): T[] => {
+    if (!incoming || incoming.length === 0) return existing;
+    const seen = new Set(existing.map((i) => normalizeCategoryKey(i.name)));
+    const additions = incoming.filter((i) => {
+      const k = normalizeCategoryKey(i.name);
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    return [...existing, ...additions];
+  };
+
+  const mergedProducts = dedupeMerge(existingProfile.products, options.mergeProducts);
+  const mergedServices = dedupeMerge(existingProfile.services, options.mergeServices);
+  const mergedSpecialties = dedupeMerge(existingProfile.specialties, options.mergeSpecialties);
+  const mergedAmenities = dedupeMerge(existingProfile.amenities, options.mergeAmenities);
+
+  const nextMainCategory =
+    options.legacyCategory || existingProfile.businessIdentity.mainCategory || validated.primaryCategory;
+
+  const nextAiClassification: AiBusinessClassification = {
+    ...classification,
+    primaryCategory: validated.primaryCategory,
+    subcategories: validated.subcategories,
+    industryTerminology: validated.industryTerminology,
+    reviewContextSummary: validated.reviewContextSummary,
+    confidenceScore: validated.confidenceScore,
+    description: nextDescription,
+    status: classification.confirmedByOwner ? 'confirmed' : 'classified',
+    classifiedAt: classification.classifiedAt || new Date().toISOString(),
+  };
+
+  const nextUiConfig = buildDynamicDashboardConfig({
+    businessName: existingProfile.businessIdentity.businessName,
+    mainCategory: nextMainCategory,
+    customBusinessType: validated.primaryCategory,
+    secondaryActivities: validated.subcategories,
+    businessDescription: nextDescription,
+    products: mergedProducts,
+    services: mergedServices,
+    staffMembers: existingProfile.staffMembers,
+  });
+
+  const uniqueCategories = Array.from(
+    new Set([nextMainCategory, validated.primaryCategory, ...validated.subcategories].filter(Boolean)),
+  ).slice(0, 15);
+  const uniqueTypes = Array.from(
+    new Set([validated.primaryCategory, ...validated.subcategories].filter(Boolean)),
+  ).slice(0, 15);
+
+  const nextProfile: BusinessKnowledgeProfile = {
+    ...existingProfile,
+    businessIdentity: {
+      ...existingProfile.businessIdentity,
+      mainCategory: nextMainCategory,
+      customBusinessType: validated.primaryCategory,
+      secondaryActivities: validated.subcategories,
+    },
+    businessDescription: nextDescription,
+    categories: uniqueCategories,
+    businessTypes: uniqueTypes,
+    aiClassification: nextAiClassification,
+    products: mergedProducts,
+    services: mergedServices,
+    specialties: mergedSpecialties,
+    amenities: mergedAmenities,
+    uiConfiguration: nextUiConfig,
+    ...(options.informationSource
+      ? {
+          informationSources: [
+            ...(existingProfile.informationSources || []).slice(-9),
+            options.informationSource,
+          ],
+        }
+      : {}),
+  };
+
+  return { nextProfile, diff };
+}
+

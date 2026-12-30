@@ -2,6 +2,7 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import { GoogleGenAI, Type } from '@google/genai';
 import type {
+  AiBusinessClassification,
   BusinessCategory,
   InformationSourceRecord,
   InformationSourceType,
@@ -15,6 +16,12 @@ import {
   buildDynamicDashboardConfig,
   mapToClosestLegacyCategory,
 } from '../../src/utils/dynamicUiEngine.js';
+import {
+  computeClassificationSourceHash,
+  reconcileBusinessClassification,
+  validateAndDedupeClassification,
+  type ClassificationReconciliationDiff,
+} from '../../src/utils/knowledgeProfilePure.js';
 
 export interface UploadedDocumentInput {
   fileName: string;
@@ -26,7 +33,7 @@ export interface UploadedDocumentInput {
 }
 
 export interface BusinessIntelligenceRequest {
-  action: 'analyze_description' | 'import_website' | 'extract_documents';
+  action: 'analyze_description' | 'import_website' | 'extract_documents' | 'classify_business';
   businessId?: string;
   businessName?: string;
   location?: string;
@@ -34,6 +41,11 @@ export interface BusinessIntelligenceRequest {
   city?: string;
   websiteUrl?: string;
   description?: string;
+  products?: string[];
+  services?: string[];
+  specialties?: string[];
+  amenities?: string[];
+  existingClassification?: Partial<Pick<AiBusinessClassification, 'primaryCategory' | 'subcategories'>>;
   documents?: UploadedDocumentInput[];
 }
 
@@ -49,6 +61,8 @@ export interface ExtractedBusinessIntelligence {
     city: string;
     targetCustomers: string[];
   };
+  aiClassification?: AiBusinessClassification;
+  classificationDiff?: ClassificationReconciliationDiff;
   products: KnowledgeProductItem[];
   services: KnowledgeServiceItem[];
   staffMembers: StaffMemberProfile[];
@@ -595,36 +609,135 @@ export function analyzeRawBusinessTextDeterministically(input: {
     });
   }
 
+  // Build specific, deduplicated deterministic classification (used only when Gemini API key is absent/offline)
+  const inferredSubs: string[] = [...secondaryActivities];
+  let inferredPrimary = customBusinessType;
+  const inferredTerms: string[] = [];
+
+  if (/\b(cricket|badminton|football|racket|tennis|sports?\s*(equipment|gear|goods|shop|store|shoes?)|sportswear|activewear|gym\s*accessories|nike|puma|adidas|yonex)\b/i.test(lower)) {
+    inferredPrimary = 'Sports Equipment & Gear Retailer';
+    if (/\bcricket\b/i.test(lower)) {
+      inferredSubs.push('Cricket Equipment & Accessories');
+      inferredTerms.push('bat balance', 'cricket kit', 'batting gloves');
+    }
+    if (/\b(badminton|racket|racquet|shuttle|yonex)\b/i.test(lower)) {
+      inferredSubs.push('Badminton & Racket Equipment');
+      inferredTerms.push('racket stringing', 'grip feel', 'shuttlecock quality');
+    }
+    if (/\bfootball|soccer|studs|cleats\b/i.test(lower)) {
+      inferredSubs.push('Football Equipment');
+      inferredTerms.push('football grip', 'match ball quality');
+    }
+    if (/\b(sportswear|activewear|jersey|tracksuit|apparel|t-?shirt|shorts)\b/i.test(lower)) {
+      inferredSubs.push('Sportswear & Athletic Apparel');
+      inferredTerms.push('breathable fabric', 'athletic fit');
+    }
+    if (/\b(shoes?|sneakers?|footwear|running\s*shoes?)\b/i.test(lower)) {
+      inferredSubs.push('Sports Footwear');
+      inferredTerms.push('shoe cushioning', 'sizing fit');
+    }
+    if (/\b(gym\s*accessor(?:y|ies)|dumbbells?|resistance\s*bands?|fitness\s*(?:gear|equip(?:ment)?|accessor(?:y|ies))|yoga\s*mats?)\b/i.test(lower)) {
+      inferredSubs.push('Fitness Equipment & Accessories');
+      inferredTerms.push('training gear', 'workout durability');
+    }
+    // Strip redundant generic/coaching labels for a sports retail shop (unless explicitly a workout gym/academy)
+    const isExplicitGymClub = /\b(gym\s*(?:membership|club|studio)|personal\s*train|crossfit|workout\s*classes|coaching\s*batch)\b/i.test(lower);
+    const filteredSubs = inferredSubs.filter(
+      (s) =>
+        !/^branded sportswear, footwear & gear$/i.test(s) &&
+        (isExplicitGymClub || !/^strength,\s*cardio\s*&\s*coaching$/i.test(s)),
+    );
+    inferredSubs.length = 0;
+    inferredSubs.push(...filteredSubs);
+  } else if (/\b(cake|bakery|pastry|bread|puff|cookie|rusk|croissant)\b/i.test(lower)) {
+    const hasCake = /\bcakes?\b/i.test(lower);
+    const hasBakery = /\b(bakery|bread|puff|cookie|rusk|croissant|khari|buns?)\b/i.test(lower);
+    if (hasCake && hasBakery) {
+      inferredPrimary = 'Cake Shop & Artisan Bakery';
+      inferredSubs.push('Custom & Celebration Cakes', 'Fresh Breads & Bakery Items');
+      inferredTerms.push('custom cake finish', 'fresh bake aroma', 'eggless options');
+    } else if (hasCake) {
+      inferredPrimary = 'Custom Cake Shop';
+      inferredSubs.push('Birthday & Celebration Cakes', 'Pastries & Desserts');
+      inferredTerms.push('custom design', 'sponge freshness', 'eggless cakes');
+    } else {
+      inferredPrimary = 'Artisan Bakery';
+      inferredSubs.push('Fresh Breads & Buns', 'Savouries, Puffs & Cookies');
+      inferredTerms.push('oven-fresh bakes', 'flaky crust');
+    }
+  } else {
+    // Derive up to 5 clean subcategories from extracted products/services when none matched above
+    for (const p of products.slice(0, 3)) inferredSubs.push(p.name);
+    for (const s of services.slice(0, 2)) inferredSubs.push(s.name);
+  }
+
+  for (const sp of specialties.slice(0, 5)) inferredTerms.push(sp.name.toLowerCase());
+
+  const validatedClass = validateAndDedupeClassification(
+    {
+      primaryCategory: inferredPrimary,
+      subcategories: inferredSubs,
+      industryTerminology: inferredTerms,
+      reviewContextSummary: `${(input.businessName || '').trim() || inferredPrimary} specializes in ${[inferredPrimary, ...inferredSubs.slice(0, 3)].join(', ')}.`,
+      confidenceScore: matchedDomains.length > 0 ? 0.84 : 0.72,
+    },
+    inferredPrimary,
+  );
+
+  const resolvedCustomType = validatedClass.primaryCategory;
+  const resolvedSecondary = validatedClass.subcategories;
+
   const legacyCategory = mapToClosestLegacyCategory({
     mainCategory,
-    customBusinessType,
+    customBusinessType: resolvedCustomType,
     businessDescription: rawText,
   });
 
-  const cleanBizName = (input.businessName || '').trim() || customBusinessType;
+  const cleanBizName = (input.businessName || '').trim() || resolvedCustomType;
   const uiConfiguration = buildDynamicDashboardConfig({
     businessName: cleanBizName,
     mainCategory,
-    customBusinessType,
-    secondaryActivities,
+    customBusinessType: resolvedCustomType,
+    secondaryActivities: resolvedSecondary,
     businessDescription: rawText,
     products,
     services,
     staffMembers,
   });
 
+  const aiClassification: AiBusinessClassification = {
+    primaryCategory: validatedClass.primaryCategory,
+    subcategories: validatedClass.subcategories,
+    description: rawText.slice(0, 800),
+    industryTerminology: validatedClass.industryTerminology,
+    reviewContextSummary: validatedClass.reviewContextSummary,
+    sourceDescriptionHash: computeClassificationSourceHash({
+      businessName: cleanBizName,
+      description: rawText,
+      products: products.map((p) => p.name),
+      services: services.map((s) => s.name),
+    }),
+    source: input.sourceType,
+    model: 'deterministic-fallback',
+    confidenceScore: validatedClass.confidenceScore,
+    status: 'classified',
+    classifiedAt: nowIso,
+    confirmedByOwner: false,
+  };
+
   return {
     businessIdentity: {
       businessName: cleanBizName,
       mainCategory,
       legacyCategory,
-      customBusinessType,
-      secondaryActivities,
+      customBusinessType: resolvedCustomType,
+      secondaryActivities: resolvedSecondary,
       businessDescription: rawText.slice(0, 800),
       locality: (input.locality || '').trim(),
       city: (input.city || '').trim(),
       targetCustomers: ['Local Residents', 'Walk-in & Repeat Customers'],
     },
+    aiClassification,
     products: products.slice(0, 25),
     services: services.slice(0, 25),
     staffMembers: staffMembers.slice(0, 15),
@@ -641,6 +754,7 @@ export function analyzeRawBusinessTextDeterministically(input: {
       extractedAt: nowIso,
       itemCount: products.length + services.length + staffMembers.length + specialties.length + amenities.length,
     },
+    usedAiModel: 'deterministic-fallback',
   };
 }
 
@@ -648,6 +762,11 @@ const EXTRACTION_RESPONSE_SCHEMA = {
   type: Type.OBJECT,
   properties: {
     businessName: { type: Type.STRING },
+    primaryCategory: { type: Type.STRING },
+    subcategories: { type: Type.ARRAY, items: { type: Type.STRING } },
+    industryTerminology: { type: Type.ARRAY, items: { type: Type.STRING } },
+    reviewContextSummary: { type: Type.STRING },
+    confidenceScore: { type: Type.NUMBER },
     mainCategory: { type: Type.STRING },
     customBusinessType: { type: Type.STRING },
     secondaryActivities: { type: Type.ARRAY, items: { type: Type.STRING } },
@@ -702,11 +821,22 @@ const EXTRACTION_RESPONSE_SCHEMA = {
     amenities: { type: Type.ARRAY, items: { type: Type.STRING } },
     experienceAttributes: { type: Type.ARRAY, items: { type: Type.STRING } },
   },
-  required: ['mainCategory', 'customBusinessType', 'products', 'services', 'specialties', 'amenities'],
+  required: [
+    'primaryCategory',
+    'subcategories',
+    'mainCategory',
+    'customBusinessType',
+    'products',
+    'services',
+    'specialties',
+    'amenities',
+  ],
 };
 
 async function runGeminiStructuredExtraction(params: {
   parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }>;
+  strictGemini?: boolean;
+  existingClassification?: Partial<Pick<AiBusinessClassification, 'primaryCategory' | 'subcategories'>>;
   fallbackInput: {
     businessName?: string;
     description: string;
@@ -720,20 +850,32 @@ async function runGeminiStructuredExtraction(params: {
   const deterministic = analyzeRawBusinessTextDeterministically(params.fallbackInput);
   const geminiKey = getGeminiKey();
   if (!geminiKey || geminiKey === 'MY_GEMINI_API_KEY') {
+    if (params.existingClassification) {
+      deterministic.classificationDiff = reconcileBusinessClassification(
+        {
+          primaryCategory: params.existingClassification.primaryCategory || '',
+          subcategories: params.existingClassification.subcategories || [],
+        },
+        deterministic.aiClassification!,
+      );
+    }
     return deterministic;
   }
 
   try {
     const ai = new GoogleGenAI({ apiKey: geminiKey });
     const systemInstruction = [
-      'You are the ReviewFlow 2.0 AI Business Understanding Engine.',
-      'Analyze the provided business information (description, website content, or uploaded menu/catalogue/document) and extract structured business intelligence.',
-      'CRITICAL GROUNDING RULES:',
-      '1. Do NOT force the business into a rigid predefined category if it is specialized or hybrid. Identify its true customBusinessType and any secondaryActivities.',
-      '2. Strictly separate physical/menu/digital Products from Services, Specialties, and Amenities (e.g., Wi-Fi, Parking, AC are Amenities — NOT Services).',
-      '3. Extract prices ONLY when explicitly stated in the input — NEVER invent prices.',
-      '4. Extract staffMembers ONLY when real person names and roles are explicitly present in the input — NEVER invent employee names, titles, or qualifications.',
-      '5. Assign realistic confidenceScore values between 0.55 and 0.96.',
+      'You are the ReviewFlow 2.0 AI Business Classification & Understanding Engine.',
+      'Analyze the provided business information (natural-language description, website content, or uploaded menu/catalogue/document) and classify the business dynamically.',
+      'DYNAMIC CLASSIFICATION RULES:',
+      '1. Generate an exact, accurate, business-specific `primaryCategory` (e.g. "Sports Equipment & Gear Retailer", "Custom Birthday Cake Studio", "Multi-Specialty Dental Clinic", "Laptop Sales & Chip-Level Repair"). NEVER force the business into a generic predefined bucket like "Other", "General", or "Fitness & Sports" for a retail sports shop.',
+      '2. Generate 2–10 clean, distinct, non-repetitive `subcategories` reflecting what the business ACTUALLY sells or does (e.g. for cricket, badminton, football, shoes, gym accessories, sportswear → ["Cricket Equipment & Accessories", "Badminton & Racket Equipment", "Football Equipment", "Sports Footwear", "Fitness Equipment & Accessories", "Sportswear & Athletic Apparel"]). NEVER repeat `primaryCategory` inside `subcategories`, and NEVER include irrelevant, overly broad, or duplicate items.',
+      '3. Set `customBusinessType` equal to `primaryCategory` and `secondaryActivities` equal to `subcategories`. Set `mainCategory` to the concise parent industry label.',
+      '4. Provide `industryTerminology` (4–12 domain-specific terms customers naturally mention in reviews, such as "bat balance", "racket stringing", "cushioning fit", "eggless sponge") and a 1–2 sentence `reviewContextSummary` describing the business factually for review generation context.',
+      '5. Strictly separate physical/menu/digital Products from Services, Specialties, and Amenities (e.g., Wi-Fi, Parking, AC, Trial Rooms are Amenities — NOT Services).',
+      '6. Extract prices ONLY when explicitly stated in the input — NEVER invent prices.',
+      '7. Extract staffMembers ONLY when real person names and roles are explicitly present in the input — NEVER invent employee names, titles, or qualifications.',
+      '8. Assign realistic `confidenceScore` values between 0.55 and 0.96.',
     ].join('\n');
 
     const modelId = cleanEnvSecret(process.env.GEMINI_MODEL) || 'gemini-2.5-flash';
@@ -855,10 +997,28 @@ async function runGeminiStructuredExtraction(params: {
         : [];
 
     const mainCategory = String(parsed.mainCategory || deterministic.businessIdentity.mainCategory).trim();
-    const customBusinessType = String(parsed.customBusinessType || deterministic.businessIdentity.customBusinessType).trim();
-    const secondaryActivities = Array.isArray(parsed.secondaryActivities)
-      ? parsed.secondaryActivities.map(String).filter(Boolean).slice(0, 8)
-      : deterministic.businessIdentity.secondaryActivities;
+    const rawPrimaryCategory = String(
+      parsed.primaryCategory || parsed.customBusinessType || deterministic.businessIdentity.customBusinessType,
+    ).trim();
+    const rawSubcategories = Array.isArray(parsed.subcategories) && parsed.subcategories.length > 0
+      ? parsed.subcategories
+      : Array.isArray(parsed.secondaryActivities) && parsed.secondaryActivities.length > 0
+        ? parsed.secondaryActivities
+        : deterministic.businessIdentity.secondaryActivities;
+
+    const validatedClass = validateAndDedupeClassification(
+      {
+        primaryCategory: rawPrimaryCategory,
+        subcategories: rawSubcategories,
+        industryTerminology: parsed.industryTerminology,
+        reviewContextSummary: parsed.reviewContextSummary,
+        confidenceScore: parsed.confidenceScore,
+      },
+      deterministic.businessIdentity.customBusinessType,
+    );
+
+    const customBusinessType = validatedClass.primaryCategory;
+    const secondaryActivities = validatedClass.subcategories;
     const businessDescription = String(
       parsed.businessDescription || params.fallbackInput.description || '',
     )
@@ -891,6 +1051,38 @@ async function runGeminiStructuredExtraction(params: {
       staffMembers: aiStaff,
     });
 
+    const aiClassification: AiBusinessClassification = {
+      primaryCategory: validatedClass.primaryCategory,
+      subcategories: validatedClass.subcategories,
+      description: businessDescription,
+      industryTerminology: validatedClass.industryTerminology,
+      reviewContextSummary:
+        validatedClass.reviewContextSummary ||
+        `${businessName} specializes in ${[validatedClass.primaryCategory, ...validatedClass.subcategories.slice(0, 3)].join(', ')}.`,
+      sourceDescriptionHash: computeClassificationSourceHash({
+        businessName,
+        description: params.fallbackInput.description || businessDescription,
+        products: aiProducts.map((p) => p.name),
+        services: aiServices.map((s) => s.name),
+      }),
+      source: srcType,
+      model: modelId,
+      confidenceScore: validatedClass.confidenceScore,
+      status: 'classified',
+      classifiedAt: nowIso,
+      confirmedByOwner: false,
+    };
+
+    const classificationDiff = params.existingClassification
+      ? reconcileBusinessClassification(
+          {
+            primaryCategory: params.existingClassification.primaryCategory || '',
+            subcategories: params.existingClassification.subcategories || [],
+          },
+          aiClassification,
+        )
+      : undefined;
+
     return {
       businessIdentity: {
         businessName,
@@ -905,6 +1097,8 @@ async function runGeminiStructuredExtraction(params: {
           ? parsed.targetCustomers.map(String).slice(0, 6)
           : deterministic.businessIdentity.targetCustomers,
       },
+      aiClassification,
+      ...(classificationDiff ? { classificationDiff } : {}),
       products: aiProducts,
       services: aiServices,
       staffMembers: aiStaff,
@@ -930,7 +1124,12 @@ async function runGeminiStructuredExtraction(params: {
       },
       usedAiModel: modelId,
     };
-  } catch {
+  } catch (err) {
+    if (params.strictGemini) {
+      throw err instanceof Error
+        ? err
+        : new Error('Gemini classification failed. Existing business categories were kept.');
+    }
     return deterministic;
   }
 }
@@ -942,6 +1141,99 @@ export async function processBusinessIntelligenceRequest(
   const businessName = typeof body.businessName === 'string' ? body.businessName.trim().slice(0, 120) : '';
   const locality = typeof body.locality === 'string' ? body.locality.trim().slice(0, 120) : '';
   const city = typeof body.city === 'string' ? body.city.trim().slice(0, 120) : '';
+
+  if (action === 'classify_business') {
+    const description = typeof body.description === 'string' ? body.description.trim().slice(0, 5000) : '';
+    if (description.length < 10) {
+      return {
+        status: 400,
+        data: { error: 'Please describe your business in at least a short sentence so AI can classify it accurately.' },
+      };
+    }
+
+    const extraProducts = Array.isArray(body.products)
+      ? body.products.map((p) => String(p || '').trim()).filter(Boolean).slice(0, 25)
+      : [];
+    const extraServices = Array.isArray(body.services)
+      ? body.services.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 25)
+      : [];
+    const extraSpecialties = Array.isArray(body.specialties)
+      ? body.specialties.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 15)
+      : [];
+    const extraAmenities = Array.isArray(body.amenities)
+      ? body.amenities.map((a) => String(a || '').trim()).filter(Boolean).slice(0, 15)
+      : [];
+    const existingClassification =
+      body.existingClassification && typeof body.existingClassification === 'object'
+        ? {
+            primaryCategory:
+              typeof body.existingClassification.primaryCategory === 'string'
+                ? body.existingClassification.primaryCategory.trim().slice(0, 120)
+                : '',
+            subcategories: Array.isArray(body.existingClassification.subcategories)
+              ? body.existingClassification.subcategories.map(String).filter(Boolean).slice(0, 12)
+              : [],
+          }
+        : undefined;
+
+    try {
+      const intelligence = await runGeminiStructuredExtraction({
+        strictGemini: true,
+        existingClassification,
+        parts: [
+          {
+            text: [
+              businessName ? `Business Name: ${businessName}` : '',
+              locality || city ? `Location: ${[locality, city].filter(Boolean).join(', ')}` : '',
+              `Business Description:\n${description}`,
+              extraProducts.length > 0 ? `Existing Products: ${extraProducts.join(', ')}` : '',
+              extraServices.length > 0 ? `Existing Services: ${extraServices.join(', ')}` : '',
+              extraSpecialties.length > 0 ? `Existing Specialties: ${extraSpecialties.join(', ')}` : '',
+              extraAmenities.length > 0 ? `Existing Facilities/Amenities: ${extraAmenities.join(', ')}` : '',
+              existingClassification?.primaryCategory
+                ? `Previous Classification (update any categories that are no longer relevant, keep relevant ones, add newly identified ones, avoid duplicates): Primary="${existingClassification.primaryCategory}", Subcategories=[${(existingClassification.subcategories || []).join(', ')}]`
+                : '',
+            ]
+              .filter(Boolean)
+              .join('\n\n'),
+          },
+        ],
+        fallbackInput: {
+          businessName,
+          description: [
+            description,
+            extraProducts.length > 0 ? `Products: ${extraProducts.join(', ')}` : '',
+            extraServices.length > 0 ? `Services: ${extraServices.join(', ')}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n'),
+          locality,
+          city,
+          sourceType: 'ai_description',
+          sourceLabel: 'Gemini Dynamic Classification',
+        },
+      });
+
+      return {
+        status: 200,
+        data: {
+          intelligence,
+          classification: intelligence.aiClassification,
+          diff: intelligence.classificationDiff,
+        },
+      };
+    } catch (err) {
+      return {
+        status: 502,
+        data: {
+          error:
+            err instanceof Error
+              ? `AI classification could not complete (${err.message.slice(0, 140)}). Your previous saved categories were preserved.`
+              : 'AI classification is temporarily unavailable. Your previous saved categories were preserved.',
+        },
+      };
+    }
+  }
 
   if (action === 'analyze_description') {
     const description = typeof body.description === 'string' ? body.description.trim().slice(0, 5000) : '';

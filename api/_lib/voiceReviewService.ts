@@ -38,6 +38,9 @@ export interface VoiceBusinessContextInput {
   businessName: string;
   category: string;
   subcategoryName?: string;
+  customBusinessType?: string;
+  secondaryActivities?: string[];
+  businessDescription?: string;
   address?: string;
   locality?: string;
   city?: string;
@@ -53,6 +56,9 @@ export interface CachedBusinessContext {
   businessName: string;
   category: string;
   subcategoryName: string;
+  customBusinessType: string;
+  secondaryActivities: string[];
+  businessDescription: string;
   locationLabel: string;
   locality: string;
   city: string;
@@ -106,7 +112,10 @@ export const BusinessContextService = {
     const businessId = cleanToken(input.businessId, 128) || 'default';
     const businessName = cleanToken(input.businessName, 120) || 'this business';
     const category = cleanToken(input.category, 80) || 'Other Businesses';
-    const subcategoryName = cleanToken(input.subcategoryName, 100);
+    const customBusinessType = cleanToken(input.customBusinessType, 120);
+    const subcategoryName = customBusinessType || cleanToken(input.subcategoryName, 100);
+    const secondaryActivities = cleanStringList(input.secondaryActivities, 12, 80);
+    const businessDescription = cleanToken(input.businessDescription, 400);
     const locality = cleanToken(input.locality, 100);
     const city = cleanToken(input.city, 100);
     const address = cleanToken(input.address, 220);
@@ -133,6 +142,8 @@ export const BusinessContextService = {
           businessName,
           category,
           subcategoryName,
+          customBusinessType,
+          secondaryActivities,
           locationLabel,
           catalogueItems,
           seoKeywords,
@@ -156,6 +167,9 @@ export const BusinessContextService = {
       businessName,
       category,
       subcategoryName,
+      customBusinessType,
+      secondaryActivities,
+      businessDescription,
       locationLabel,
       locality,
       city,
@@ -660,10 +674,16 @@ export const VoiceReviewGenerator = {
     });
     const curriculum = SHORTLISTED_CATEGORY_CURRICULUM[teacherCat];
 
+    const primaryTypeLabel = params.context.customBusinessType || params.context.subcategoryName || params.context.category;
+    const secondarySubsLabel =
+      params.context.secondaryActivities.length > 0
+        ? ` | Subcategories: ${params.context.secondaryActivities.join(', ')}`
+        : '';
+
     return [
       `Selected Language: ${langLabel}`,
       `Shop Name (Primary Anchor — prefer over city name): ${params.context.businessName}`,
-      `Business Category: ${params.context.category}${params.context.subcategoryName ? ` (${params.context.subcategoryName})` : ''}`,
+      `Business Classification (context only — NEVER claim unmentioned items): ${primaryTypeLabel}${secondarySubsLabel}`,
       params.context.locality && params.seoBudget > 0
         ? `Optional Neighborhood (pair ONLY with "${params.context.businessName}", never standalone city "${params.context.city}"): ${params.context.locality}`
         : '',
@@ -855,6 +875,12 @@ export const VoiceReviewGenerator = {
     });
     const curriculum = SHORTLISTED_CATEGORY_CURRICULUM[teacherCat];
 
+    const primaryAudioLabel = params.context.customBusinessType || params.context.subcategoryName || params.context.category;
+    const secondaryAudioLabel =
+      params.context.secondaryActivities.length > 0
+        ? ` | Subcategories: ${params.context.secondaryActivities.join(', ')}`
+        : '';
+
     return [
       'You are listening to a customer voice note right after their visit.',
       'Do ALL of the following in ONE fast JSON response:',
@@ -869,7 +895,7 @@ export const VoiceReviewGenerator = {
       '5. Craft ONE authentic, concise, emotionally real Google review into "review" in the EXACT detectedLanguage, anchored to the Shop Name below.',
       '',
       `Shop Name (Primary Anchor): ${params.context.businessName}`,
-      `Category: ${params.context.category}${params.context.subcategoryName ? ` (${params.context.subcategoryName})` : ''}`,
+      `Classification (context only — NEVER claim unmentioned items): ${primaryAudioLabel}${secondaryAudioLabel}`,
       hints ? `Context spelling hints (use ONLY if clearly spoken by customer): ${hints}` : '',
       `Category guidance (${curriculum.datasetCategoryName}): ${curriculum.emotionalHooks[0]}`,
       params.liveTranscriptHint

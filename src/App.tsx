@@ -31,6 +31,7 @@ import {
 } from './utils/urlAndAuth';
 import { useAutoDismiss } from './hooks/useAutoDismiss';
 import { resolveClientPortalScope } from './utils/domainHelpers';
+import { ScribWorkspaceLoader } from './components/landing/scrib/ScribWorkspaceLoader';
 
 class RouteErrorBoundary extends Component<
   { children: ReactNode },
@@ -940,9 +941,10 @@ export default function App() {
   // 2. Auth / Role Loading
   if (!authReady || !roleReady) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <Loader2 className="w-6 h-6 animate-spin text-teal-700" />
-      </div>
+      <ScribWorkspaceLoader
+        subtitle="AUTHENTICATING SESSION"
+        badge="( REVIEWFLOW // AUTH )"
+      />
     );
   }
 
@@ -951,9 +953,10 @@ export default function App() {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-            <Loader2 className="w-6 h-6 animate-spin text-teal-700" />
-          </div>
+          <ScribWorkspaceLoader
+            subtitle="LOADING REVIEWFLOW"
+            badge="( REVIEWFLOW // INIT )"
+          />
         }
       >
         <LandingPage
@@ -1021,10 +1024,10 @@ export default function App() {
   const showingLandingPage = route.kind === 'home';
 
   const appViewFallback = (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 text-slate-600">
-      <Loader2 className="w-6 h-6 animate-spin text-teal-700" />
-      <p className="text-sm font-medium">Loading workspace...</p>
-    </div>
+    <ScribWorkspaceLoader
+      subtitle="OPENING WORKSPACE"
+      badge="( REVIEWFLOW // WORKSPACE )"
+    />
   );
 
   return (

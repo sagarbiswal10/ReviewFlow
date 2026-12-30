@@ -59,6 +59,7 @@ import {
 } from '../services/businessService';
 import {
   analyzeBusinessDescriptionApi,
+  classifyBusinessApi,
   extractBusinessDocumentsApi,
   importBusinessFromWebsiteApi,
   readFilesForExtraction,
@@ -77,6 +78,7 @@ import {
   buildDynamicDashboardConfig,
   mapToClosestLegacyCategory,
 } from '../utils/dynamicUiEngine';
+import { validateAndDedupeClassification } from '../utils/knowledgeProfilePure';
 import { compressLogoFile } from '../utils/qrAndPdf';
 import {
   buildSevenBucketSeoIntelligence,
@@ -85,7 +87,7 @@ import {
 import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { BusinessLogo } from './BusinessLogo';
-import { DynamicCategorySelector } from './DynamicCategorySelector';
+import { AiBusinessClassificationPanel } from './AiBusinessClassificationPanel';
 import {
   OnboardingIntelligenceReview,
   type EditableIntelligenceDraft,
@@ -442,6 +444,9 @@ export function OnboardingModal({
     setScreen(2);
   };
 
+  const [manualClassifying, setManualClassifying] = useState(false);
+  const [manualClassifyError, setManualClassifyError] = useState<string | null>(null);
+
   const applyExtractionPayloadToDraft = (
     intelligence: Awaited<ReturnType<typeof analyzeBusinessDescriptionApi>>,
   ) => {
@@ -462,13 +467,18 @@ export function OnboardingModal({
     }
     setIntelligenceDraft({
       customBusinessType:
+        intelligence.aiClassification?.primaryCategory ||
         intelligence.businessIdentity.customBusinessType ||
         intelligence.businessIdentity.mainCategory ||
         'Local Business',
       mainCategory: intelligence.businessIdentity.mainCategory || mappedLegacy,
-      secondaryActivities: intelligence.businessIdentity.secondaryActivities || [],
+      secondaryActivities:
+        intelligence.aiClassification?.subcategories ||
+        intelligence.businessIdentity.secondaryActivities ||
+        [],
       businessDescription:
         intelligence.businessIdentity.businessDescription || businessDescription,
+      aiClassification: intelligence.aiClassification,
       products: intelligence.products || [],
       services: intelligence.services || [],
       staffMembers: intelligence.staffMembers || [],
@@ -477,6 +487,57 @@ export function OnboardingModal({
       informationSource: intelligence.informationSource,
     });
     setHasExtractedIntelligence(true);
+  };
+
+  const handleClassifyManualDescription = async () => {
+    const narrative = businessDescription.trim() || aiNarrativeInput.trim();
+    if (narrative.length < 10) {
+      setManualClassifyError(
+        'Please describe your business in at least a short sentence so Gemini can classify it.',
+      );
+      return;
+    }
+    setManualClassifying(true);
+    setManualClassifyError(null);
+    try {
+      const result = await classifyBusinessApi({
+        businessName: name.trim(),
+        description: narrative,
+        locality: locality.trim(),
+        city: city.trim(),
+        products: intelligenceDraft.products.map((p) => p.name),
+        services: intelligenceDraft.services.map((s) => s.name),
+        existingClassification: intelligenceDraft.customBusinessType
+          ? {
+              primaryCategory: intelligenceDraft.customBusinessType,
+              subcategories: intelligenceDraft.secondaryActivities,
+            }
+          : undefined,
+      });
+      const mappedLegacy = mapToClosestLegacyCategory({
+        mainCategory: result.intelligence.businessIdentity.mainCategory,
+        customBusinessType: result.classification.primaryCategory,
+        businessDescription: narrative,
+      });
+      setCategory(mappedLegacy);
+      setSubcategoryName(result.classification.primaryCategory);
+      setIntelligenceDraft((prev) => ({
+        ...prev,
+        mainCategory: result.intelligence.businessIdentity.mainCategory || mappedLegacy,
+        customBusinessType: result.classification.primaryCategory,
+        secondaryActivities: result.classification.subcategories,
+        businessDescription: narrative,
+        aiClassification: result.classification,
+      }));
+    } catch (err) {
+      setManualClassifyError(
+        err instanceof Error
+          ? err.message
+          : 'AI classification failed. Your previous categories were kept.',
+      );
+    } finally {
+      setManualClassifying(false);
+    }
   };
 
   const handleRunAiDescriptionAnalysis = async () => {
@@ -631,8 +692,35 @@ export function OnboardingModal({
           gbpStatus: 'not_connected_coming_soon',
         },
         businessDescription: finalDescription,
-        categories: [intelligenceDraft.mainCategory || resolvedLegacyCategory],
-        businessTypes: [resolvedCustomType, ...intelligenceDraft.secondaryActivities],
+        categories: Array.from(
+          new Set([
+            intelligenceDraft.mainCategory || resolvedLegacyCategory,
+            resolvedCustomType,
+            ...intelligenceDraft.secondaryActivities,
+          ].filter(Boolean)),
+        ).slice(0, 15),
+        businessTypes: Array.from(
+          new Set([resolvedCustomType, ...intelligenceDraft.secondaryActivities].filter(Boolean)),
+        ).slice(0, 15),
+        ...(resolvedCustomType
+          ? {
+              aiClassification: {
+                ...(intelligenceDraft.aiClassification || {
+                  industryTerminology: [],
+                  reviewContextSummary: '',
+                  source: intelligenceDraft.informationSource.sourceType,
+                  status: 'classified' as const,
+                  classifiedAt: new Date().toISOString(),
+                }),
+                primaryCategory: resolvedCustomType,
+                subcategories: validateAndDedupeClassification({
+                  primaryCategory: resolvedCustomType,
+                  subcategories: intelligenceDraft.secondaryActivities,
+                }).subcategories,
+                description: finalDescription,
+              },
+            }
+          : {}),
         products: intelligenceDraft.products,
         services: intelligenceDraft.services,
         staffMembers: intelligenceDraft.staffMembers,
@@ -1497,39 +1585,64 @@ export function OnboardingModal({
                           </div>
                         </div>
 
-                        <DynamicCategorySelector
-                          catalogOverride={catalog}
-                          categoryId={categoryId}
-                          typeId={typeId}
-                          subcategoryId={subcategoryId}
-                          legacyCategory={category}
-                          secondaryActivities={intelligenceDraft.secondaryActivities}
-                          businessInfoText={[
-                            name,
-                            businessDescription,
-                            aiNarrativeInput,
-                            ...intelligenceDraft.products.map((p) => p.name),
-                            ...intelligenceDraft.services.map((s) => s.name),
-                          ]
-                            .filter(Boolean)
-                            .join(' ')}
-                          onChangeSecondaryActivities={(acts) =>
+                        <AiBusinessClassificationPanel
+                          compact
+                          businessName={name}
+                          description={businessDescription || aiNarrativeInput}
+                          onChangeDescription={(val) => {
+                            setBusinessDescription(val);
+                            setIntelligenceDraft((prev) => ({
+                              ...prev,
+                              businessDescription: val,
+                            }));
+                          }}
+                          primaryCategory={intelligenceDraft.customBusinessType}
+                          onChangePrimaryCategory={(val) => {
+                            setSubcategoryName(val);
+                            setIntelligenceDraft((prev) => ({
+                              ...prev,
+                              customBusinessType: val,
+                            }));
+                          }}
+                          subcategories={intelligenceDraft.secondaryActivities}
+                          onChangeSubcategories={(acts) =>
                             setIntelligenceDraft((prev) => ({
                               ...prev,
                               secondaryActivities: acts,
                             }))
                           }
-                          onSelect={(sel) => {
-                            setCategoryId(sel.categoryId);
-                            setTypeId(sel.typeId);
-                            setSubcategoryId(sel.subcategoryId);
-                            setSubcategoryName(sel.subcategoryName);
-                            setCategory(sel.legacyCategory);
-                            setTemplateVersion(sel.template.version || 1);
+                          industryTerminology={intelligenceDraft.aiClassification?.industryTerminology}
+                          reviewContextSummary={intelligenceDraft.aiClassification?.reviewContextSummary}
+                          status={
+                            manualClassifying
+                              ? 'classifying'
+                              : manualClassifyError
+                                ? 'failed'
+                                : intelligenceDraft.aiClassification?.status ||
+                                  (intelligenceDraft.customBusinessType ? 'classified' : 'idle')
+                          }
+                          sourceDescriptionHash={intelligenceDraft.aiClassification?.sourceDescriptionHash}
+                          modelLabel={intelligenceDraft.aiClassification?.model}
+                          confidenceScore={intelligenceDraft.aiClassification?.confidenceScore}
+                          classifiedAt={intelligenceDraft.aiClassification?.classifiedAt}
+                          errorMessage={manualClassifyError}
+                          onClassify={handleClassifyManualDescription}
+                          onConfirm={() => {
                             setIntelligenceDraft((prev) => ({
                               ...prev,
-                              mainCategory: sel.template.categoryName,
-                              customBusinessType: sel.subcategoryName,
+                              aiClassification: prev.aiClassification
+                                ? { ...prev.aiClassification, status: 'confirmed', confirmedByOwner: true }
+                                : {
+                                    primaryCategory: prev.customBusinessType,
+                                    subcategories: prev.secondaryActivities,
+                                    description: businessDescription.trim(),
+                                    industryTerminology: [],
+                                    reviewContextSummary: '',
+                                    source: 'manual',
+                                    status: 'confirmed',
+                                    classifiedAt: new Date().toISOString(),
+                                    confirmedByOwner: true,
+                                  },
                             }));
                           }}
                         />

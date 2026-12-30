@@ -44,6 +44,7 @@ import { BusinessInsightsPanel } from './BusinessInsightsPanel';
 import { updateBusiness } from '../services/businessService';
 import {
   analyzeBusinessDescriptionApi,
+  classifyBusinessApi,
   extractBusinessDocumentsApi,
   importBusinessFromWebsiteApi,
   readFilesForExtraction,
@@ -53,6 +54,7 @@ import {
   setVerificationOnAllSuggestedItems,
   useBusinessKnowledgeProfile,
 } from '../services/knowledgeProfileService';
+import { applyClassificationToKnowledgeProfile } from '../utils/knowledgeProfilePure';
 import { getAllowedLanguagesForTier, sanitizePackageTier } from '../utils/domainHelpers';
 import { generateDynamicQuestionsFromProfile } from '../utils/dynamicQuestionEngine';
 import { compressLogoFile } from '../utils/qrAndPdf';
@@ -278,44 +280,60 @@ export function BusinessIntelligenceWorkspace({
     intelligence: Awaited<ReturnType<typeof analyzeBusinessDescriptionApi>>,
     label: string,
   ) => {
-    const existingProdNames = new Set(liveProfile.products.map((p) => p.name.toLowerCase()));
-    const existingSvcNames = new Set(liveProfile.services.map((s) => s.name.toLowerCase()));
     const existingStaffNames = new Set(liveProfile.staffMembers.map((s) => s.fullName.toLowerCase()));
-    const existingSpecNames = new Set(liveProfile.specialties.map((s) => s.name.toLowerCase()));
-    const existingAmenNames = new Set(liveProfile.amenities.map((a) => a.name.toLowerCase()));
+    const addedStaff = intelligence.staffMembers.filter(
+      (st) => !existingStaffNames.has(st.fullName.toLowerCase()),
+    );
 
-    const addedProds = intelligence.products.filter((p) => !existingProdNames.has(p.name.toLowerCase()));
-    const addedSvcs = intelligence.services.filter((s) => !existingSvcNames.has(s.name.toLowerCase()));
-    const addedStaff = intelligence.staffMembers.filter((st) => !existingStaffNames.has(st.fullName.toLowerCase()));
-    const addedSpecs = intelligence.specialties.filter((sp) => !existingSpecNames.has(sp.name.toLowerCase()));
-    const addedAmens = intelligence.amenities.filter((am) => !existingAmenNames.has(am.name.toLowerCase()));
-
-    const next: BusinessKnowledgeProfile = {
-      ...liveProfile,
-      businessIdentity: {
-        ...liveProfile.businessIdentity,
-        customBusinessType:
-          intelligence.businessIdentity.customBusinessType ||
-          liveProfile.businessIdentity.customBusinessType,
-        secondaryActivities: Array.from(
-          new Set([
-            ...(liveProfile.businessIdentity.secondaryActivities || []),
-            ...(intelligence.businessIdentity.secondaryActivities || []),
-          ]),
-        ),
-      },
-      products: [...liveProfile.products, ...addedProds],
-      services: [...liveProfile.services, ...addedSvcs],
-      staffMembers: [...liveProfile.staffMembers, ...addedStaff],
-      specialties: [...liveProfile.specialties, ...addedSpecs],
-      amenities: [...liveProfile.amenities, ...addedAmens],
-      informationSources: [
-        ...(liveProfile.informationSources || []).slice(-9),
-        intelligence.informationSource,
-      ],
+    const incomingClassification = intelligence.aiClassification || {
+      primaryCategory:
+        intelligence.businessIdentity.customBusinessType ||
+        liveProfile.businessIdentity.customBusinessType ||
+        liveProfile.businessIdentity.mainCategory,
+      subcategories:
+        intelligence.businessIdentity.secondaryActivities ||
+        liveProfile.businessIdentity.secondaryActivities ||
+        [],
+      description:
+        intelligence.businessIdentity.businessDescription ||
+        liveProfile.businessDescription ||
+        '',
+      industryTerminology: liveProfile.aiClassification?.industryTerminology || [],
+      reviewContextSummary: liveProfile.aiClassification?.reviewContextSummary || '',
+      source: intelligence.informationSource.sourceType,
+      model: intelligence.usedAiModel,
+      status: 'classified' as const,
+      classifiedAt: new Date().toISOString(),
+      confirmedByOwner: false,
     };
 
-    await persistProfile(next, `${label} — review & confirm newly suggested items`);
+    const { nextProfile, diff } = applyClassificationToKnowledgeProfile(
+      {
+        ...liveProfile,
+        staffMembers: [...liveProfile.staffMembers, ...addedStaff],
+      },
+      incomingClassification,
+      {
+        legacyCategory: intelligence.businessIdentity.legacyCategory || liveProfile.businessIdentity.mainCategory,
+        businessDescription:
+          intelligence.businessIdentity.businessDescription || liveProfile.businessDescription || '',
+        mergeProducts: intelligence.products,
+        mergeServices: intelligence.services,
+        mergeSpecialties: intelligence.specialties,
+        mergeAmenities: intelligence.amenities,
+        informationSource: intelligence.informationSource,
+      },
+    );
+
+    const diffBits: string[] = [];
+    if (diff.primaryChanged) diffBits.push(`primary updated to "${diff.nextPrimary}"`);
+    if (diff.addedSubcategories.length > 0) diffBits.push(`+${diff.addedSubcategories.length} subcategories`);
+    if (diff.removedSubcategories.length > 0) diffBits.push(`-${diff.removedSubcategories.length} removed`);
+
+    await persistProfile(
+      nextProfile,
+      `${label}${diffBits.length > 0 ? ` (${diffBits.join(', ')})` : ''} — synced with Business Intelligence`,
+    );
     setIntakeDrawer('none');
   };
 
@@ -682,6 +700,19 @@ export function BusinessIntelligenceWorkspace({
                 ))}
               </div>
             )}
+            {!simpleMode && (liveProfile.aiClassification?.industryTerminology || []).length > 0 && (
+              <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                <span className="text-[10px] font-medium text-[#737887] mr-0.5">AI Terms:</span>
+                {liveProfile.aiClassification!.industryTerminology.slice(0, 6).map((term) => (
+                  <span
+                    key={term}
+                    className="rounded border border-[#E9EBF0] bg-[#F8F9FB] px-1.5 py-0.5 text-[10px] text-[#4E5566]"
+                  >
+                    {term}
+                  </span>
+                ))}
+              </div>
+            )}
             <p className="text-xs text-[#737887]">
               {simpleMode
                 ? 'Manage your items and team here — updates flow automatically into Question Builder and Analytics.'
@@ -699,7 +730,7 @@ export function BusinessIntelligenceWorkspace({
                 }`}
               >
                 <Wand2 className="w-3.5 h-3.5 text-[#8C6E5D]" />
-                <span>AI Understand</span>
+                <span>AI Reclassify</span>
               </button>
               <button
                 type="button"
@@ -739,13 +770,13 @@ export function BusinessIntelligenceWorkspace({
             {intakeDrawer === 'ai' && (
               <>
                 <div className="text-xs font-semibold text-[#171923]">
-                  Let AI Extract Offerings & Roles from Natural-Language Description
+                  AI Dynamic Classification &amp; Offering Extraction (Gemini)
                 </div>
                 <textarea
                   rows={3}
                   value={aiDescText}
                   onChange={(e) => setAiDescText(e.target.value)}
-                  placeholder="Describe new products, collections, repair/treatment services, staff roles, or specialties..."
+                  placeholder="Describe your business, products, services, specialties, or updates — Gemini automatically classifies and syncs with BI while preserving confirmed items..."
                   className="w-full rounded-xl border border-[#E9EBF0] bg-white px-3 py-2 text-xs"
                 />
                 <div className="flex justify-end gap-2">
@@ -761,16 +792,33 @@ export function BusinessIntelligenceWorkspace({
                     disabled={extracting}
                     onClick={async () => {
                       setExtracting(true);
+                      setError('');
                       try {
-                        const res = await analyzeBusinessDescriptionApi({
+                        const result = await classifyBusinessApi({
                           businessName: business.name,
                           description: aiDescText,
                           locality: business.locality,
                           city: business.city,
+                          products: liveProfile.products.map((p) => p.name),
+                          services: liveProfile.services.map((s) => s.name),
+                          specialties: liveProfile.specialties.map((s) => s.name),
+                          amenities: liveProfile.amenities.map((a) => a.name),
+                          existingClassification: {
+                            primaryCategory:
+                              liveProfile.aiClassification?.primaryCategory ||
+                              liveProfile.businessIdentity.customBusinessType,
+                            subcategories:
+                              liveProfile.aiClassification?.subcategories ||
+                              liveProfile.businessIdentity.secondaryActivities,
+                          },
                         });
-                        await mergeExtractedItems(res, 'AI Description Extraction');
+                        await mergeExtractedItems(result.intelligence, 'AI Dynamic Classification');
                       } catch (e) {
-                        setError(e instanceof Error ? e.message : 'AI analysis failed.');
+                        setError(
+                          e instanceof Error
+                            ? e.message
+                            : 'AI classification failed. Previous categories were kept.',
+                        );
                       } finally {
                         setExtracting(false);
                       }
@@ -778,7 +826,7 @@ export function BusinessIntelligenceWorkspace({
                     className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold rf-pearl-glass-btn-primary cursor-pointer"
                   >
                     {extracting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>Extract Suggestions</span>
+                    <span>Classify &amp; Sync BI</span>
                   </button>
                 </div>
               </>

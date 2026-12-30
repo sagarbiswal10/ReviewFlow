@@ -3209,6 +3209,11 @@ async function processGenerateReviewCore(
         businessName,
         category,
         subcategoryName,
+        customBusinessType: sanitizePromptInput((body as { customBusinessType?: string }).customBusinessType, 120),
+        secondaryActivities: Array.isArray((body as { secondaryActivities?: string[] }).secondaryActivities)
+          ? (body as { secondaryActivities?: string[] }).secondaryActivities!.map((s) => sanitizePromptInput(s, 80)).filter(Boolean).slice(0, 12)
+          : [],
+        businessDescription,
         address: typeof body.address === 'string' ? body.address : '',
         locality,
         city,
@@ -3531,6 +3536,11 @@ async function processGenerateReviewCore(
         businessName,
         category,
         subcategoryName,
+        customBusinessType: sanitizePromptInput((body as { customBusinessType?: string }).customBusinessType, 120),
+        secondaryActivities: Array.isArray((body as { secondaryActivities?: string[] }).secondaryActivities)
+          ? (body as { secondaryActivities?: string[] }).secondaryActivities!.map((s) => sanitizePromptInput(s, 80)).filter(Boolean).slice(0, 12)
+          : [],
+        businessDescription,
         address: typeof body.address === 'string' ? body.address : '',
         locality,
         city,

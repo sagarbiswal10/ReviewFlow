@@ -899,6 +899,29 @@ export interface BusinessIdentityProfile {
   gbpStatus: 'not_connected_coming_soon' | 'connected';
 }
 
+export type AiClassificationStatus =
+  | 'idle'
+  | 'classifying'
+  | 'classified'
+  | 'confirmed'
+  | 'failed';
+
+export interface AiBusinessClassification {
+  primaryCategory: string;
+  subcategories: string[];
+  description: string;
+  industryTerminology: string[];
+  reviewContextSummary: string;
+  sourceDescriptionHash?: string;
+  source: InformationSourceType;
+  model?: string;
+  confidenceScore?: number;
+  status: AiClassificationStatus;
+  classifiedAt: string;
+  confirmedByOwner?: boolean;
+  errorMessage?: string;
+}
+
 export interface BusinessKnowledgeProfile {
   businessId: string;
   ownerId: string;
@@ -908,6 +931,7 @@ export interface BusinessKnowledgeProfile {
   businessDescription: string;
   categories: string[];
   businessTypes: string[];
+  aiClassification?: AiBusinessClassification;
   products: KnowledgeProductItem[];
   services: KnowledgeServiceItem[];
   staffMembers: StaffMemberProfile[];

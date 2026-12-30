@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  AiBusinessClassification,
   InformationSourceRecord,
   KnowledgeAttributeItem,
   KnowledgeProductItem,
@@ -28,6 +29,7 @@ export interface EditableIntelligenceDraft {
   mainCategory: string;
   secondaryActivities: string[];
   businessDescription: string;
+  aiClassification?: AiBusinessClassification;
   products: KnowledgeProductItem[];
   services: KnowledgeServiceItem[];
   staffMembers: StaffMemberProfile[];

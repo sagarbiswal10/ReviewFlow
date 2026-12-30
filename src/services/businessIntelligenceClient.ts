@@ -1,4 +1,5 @@
 import type {
+  AiBusinessClassification,
   BusinessCategory,
   DynamicDashboardConfig,
   InformationSourceRecord,
@@ -8,6 +9,7 @@ import type {
   StaffMemberProfile,
 } from '../types';
 import { apiFetch, formatApiError, parseApiJson } from '../utils/apiClient';
+import type { ClassificationReconciliationDiff } from '../utils/knowledgeProfilePure';
 
 export interface UploadedDocumentPayload {
   fileName: string;
@@ -28,6 +30,8 @@ export interface ExtractedBusinessIntelligencePayload {
     city: string;
     targetCustomers: string[];
   };
+  aiClassification?: AiBusinessClassification;
+  classificationDiff?: ClassificationReconciliationDiff;
   products: KnowledgeProductItem[];
   services: KnowledgeServiceItem[];
   staffMembers: StaffMemberProfile[];
@@ -42,7 +46,79 @@ export interface ExtractedBusinessIntelligencePayload {
 
 interface IntelligenceApiResponse {
   intelligence?: ExtractedBusinessIntelligencePayload;
+  classification?: AiBusinessClassification;
+  diff?: ClassificationReconciliationDiff;
   error?: string;
+}
+
+export interface ClassifyBusinessResult {
+  intelligence: ExtractedBusinessIntelligencePayload;
+  classification: AiBusinessClassification;
+  diff?: ClassificationReconciliationDiff;
+}
+
+/**
+ * Calls the backend Gemini classification endpoint (`/api/business-intelligence`, action `classify_business`).
+ * Never exposes Gemini API keys to the browser. On failure, throws a user-friendly error so callers
+ * retain the previous successfully saved classification untouched.
+ */
+export async function classifyBusinessApi(params: {
+  businessName?: string;
+  description: string;
+  locality?: string;
+  city?: string;
+  products?: string[];
+  services?: string[];
+  specialties?: string[];
+  amenities?: string[];
+  existingClassification?: Partial<Pick<AiBusinessClassification, 'primaryCategory' | 'subcategories'>>;
+}): Promise<ClassifyBusinessResult> {
+  try {
+    const res = await apiFetch('/api/business-intelligence', {
+      method: 'POST',
+      requireAuth: true,
+      body: JSON.stringify({
+        action: 'classify_business',
+        businessName: params.businessName || '',
+        description: params.description,
+        locality: params.locality || '',
+        city: params.city || '',
+        products: params.products || [],
+        services: params.services || [],
+        specialties: params.specialties || [],
+        amenities: params.amenities || [],
+        ...(params.existingClassification
+          ? { existingClassification: params.existingClassification }
+          : {}),
+      }),
+    });
+    const parsed = await parseApiJson<IntelligenceApiResponse>(res);
+    if (!parsed.ok || !parsed.data?.intelligence) {
+      throw new Error(
+        parsed.data?.error ||
+          'AI classification failed. Your previous saved categories were preserved.',
+      );
+    }
+    const classification =
+      parsed.data.classification || parsed.data.intelligence.aiClassification;
+    if (!classification) {
+      throw new Error(
+        'AI returned an incomplete classification. Your previous saved categories were preserved.',
+      );
+    }
+    return {
+      intelligence: parsed.data.intelligence,
+      classification,
+      diff: parsed.data.diff || parsed.data.intelligence.classificationDiff,
+    };
+  } catch (err) {
+    throw new Error(
+      formatApiError(
+        err,
+        'Unable to classify business right now. Your previous saved categories were preserved.',
+      ),
+    );
+  }
 }
 
 export async function analyzeBusinessDescriptionApi(params: {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Lock, Loader2, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import {
   BUSINESS_CATEGORIES,
+  type AiBusinessClassification,
   type Business,
   type BusinessCategory,
   type ReferenceReviewItem,
@@ -29,9 +30,19 @@ import {
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useCategoryCatalog } from '../services/categoryCatalogService';
+import { classifyBusinessApi } from '../services/businessIntelligenceClient';
 import { saveBusinessKnowledgeProfile } from '../services/knowledgeProfileService';
-import { synthesizeFallbackKnowledgeProfile } from '../utils/knowledgeProfilePure';
-import { buildDynamicDashboardConfig } from '../utils/dynamicUiEngine';
+import {
+  applyClassificationToKnowledgeProfile,
+  computeClassificationSourceHash,
+  synthesizeFallbackKnowledgeProfile,
+  validateAndDedupeClassification,
+  type ClassificationReconciliationDiff,
+} from '../utils/knowledgeProfilePure';
+import {
+  buildDynamicDashboardConfig,
+  mapToClosestLegacyCategory,
+} from '../utils/dynamicUiEngine';
 import {
   getAllowedLanguagesForTier,
   sanitizePackageTier,
@@ -46,10 +57,8 @@ import {
 import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { BusinessLogo } from './BusinessLogo';
-import {
-  DynamicAttributesGrid,
-  DynamicCategorySelector,
-} from './DynamicCategorySelector';
+import { DynamicAttributesGrid } from './DynamicCategorySelector';
+import { AiBusinessClassificationPanel } from './AiBusinessClassificationPanel';
 import { TypedConfirmModal } from './TypedConfirmModal';
 
 interface BrandingTabProps {
@@ -107,11 +116,17 @@ export function BrandingTab({
     business.subcategoryId || initialTemplate.subcategoryId,
   );
   const [subcategoryName, setSubcategoryName] = useState(
-    business.subcategoryName || initialTemplate.subcategoryName,
+    business.customBusinessType || business.subcategoryName || initialTemplate.subcategoryName,
   );
   const [secondaryActivities, setSecondaryActivities] = useState<string[]>(
     business.secondaryActivities || [],
   );
+  const [aiClassificationMeta, setAiClassificationMeta] = useState<AiBusinessClassification | null>(null);
+  const [classificationStatus, setClassificationStatus] = useState<AiBusinessClassification['status']>(
+    business.customBusinessType ? 'classified' : 'idle',
+  );
+  const [classificationDiff, setClassificationDiff] = useState<ClassificationReconciliationDiff | null>(null);
+  const [classificationError, setClassificationError] = useState<string | null>(null);
   const [templateVersion, setTemplateVersion] = useState(
     business.templateVersion || initialTemplate.version || 1,
   );
@@ -265,8 +280,138 @@ export function BrandingTab({
       setConfirmDelete(false);
       setError(null);
       setSavedNotice(null);
+      setClassificationDiff(null);
+      setClassificationError(null);
+      setAiClassificationMeta(null);
+      setClassificationStatus(business.customBusinessType ? 'classified' : 'idle');
     }
   }, [business]);
+
+  // Hydrate full AI classification metadata from the Business Intelligence profile
+  useEffect(() => {
+    let active = true;
+    void getDoc(doc(db, 'businessKnowledgeProfiles', business.id))
+      .then((snap) => {
+        if (!active || !snap.exists()) return;
+        const data = snap.data() as { aiClassification?: AiBusinessClassification };
+        if (data.aiClassification) {
+          setAiClassificationMeta(data.aiClassification);
+          setClassificationStatus(
+            data.aiClassification.confirmedByOwner
+              ? 'confirmed'
+              : data.aiClassification.status || 'classified',
+          );
+          if (!isDirtyRef.current) {
+            if (data.aiClassification.primaryCategory) {
+              setSubcategoryName(data.aiClassification.primaryCategory);
+            }
+            if (Array.isArray(data.aiClassification.subcategories)) {
+              setSecondaryActivities(data.aiClassification.subcategories);
+            }
+          }
+        }
+      })
+      .catch(() => {
+        // Keep current displayed categories safely if profile read fails
+      });
+    return () => {
+      active = false;
+    };
+  }, [business.id]);
+
+  const handleRunAiClassification = async () => {
+    const cleanDesc = businessDescription.trim();
+    if (cleanDesc.length < 10) {
+      setClassificationError(
+        'Please describe your business in at least a short sentence before running AI classification.',
+      );
+      return;
+    }
+
+    const prevStatus = classificationStatus;
+    setClassificationStatus('classifying');
+    setClassificationError(null);
+
+    try {
+      const result = await classifyBusinessApi({
+        businessName: name.trim() || business.name,
+        description: cleanDesc,
+        locality: locality.trim(),
+        city: city.trim(),
+        products: productsOffered,
+        services: servicesOffered,
+        specialties: businessHighlights
+          ? businessHighlights.split(',').map((s) => s.trim()).filter(Boolean)
+          : [],
+        existingClassification: subcategoryName.trim()
+          ? {
+              primaryCategory: subcategoryName.trim(),
+              subcategories: secondaryActivities,
+            }
+          : undefined,
+      });
+
+      const nextClass = result.classification;
+      const mappedLegacy = mapToClosestLegacyCategory({
+        mainCategory: result.intelligence.businessIdentity.mainCategory,
+        customBusinessType: nextClass.primaryCategory,
+        businessDescription: cleanDesc,
+      });
+
+      isDirtyRef.current = true;
+      setSubcategoryName(nextClass.primaryCategory);
+      setSecondaryActivities(nextClass.subcategories);
+      setCategory(mappedLegacy);
+      setAiClassificationMeta(nextClass);
+      setClassificationDiff(result.diff || null);
+      setClassificationStatus('classified');
+      setSavedNotice('AI classification updated! Review and click Save Changes (or Confirm) to sync with Business Intelligence.');
+    } catch (err) {
+      // Preserve previous saved classification strictly on failure
+      setClassificationStatus(prevStatus === 'classifying' ? 'failed' : 'failed');
+      setClassificationError(
+        err instanceof Error
+          ? err.message
+          : 'AI classification failed. Your previous saved categories were preserved.',
+      );
+    }
+  };
+
+  const handleConfirmClassification = () => {
+    if (!subcategoryName.trim()) return;
+    isDirtyRef.current = true;
+    const validated = validateAndDedupeClassification({
+      primaryCategory: subcategoryName,
+      subcategories: secondaryActivities,
+      industryTerminology: aiClassificationMeta?.industryTerminology || [],
+      reviewContextSummary: aiClassificationMeta?.reviewContextSummary || '',
+      confidenceScore: aiClassificationMeta?.confidenceScore ?? 0.9,
+    });
+    const confirmed: AiBusinessClassification = {
+      primaryCategory: validated.primaryCategory,
+      subcategories: validated.subcategories,
+      description: businessDescription.trim(),
+      industryTerminology: validated.industryTerminology,
+      reviewContextSummary: validated.reviewContextSummary,
+      sourceDescriptionHash:
+        aiClassificationMeta?.sourceDescriptionHash ||
+        computeClassificationSourceHash({
+          businessName: name.trim() || business.name,
+          description: businessDescription.trim(),
+        }),
+      source: aiClassificationMeta?.source || 'manual',
+      model: aiClassificationMeta?.model,
+      confidenceScore: validated.confidenceScore,
+      status: 'confirmed',
+      classifiedAt: aiClassificationMeta?.classifiedAt || new Date().toISOString(),
+      confirmedByOwner: true,
+    };
+    setSubcategoryName(validated.primaryCategory);
+    setSecondaryActivities(validated.subcategories);
+    setAiClassificationMeta(confirmed);
+    setClassificationStatus('confirmed');
+    setClassificationError(null);
+  };
 
   const activeSeoList =
     activeSeoLang === 'en'
@@ -359,15 +504,93 @@ export function BrandingTab({
         ...seoKeywordsByLanguage,
         en: seoKeywords,
       };
+      const cleanDesc = businessDescription.trim();
+      let effectiveCategory = category;
+      let effectivePrimary = subcategoryName.trim();
+      let effectiveSubs = secondaryActivities;
+      let effectiveMeta = aiClassificationMeta;
+      let reclassNotice = '';
+
+      // Automatically reclassify via Gemini when the owner submits a meaningfully changed description
+      const descHash = cleanDesc.length >= 10
+        ? computeClassificationSourceHash({
+            businessName: name.trim() || business.name,
+            description: cleanDesc,
+          })
+        : '';
+      const prevDescChanged = cleanDesc !== (business.businessDescription || '').trim();
+      const needsAutoReclassify =
+        Boolean(descHash) &&
+        prevDescChanged &&
+        effectiveMeta?.sourceDescriptionHash !== descHash;
+
+      if (needsAutoReclassify) {
+        setClassificationStatus('classifying');
+        setClassificationError(null);
+        try {
+          const result = await classifyBusinessApi({
+            businessName: name.trim() || business.name,
+            description: cleanDesc,
+            locality: locality.trim(),
+            city: city.trim(),
+            products: productsOffered,
+            services: servicesOffered,
+            specialties: businessHighlights
+              ? businessHighlights.split(',').map((s) => s.trim()).filter(Boolean)
+              : [],
+            existingClassification: effectivePrimary
+              ? { primaryCategory: effectivePrimary, subcategories: effectiveSubs }
+              : undefined,
+          });
+          effectiveMeta = result.classification;
+          effectivePrimary = result.classification.primaryCategory;
+          effectiveSubs = result.classification.subcategories;
+          effectiveCategory = mapToClosestLegacyCategory({
+            mainCategory: result.intelligence.businessIdentity.mainCategory,
+            customBusinessType: effectivePrimary,
+            businessDescription: cleanDesc,
+          });
+          setCategory(effectiveCategory);
+          setSubcategoryName(effectivePrimary);
+          setSecondaryActivities(effectiveSubs);
+          setAiClassificationMeta(effectiveMeta);
+          setClassificationDiff(result.diff || null);
+          setClassificationStatus('classified');
+          reclassNotice = ' & AI categories reclassified';
+        } catch (classErr) {
+          // Preserve previous successful classification safely
+          setClassificationStatus(effectiveMeta?.confirmedByOwner ? 'confirmed' : 'failed');
+          setClassificationError(
+            classErr instanceof Error
+              ? classErr.message
+              : 'AI reclassification failed — previous saved categories were kept.',
+          );
+          reclassNotice = ' (previous categories kept; AI retry available)';
+        }
+      }
+
+      const validatedSaveClass = effectivePrimary
+        ? validateAndDedupeClassification({
+            primaryCategory: effectivePrimary,
+            subcategories: effectiveSubs,
+            industryTerminology: effectiveMeta?.industryTerminology || [],
+            reviewContextSummary: effectiveMeta?.reviewContextSummary || '',
+            confidenceScore: effectiveMeta?.confidenceScore,
+          })
+        : null;
+
+      if (validatedSaveClass) {
+        effectivePrimary = validatedSaveClass.primaryCategory;
+        effectiveSubs = validatedSaveClass.subcategories;
+      }
+
       const prevSecondaryKey = (business.secondaryActivities || []).join('|');
-      const nextSecondaryKey = secondaryActivities.join('|');
+      const nextSecondaryKey = effectiveSubs.join('|');
       const categoryChanged =
-        isAdmin &&
-        (category !== business.category ||
-          subcategoryId !== business.subcategoryId ||
-          categoryId !== business.categoryId ||
-          typeId !== business.typeId ||
-          nextSecondaryKey !== prevSecondaryKey);
+        effectiveCategory !== business.category ||
+        effectivePrimary !== (business.customBusinessType || business.subcategoryName || '') ||
+        nextSecondaryKey !== prevSecondaryKey ||
+        Boolean(effectiveMeta && effectiveMeta !== aiClassificationMeta);
 
       const nextSlug = await updateBusiness(
         business,
@@ -375,19 +598,27 @@ export function BrandingTab({
           name: name.trim(),
           ownerName: ownerName.trim(),
           ...(canSwitchFlowMode ? { reviewFlowMode } : {}),
-          ...(isAdmin
+          ...(effectivePrimary
             ? {
-                category,
-                categoryId,
-                typeId,
-                subcategoryId,
-                subcategoryName,
-                customBusinessType: subcategoryName.trim() || category,
-                secondaryActivities,
-                templateVersion,
+                category: effectiveCategory,
+                subcategoryName: effectivePrimary,
+                customBusinessType: effectivePrimary,
+                secondaryActivities: effectiveSubs,
+                ...(isAdmin ? { categoryId, typeId, subcategoryId, templateVersion } : {}),
               }
-            : {}),
-          businessDescription: businessDescription.trim(),
+            : isAdmin
+              ? {
+                  category: effectiveCategory,
+                  categoryId,
+                  typeId,
+                  subcategoryId,
+                  subcategoryName,
+                  customBusinessType: subcategoryName.trim() || effectiveCategory,
+                  secondaryActivities: effectiveSubs,
+                  templateVersion,
+                }
+              : {}),
+          businessDescription: cleanDesc,
           operatingHours: operatingHours.trim(),
           customAttributes,
           ...(isAdmin ? { slug: sanitizeSlug(slug || name) } : {}),
@@ -428,8 +659,8 @@ export function BrandingTab({
         { isAdmin },
       );
 
-      // Keep Business Intelligence profile synchronized when Admin updates category/classification
-      if (categoryChanged) {
+      // Keep Business Intelligence profile synchronized atomically when classification or description changes
+      if (categoryChanged || prevDescChanged) {
         try {
           const profileRef = doc(db, 'businessKnowledgeProfiles', business.id);
           const snap = await getDoc(profileRef);
@@ -438,54 +669,60 @@ export function BrandingTab({
             : synthesizeFallbackKnowledgeProfile({
                 ...business,
                 name: name.trim(),
-                category,
-                subcategoryName,
-                customBusinessType: subcategoryName.trim() || category,
-                secondaryActivities,
-                businessDescription: businessDescription.trim(),
+                category: effectiveCategory,
+                subcategoryName: effectivePrimary || subcategoryName,
+                customBusinessType: effectivePrimary || effectiveCategory,
+                secondaryActivities: effectiveSubs,
+                businessDescription: cleanDesc,
               });
-          const nextCustomType =
-            subcategoryName.trim() || category || baseProfile.businessIdentity.customBusinessType;
-          const nextUiConfig = buildDynamicDashboardConfig({
-            businessName: name.trim(),
-            mainCategory: category,
-            customBusinessType: nextCustomType,
-            secondaryActivities,
-            businessDescription: businessDescription.trim(),
-            products: baseProfile.products,
-            services: baseProfile.services,
-            staffMembers: baseProfile.staffMembers,
-          });
-          await saveBusinessKnowledgeProfile(
-            {
-              ...business,
-              slug: nextSlug,
-            },
+
+          const nextClassificationRecord: AiBusinessClassification = {
+            primaryCategory: effectivePrimary || baseProfile.businessIdentity.customBusinessType || effectiveCategory,
+            subcategories: effectiveSubs,
+            description: cleanDesc || baseProfile.businessDescription || '',
+            industryTerminology: validatedSaveClass?.industryTerminology || effectiveMeta?.industryTerminology || [],
+            reviewContextSummary: validatedSaveClass?.reviewContextSummary || effectiveMeta?.reviewContextSummary || '',
+            sourceDescriptionHash: effectiveMeta?.sourceDescriptionHash || descHash || undefined,
+            source: effectiveMeta?.source || 'ai_description',
+            model: effectiveMeta?.model,
+            confidenceScore: validatedSaveClass?.confidenceScore ?? effectiveMeta?.confidenceScore ?? 0.85,
+            status: effectiveMeta?.confirmedByOwner ? 'confirmed' : 'classified',
+            classifiedAt: effectiveMeta?.classifiedAt || new Date().toISOString(),
+            confirmedByOwner: effectiveMeta?.confirmedByOwner ?? false,
+          };
+
+          const { nextProfile } = applyClassificationToKnowledgeProfile(
             {
               ...baseProfile,
               businessIdentity: {
                 ...baseProfile.businessIdentity,
                 businessName: name.trim(),
-                mainCategory: category,
-                customBusinessType: nextCustomType,
-                secondaryActivities,
                 locality: locality.trim(),
                 city: city.trim(),
                 address: address.trim(),
               },
-              businessDescription:
-                businessDescription.trim() || baseProfile.businessDescription || '',
-              categories: Array.from(new Set([category, ...secondaryActivities])),
-              businessTypes: Array.from(new Set([nextCustomType, ...secondaryActivities])),
-              uiConfiguration: nextUiConfig,
             },
+            nextClassificationRecord,
             {
-              changeSummary: `Admin updated classification to ${[nextCustomType, ...secondaryActivities].join(' + ')}`,
+              legacyCategory: effectiveCategory,
+              businessDescription: cleanDesc || baseProfile.businessDescription || '',
+            },
+          );
+
+          await saveBusinessKnowledgeProfile(
+            {
+              ...business,
+              slug: nextSlug,
+            },
+            nextProfile,
+            {
+              changeSummary: `Synced AI classification: ${[nextClassificationRecord.primaryCategory, ...nextClassificationRecord.subcategories.slice(0, 4)].join(' + ')}`,
               syncBusinessSummary: true,
+              legacyCategory: effectiveCategory,
             },
           );
         } catch (biErr) {
-          console.warn('BI sync after category update failed:', biErr);
+          console.warn('BI sync after classification update failed:', biErr);
         }
       }
 
@@ -493,10 +730,10 @@ export function BrandingTab({
       setSlug(nextSlug);
       setSavedNotice(
         categoryChanged
-          ? `Category updated to ${[subcategoryName, ...secondaryActivities].filter(Boolean).join(' + ')} and synced with Business Intelligence.`
+          ? `Classification updated to ${[effectivePrimary, ...effectiveSubs.slice(0, 3)].filter(Boolean).join(' + ')}${reclassNotice || ' and synced with Business Intelligence'}.`
           : isAdmin
-            ? 'Business identity, contextual SEO keywords, and writing library saved.'
-            : 'Business profile and Customer Form Branding & Messaging saved.',
+            ? `Business identity, contextual SEO keywords, and writing library saved${reclassNotice}.`
+            : `Business profile and Customer Form Branding & Messaging saved${reclassNotice}.`,
       );
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     } catch (err) {
@@ -847,43 +1084,43 @@ export function BrandingTab({
             />
           </div>
 
-          {isAdmin && (
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Business Classification (Admin Only · Info-First Multi-Category)
-              </label>
-              <DynamicCategorySelector
-                categoryId={categoryId}
-                typeId={typeId}
-                subcategoryId={subcategoryId}
-                legacyCategory={category}
-                secondaryActivities={secondaryActivities}
-                businessInfoText={[
-                  name,
-                  businessDescription,
-                  businessHighlights,
-                  ...productsOffered,
-                  ...servicesOffered,
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                catalogOverride={catalog}
-                onChangeSecondaryActivities={(acts) => {
-                  isDirtyRef.current = true;
-                  setSecondaryActivities(acts);
-                }}
-                onSelect={(sel) => {
-                  isDirtyRef.current = true;
-                  setCategoryId(sel.categoryId);
-                  setTypeId(sel.typeId);
-                  setSubcategoryId(sel.subcategoryId);
-                  setSubcategoryName(sel.subcategoryName);
-                  setTemplateVersion(sel.template.version || 1);
-                  setCategory(sel.legacyCategory);
-                }}
-              />
-            </div>
-          )}
+          <div className="sm:col-span-2">
+            <AiBusinessClassificationPanel
+              businessName={name}
+              description={businessDescription}
+              onChangeDescription={(val) => {
+                isDirtyRef.current = true;
+                setBusinessDescription(val);
+              }}
+              primaryCategory={subcategoryName}
+              onChangePrimaryCategory={(val) => {
+                isDirtyRef.current = true;
+                setSubcategoryName(val);
+                if (classificationStatus === 'confirmed') {
+                  setClassificationStatus('classified');
+                }
+              }}
+              subcategories={secondaryActivities}
+              onChangeSubcategories={(acts) => {
+                isDirtyRef.current = true;
+                setSecondaryActivities(acts);
+                if (classificationStatus === 'confirmed') {
+                  setClassificationStatus('classified');
+                }
+              }}
+              industryTerminology={aiClassificationMeta?.industryTerminology}
+              reviewContextSummary={aiClassificationMeta?.reviewContextSummary}
+              status={classificationStatus}
+              sourceDescriptionHash={aiClassificationMeta?.sourceDescriptionHash}
+              modelLabel={aiClassificationMeta?.model}
+              confidenceScore={aiClassificationMeta?.confidenceScore}
+              classifiedAt={aiClassificationMeta?.classifiedAt}
+              diff={classificationDiff}
+              errorMessage={classificationError}
+              onClassify={handleRunAiClassification}
+              onConfirm={handleConfirmClassification}
+            />
+          </div>
 
           {isAdmin && (
             <div>

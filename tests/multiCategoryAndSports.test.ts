@@ -121,13 +121,17 @@ describe('Clean unbundled taxonomy, Sports Retail & Multi-Category engine', () =
     assert.equal(cakeBakeryCfg.productsSectionTitle, 'Cakes, Breads & Bakery Items');
   });
 
-  it('keeps Branding category selector admin-only and persists multi-category updates', () => {
+  it('replaces manual category dropdown with AI Business Classification panel and persists multi-category updates', () => {
     const rootDir = path.resolve(import.meta.dirname, '..');
     const branding = fs.readFileSync(path.join(rootDir, 'src/components/BrandingTab.tsx'), 'utf8');
-    const selectorIdx = branding.indexOf('<DynamicCategorySelector');
-    assert.ok(selectorIdx > 0, 'DynamicCategorySelector missing in BrandingTab');
-    const preceding = branding.slice(Math.max(0, selectorIdx - 420), selectorIdx);
-    assert.ok(preceding.includes('{isAdmin &&'), 'BrandingTab category selector must be gated by {isAdmin &&');
+    assert.ok(
+      branding.includes('<AiBusinessClassificationPanel'),
+      'AiBusinessClassificationPanel must be rendered in BrandingTab',
+    );
+    assert.ok(
+      !branding.includes('<DynamicCategorySelector'),
+      'Manual DynamicCategorySelector must be removed from BrandingTab',
+    );
 
     const bizService = fs.readFileSync(path.join(rootDir, 'src/services/businessService.ts'), 'utf8');
     assert.ok(

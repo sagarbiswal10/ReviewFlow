@@ -55,6 +55,9 @@ interface CachedClientContextPayload {
   businessName: string;
   category: string;
   subcategoryName?: string;
+  customBusinessType?: string;
+  secondaryActivities?: string[];
+  businessDescription?: string;
   address?: string;
   locality?: string;
   city?: string;
@@ -80,7 +83,10 @@ export function buildCachedBusinessContextPayload(
     businessId: profile.businessId || '',
     businessName: profile.name || '',
     category: profile.category || 'Other Businesses',
-    subcategoryName: profile.subcategoryName || '',
+    subcategoryName: profile.customBusinessType || profile.subcategoryName || '',
+    customBusinessType: profile.customBusinessType || '',
+    secondaryActivities: (profile.secondaryActivities || []).slice(0, 12),
+    businessDescription: (profile.businessDescription || '').slice(0, 400),
     address: profile.address || '',
     locality: profile.locality || '',
     city: profile.city || '',
@@ -90,7 +96,7 @@ export function buildCachedBusinessContextPayload(
     googleReviewUrl: profile.googleReviewUrl || '',
   };
 
-  const fingerprint = `${payloadWithoutSig.businessId}|${language}|${payloadWithoutSig.businessName}|${payloadWithoutSig.locality}|${payloadWithoutSig.productsOffered.join(',')}|${payloadWithoutSig.servicesOffered.join(',')}|${payloadWithoutSig.seoKeywords.join(',')}`;
+  const fingerprint = `${payloadWithoutSig.businessId}|${language}|${payloadWithoutSig.businessName}|${payloadWithoutSig.customBusinessType}|${payloadWithoutSig.secondaryActivities.join(',')}|${payloadWithoutSig.locality}|${payloadWithoutSig.productsOffered.join(',')}|${payloadWithoutSig.servicesOffered.join(',')}|${payloadWithoutSig.seoKeywords.join(',')}`;
   const cacheKey = `${payloadWithoutSig.businessId}:${language}`;
   const existing = clientContextCache.get(cacheKey);
   if (existing && existing.fingerprint === fingerprint) {

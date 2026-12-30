@@ -188,6 +188,7 @@ export async function saveBusinessKnowledgeProfile(
     changeSummary?: string;
     syncBusinessSummary?: boolean;
     incrementVersion?: boolean;
+    legacyCategory?: Business['category'];
   } = {},
 ): Promise<BusinessKnowledgeProfile> {
   const now = serverTimestamp();
@@ -274,6 +275,8 @@ export async function saveBusinessKnowledgeProfile(
       specialtiesSummary: summary.specialtiesSummary,
       amenitiesSummary: summary.amenitiesSummary,
       customBusinessType: summary.customBusinessType,
+      ...(summary.customBusinessType ? { subcategoryName: summary.customBusinessType } : {}),
+      ...(options.legacyCategory ? { category: options.legacyCategory } : {}),
       secondaryActivities: summary.secondaryActivities,
       businessDescription: summary.businessDescription,
       knowledgeProfileVersion: summary.knowledgeProfileVersion,
