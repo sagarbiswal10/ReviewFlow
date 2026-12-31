@@ -280,6 +280,35 @@ export type ReviewFlowMode =
   | 'guided_questions'
   | 'voice_review';
 
+export type GoogleConnectionMethod = 'places_api' | 'manual';
+
+export type GoogleConnectionStatus =
+  | 'not_connected'
+  | 'searching'
+  | 'business_selected'
+  | 'review_link_retrieved'
+  | 'connected'
+  | 'connection_failed';
+
+export interface GoogleBusinessConnection {
+  placeId: string;
+  businessName: string;
+  address: string;
+  reviewUrl: string;
+  connectionMethod: GoogleConnectionMethod;
+  connected: boolean;
+  connectedAt: string | null;
+  rating?: number;
+  userRatingCount?: number;
+  googleMapsUri?: string;
+}
+
+export interface BusinessQrMetadata {
+  landingUrl: string;
+  imageUrl: string;
+  generatedAt: string | null;
+}
+
 export interface Business {
   id: string;
   ownerId: string;
@@ -318,6 +347,8 @@ export interface Business {
   contactEmail: string;
   website?: string;
   googleReviewUrl: string;
+  googleConnection?: GoogleBusinessConnection;
+  qr?: BusinessQrMetadata;
   logoDataUrl: string;
   branding: BusinessBranding;
   qrConfig: QrConfig;
@@ -365,6 +396,8 @@ export interface PublicProfile {
   productsOffered?: string[];
   businessHighlights?: string;
   googleReviewUrl: string;
+  googleConnection?: GoogleBusinessConnection;
+  qr?: BusinessQrMetadata;
   logoDataUrl: string;
   enabledFeatures: EnabledFeatures;
   branding: BusinessBranding;

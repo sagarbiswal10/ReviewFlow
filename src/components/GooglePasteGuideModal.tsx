@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import type { ReviewLanguage } from '../types';
 import { copyToClipboard } from '../utils/clipboard';
-import { sanitizeExternalUrl } from '../utils/urlAndAuth';
+import { validateGoogleReviewUrl } from '../utils/googleConnection';
 
 export interface GooglePasteGuideModalProps {
   isOpen: boolean;
@@ -167,7 +167,8 @@ export function GooglePasteGuideModal({
   if (!isOpen) return null;
 
   const copy = getGuideCopy(language);
-  const safeGoogleUrl = sanitizeExternalUrl(googleReviewUrl || '', '');
+  const googleUrlCheck = validateGoogleReviewUrl(googleReviewUrl || '');
+  const safeGoogleUrl = googleUrlCheck.ok ? googleUrlCheck.url : '';
 
   // Timeline stages inside the 6s video loop:
   // 0..1800ms  -> Step 1: Select stars
@@ -461,6 +462,16 @@ export function GooglePasteGuideModal({
               <span>{copy.openGoogleBtn}</span>
               <ExternalLink className="w-4 h-4 shrink-0" />
             </a>
+          ) : !isPreview ? (
+            <div
+              className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium leading-relaxed ${
+                isDarkTemplate
+                  ? 'border-rose-500/40 bg-rose-950/35 text-rose-200'
+                  : 'border-rose-200 bg-rose-50 text-rose-900'
+              }`}
+            >
+              Google review link is not connected for this business yet. Please ask the business owner to connect their Google Business Profile in ReviewFlow.
+            </div>
           ) : null}
 
           <div className="flex items-center gap-2">

@@ -32,6 +32,7 @@ import {
   stopVoiceResponse,
 } from '../utils/voiceSpeechResponse';
 import { VOICE_SECTION_THEMES, type SectionThemeDefinition } from '../data/sectionTemplates';
+import { resolveConnectedGoogleReviewUrl } from '../utils/googleConnection';
 
 export interface VoiceAnalyticsEventPayload {
   eventType: 'form_start' | 'generate' | 'copy_redirect';
@@ -738,7 +739,7 @@ export function VoiceReviewPage({
                 language={reviewLanguage}
                 allowedLanguages={allowedLanguages}
                 businessName={profile.name}
-                googleReviewUrl={profile.googleReviewUrl}
+                googleReviewUrl={resolveConnectedGoogleReviewUrl(profile)}
                 primaryColor={primaryColor}
                 isDarkTemplate={activeTheme.isDark}
                 theme={activeTheme}

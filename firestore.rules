@@ -133,7 +133,7 @@ service cloud.firestore {
           'templateVersion', 'businessDescription', 'operatingHours',
           'customAttributes', 'address', 'locality', 'city',
           'servicesOffered', 'productsOffered', 'businessHighlights',
-          'phone', 'contactEmail', 'website', 'googleReviewUrl', 'logoDataUrl',
+          'phone', 'contactEmail', 'website', 'googleReviewUrl', 'googleConnection', 'qr', 'logoDataUrl',
           'branding', 'seoKeywords', 'seoKeywordsByLanguage', 'referenceReviews', 'slug'
         ]) || !('brandingSettings' in bizData.enabledFeatures) || bizData.enabledFeatures.brandingSettings == true);
     }
@@ -156,6 +156,34 @@ service cloud.firestore {
         q.isActive is bool &&
         q.token is string && q.token.size() >= 4 && q.token.size() <= 64 &&
         q.includeLogo is bool;
+    }
+
+    function isValidGoogleConnection(gc) {
+      return gc == null || (
+        gc is map &&
+        gc.keys().hasOnly([
+          'placeId', 'businessName', 'address', 'reviewUrl',
+          'connectionMethod', 'connected', 'connectedAt',
+          'rating', 'userRatingCount', 'googleMapsUri'
+        ]) &&
+        gc.placeId is string && gc.placeId.size() <= 160 &&
+        gc.businessName is string && gc.businessName.size() <= 160 &&
+        gc.address is string && gc.address.size() <= 320 &&
+        gc.reviewUrl is string && gc.reviewUrl.size() <= 500 &&
+        gc.connectionMethod in ['places_api', 'manual'] &&
+        gc.connected is bool &&
+        (gc.connectedAt == null || (gc.connectedAt is string && gc.connectedAt.size() <= 64))
+      );
+    }
+
+    function isValidQrMetadata(qr) {
+      return qr == null || (
+        qr is map &&
+        qr.keys().hasOnly(['landingUrl', 'imageUrl', 'generatedAt']) &&
+        qr.landingUrl is string && qr.landingUrl.size() <= 500 &&
+        qr.imageUrl is string && qr.imageUrl.size() <= 500 &&
+        (qr.generatedAt == null || (qr.generatedAt is string && qr.generatedAt.size() <= 64))
+      );
     }
 
     function isValidGbpSettings(g) {
@@ -250,7 +278,7 @@ service cloud.firestore {
           'templateVersion', 'businessDescription', 'operatingHours',
           'customAttributes', 'address', 'locality', 'city',
           'servicesOffered', 'productsOffered', 'businessHighlights',
-          'phone', 'contactEmail', 'website', 'googleReviewUrl', 'logoDataUrl', 'branding',
+          'phone', 'contactEmail', 'website', 'googleReviewUrl', 'googleConnection', 'qr', 'logoDataUrl', 'branding',
           'qrConfig', 'questions', 'formTemplate', 'seoKeywords', 'seoKeywordsByLanguage', 'referenceReviews',
           'qrStandLimit', 'gbpSettings', 'weeklyReportConfig',
           'lifecycleStatus', 'tenantFirebase', 'createdAt', 'updatedAt'
@@ -271,6 +299,8 @@ service cloud.firestore {
         (!('operatingHours' in data) || data.operatingHours == null || (data.operatingHours is string && data.operatingHours.size() <= 160)) &&
         (!('customAttributes' in data) || data.customAttributes == null || data.customAttributes is map) &&
         data.googleReviewUrl is string && data.googleReviewUrl.size() <= 500 &&
+        (!('googleConnection' in data) || isValidGoogleConnection(data.googleConnection)) &&
+        (!('qr' in data) || isValidQrMetadata(data.qr)) &&
         data.logoDataUrl is string && data.logoDataUrl.size() <= 350000 &&
         isValidBranding(data.branding) &&
         isValidQrConfig(data.qrConfig) &&
@@ -302,7 +332,7 @@ service cloud.firestore {
           'templateVersion', 'businessDescription', 'operatingHours',
           'customAttributes',
           'address', 'locality', 'city', 'servicesOffered', 'productsOffered', 'businessHighlights',
-          'googleReviewUrl', 'logoDataUrl', 'enabledFeatures', 'branding',
+          'googleReviewUrl', 'googleConnection', 'qr', 'logoDataUrl', 'enabledFeatures', 'branding',
           'qrConfig', 'pausedStandIds', 'questions', 'formTemplate', 'seoKeywords', 'seoKeywordsByLanguage', 'referenceReviews',
           'lifecycleStatus', 'tenantFirebase',
           'createdAt', 'updatedAt'
@@ -313,6 +343,8 @@ service cloud.firestore {
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         isValidCategory(data.category) &&
         data.googleReviewUrl is string && data.googleReviewUrl.size() <= 500 &&
+        (!('googleConnection' in data) || isValidGoogleConnection(data.googleConnection)) &&
+        (!('qr' in data) || isValidQrMetadata(data.qr)) &&
         data.logoDataUrl is string && data.logoDataUrl.size() <= 350000 &&
         isValidEnabledFeatures(data.enabledFeatures) &&
         isValidBranding(data.branding) &&
@@ -812,7 +844,7 @@ service cloud.firestore {
               'customAttributes', 'address', 'locality', 'city',
               'servicesOffered', 'productsOffered', 'businessHighlights',
               'phone', 'contactEmail', 'website',
-              'googleReviewUrl', 'logoDataUrl', 'branding', 'qrConfig',
+              'googleReviewUrl', 'googleConnection', 'qr', 'logoDataUrl', 'branding', 'qrConfig',
               'questions', 'formTemplate', 'seoKeywords', 'seoKeywordsByLanguage', 'referenceReviews',
               'slug', 'qrStandLimit', 'gbpSettings', 'weeklyReportConfig',
               'lifecycleStatus', 'tenantFirebase', 'updatedAt'
@@ -820,6 +852,8 @@ service cloud.firestore {
             (!('packageTier' in incoming()) || incoming().packageTier == null || incoming().packageTier in ['standard', 'standard_plus']) &&
             (!('reviewFlowMode' in incoming()) || incoming().reviewFlowMode == null || incoming().reviewFlowMode in ['ai_drafted_instant', 'guided_questions', 'voice_review']) &&
             (!('qrStandLimit' in incoming()) || incoming().qrStandLimit == null || (incoming().qrStandLimit is int && incoming().qrStandLimit >= 1 && incoming().qrStandLimit <= 100)) &&
+            (!('googleConnection' in incoming()) || isValidGoogleConnection(incoming().googleConnection)) &&
+            (!('qr' in incoming()) || isValidQrMetadata(incoming().qr)) &&
             incoming().clientAccessLevel in ['read_only', 'qr_and_questions', 'full'] &&
             isValidEnabledFeatures(incoming().enabledFeatures)
           ) ||
@@ -843,6 +877,7 @@ service cloud.firestore {
                   'customAttributes', 'address', 'locality', 'city',
                   'servicesOffered', 'productsOffered', 'businessHighlights',
                   'phone', 'contactEmail', 'website',
+                  'googleReviewUrl', 'googleConnection', 'qr',
                   'logoDataUrl', 'branding', 'qrConfig',
                   'questions', 'formTemplate', 'seoKeywords', 'seoKeywordsByLanguage', 'referenceReviews',
                   'slug', 'gbpSettings', 'weeklyReportConfig',
@@ -852,6 +887,9 @@ service cloud.firestore {
                 (incoming().category == existing().category || isValidCategory(incoming().category)) &&
                 (incoming().qrConfig == existing().qrConfig || isValidQrConfig(incoming().qrConfig)) &&
                 (incoming().questions == existing().questions || isValidQuestions(incoming().questions)) &&
+                (!('googleReviewUrl' in incoming()) || (incoming().googleReviewUrl is string && incoming().googleReviewUrl.size() <= 500)) &&
+                (!('googleConnection' in incoming()) || isValidGoogleConnection(incoming().googleConnection)) &&
+                (!('qr' in incoming()) || isValidQrMetadata(incoming().qr)) &&
                 (!('formTemplate' in incoming()) || incoming().formTemplate == null || isValidFormTemplate(incoming().formTemplate))
               ) ||
               // Action 3: Assigned Client with 'qr_and_questions' tier
@@ -930,13 +968,15 @@ service cloud.firestore {
               'templateVersion', 'businessDescription', 'operatingHours',
               'customAttributes',
               'address', 'locality', 'city', 'servicesOffered', 'productsOffered', 'businessHighlights',
-              'googleReviewUrl', 'logoDataUrl',
+              'googleReviewUrl', 'googleConnection', 'qr', 'logoDataUrl',
               'enabledFeatures', 'branding', 'qrConfig', 'pausedStandIds', 'questions', 'formTemplate',
               'seoKeywords', 'seoKeywordsByLanguage', 'referenceReviews',
               'lifecycleStatus', 'tenantFirebase', 'updatedAt'
             ]) &&
             (!('packageTier' in incoming()) || incoming().packageTier == null || incoming().packageTier in ['standard', 'standard_plus']) &&
-            (!('reviewFlowMode' in incoming()) || incoming().reviewFlowMode == null || incoming().reviewFlowMode in ['ai_drafted_instant', 'guided_questions', 'voice_review'])
+            (!('reviewFlowMode' in incoming()) || incoming().reviewFlowMode == null || incoming().reviewFlowMode in ['ai_drafted_instant', 'guided_questions', 'voice_review']) &&
+            (!('googleConnection' in incoming()) || isValidGoogleConnection(incoming().googleConnection)) &&
+            (!('qr' in incoming()) || isValidQrMetadata(incoming().qr))
           ) ||
           (
             incoming().createdAt == existing().createdAt &&
@@ -957,6 +997,7 @@ service cloud.firestore {
                   'templateVersion', 'businessDescription', 'operatingHours',
                   'customAttributes',
                   'address', 'locality', 'city', 'servicesOffered', 'productsOffered', 'businessHighlights',
+                  'googleReviewUrl', 'googleConnection', 'qr',
                   'logoDataUrl',
                   'branding', 'qrConfig', 'pausedStandIds', 'questions', 'formTemplate',
                   'seoKeywords', 'seoKeywordsByLanguage', 'referenceReviews',
@@ -966,6 +1007,9 @@ service cloud.firestore {
                 (incoming().category == existing().category || isValidCategory(incoming().category)) &&
                 (incoming().qrConfig == existing().qrConfig || isValidQrConfig(incoming().qrConfig)) &&
                 (incoming().questions == existing().questions || isValidQuestions(incoming().questions)) &&
+                (!('googleReviewUrl' in incoming()) || (incoming().googleReviewUrl is string && incoming().googleReviewUrl.size() <= 500)) &&
+                (!('googleConnection' in incoming()) || isValidGoogleConnection(incoming().googleConnection)) &&
+                (!('qr' in incoming()) || isValidQrMetadata(incoming().qr)) &&
                 (!('formTemplate' in incoming()) || incoming().formTemplate == null || isValidFormTemplate(incoming().formTemplate))
               ) ||
               (

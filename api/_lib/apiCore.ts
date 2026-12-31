@@ -511,11 +511,7 @@ export function isOriginAllowed(origin: string, hostHeader: string): boolean {
     .split(',')
     .map((o) => o.trim().replace(/\/+$/, '').toLowerCase())
     .filter(Boolean);
-  const envDeploymentHosts = [
-    process.env.VERCEL_URL || '',
-    process.env.VERCEL_BRANCH_URL || '',
-    process.env.VERCEL_PROJECT_PRODUCTION_URL || '',
-  ]
+  const envDeploymentHosts = [process.env.PUBLIC_APP_URL || '']
     .map((h) => normalizeHostCandidate(h))
     .filter(Boolean);
   const candidateHosts = [
@@ -942,9 +938,7 @@ function calculateEstimatedCostUsd(
 
 function createGenAIClient(useVertexAi: boolean) {
   const apiKey = getGeminiApiKey();
-  const disableHeader =
-    cleanSecretEnv(process.env.DISABLE_AISTUDIO_HEADER) === 'true' ||
-    Boolean(process.env.VERCEL);
+  const disableHeader = cleanSecretEnv(process.env.DISABLE_AISTUDIO_HEADER) === 'true';
 
   return new GoogleGenAI({
     apiKey,
@@ -7546,7 +7540,7 @@ export async function processDispatchWeeklyReportEmail(
       reason: 'email_provider_not_configured',
       recipients,
       message:
-        'Live email delivery is not configured on the server yet. Add RESEND_API_KEY (recommended on Vercel) or GMAIL_SMTP_USER + GMAIL_SMTP_APP_PASSWORD (or SMTP_HOST / SMTP_USER / SMTP_PASS) in your Vercel Environment Variables so reports arrive in any inbox.',
+        'Live email delivery is not configured on the server yet. Add RESEND_API_KEY or GMAIL_SMTP_USER + GMAIL_SMTP_APP_PASSWORD (or SMTP_HOST / SMTP_USER / SMTP_PASS) in your server environment variables so reports arrive in any inbox.',
     },
   };
 }
@@ -7669,7 +7663,7 @@ export async function processAdminSetClientPassword(
       data: {
         reason: 'service_account_not_configured',
         error:
-          'FIREBASE_SERVICE_ACCOUNT_JSON is not configured on the server. Add your Firebase Service Account JSON to Vercel Environment Variables so admins can create or reset client passwords directly without storing passwords in Firestore.',
+          'FIREBASE_SERVICE_ACCOUNT_JSON is not configured on the server. Add your Firebase Service Account JSON to server environment variables so admins can create or reset client passwords directly without storing passwords in Firestore.',
       },
     };
   }

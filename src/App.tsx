@@ -31,6 +31,7 @@ import {
 } from './utils/urlAndAuth';
 import { useAutoDismiss } from './hooks/useAutoDismiss';
 import { resolveClientPortalScope } from './utils/domainHelpers';
+import { readPendingGoogleConnection } from './utils/googleConnection';
 import { ScribWorkspaceLoader } from './components/landing/scrib/ScribWorkspaceLoader';
 
 class RouteErrorBoundary extends Component<
@@ -510,7 +511,9 @@ export default function App() {
     if (isAdmin) {
       if (redirectAfterLogin && route.kind === 'home') {
         setRedirectAfterLogin(false);
+        const hasPendingGmb = Boolean(readPendingGoogleConnection()?.connection.connected);
         navigateTo('/admin', true);
+        if (hasPendingGmb) setShowOnboarding(true);
       }
       return;
     }
@@ -523,6 +526,10 @@ export default function App() {
 
     if (redirectAfterLogin && businessesLoaded) {
       setRedirectAfterLogin(false);
+      const hasPendingGmb = Boolean(readPendingGoogleConnection()?.connection.connected);
+      if (hasPendingGmb) {
+        setShowOnboarding(true);
+      }
       if (businesses.length > 0) {
         navigateTo('/portal', true);
       }
@@ -1056,6 +1063,7 @@ export default function App() {
           onTryDemo={() => navigateTo(`/review/${BUILTIN_DEMO_PROFILE.slug}`)}
           onOpenPortal={openClientPortal}
           onOpenAdmin={() => navigateTo('/admin')}
+          onOpenNewBusiness={() => setShowOnboarding(true)}
           onSignOut={handleSignOut}
           isSigningIn={isSigningIn}
           authError={authError}

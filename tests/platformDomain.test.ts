@@ -151,7 +151,7 @@ test('TC-DOM-07: normalizeEmail, sanitizeAccessLevel, and sanitizeEnabledFeature
   assert.equal(feats.weeklyReports, true);
 });
 
-test('TC-ARCH-01: GBP Auto Reply is disabled in both ClientPortalView and ManagementConsoleView while keeping Google Link locked in ClientPortalView', () => {
+test('TC-ARCH-01: GBP Auto Reply is disabled in both ClientPortalView and ManagementConsoleView while gating Google Link editing strictly to admins or full-access owners', () => {
   const clientPortalSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/ClientPortalView.tsx'),
     'utf-8',
@@ -165,13 +165,16 @@ test('TC-ARCH-01: GBP Auto Reply is disabled in both ClientPortalView and Manage
     'utf-8',
   );
 
-  // ClientPortalView and ManagementConsoleView lock/disable GBP Auto Reply and ClientPortalView locks Google Review Link
+  // ClientPortalView and ManagementConsoleView lock/disable GBP Auto Reply; ClientPortalView gates Google Business Profile connection to admins or full-access owners
   assert.doesNotMatch(clientPortalSrc, /<GbpAutoReplyTab/);
   assert.doesNotMatch(adminConsoleSrc, /<GbpAutoReplyTab/);
   assert.match(clientPortalSrc, /lockedComingSoon:\s*true/);
   assert.match(clientPortalSrc, /Coming Soon/);
   assert.match(clientPortalSrc, /if \(tab === 'gbp_reply'\) return;/);
-  assert.match(clientPortalSrc, /<BrandingTab[\s\S]*allowGoogleLinkEdit=\{false\}/);
+  assert.match(
+    clientPortalSrc,
+    /<BrandingTab[\s\S]*allowGoogleLinkEdit=\{Boolean\(\s*portalIsAdmin \|\| activeBusiness\.clientAccessLevel === 'full'/,
+  );
   // ManagementConsoleView keeps Google link editing enabled and keeps Top Businesses flush under its header
   assert.match(adminConsoleSrc, /<BrandingTab[\s\S]*allowGoogleLinkEdit/);
   assert.doesNotMatch(

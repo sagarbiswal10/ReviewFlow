@@ -24,6 +24,7 @@ import type { AuthActionableError } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { ScribPreloader } from './landing/scrib/ScribPreloader';
 import { ScribDemoVideoSection } from './landing/scrib/ScribDemoVideoSection';
+import { ScribGoogleProfileFinder } from './landing/ScribGoogleProfileFinder';
 import {
   ScribCornerBox,
   ScribMarqueeBanner,
@@ -45,6 +46,7 @@ interface LandingPageProps {
   onTryDemo: () => void;
   onOpenPortal?: () => void;
   onOpenAdmin?: () => void;
+  onOpenNewBusiness?: () => void;
   onSignOut?: () => void;
   initialAuthModalOpen?: boolean;
   isSigningIn: boolean;
@@ -55,6 +57,7 @@ interface LandingPageProps {
 type AuthTab = 'signin' | 'signup' | 'reset';
 
 const NAV_ITEMS = [
+  { id: 'find-business', label: 'FIND GMB', href: '#find-business' },
   { id: 'demo', label: 'DEMO', href: '#demo' },
   { id: 'features', label: 'FEATURES', href: '#features' },
   { id: 'flows', label: 'FLOWS', href: '#flows' },
@@ -188,6 +191,7 @@ export function LandingPage({
   onResetPassword,
   onOpenPortal,
   onOpenAdmin,
+  onOpenNewBusiness,
   onSignOut,
   initialAuthModalOpen = false,
   isSigningIn,
@@ -756,6 +760,24 @@ export function LandingPage({
             </div>
           </motion.div>
         </section>
+
+        {/* ==========================================
+            SECTION 02B: LIVE GOOGLE BUSINESS PROFILE FINDER
+           ========================================== */}
+        <ScribGoogleProfileFinder
+          isSignedIn={Boolean(user)}
+          onContinueWithBusiness={() => {
+            if (user) {
+              if (onOpenNewBusiness) {
+                onOpenNewBusiness();
+              } else {
+                handlePrimaryAction();
+              }
+              return;
+            }
+            openAuthModal('signup');
+          }}
+        />
 
         {/* ==========================================
             SECTION 03: DEMO VIDEO + INTERACTIVE WORKFLOW CARD

@@ -32,8 +32,10 @@ import {
 import type {
   BusinessCategory,
   BusinessKnowledgeProfile,
+  BusinessQrMetadata,
   EnabledFeatures,
   FormTemplateId,
+  GoogleBusinessConnection,
   InformationSourceRecord,
   KnowledgeAttributeItem,
   KnowledgeProductItem,
@@ -78,6 +80,12 @@ import {
   buildDynamicDashboardConfig,
   mapToClosestLegacyCategory,
 } from '../utils/dynamicUiEngine';
+import {
+  buildBusinessReviewLandingUrl,
+  clearPendingGoogleConnection,
+  readPendingGoogleConnection,
+  resolveConnectedGoogleReviewUrl,
+} from '../utils/googleConnection';
 import { validateAndDedupeClassification } from '../utils/knowledgeProfilePure';
 import { compressLogoFile } from '../utils/qrAndPdf';
 import {
@@ -88,6 +96,7 @@ import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { BusinessLogo } from './BusinessLogo';
 import { AiBusinessClassificationPanel } from './AiBusinessClassificationPanel';
+import { GoogleBusinessConnectionPanel } from './GoogleBusinessConnectionPanel';
 import {
   OnboardingIntelligenceReview,
   type EditableIntelligenceDraft,
@@ -126,16 +135,24 @@ export function OnboardingModal({
   const [screen, setScreen] = useState<1 | 2 | 3>(1);
   const [intakeOption, setIntakeOption] = useState<OnboardingIntakeOption>('ai_description');
 
+  const pendingGoogleDraft = useMemo(() => readPendingGoogleConnection(), []);
+
   // Screen 1 — Core Business Identity
-  const [name, setName] = useState('');
+  const [name, setName] = useState(() => pendingGoogleDraft?.connection.businessName || '');
   const [ownerName, setOwnerName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [locality, setLocality] = useState('');
-  const [city, setCity] = useState('');
-  const [address, setAddress] = useState('');
+  const [city, setCity] = useState(() => pendingGoogleDraft?.city || '');
+  const [address, setAddress] = useState(() => pendingGoogleDraft?.connection.address || '');
   const [website, setWebsite] = useState('');
-  const [googleReviewUrl, setGoogleReviewUrl] = useState('');
+  const [googleReviewUrl, setGoogleReviewUrl] = useState(
+    () => pendingGoogleDraft?.connection.reviewUrl || '',
+  );
+  const [googleConnection, setGoogleConnection] = useState<GoogleBusinessConnection | null>(
+    () => pendingGoogleDraft?.connection || null,
+  );
+  const [qrMeta, setQrMeta] = useState<BusinessQrMetadata | undefined>(undefined);
   const [businessDescription, setBusinessDescription] = useState('');
   const [phone, setPhone] = useState('');
   const [contactEmail, setContactEmail] = useState(userEmail);
@@ -818,10 +835,16 @@ export function OnboardingModal({
         phone: phone.trim(),
         contactEmail: (contactEmail || resolvedClientEmail || userEmail || '').trim(),
         website: website.trim() ? sanitizeExternalUrl(website.trim(), '') : '',
-        googleReviewUrl: sanitizeExternalUrl(
-          googleReviewUrl.trim(),
-          'https://www.google.com/maps',
-        ),
+        googleReviewUrl: resolveConnectedGoogleReviewUrl({
+          googleConnection: googleConnection || undefined,
+          googleReviewUrl: googleReviewUrl.trim(),
+        }),
+        ...(googleConnection ? { googleConnection } : {}),
+        qr: qrMeta || {
+          landingUrl: buildBusinessReviewLandingUrl(getPublicAppUrl(), finalSlugCandidate),
+          imageUrl: '',
+          generatedAt: new Date().toISOString(),
+        },
         logoDataUrl,
         branding: {
           primaryColor,
@@ -862,6 +885,7 @@ export function OnboardingModal({
         },
       );
 
+      clearPendingGoogleConnection();
       setCreatedBusinessId(newBusinessId);
       setCreatedSlug(finalSlugCandidate);
       setScreen(3);
@@ -1072,36 +1096,53 @@ export function OnboardingModal({
                   </div>
                 </div>
 
-                {/* Website & Google Review Destination */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#171923] mb-1.5">
-                      Website URL <span className="text-[#737887] font-normal">(Optional)</span>
-                    </label>
-                    <div className="relative">
-                      <Globe className="w-3.5 h-3.5 text-[#737887] absolute left-3 top-3" />
-                      <input
-                        type="url"
-                        value={website}
-                        onChange={(e) => setWebsite(e.target.value)}
-                        placeholder="https://yourbusiness.com"
-                        className="w-full rounded-xl border border-[#E9EBF0] pl-8 pr-3 py-2 text-sm text-[#171923] focus:border-[#5146E5] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#171923] mb-1.5">
-                      Google Review Link
-                    </label>
+                {/* Website URL */}
+                <div>
+                  <label className="block text-xs font-semibold text-[#171923] mb-1.5">
+                    Website URL <span className="text-[#737887] font-normal">(Optional)</span>
+                  </label>
+                  <div className="relative">
+                    <Globe className="w-3.5 h-3.5 text-[#737887] absolute left-3 top-3" />
                     <input
                       type="url"
-                      value={googleReviewUrl}
-                      onChange={(e) => setGoogleReviewUrl(e.target.value)}
-                      placeholder="https://g.page/r/.../review"
-                      className="w-full rounded-xl border border-[#E9EBF0] px-3.5 py-2 text-sm text-[#171923] focus:border-[#5146E5] focus:outline-none"
+                      value={website}
+                      onChange={(e) => setWebsite(e.target.value)}
+                      placeholder="https://yourbusiness.com"
+                      className="w-full rounded-xl border border-[#E9EBF0] pl-8 pr-3 py-2 text-sm text-[#171923] focus:border-[#5146E5] focus:outline-none"
                     />
                   </div>
                 </div>
+
+                {/* Connect Your Google Business Profile */}
+                <GoogleBusinessConnectionPanel
+                  businessName={name}
+                  city={city}
+                  category={category}
+                  slug={slug}
+                  primaryColor={primaryColor}
+                  logoDataUrl={logoDataUrl}
+                  welcomeMessage={`Thank you for visiting ${name.trim() || 'our business'}! Share your quick feedback below.`}
+                  value={googleConnection}
+                  legacyReviewUrl={googleReviewUrl}
+                  authenticated
+                  showQrPreview={false}
+                  onChange={(nextConn, nextQr) => {
+                    setGoogleConnection(nextConn);
+                    setGoogleReviewUrl(nextConn?.connected ? nextConn.reviewUrl : '');
+                    if (nextQr) setQrMeta(nextQr);
+                  }}
+                  onListingSelected={(details) => {
+                    if (!name.trim() && details.businessName) {
+                      setName(details.businessName);
+                    }
+                    if (!address.trim() && details.address) {
+                      setAddress(details.address);
+                    }
+                    if (!city.trim() && details.city) {
+                      setCity(details.city);
+                    }
+                  }}
+                />
 
                 {/* Business Description */}
                 <div>

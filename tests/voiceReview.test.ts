@@ -573,10 +573,6 @@ test('TC-VOICE-10: Voice review rejects ₹3,000 Standard package with 403, enab
   assert.ok(serverSrc.includes('microphone=(self)'));
   assert.equal(serverSrc.includes('microphone=()'), false);
 
-  const vercelSrc = fs.readFileSync(path.resolve(process.cwd(), 'vercel.json'), 'utf8');
-  assert.ok(vercelSrc.includes('microphone=(self)'));
-  assert.equal(vercelSrc.includes('microphone=()'), false);
-
   const androidChrome = detectMobileMicEnvironment(
     'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36',
     true,
@@ -758,7 +754,7 @@ test('TC-VOICE-13: QR public profile fetch races same-origin proxy, REST, and SD
   assert.equal(emptyRes.status, 'not_found');
 
   const healthApiSrc = fs.readFileSync(
-    path.resolve(process.cwd(), 'api/health.ts'),
+    path.resolve(process.cwd(), 'server.ts'),
     'utf8',
   );
   assert.ok(healthApiSrc.includes('publicSlug'));

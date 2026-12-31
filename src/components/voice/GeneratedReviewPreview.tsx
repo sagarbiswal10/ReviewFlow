@@ -16,6 +16,7 @@ import {
 import { ReviewLanguage } from '../../types';
 import { VOICE_SECTION_THEMES, type SectionThemeDefinition } from '../../data/sectionTemplates';
 import { stopVoiceResponse } from '../../utils/voiceSpeechResponse';
+import { validateGoogleReviewUrl } from '../../utils/googleConnection';
 
 interface GeneratedReviewPreviewProps {
   reviewText: string;
@@ -47,19 +48,6 @@ const LANGUAGE_PILLS: Array<{ id: ReviewLanguage; label: string }> = [
   { id: 'mr', label: 'मराठी' },
   { id: 'hinglish', label: 'Hinglish' },
 ];
-
-function sanitizeExternalUrl(url?: string): string {
-  if (!url) return '';
-  try {
-    const parsed = new URL(url.trim());
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return parsed.toString();
-    }
-    return '';
-  } catch {
-    return '';
-  }
-}
 
 async function copyTextReliably(text: string): Promise<boolean> {
   try {
@@ -112,7 +100,9 @@ export function GeneratedReviewPreview({
   const [copied, setCopied] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
-  const safeGoogleUrl = sanitizeExternalUrl(googleReviewUrl);
+  const googleUrlCheck = validateGoogleReviewUrl(googleReviewUrl || '');
+  const safeGoogleUrl = googleUrlCheck.ok ? googleUrlCheck.url : '';
+  const [linkError, setLinkError] = useState<string | null>(null);
   const switchableLangs = LANGUAGE_PILLS.filter((l) =>
     allowedLanguages.includes(l.id)
   );
@@ -126,7 +116,14 @@ export function GeneratedReviewPreview({
     setCopied(true);
     onCopiedAndContinue?.(cleanText);
 
-    if (!isPreview && safeGoogleUrl) {
+    if (!isPreview) {
+      if (!safeGoogleUrl) {
+        setLinkError(
+          'Google review link is not connected for this business yet. Your review is copied — ask the business owner to connect their Google Business Profile in ReviewFlow.',
+        );
+        return;
+      }
+      setLinkError(null);
       const opened = window.open(safeGoogleUrl, '_blank', 'noopener,noreferrer');
       if (!opened) {
         window.setTimeout(() => {
@@ -322,7 +319,11 @@ export function GeneratedReviewPreview({
             {copied ? (
               <>
                 <Check className="w-4 h-4" />
-                <span>Review Copied! Opening Google...</span>
+                <span>
+                  {safeGoogleUrl
+                    ? 'Review Copied! Opening Google...'
+                    : 'Review Copied! (Google Link Missing)'}
+                </span>
               </>
             ) : (
               <>
@@ -334,7 +335,18 @@ export function GeneratedReviewPreview({
           </motion.button>
 
           <AnimatePresence initial={false}>
-            {copied && (
+            {linkError && (
+              <motion.p
+                initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25 }}
+                className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-center text-xs font-medium text-rose-800"
+              >
+                {linkError}
+              </motion.p>
+            )}
+            {copied && !linkError && (
               <motion.p
                 initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}

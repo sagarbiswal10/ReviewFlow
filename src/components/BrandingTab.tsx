@@ -5,6 +5,8 @@ import {
   type AiBusinessClassification,
   type Business,
   type BusinessCategory,
+  type BusinessQrMetadata,
+  type GoogleBusinessConnection,
   type ReferenceReviewItem,
   type ReviewFlowMode,
   type ReviewLanguage,
@@ -32,6 +34,11 @@ import { db } from '../firebase';
 import { useCategoryCatalog } from '../services/categoryCatalogService';
 import { classifyBusinessApi } from '../services/businessIntelligenceClient';
 import { saveBusinessKnowledgeProfile } from '../services/knowledgeProfileService';
+import { getPublicAppUrl } from '../utils/apiClient';
+import {
+  buildBusinessReviewLandingUrl,
+  resolveConnectedGoogleReviewUrl,
+} from '../utils/googleConnection';
 import {
   applyClassificationToKnowledgeProfile,
   computeClassificationSourceHash,
@@ -54,11 +61,11 @@ import {
   buildContextualSeoSuggestions,
   sanitizeSeoKeywordPhrase,
 } from '../utils/seoKeywordEngine';
-import { sanitizeExternalUrl } from '../utils/urlAndAuth';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { BusinessLogo } from './BusinessLogo';
 import { DynamicAttributesGrid } from './DynamicCategorySelector';
 import { AiBusinessClassificationPanel } from './AiBusinessClassificationPanel';
+import { GoogleBusinessConnectionPanel } from './GoogleBusinessConnectionPanel';
 import { TypedConfirmModal } from './TypedConfirmModal';
 
 interface BrandingTabProps {
@@ -96,7 +103,9 @@ export function BrandingTab({
     [business.category, business.subcategoryId, business.name, business.servicesOffered, business.productsOffered],
   );
   const packageTier = sanitizePackageTier(business.packageTier);
-  const canEditGoogleReviewUrl = Boolean(isAdmin && allowGoogleLinkEdit);
+  const canEditGoogleReviewUrl = Boolean(
+    allowGoogleLinkEdit && (isAdmin || business.clientAccessLevel === 'full'),
+  );
   const canSwitchFlowMode =
     isAdmin || (packageTier === 'standard_plus' && business.allowClientFlowModeSwitch !== false);
   const allowedLanguages = useMemo(
@@ -155,6 +164,10 @@ export function BrandingTab({
   const [phone, setPhone] = useState(business.phone);
   const [contactEmail, setContactEmail] = useState(business.contactEmail);
   const [googleReviewUrl, setGoogleReviewUrl] = useState(business.googleReviewUrl);
+  const [googleConnection, setGoogleConnection] = useState<GoogleBusinessConnection | null>(
+    business.googleConnection || null,
+  );
+  const [qrMeta, setQrMeta] = useState<BusinessQrMetadata | undefined>(business.qr);
   const [logoDataUrl, setLogoDataUrl] = useState(business.logoDataUrl);
   const [primaryColor, setPrimaryColor] = useState(business.branding.primaryColor);
   const [secondaryColor, setSecondaryColor] = useState(business.branding.secondaryColor);
@@ -256,6 +269,8 @@ export function BrandingTab({
     setPhone(business.phone);
     setContactEmail(business.contactEmail);
     setGoogleReviewUrl(business.googleReviewUrl);
+    setGoogleConnection(business.googleConnection || null);
+    setQrMeta(business.qr);
     setLogoDataUrl(business.logoDataUrl);
     setPrimaryColor(business.branding.primaryColor);
     setSecondaryColor(business.branding.secondaryColor);
@@ -632,10 +647,27 @@ export function BrandingTab({
           contactEmail: contactEmail.trim(),
           ...(canEditGoogleReviewUrl
             ? {
-                googleReviewUrl: sanitizeExternalUrl(
-                  googleReviewUrl,
-                  'https://www.google.com/maps',
-                ),
+                googleReviewUrl: resolveConnectedGoogleReviewUrl({
+                  googleConnection: googleConnection || undefined,
+                  googleReviewUrl: googleConnection?.connected ? googleConnection.reviewUrl : googleReviewUrl,
+                }),
+                googleConnection: googleConnection || {
+                  placeId: '',
+                  businessName: name.trim(),
+                  address: address.trim(),
+                  reviewUrl: '',
+                  connectionMethod: 'manual',
+                  connected: false,
+                  connectedAt: null,
+                },
+                qr: qrMeta || {
+                  landingUrl: buildBusinessReviewLandingUrl(
+                    getPublicAppUrl(),
+                    isAdmin ? sanitizeSlug(slug || name) : business.slug,
+                  ),
+                  imageUrl: business.qr?.imageUrl || '',
+                  generatedAt: new Date().toISOString(),
+                },
               }
             : {}),
           logoDataUrl,
@@ -1144,40 +1176,40 @@ export function BrandingTab({
             </div>
           )}
 
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <label className="block text-xs font-medium text-slate-700">
-                Google Business Profile Review Link
-              </label>
-              {!canEditGoogleReviewUrl && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-semibold text-slate-600">
-                  <Lock className="w-3 h-3" />
-                  Locked · Business Management Only
-                </span>
-              )}
-            </div>
-            <input
-              type="url"
+          <div className="sm:col-span-2">
+            <GoogleBusinessConnectionPanel
+              businessId={business.id}
+              businessName={name}
+              city={city}
+              category={category}
+              slug={slug}
+              primaryColor={primaryColor}
+              logoDataUrl={logoDataUrl}
+              welcomeMessage={welcomeMessage}
+              value={googleConnection}
+              legacyReviewUrl={googleReviewUrl}
+              authenticated
+              showQrPreview
               readOnly={!canEditGoogleReviewUrl}
-              disabled={!canEditGoogleReviewUrl}
-              value={googleReviewUrl}
-              onChange={(e) => {
+              onChange={(nextConn, nextQr) => {
                 if (!canEditGoogleReviewUrl) return;
                 isDirtyRef.current = true;
-                setGoogleReviewUrl(e.target.value);
+                setGoogleConnection(nextConn);
+                setGoogleReviewUrl(nextConn?.connected ? nextConn.reviewUrl : '');
+                if (nextQr) setQrMeta(nextQr);
               }}
-              placeholder="https://g.page/r/YOUR_PLACE_ID/review"
-              className={`w-full h-10 px-3 rounded-lg border text-sm ${
-                canEditGoogleReviewUrl
-                  ? 'border-slate-200 bg-white text-slate-900'
-                  : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'
-              }`}
+              onListingSelected={(details) => {
+                if (!canEditGoogleReviewUrl) return;
+                if (!address.trim() && details.address) {
+                  isDirtyRef.current = true;
+                  setAddress(details.address);
+                }
+                if (!city.trim() && details.city) {
+                  isDirtyRef.current = true;
+                  setCity(details.city);
+                }
+              }}
             />
-            {!canEditGoogleReviewUrl && (
-              <p className="text-[11px] text-slate-500 mt-1">
-                Only editable from the Business Management Portal.
-              </p>
-            )}
           </div>
 
           <div>

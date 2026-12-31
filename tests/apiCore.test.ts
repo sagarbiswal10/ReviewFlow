@@ -24,14 +24,14 @@ test('TC-API-01: isOriginAllowed allows same-host, empty origin, and configured 
   const prevAllowed = process.env.ALLOWED_ORIGINS;
   try {
     process.env.ALLOWED_ORIGINS = '';
-    assert.equal(isOriginAllowed('', 'reviewflow-mocha.vercel.app'), true);
-    assert.equal(isOriginAllowed('https://reviewflow-mocha.vercel.app', 'reviewflow-mocha.vercel.app'), true);
+    assert.equal(isOriginAllowed('', 'app.reviewflowai.in'), true);
+    assert.equal(isOriginAllowed('https://app.reviewflowai.in', 'app.reviewflowai.in'), true);
     assert.equal(isOriginAllowed('http://localhost:3000', 'localhost:3000'), true);
-    assert.equal(isOriginAllowed('https://evil-site.com', 'reviewflow-mocha.vercel.app'), false);
+    assert.equal(isOriginAllowed('https://evil-site.com', 'app.reviewflowai.in'), false);
 
-    process.env.ALLOWED_ORIGINS = 'https://reviewflow-mocha.vercel.app';
-    assert.equal(isOriginAllowed('https://reviewflow-mocha.vercel.app', 'other.com'), true);
-    assert.equal(isOriginAllowed('https://evil-site.com', 'reviewflow-mocha.vercel.app'), false);
+    process.env.ALLOWED_ORIGINS = 'https://app.reviewflowai.in';
+    assert.equal(isOriginAllowed('https://app.reviewflowai.in', 'other.com'), true);
+    assert.equal(isOriginAllowed('https://evil-site.com', 'app.reviewflowai.in'), false);
   } finally {
     if (prevAllowed === undefined) delete process.env.ALLOWED_ORIGINS;
     else process.env.ALLOWED_ORIGINS = prevAllowed;
@@ -384,7 +384,7 @@ test('TC-API-14: verifyGooglePubSubOidcToken validates Google RS256 OIDC JWTs an
 
   const nowSec = Math.floor(Date.now() / 1000);
   const devEndpoint =
-    'https://reviewflow-git-dev-sagarbiswal10s-projects.vercel.app/api/webhooks/google-reviews';
+    'https://dev.reviewflowai.in/api/webhooks/google-reviews';
 
   const validJwt = signJwt({
     iss: 'https://accounts.google.com',

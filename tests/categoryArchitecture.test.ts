@@ -258,7 +258,7 @@ describe('Dynamic Business Category Hierarchy & Subcategory Engine', () => {
     );
   });
 
-  it('keeps firestore.rules synchronized and Vercel API function count within <= 12 limit', () => {
+  it('keeps firestore.rules synchronized with category taxonomy fields', () => {
     const rootDir = path.resolve(import.meta.dirname, '..');
     const rules = fs.readFileSync(path.join(rootDir, 'firestore.rules'), 'utf8');
 
@@ -278,22 +278,5 @@ describe('Dynamic Business Category Hierarchy & Subcategory Engine', () => {
     ]) {
       assert.ok(rules.includes(requiredToken), `Missing ${requiredToken} in firestore.rules`);
     }
-
-    // Count non-helper serverless endpoint files inside api/
-    const countApiEndpoints = (dir: string): number => {
-      let count = 0;
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (entry.isDirectory()) {
-          if (!entry.name.startsWith('_')) {
-            count += countApiEndpoints(path.join(dir, entry.name));
-          }
-        } else if (entry.name.endsWith('.ts') && !entry.name.startsWith('_')) {
-          count += 1;
-        }
-      }
-      return count;
-    };
-    const fnCount = countApiEndpoints(path.join(rootDir, 'api'));
-    assert.ok(fnCount <= 12, `Vercel function count (${fnCount}) exceeds 12 limit`);
   });
 });

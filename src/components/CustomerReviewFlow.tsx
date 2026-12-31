@@ -62,7 +62,7 @@ import {
   starRatingToSentimentKey,
 } from '../utils/starRatingPersonalizer';
 import { getResolvedSubcategoryTemplate } from '../data/businessTaxonomy';
-import { sanitizeExternalUrl } from '../utils/urlAndAuth';
+import { resolveConnectedGoogleReviewUrl } from '../utils/googleConnection';
 import {
   detectScanNavigationKind,
   filterGuidedQuestions,
@@ -2115,7 +2115,8 @@ export function CustomerReviewFlow({
     await withMinLoader(() => requestAiDraft(selectedLanguage, nextSeed, feedbackSubmissionId, nextStyle));
   };
 
-  const googleUrl = sanitizeExternalUrl(profile.googleReviewUrl, 'https://www.google.com/maps');
+  const googleUrl = resolveConnectedGoogleReviewUrl(profile);
+  const hasGoogleReviewLink = Boolean(googleUrl);
 
   const handleRefreshInstantAiDrafts = async () => {
     if (isPreview) return;
@@ -2957,20 +2958,26 @@ export function CustomerReviewFlow({
 
                         {isCopiedThis && !isPreview && (
                           <>
-                            <a
-                              href={googleUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-2xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
-                              style={{
-                                backgroundColor: draftsTheme.isDark ? 'rgba(16,185,129,0.14)' : '#ECFDF5',
-                                border: `1px solid ${draftsTheme.isDark ? 'rgba(52,211,153,0.38)' : '#A7F3D0'}`,
-                                color: draftsTheme.isDark ? '#A7F3D0' : '#065F46',
-                              }}
-                            >
-                              <span>{instantUi.instantOpenGoogleAgainButton}</span>
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
+                            {hasGoogleReviewLink ? (
+                              <a
+                                href={googleUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-2xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                                style={{
+                                  backgroundColor: draftsTheme.isDark ? 'rgba(16,185,129,0.14)' : '#ECFDF5',
+                                  border: `1px solid ${draftsTheme.isDark ? 'rgba(52,211,153,0.38)' : '#A7F3D0'}`,
+                                  color: draftsTheme.isDark ? '#A7F3D0' : '#065F46',
+                                }}
+                              >
+                                <span>{instantUi.instantOpenGoogleAgainButton}</span>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            ) : (
+                              <div className="w-full rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+                                Google review link is not connected for this business yet. Please ask the business owner to connect it in ReviewFlow.
+                              </div>
+                            )}
                             <button
                               type="button"
                               onClick={() =>
@@ -5605,7 +5612,7 @@ export function CustomerReviewFlow({
                         <span className="review-text-multilingual">{formUi.postOnGoogleButton}</span>
                         <ExternalLink className="w-4 h-4 shrink-0" />
                       </button>
-                    ) : (
+                    ) : hasGoogleReviewLink ? (
                       <a
                         href={googleUrl}
                         target="_blank"
@@ -5617,6 +5624,10 @@ export function CustomerReviewFlow({
                         <span className="review-text-multilingual">{formUi.postOnGoogleButton}</span>
                         <ExternalLink className="w-4 h-4 shrink-0" />
                       </a>
+                    ) : (
+                      <div className="w-full rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs sm:text-sm font-medium text-rose-800 text-center">
+                        Google review link is not connected for this business yet. Your review is copied — please ask the business owner to connect their Google Business Profile in ReviewFlow.
+                      </div>
                     )}
                     <button
                       type="button"

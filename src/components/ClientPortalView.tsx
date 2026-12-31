@@ -2504,7 +2504,9 @@ export function ClientPortalView({
                     <BrandingTab
                       business={activeBusiness}
                       isAdmin={portalIsAdmin}
-                      allowGoogleLinkEdit={false}
+                      allowGoogleLinkEdit={Boolean(
+                        portalIsAdmin || activeBusiness.clientAccessLevel === 'full',
+                      )}
                       onDeleted={() => selectTab('qr_features')}
                     />
                   )}

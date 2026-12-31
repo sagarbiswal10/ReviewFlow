@@ -21,6 +21,10 @@ import { auth, db, firebaseRestConfig, handleFirestoreError, OperationType } fro
 import { apiFetch, parseApiJson } from '../utils/apiClient';
 import { sanitizeExternalUrl, sanitizeLogoDataUrl } from '../utils/urlAndAuth';
 import {
+  sanitizeBusinessQrMetadata,
+  sanitizeGoogleConnection,
+} from '../utils/googleConnection';
+import {
   DEFAULT_ENABLED_FEATURES,
   DEFAULT_SEO_KEYWORDS_BY_CATEGORY,
 } from '../data/categoryPresets';
@@ -31,6 +35,7 @@ import type {
   Business,
   BusinessBranding,
   BusinessCategory,
+  BusinessQrMetadata,
   BusinessStats,
   ClientAccessLevel,
   EnabledFeatures,
@@ -38,6 +43,7 @@ import type {
   FeedbackSubmissionResponse,
   FormTemplateId,
   GbpReplySettings,
+  GoogleBusinessConnection,
   LocalizedQuestionContent,
   PackageTier,
   PublicProfile,
@@ -689,6 +695,12 @@ function hydrateBusiness(id: string, raw: Record<string, unknown>): Business {
     contactEmail: data.contactEmail || '',
     website: clampString(data.website, 300),
     googleReviewUrl: data.googleReviewUrl || '',
+    ...(sanitizeGoogleConnection(data.googleConnection)
+      ? { googleConnection: sanitizeGoogleConnection(data.googleConnection) }
+      : {}),
+    ...(sanitizeBusinessQrMetadata(data.qr)
+      ? { qr: sanitizeBusinessQrMetadata(data.qr) }
+      : {}),
     logoDataUrl: sanitizeLogoDataUrl(data.logoDataUrl),
     branding: sanitizeBranding(data.branding),
     qrConfig: sanitizeQrConfig(data.qrConfig, 'v1token'),
@@ -1264,6 +1276,8 @@ export async function createBusiness(
     contactEmail: string;
     website?: string;
     googleReviewUrl: string;
+    googleConnection?: GoogleBusinessConnection;
+    qr?: BusinessQrMetadata;
     logoDataUrl: string;
     branding: BusinessBranding;
     qrConfig: QrConfig;
@@ -1393,6 +1407,12 @@ export async function createBusiness(
     contactEmail: clampString(input.contactEmail, 120),
     ...(cleanWebsite ? { website: cleanWebsite } : {}),
     googleReviewUrl: cleanGoogleUrl,
+    ...(sanitizeGoogleConnection(input.googleConnection)
+      ? { googleConnection: sanitizeGoogleConnection(input.googleConnection) }
+      : {}),
+    ...(sanitizeBusinessQrMetadata(input.qr)
+      ? { qr: sanitizeBusinessQrMetadata(input.qr) }
+      : {}),
     logoDataUrl: cleanLogo,
     branding: cleanBranding,
     qrConfig: cleanQrConfig,
@@ -1439,6 +1459,12 @@ export async function createBusiness(
     ...(cleanProducts.length > 0 ? { productsOffered: cleanProducts } : {}),
     ...(cleanHighlights ? { businessHighlights: cleanHighlights } : {}),
     googleReviewUrl: cleanGoogleUrl,
+    ...(sanitizeGoogleConnection(input.googleConnection)
+      ? { googleConnection: sanitizeGoogleConnection(input.googleConnection) }
+      : {}),
+    ...(sanitizeBusinessQrMetadata(input.qr)
+      ? { qr: sanitizeBusinessQrMetadata(input.qr) }
+      : {}),
     logoDataUrl: cleanLogo,
     enabledFeatures: cleanFeatures,
     branding: cleanBranding,
@@ -1517,6 +1543,8 @@ export async function updateBusiness(
     contactEmail: string;
     website: string;
     googleReviewUrl: string;
+    googleConnection: GoogleBusinessConnection;
+    qr: BusinessQrMetadata;
     logoDataUrl: string;
     branding: BusinessBranding;
     qrConfig: QrConfig;
@@ -1712,14 +1740,36 @@ export async function updateBusiness(
     );
   }
   if (
-    isAdmin &&
+    (isAdmin || access === 'full') &&
     (updates.googleReviewUrl !== undefined ||
+      updates.googleConnection !== undefined ||
       rawNeedsCoreStringsRepair.has(current) ||
       liveNeedsCoreRepair ||
       publicNeedsCoreRepair)
   ) {
-    businessUpdates.googleReviewUrl = nextGoogleUrl;
-    publicUpdates.googleReviewUrl = nextGoogleUrl;
+    const resolvedFromConn = updates.googleConnection?.connected
+      ? clampString(sanitizeExternalUrl(updates.googleConnection.reviewUrl, ''), 500)
+      : updates.googleConnection && !updates.googleConnection.connected && updates.googleReviewUrl === undefined
+        ? ''
+        : undefined;
+    const finalGoogleUrl =
+      resolvedFromConn !== undefined ? resolvedFromConn : nextGoogleUrl;
+    businessUpdates.googleReviewUrl = finalGoogleUrl;
+    publicUpdates.googleReviewUrl = finalGoogleUrl;
+  }
+  if ((isAdmin || access === 'full') && updates.googleConnection !== undefined) {
+    const cleanConn = sanitizeGoogleConnection(updates.googleConnection);
+    if (cleanConn) {
+      businessUpdates.googleConnection = cleanConn;
+      publicUpdates.googleConnection = cleanConn;
+    }
+  }
+  if ((isAdmin || access === 'full') && updates.qr !== undefined) {
+    const cleanQr = sanitizeBusinessQrMetadata(updates.qr);
+    if (cleanQr) {
+      businessUpdates.qr = cleanQr;
+      publicUpdates.qr = cleanQr;
+    }
   }
   if (
     updates.logoDataUrl !== undefined ||
@@ -2244,6 +2294,12 @@ function buildSanitizedPublicProfile(
     productsOffered: sanitizeShortTagList(raw.productsOffered, 15, 60),
     businessHighlights: clampString(raw.businessHighlights, 500),
     googleReviewUrl: raw.googleReviewUrl || '',
+    ...(sanitizeGoogleConnection(raw.googleConnection)
+      ? { googleConnection: sanitizeGoogleConnection(raw.googleConnection) }
+      : {}),
+    ...(sanitizeBusinessQrMetadata(raw.qr)
+      ? { qr: sanitizeBusinessQrMetadata(raw.qr) }
+      : {}),
     logoDataUrl: sanitizeLogoDataUrl(raw.logoDataUrl),
     enabledFeatures: sanitizeEnabledFeatures(raw.enabledFeatures),
     branding: sanitizeBranding(raw.branding),

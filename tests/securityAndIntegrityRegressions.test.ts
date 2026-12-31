@@ -132,7 +132,7 @@ test('RF-27: resolveSanitizedGbpError resolves only allowlisted codes and drops 
 
 test('RF-35: resolveTrustedRequestHost rejects spoofed headers and isOriginAllowed ignores invalid host strings', () => {
   assert.equal(resolveTrustedRequestHost({ host: 'evil.com@good.com' }), '');
-  assert.equal(resolveTrustedRequestHost({ host: 'reviewflow.vercel.app' }), 'reviewflow.vercel.app');
+  assert.equal(resolveTrustedRequestHost({ host: 'app.reviewflowai.in' }), 'app.reviewflowai.in');
   assert.equal(isOriginAllowed('https://evil.com', 'evil.com@good.com'), false);
 });
 
@@ -141,7 +141,7 @@ test('RF-44: copyToClipboard fails gracefully returning false when DOM/navigator
   assert.equal(await copyToClipboard('https://reviewflow.example/review/demo'), false);
 });
 
-test('RF-07, RF-21, RF-28 & Infrastructure limits: firestore.rules enforces critical invariants, aistudio unused bundle removed, <=12 Vercel functions', () => {
+test('RF-07, RF-21, RF-28 & Infrastructure limits: firestore.rules enforces critical invariants and aistudio unused bundle removed', () => {
   const rules = fs.readFileSync(path.join(ROOT, 'firestore.rules'), 'utf-8');
   assert.match(rules, /isSelfOwnedOrAssignedClient/);
   assert.match(rules, /isStandAllowedOnPublicProfile/);
@@ -149,18 +149,6 @@ test('RF-07, RF-21, RF-28 & Infrastructure limits: firestore.rules enforces crit
   assert.match(rules, /match \/aiUsageLogs\/\{logId\}[\s\S]*allow create: if isVerifiedUser\(\)/);
 
   assert.equal(fs.existsSync(path.join(ROOT, 'public', 'assets', 'aistudio')), false);
-
-  const apiFiles: string[] = [];
-  const walkApi = (dir: string) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === '_lib') continue;
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walkApi(full);
-      else if (entry.name.endsWith('.ts')) apiFiles.push(full);
-    }
-  };
-  walkApi(path.join(ROOT, 'api'));
-  assert.ok(apiFiles.length <= 12, `Expected <= 12 Vercel serverless endpoints, found ${apiFiles.length}`);
 });
 
 test('RF-create-business: firestore.rules uses getAfter for batched publicProfiles.create and avoids private-broken raw GitHub links', () => {

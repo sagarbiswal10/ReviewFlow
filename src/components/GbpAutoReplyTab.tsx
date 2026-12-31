@@ -969,7 +969,7 @@ export function GbpAutoReplyTab({
                 <span className="font-mono font-semibold text-slate-900 break-all">{callbackUrl}</span>
               </li>
               <li>
-                In Vercel → <span className="font-semibold">Environment Variables</span> (Server-only, never{' '}
+                In your server <span className="font-semibold">Environment Variables</span> (Server-only, never{' '}
                 <span className="font-mono">VITE_</span>), set{' '}
                 <span className="font-mono font-semibold">GOOGLE_OAUTH_CLIENT_ID</span>,{' '}
                 <span className="font-mono font-semibold">GOOGLE_OAUTH_CLIENT_SECRET</span>,{' '}

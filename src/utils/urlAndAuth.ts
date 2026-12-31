@@ -165,7 +165,7 @@ export function classifyAuthError(
   if (raw.includes('auth/unauthorized-domain')) {
     const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
     const projectNote = context.projectId
-      ? ` (Active Firebase project: "${context.projectId}" — if this is wrong on dev/preview, enable Preview environment variables in Vercel and redeploy)`
+      ? ` (Active Firebase project: "${context.projectId}" — if this is wrong, check your server/build environment variables and redeploy)`
       : '';
     return {
       kind: 'unauthorized_domain',

@@ -44,6 +44,11 @@ import {
   processBusinessIntelligenceRequest,
   type BusinessIntelligenceRequest,
 } from './api/_lib/businessUnderstandingEngine.ts';
+import {
+  fetchGooglePlaceReviewLink,
+  getGooglePlacesUsageSnapshot,
+  searchGooglePlaces,
+} from './api/_lib/googlePlacesService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -171,24 +176,119 @@ async function startServer() {
     res.json(getHealthPayload());
   });
 
-  app.post(
-    '/api/business-intelligence',
-    requireAuthenticatedUser,
-    authenticatedLimiter,
-    async (req: Request, res: Response) => {
-      try {
-        const result = await processBusinessIntelligenceRequest(
-          req.body as Partial<BusinessIntelligenceRequest>,
-        );
-        res.status(result.status).json(result.data);
-      } catch (err) {
-        console.error('business-intelligence route error:', sanitizeLogError(err));
-        res
-          .status(500)
-          .json({ error: 'Internal server error while analyzing business intelligence.' });
+  const publicPlacesActions = new Set(['google_places_search', 'google_place_details']);
+
+  app.post('/api/business-intelligence', async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = (req.body || {}) as Partial<BusinessIntelligenceRequest> & {
+        action?: string;
+        businessName?: string;
+        city?: string;
+        query?: string;
+        placeId?: string;
+        businessId?: string;
+      };
+      const action: string = typeof body.action === 'string' ? body.action : '';
+      const isPublicPlacesAction = publicPlacesActions.has(action);
+
+      const authHeader =
+        typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+      const authResult = await authenticateBearerHeader(authHeader);
+
+      if (!authResult.ok && !isPublicPlacesAction) {
+        res.status(authResult.status).json({ error: authResult.error });
+        return;
       }
-    },
-  );
+
+      const userId = authResult.ok && authResult.user ? authResult.user.uid : '';
+      const clientIp = getClientIp(req);
+      const businessId =
+        typeof body.businessId === 'string' ? body.businessId.trim().slice(0, 128) : '';
+
+      if (action === 'google_places_search') {
+        const rateKey = userId ? `uid:${userId}` : `ip:${clientIp}`;
+        const limit = userId ? 20 : 8;
+        if (!checkRateLimit(`gplaces_search:${rateKey}`, limit, 10 * 60 * 1000)) {
+          res.status(429).json({
+            fallbackToManual: true,
+            error:
+              'Search rate limit reached. Please wait a moment or paste your review link manually.',
+          });
+          return;
+        }
+        if (
+          businessId &&
+          !checkRateLimit(`gplaces_search_biz:${businessId}`, 15, 10 * 60 * 1000)
+        ) {
+          res.status(429).json({
+            fallbackToManual: true,
+            error:
+              'Business search limit reached. Please wait a few minutes or paste your review link manually.',
+          });
+          return;
+        }
+        const result = await searchGooglePlaces({
+          businessName: body.businessName,
+          city: body.city,
+          query: body.query,
+        });
+        res.status(result.status).json(result.data);
+        return;
+      }
+
+      if (action === 'google_place_details') {
+        const rateKey = userId ? `uid:${userId}` : `ip:${clientIp}`;
+        const limit = userId ? 15 : 6;
+        if (!checkRateLimit(`gplaces_details:${rateKey}`, limit, 10 * 60 * 1000)) {
+          res.status(429).json({
+            fallbackToManual: true,
+            error:
+              'Listing lookup limit reached. Please wait a moment or paste your review link manually.',
+          });
+          return;
+        }
+        if (
+          businessId &&
+          !checkRateLimit(`gplaces_details_biz:${businessId}`, 10, 10 * 60 * 1000)
+        ) {
+          res.status(429).json({
+            fallbackToManual: true,
+            error:
+              'Business lookup limit reached. Please wait a few minutes or paste your review link manually.',
+          });
+          return;
+        }
+        const result = await fetchGooglePlaceReviewLink({
+          placeId: body.placeId,
+        });
+        res.status(result.status).json(result.data);
+        return;
+      }
+
+      if (action === 'google_places_usage') {
+        res.status(200).json({ usage: getGooglePlacesUsageSnapshot() });
+        return;
+      }
+
+      const rateKey = userId ? `uid:${userId}` : `ip:${clientIp}`;
+      if (!checkRateLimit(rateKey, 40, 5 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Rate limit exceeded. Please wait a minute before trying again.',
+        });
+        return;
+      }
+
+      const result = await processBusinessIntelligenceRequest(
+        body as Partial<BusinessIntelligenceRequest>,
+      );
+      res.status(result.status).json(result.data);
+    } catch (err) {
+      console.error('business-intelligence route error:', sanitizeLogError(err));
+      res
+        .status(500)
+        .json({ error: 'Internal server error while analyzing business intelligence.' });
+    }
+  });
 
   app.post(
     '/api/generate-seo-keywords',

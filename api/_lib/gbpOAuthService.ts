@@ -191,7 +191,7 @@ async function requireServiceToken(): Promise<string> {
   const token = await getServiceAccountFirestoreToken();
   if (!token) {
     throw new Error(
-      'Server-side Firestore credential missing: set FIREBASE_SERVICE_ACCOUNT_JSON in Vercel/server environment variables so ReviewFlow can store encrypted OAuth credentials securely.',
+      'Server-side Firestore credential missing: set FIREBASE_SERVICE_ACCOUNT_JSON in server environment variables so ReviewFlow can store encrypted OAuth credentials securely.',
     );
   }
   return token;
