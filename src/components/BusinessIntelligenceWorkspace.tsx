@@ -77,6 +77,7 @@ export type IntelligenceSubTab =
 interface BusinessIntelligenceWorkspaceProps {
   business: Business;
   initialSubTab?: IntelligenceSubTab;
+  onSubTabChange?: (tab: IntelligenceSubTab) => void;
   readOnly?: boolean;
   simpleMode?: boolean;
   events?: ReviewEvent[];
@@ -131,6 +132,7 @@ function ItemVerificationPill({
 export function BusinessIntelligenceWorkspace({
   business,
   initialSubTab = 'overview',
+  onSubTabChange,
   readOnly = false,
   simpleMode = false,
   events,
@@ -143,6 +145,12 @@ export function BusinessIntelligenceWorkspace({
   useEffect(() => {
     setSubTab(normalizeSubTab(initialSubTab));
   }, [initialSubTab, simpleMode]);
+
+  const handleSelectSubTab = (next: IntelligenceSubTab) => {
+    const resolved = normalizeSubTab(next);
+    setSubTab(resolved);
+    onSubTabChange?.(resolved);
+  };
 
   const [saving, setSaving] = useState(false);
   const [extracting, setExtracting] = useState(false);
@@ -962,10 +970,10 @@ export function BusinessIntelligenceWorkspace({
                 <button
                   key={id}
                   type="button"
-                  onClick={() => setSubTab(id)}
-                  className={`relative inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors rf-glass-tab-btn ${
+                  onClick={() => handleSelectSubTab(id)}
+                  className={`relative inline-flex items-center gap-1.5 rounded-2xl border border-transparent px-3.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors rf-glass-tab-btn ${
                     isActive
-                      ? 'text-[#1F1A18] font-semibold'
+                      ? 'text-[#1F1A18]'
                       : 'text-[#5C554E] hover:text-[#1B1917] rf-pearl-glass-btn-secondary'
                   }`}
                 >
@@ -2216,7 +2224,7 @@ export function BusinessIntelligenceWorkspace({
                     key={lang}
                     type="button"
                     onClick={() => setSeoLang(lang)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+                    className={`rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium cursor-pointer ${
                       seoLang === lang
                         ? 'bg-[#171923] text-white'
                         : 'bg-[#F8F9FB] text-[#737887] hover:text-[#171923]'
@@ -2244,7 +2252,7 @@ export function BusinessIntelligenceWorkspace({
               <button
                 type="button"
                 onClick={() => setSeoBucketFilter('all')}
-                className={`rounded-full px-3 py-1 text-[11px] font-medium ${
+                className={`rounded-full border border-transparent px-3 py-1 text-[11px] font-medium cursor-pointer ${
                   seoBucketFilter === 'all'
                     ? 'bg-[#8C6E5D] text-white'
                     : 'bg-[#F8F9FB] text-[#737887]'
@@ -2257,7 +2265,7 @@ export function BusinessIntelligenceWorkspace({
                   key={bk}
                   type="button"
                   onClick={() => setSeoBucketFilter(bk)}
-                  className={`rounded-full px-3 py-1 text-[11px] font-medium ${
+                  className={`rounded-full border border-transparent px-3 py-1 text-[11px] font-medium cursor-pointer ${
                     seoBucketFilter === bk
                       ? 'bg-[#8C6E5D] text-white'
                       : 'bg-[#F8F9FB] text-[#737887]'

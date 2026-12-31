@@ -1664,11 +1664,11 @@ export function ManagementConsoleView({
                           onClick={() => {
                             if (!t.disabled) setDetailTab(t.id);
                           }}
-                          className={`relative px-3.5 py-2 rounded-2xl text-xs font-medium whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-1.5 rf-glass-tab-btn ${
+                          className={`relative px-3.5 py-2 rounded-2xl border border-transparent text-xs font-medium whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-1.5 rf-glass-tab-btn ${
                             t.disabled
                               ? 'text-[#737887]/60 cursor-not-allowed'
                               : active
-                                ? 'text-[#1F1A18] font-semibold cursor-pointer'
+                                ? 'text-[#1F1A18] cursor-pointer'
                                 : `${ui.textSecondary} hover:${ui.textPrimary} cursor-pointer`
                           }`}
                         >

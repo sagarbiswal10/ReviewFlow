@@ -46,6 +46,9 @@ export function useIridescentButtonRipple() {
       const size = Math.max(rect.width, rect.height) * 1.15;
       const ripple = document.createElement('span');
       ripple.className = 'rf-iridescent-ripple';
+      ripple.setAttribute('aria-hidden', 'true');
+      ripple.style.position = 'absolute';
+      ripple.style.pointerEvents = 'none';
       ripple.style.width = `${size}px`;
       ripple.style.height = `${size}px`;
       ripple.style.left = `${clientX - rect.left}px`;

@@ -215,4 +215,44 @@ describe('AI-Powered Dynamic Business Classification & Scrib Workspace Loader', 
       'OnboardingModal must remove manual DynamicCategorySelector',
     );
   });
+
+  it('prevents button ripple layout expansion and keeps BI sub-tab navigation synced and click-safe', () => {
+    const rootDir = path.resolve(import.meta.dirname, '..');
+    const cssSrc = fs.readFileSync(path.join(rootDir, 'src/index.css'), 'utf8');
+    assert.match(
+      cssSrc,
+      /\.rf-iridescent-ripple\s*\{[^}]*position:\s*absolute\s*!important/s,
+      '.rf-iridescent-ripple must stay position: absolute !important so clicks never resize buttons',
+    );
+    assert.ok(
+      cssSrc.includes('.rf-pearl-glass-btn-secondary > :not(.rf-iridescent-ripple):not(.absolute)'),
+      '.rf-pearl-glass-btn-secondary child rule must exclude .rf-iridescent-ripple and .absolute',
+    );
+    assert.ok(
+      cssSrc.includes('.rf-pearl-glass-btn-primary > :not(.rf-iridescent-ripple):not(.absolute)'),
+      '.rf-pearl-glass-btn-primary child rule must exclude .rf-iridescent-ripple and .absolute',
+    );
+
+    const rippleHook = fs.readFileSync(
+      path.join(rootDir, 'src/hooks/useIridescentButtonRipple.ts'),
+      'utf8',
+    );
+    assert.ok(
+      rippleHook.includes("ripple.style.position = 'absolute'"),
+      'useIridescentButtonRipple must inline position: absolute on ripple spans',
+    );
+
+    const biSrc = fs.readFileSync(
+      path.join(rootDir, 'src/components/BusinessIntelligenceWorkspace.tsx'),
+      'utf8',
+    );
+    assert.ok(biSrc.includes('onSubTabChange'), 'BI workspace must support onSubTabChange syncing');
+    assert.ok(biSrc.includes('handleSelectSubTab(id)'), 'BI sub-tabs must invoke handleSelectSubTab');
+
+    const portalSrc = fs.readFileSync(
+      path.join(rootDir, 'src/components/ClientPortalView.tsx'),
+      'utf8',
+    );
+    assert.ok(portalSrc.includes('onSubTabChange='), 'ClientPortalView must pass onSubTabChange to BI workspace');
+  });
 });

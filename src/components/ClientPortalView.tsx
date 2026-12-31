@@ -2427,6 +2427,7 @@ export function ClientPortalView({
                     initialSubTab={
                       (activeTab.replace('bi_', '') as IntelligenceSubTab) || 'overview'
                     }
+                    onSubTabChange={(nextSubTab) => selectTab(`bi_${nextSubTab}` as PortalTab)}
                     readOnly={!canEditBranding}
                     simpleMode={!portalIsAdmin}
                     events={events}

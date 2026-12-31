@@ -419,8 +419,9 @@
 }
 
 .rf-iridescent-ripple {
-  position: absolute;
-  pointer-events: none;
+  position: absolute !important;
+  flex: none;
+  pointer-events: none !important;
   border-radius: 9999px;
   background: radial-gradient(
     circle,
@@ -731,8 +732,8 @@
   color: #FAF6F2 !important;
 }
 
-.rf-pearl-glass-btn-primary > *,
-.rf-pearl-glass-btn-secondary > * {
+.rf-pearl-glass-btn-primary > :not(.rf-iridescent-ripple):not(.absolute),
+.rf-pearl-glass-btn-secondary > :not(.rf-iridescent-ripple):not(.absolute) {
   position: relative;
   z-index: 3;
 }
