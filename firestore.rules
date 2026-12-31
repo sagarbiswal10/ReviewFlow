@@ -822,8 +822,11 @@ service cloud.firestore {
           isAdmin() ||
           (
             (!('qrStandLimit' in incoming()) || incoming().qrStandLimit == 4) &&
-            incoming().clientEmail == userEmailLower() &&
-            incoming().clientAccessLevel == 'full'
+            (
+              incoming().clientEmail == '' ||
+              incoming().clientEmail == userEmailLower() ||
+              incoming().clientEmail.lower() == userEmailLower()
+            )
           )
         );
       allow update: if isVerifiedUser() &&
