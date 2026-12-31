@@ -1056,7 +1056,7 @@ export function ClientPortalView({
 
         {/* Active Business Switcher */}
         {activeBusiness && (
-          <div className="relative" ref={switcherRef}>
+          <div className="relative z-[60]" ref={switcherRef}>
             <button
               type="button"
               onClick={() => businesses.length > 1 && setSwitcherOpen((p) => !p)}
@@ -1085,14 +1085,20 @@ export function ClientPortalView({
                 </div>
               </div>
               {businesses.length > 1 && (
-                <ChevronDown className={`w-3.5 h-3.5 shrink-0 ${surfaceMuted}`} />
+                <ChevronDown
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                    switcherOpen ? 'rotate-180' : ''
+                  } ${surfaceMuted}`}
+                />
               )}
             </button>
 
             {switcherOpen && businesses.length > 1 && (
               <div
-                className={`absolute left-0 right-0 mt-1.5 rounded-2xl p-1.5 space-y-1 z-50 ${
-                  isDark ? 'rf-warm-glass-panel-dark' : 'rf-warm-glass-panel-light'
+                className={`absolute left-0 right-0 mt-1.5 rounded-2xl border p-1.5 space-y-1 z-[70] max-h-[min(360px,62vh)] overflow-y-auto overscroll-contain ${
+                  isDark
+                    ? 'bg-[#211C19] border-[#FFF6EE]/18 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.78)]'
+                    : 'bg-[#FFFDFB] border-[#E5DBD0] shadow-[0_20px_44px_-12px_rgba(68,54,42,0.28)]'
                 }`}
               >
                 {businesses.map((biz) => {
@@ -1105,24 +1111,28 @@ export function ClientPortalView({
                         onSelectBusiness(biz.id);
                         setSwitcherOpen(false);
                       }}
-                      className={`w-full px-2.5 py-2 rounded-lg flex items-center gap-2 text-left text-xs transition-colors cursor-pointer ${
+                      className={`w-full px-2.5 py-2 rounded-xl flex items-center gap-2 text-left text-xs transition-colors cursor-pointer ${
                         biz.id === activeBusiness.id
-                          ? navActiveClass
-                          : navIdleClass
+                          ? isDark
+                            ? 'bg-[#3A302A] text-[#FAF6F2] font-semibold border border-[#FFF6EE]/14'
+                            : 'bg-[#F3EAE1] text-[#1F1A18] font-semibold border border-[#E5D7C8]'
+                          : isDark
+                            ? 'text-[#E7DED5] hover:bg-[#2F2722] border border-transparent'
+                            : 'text-[#3F3731] hover:bg-[#F5EFE8] border border-transparent'
                       }`}
                     >
                       <BusinessLogo
                         src={biz.logoDataUrl}
                         name={biz.name}
                         primaryColor={biz.branding.primaryColor}
-                        sizeClass="w-6 h-6"
+                        sizeClass="w-6 h-6 shrink-0"
                       />
                       <span className="truncate flex-1">{biz.name}</span>
                       {isOwnEmailBiz && (
                         <span
                           className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${
                             isDark
-                              ? 'bg-[#DFBDA6]/20 text-[#F3D8C6]'
+                              ? 'bg-[#DFBDA6]/22 text-[#F3D8C6]'
                               : 'bg-[#F4E8DF] text-[#5E4335]'
                           }`}
                         >
