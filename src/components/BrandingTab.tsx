@@ -1188,7 +1188,6 @@ export function BrandingTab({
               welcomeMessage={welcomeMessage}
               value={googleConnection}
               legacyReviewUrl={googleReviewUrl}
-              authenticated
               showQrPreview
               readOnly={!canEditGoogleReviewUrl}
               onChange={(nextConn, nextQr) => {

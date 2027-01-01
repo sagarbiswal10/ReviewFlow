@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   Copy,
   ExternalLink,
   FileText,
@@ -32,7 +31,6 @@ import {
 import type {
   BusinessCategory,
   BusinessKnowledgeProfile,
-  BusinessQrMetadata,
   EnabledFeatures,
   FormTemplateId,
   GoogleBusinessConnection,
@@ -80,12 +78,7 @@ import {
   buildDynamicDashboardConfig,
   mapToClosestLegacyCategory,
 } from '../utils/dynamicUiEngine';
-import {
-  buildBusinessReviewLandingUrl,
-  clearPendingGoogleConnection,
-  readPendingGoogleConnection,
-  resolveConnectedGoogleReviewUrl,
-} from '../utils/googleConnection';
+import { resolveConnectedGoogleReviewUrl } from '../utils/googleConnection';
 import { validateAndDedupeClassification } from '../utils/knowledgeProfilePure';
 import { compressLogoFile } from '../utils/qrAndPdf';
 import {
@@ -135,24 +128,17 @@ export function OnboardingModal({
   const [screen, setScreen] = useState<1 | 2 | 3>(1);
   const [intakeOption, setIntakeOption] = useState<OnboardingIntakeOption>('ai_description');
 
-  const pendingGoogleDraft = useMemo(() => readPendingGoogleConnection(), []);
-
   // Screen 1 — Core Business Identity
-  const [name, setName] = useState(() => pendingGoogleDraft?.connection.businessName || '');
+  const [name, setName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [locality, setLocality] = useState('');
-  const [city, setCity] = useState(() => pendingGoogleDraft?.city || '');
-  const [address, setAddress] = useState(() => pendingGoogleDraft?.connection.address || '');
+  const [city, setCity] = useState('');
+  const [address, setAddress] = useState('');
   const [website, setWebsite] = useState('');
-  const [googleReviewUrl, setGoogleReviewUrl] = useState(
-    () => pendingGoogleDraft?.connection.reviewUrl || '',
-  );
-  const [googleConnection, setGoogleConnection] = useState<GoogleBusinessConnection | null>(
-    () => pendingGoogleDraft?.connection || null,
-  );
-  const [qrMeta, setQrMeta] = useState<BusinessQrMetadata | undefined>(undefined);
+  const [googleReviewUrl, setGoogleReviewUrl] = useState('');
+  const [googleConnection, setGoogleConnection] = useState<GoogleBusinessConnection | null>(null);
   const [businessDescription, setBusinessDescription] = useState('');
   const [phone, setPhone] = useState('');
   const [contactEmail, setContactEmail] = useState(userEmail);
@@ -235,6 +221,7 @@ export function OnboardingModal({
   // Launch status
   const [submitting, setSubmitting] = useState(false);
   const [createdBusinessId, setCreatedBusinessId] = useState<string | null>(null);
+  const [setupWarnings, setSetupWarnings] = useState<string[]>([]);
   const [createdSlug, setCreatedSlug] = useState<string>('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [error, setError] = useState('');
@@ -254,6 +241,7 @@ export function OnboardingModal({
   ) => {
     const nowIso = new Date().toISOString();
     setSlugTouched(false);
+    setGoogleConnection(null);
     if (presetKey === 'shawarma') {
       setName('Shawarma Hub');
       setLocality('Baner');
@@ -687,7 +675,7 @@ export function OnboardingModal({
         staffMembers: intelligenceDraft.staffMembers,
       });
 
-      const resolvedClientEmail = (isAdmin ? clientEmail : clientEmail || userEmail || '')
+      const resolvedClientEmail = (isAdmin ? clientEmail : userEmail)
         .trim()
         .toLowerCase();
 
@@ -803,13 +791,13 @@ export function OnboardingModal({
 
       const syncSummary = extractVerifiedSummariesForBusinessSync(provisionalProfile);
 
-      const newBusinessId = await createBusiness(ownerId, {
+      const { id: newBusinessId, slug: savedSlug, metadataSaved } = await createBusiness(ownerId, {
         ownerName: ownerName.trim() || undefined,
         packageTier: effectiveTier,
         reviewFlowMode: effectiveFlowMode,
         allowClientFlowModeSwitch,
         clientEmail: resolvedClientEmail,
-        clientAccessLevel,
+        clientAccessLevel: isAdmin ? clientAccessLevel : 'full',
         enabledFeatures,
         name: name.trim(),
         slug: finalSlugCandidate,
@@ -840,11 +828,6 @@ export function OnboardingModal({
           googleReviewUrl: googleReviewUrl.trim(),
         }),
         ...(googleConnection ? { googleConnection } : {}),
-        qr: qrMeta || {
-          landingUrl: buildBusinessReviewLandingUrl(getPublicAppUrl(), finalSlugCandidate),
-          imageUrl: '',
-          generatedAt: new Date().toISOString(),
-        },
         logoDataUrl,
         branding: {
           primaryColor,
@@ -867,27 +850,34 @@ export function OnboardingModal({
         referenceReviews: getStarterReferenceReviewsForCategory(resolvedLegacyCategory),
       });
 
-      await saveBusinessKnowledgeProfile(
-        {
-          id: newBusinessId,
-          ownerId,
-          clientEmail: resolvedClientEmail,
-          slug: finalSlugCandidate,
-        },
-        {
-          ...provisionalProfile,
-          businessId: newBusinessId,
-        },
-        {
-          changeSummary: `Initial Business Knowledge Profile created via ${intakeOption}`,
-          syncBusinessSummary: true,
-          incrementVersion: false,
-        },
-      );
-
-      clearPendingGoogleConnection();
+      const warnings: string[] = [];
+      if (!metadataSaved) {
+        warnings.push('Your review page is live, but extra listing or QR details could not be saved. You can update them in Branding.');
+      }
+      try {
+        await saveBusinessKnowledgeProfile(
+          {
+            id: newBusinessId,
+            ownerId,
+            clientEmail: resolvedClientEmail,
+            slug: savedSlug,
+          },
+          {
+            ...provisionalProfile,
+            businessId: newBusinessId,
+          },
+          {
+            changeSummary: `Initial Business Knowledge Profile created via ${intakeOption}`,
+            syncBusinessSummary: true,
+            incrementVersion: false,
+          },
+        );
+      } catch {
+        warnings.push('Your business was created, but the knowledge profile did not finish saving. Open your workspace to finish setup.');
+      }
+      setSetupWarnings(warnings);
       setCreatedBusinessId(newBusinessId);
-      setCreatedSlug(finalSlugCandidate);
+      setCreatedSlug(savedSlug);
       setScreen(3);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create business profile.');
@@ -911,9 +901,9 @@ export function OnboardingModal({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-semibold text-[#171923]">
-                  {screen === 1 && 'Step 1 of 2 · Business Information'}
+                  {screen === 1 && 'Create Business · Step 1 of 2'}
                   {screen === 2 && 'Step 2 of 2 · Intelligent Business Setup'}
-                  {screen === 3 && 'Business Knowledge Profile Ready'}
+                  {screen === 3 && 'Business Created'}
                 </h2>
                 <span className="rounded-full bg-[#5146E5]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#5146E5]">
                   ReviewFlow 2.0
@@ -921,11 +911,11 @@ export function OnboardingModal({
               </div>
               <p className="text-xs text-[#737887]">
                 {screen === 1 &&
-                  'Enter your core business details. Works for any standard or completely custom business.'}
+                  'Find your listing on Google Maps or enter your details below. Setup is free.'}
                 {screen === 2 &&
                   'Choose how ReviewFlow should configure your Products, Services, Staff, SEO & Feedback Questions.'}
                 {screen === 3 &&
-                  'Your dynamic dashboard, 7-bucket SEO keywords, and tailored feedback flow are live.'}
+                  'Your review page is ready to share.'}
               </p>
             </div>
           </div>
@@ -967,10 +957,33 @@ export function OnboardingModal({
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {/* ================================================================
-              SCREEN 1: BUSINESS INFORMATION + OPTIONAL GBP COMING SOON
+              SCREEN 1: BUSINESS INFORMATION AND GOOGLE LISTING
              ================================================================ */}
           {screen === 1 && (
             <>
+              {/* Connect Your Google Business Profile */}
+              <GoogleBusinessConnectionPanel
+                businessName={name}
+                city={city}
+                category={category}
+                slug={slug}
+                primaryColor={primaryColor}
+                logoDataUrl={logoDataUrl}
+                welcomeMessage={`Thank you for visiting ${name.trim() || 'our business'}! Share your quick feedback below.`}
+                value={googleConnection}
+                legacyReviewUrl={googleReviewUrl}
+                showQrPreview={false}
+                onChange={(nextConn) => {
+                  setGoogleConnection(nextConn);
+                  setGoogleReviewUrl(nextConn?.connected ? nextConn.reviewUrl : '');
+                }}
+                onListingSelected={(details) => {
+                  if (details.businessName) setName(details.businessName);
+                  if (details.address) setAddress(details.address);
+                  if (details.city) setCity(details.city);
+                }}
+              />
+
               {/* Quick Sample Presets Bar */}
               <div className="rounded-xl border border-[#E9EBF0] bg-white p-3.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[#737887]">
@@ -1113,37 +1126,6 @@ export function OnboardingModal({
                   </div>
                 </div>
 
-                {/* Connect Your Google Business Profile */}
-                <GoogleBusinessConnectionPanel
-                  businessName={name}
-                  city={city}
-                  category={category}
-                  slug={slug}
-                  primaryColor={primaryColor}
-                  logoDataUrl={logoDataUrl}
-                  welcomeMessage={`Thank you for visiting ${name.trim() || 'our business'}! Share your quick feedback below.`}
-                  value={googleConnection}
-                  legacyReviewUrl={googleReviewUrl}
-                  authenticated
-                  showQrPreview={false}
-                  onChange={(nextConn, nextQr) => {
-                    setGoogleConnection(nextConn);
-                    setGoogleReviewUrl(nextConn?.connected ? nextConn.reviewUrl : '');
-                    if (nextQr) setQrMeta(nextQr);
-                  }}
-                  onListingSelected={(details) => {
-                    if (!name.trim() && details.businessName) {
-                      setName(details.businessName);
-                    }
-                    if (!address.trim() && details.address) {
-                      setAddress(details.address);
-                    }
-                    if (!city.trim() && details.city) {
-                      setCity(details.city);
-                    }
-                  }}
-                />
-
                 {/* Business Description */}
                 <div>
                   <label className="block text-xs font-semibold text-[#171923] mb-1.5">
@@ -1195,31 +1177,6 @@ export function OnboardingModal({
                     />
                   </div>
                 </div>
-              </div>
-
-              {/* Optional Google Business Profile Card — Strictly Honest & Non-Blocking */}
-              <div className="rounded-xl border border-dashed border-[#E9EBF0] bg-white p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-[#737887] shrink-0">
-                    <Clock className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-[#171923]">
-                        Connect Google Business Profile
-                      </span>
-                      <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                        Coming Soon · Optional
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#737887] mt-0.5">
-                      Direct Google Business Profile API sync is optional and currently pending API access approval. ReviewFlow configures everything from your description, website, documents, or manual input.
-                    </p>
-                  </div>
-                </div>
-                <span className="text-[11px] font-medium text-[#737887] shrink-0">
-                  Not Connected (Optional)
-                </span>
               </div>
 
               {/* Admin-Only Client Account & Package Tier Drawer */}
@@ -2308,9 +2265,9 @@ export function OnboardingModal({
                 <h3 className="text-lg font-semibold text-[#171923]">
                   {name} is Live on ReviewFlow 2.0
                 </h3>
-                <p className="text-xs text-[#737887] max-w-lg mx-auto">
-                  Your Business Knowledge Profile (v1), adaptive dashboard modules, 7-bucket SEO keywords, and tailored feedback questions have been configured.
-                </p>
+                {setupWarnings.map((message) => (
+                  <p key={message} role="status" className="text-sm text-amber-800">{message}</p>
+                ))}
                 {isAdmin && (
                   <p className="text-xs text-[#171923] pt-1">
                     Client Portal Login:{' '}

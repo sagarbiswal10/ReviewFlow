@@ -18,9 +18,10 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { auth, db, firebaseRestConfig, handleFirestoreError, OperationType } from '../firebase';
-import { apiFetch, parseApiJson } from '../utils/apiClient';
+import { apiFetch, getPublicAppUrl, parseApiJson } from '../utils/apiClient';
 import { sanitizeExternalUrl, sanitizeLogoDataUrl } from '../utils/urlAndAuth';
 import {
+  buildBusinessReviewLandingUrl,
   sanitizeBusinessQrMetadata,
   sanitizeGoogleConnection,
 } from '../utils/googleConnection';
@@ -1277,7 +1278,6 @@ export async function createBusiness(
     website?: string;
     googleReviewUrl: string;
     googleConnection?: GoogleBusinessConnection;
-    qr?: BusinessQrMetadata;
     logoDataUrl: string;
     branding: BusinessBranding;
     qrConfig: QrConfig;
@@ -1287,7 +1287,7 @@ export async function createBusiness(
     seoKeywordsByLanguage?: Partial<Record<ReviewLanguage, string[]>>;
     referenceReviews?: ReferenceReviewItem[];
   },
-): Promise<string> {
+): Promise<{ id: string; slug: string; metadataSaved: boolean }> {
   const businessRef = doc(collection(db, 'businesses'));
   const businessId = businessRef.id;
   let finalSlug = sanitizeSlug(input.slug || input.name);
@@ -1407,12 +1407,6 @@ export async function createBusiness(
     contactEmail: clampString(input.contactEmail, 120),
     ...(cleanWebsite ? { website: cleanWebsite } : {}),
     googleReviewUrl: cleanGoogleUrl,
-    ...(sanitizeGoogleConnection(input.googleConnection)
-      ? { googleConnection: sanitizeGoogleConnection(input.googleConnection) }
-      : {}),
-    ...(sanitizeBusinessQrMetadata(input.qr)
-      ? { qr: sanitizeBusinessQrMetadata(input.qr) }
-      : {}),
     logoDataUrl: cleanLogo,
     branding: cleanBranding,
     qrConfig: cleanQrConfig,
@@ -1459,12 +1453,6 @@ export async function createBusiness(
     ...(cleanProducts.length > 0 ? { productsOffered: cleanProducts } : {}),
     ...(cleanHighlights ? { businessHighlights: cleanHighlights } : {}),
     googleReviewUrl: cleanGoogleUrl,
-    ...(sanitizeGoogleConnection(input.googleConnection)
-      ? { googleConnection: sanitizeGoogleConnection(input.googleConnection) }
-      : {}),
-    ...(sanitizeBusinessQrMetadata(input.qr)
-      ? { qr: sanitizeBusinessQrMetadata(input.qr) }
-      : {}),
     logoDataUrl: cleanLogo,
     enabledFeatures: cleanFeatures,
     branding: cleanBranding,
@@ -1493,14 +1481,17 @@ export async function createBusiness(
     updatedAt: now,
   };
 
+  // Keep the actual Google destination and QR configuration in the atomic
+  // signup. Validating both extra metadata maps here exceeds Firestore's
+  // expression budget for a fully populated business.
+  const profileRef = doc(db, 'publicProfiles', finalSlug);
   const batch = writeBatch(db);
   batch.set(businessRef, businessPayload);
-  batch.set(doc(db, 'publicProfiles', finalSlug), publicPayload);
+  batch.set(profileRef, publicPayload);
   batch.set(doc(db, 'businessStats', businessId), statsPayload);
 
   try {
     await batch.commit();
-    return businessId;
   } catch (error) {
     handleFirestoreError(
       error,
@@ -1508,6 +1499,31 @@ export async function createBusiness(
       `businesses/${businessId} (batch: publicProfiles/${finalSlug}, businessStats/${businessId})`,
     );
   }
+
+  // Both copies must stay in sync. An older ruleset can reject these optional
+  // fields. Never report a committed business as failed and invite a duplicate.
+  const googleConnection = sanitizeGoogleConnection(input.googleConnection);
+  const qr = sanitizeBusinessQrMetadata({
+    landingUrl: buildBusinessReviewLandingUrl(getPublicAppUrl(), finalSlug),
+    imageUrl: '',
+    generatedAt: new Date().toISOString(),
+  });
+  if (googleConnection || qr) {
+    const metadata = {
+      ...(googleConnection ? { googleConnection } : {}),
+      ...(qr ? { qr } : {}),
+      updatedAt: serverTimestamp(),
+    };
+    const details = writeBatch(db);
+    details.update(businessRef, metadata);
+    details.update(profileRef, metadata);
+    try {
+      await details.commit();
+    } catch {
+      return { id: businessId, slug: finalSlug, metadataSaved: false };
+    }
+  }
+  return { id: businessId, slug: finalSlug, metadataSaved: true };
 }
 
 export async function updateBusiness(

@@ -742,15 +742,15 @@ describe('ReviewFlow 2.0 — AI Business Understanding, Dynamic UI, Staff Privac
       'utf8',
     );
 
-    // 2-screen onboarding + 4 intake options + optional GBP Coming Soon
-    assert.match(onboardingSrc, /Step 1 of 2 · Business Information/);
+    // 2-screen onboarding + 4 intake options + optional Google listing lookup
+    assert.match(onboardingSrc, /Create Business · Step 1 of 2/);
     assert.match(onboardingSrc, /Step 2 of 2 · Intelligent Business Setup/);
     assert.match(onboardingSrc, /Option A · Let AI Understand/);
     assert.match(onboardingSrc, /Option B · Import Website/);
     assert.match(onboardingSrc, /Option C · Upload Documents/);
     assert.match(onboardingSrc, /Option D · Add Manually/);
-    assert.match(onboardingSrc, /Connect Google Business Profile/);
-    assert.match(onboardingSrc, /Coming Soon · Optional/);
+    assert.match(onboardingSrc, /<GoogleBusinessConnectionPanel/);
+    assert.doesNotMatch(onboardingSrc, /Coming Soon · Optional/);
 
     // Non-destructive legacy synthesis preserves productsOffered, servicesOffered, and seoKeywords
     const legacyProfile = synthesizeFallbackKnowledgeProfile({

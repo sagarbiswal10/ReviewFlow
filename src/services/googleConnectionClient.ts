@@ -37,19 +37,18 @@ export interface GooglePlaceSearchResponse {
 
 /**
  * Calls server-side Places API Text Search (New) via `/api/business-intelligence`.
- * Works both authenticated (onboarding/portal) and unauthenticated (landing page finder).
+ * Used by signed-in business setup and branding.
  * Never exposes Google Maps API keys to the browser.
  */
 export async function searchGoogleBusinessProfiles(params: {
   businessName: string;
   city?: string;
   businessId?: string;
-  authenticated?: boolean;
 }): Promise<GooglePlaceSearchResponse> {
   try {
     const res = await apiFetch('/api/business-intelligence', {
       method: 'POST',
-      requireAuth: Boolean(params.authenticated),
+      requireAuth: true,
       body: JSON.stringify({
         action: 'google_places_search',
         businessName: params.businessName.trim(),
@@ -94,12 +93,11 @@ export async function searchGoogleBusinessProfiles(params: {
 export async function retrieveGooglePlaceReviewLink(params: {
   placeId: string;
   businessId?: string;
-  authenticated?: boolean;
 }): Promise<GooglePlaceReviewLinkResponse> {
   try {
     const res = await apiFetch('/api/business-intelligence', {
       method: 'POST',
-      requireAuth: Boolean(params.authenticated),
+      requireAuth: true,
       body: JSON.stringify({
         action: 'google_place_details',
         placeId: params.placeId,

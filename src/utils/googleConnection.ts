@@ -4,8 +4,6 @@ import type {
   GoogleConnectionMethod,
 } from '../types';
 
-const PENDING_CONNECTION_KEY = 'rf_pending_google_connection_v1';
-
 const GOOGLE_REVIEW_HOST_REGEX =
   /^(?:g\.page|maps\.app\.goo\.gl|goo\.gl|search\.google\.com|(?:www\.|maps\.)?google\.(?:com|co\.[a-z]{2}|[a-z]{2,3}))$/i;
 
@@ -164,53 +162,4 @@ export function buildBusinessReviewLandingUrl(baseUrl: string, slugOrId: string,
   return token && token.trim()
     ? `${cleanBase}${path}?v=${encodeURIComponent(token.trim())}`
     : `${cleanBase}${path}`;
-}
-
-export interface PendingGoogleConnectionDraft {
-  connection: GoogleBusinessConnection;
-  city?: string;
-  primaryType?: string;
-  savedAt: number;
-}
-
-export function savePendingGoogleConnection(draft: Omit<PendingGoogleConnectionDraft, 'savedAt'>): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const payload: PendingGoogleConnectionDraft = {
-      ...draft,
-      savedAt: Date.now(),
-    };
-    window.sessionStorage.setItem(PENDING_CONNECTION_KEY, JSON.stringify(payload));
-  } catch {
-    // Ignore storage restrictions
-  }
-}
-
-export function readPendingGoogleConnection(): PendingGoogleConnectionDraft | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.sessionStorage.getItem(PENDING_CONNECTION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as PendingGoogleConnectionDraft;
-    if (!parsed || typeof parsed !== 'object' || !parsed.connection) return null;
-    // Expire after 2 hours
-    if (Date.now() - (parsed.savedAt || 0) > 2 * 60 * 60 * 1000) {
-      window.sessionStorage.removeItem(PENDING_CONNECTION_KEY);
-      return null;
-    }
-    const cleanConn = sanitizeGoogleConnection(parsed.connection);
-    if (!cleanConn) return null;
-    return { ...parsed, connection: cleanConn };
-  } catch {
-    return null;
-  }
-}
-
-export function clearPendingGoogleConnection(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.sessionStorage.removeItem(PENDING_CONNECTION_KEY);
-  } catch {
-    // Ignore storage restrictions
-  }
 }

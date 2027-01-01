@@ -190,7 +190,7 @@ test('TC-CLIENT-PORTAL-LOGIN: assigned client email stream, rules, onboarding, a
 
   const onboarding = fs.readFileSync(path.join(ROOT, 'src', 'components', 'OnboardingModal.tsx'), 'utf-8');
   assert.match(onboarding, /useState\(isAdmin\)/);
-  assert.match(onboarding, /const resolvedClientEmail = \(isAdmin \? clientEmail : clientEmail \|\| userEmail \|\| ''\)/);
+  assert.match(onboarding, /const resolvedClientEmail = \(isAdmin \? clientEmail : userEmail\)/);
 
   const appSrc = fs.readFileSync(path.join(ROOT, 'src', 'App.tsx'), 'utf-8');
   assert.match(appSrc, /setBusinessesLoaded\(false\);\s*\n\s*setLoadError\(null\);/);

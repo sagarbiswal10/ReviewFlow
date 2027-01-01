@@ -307,12 +307,14 @@ describe('Google Business Connection Module', () => {
 
   it('wires Landing Page, Onboarding, Branding, review-flow guards, Firestore rules, and respects 12-function cap', () => {
     const landing = readRepoFile('src/components/LandingPage.tsx');
-    assert.ok(landing.includes('ScribGoogleProfileFinder'), 'LandingPage must mount ScribGoogleProfileFinder');
+    assert.doesNotMatch(landing, /ScribGoogleProfileFinder|GoogleBusinessConnectionPanel/);
 
     const onboarding = readRepoFile('src/components/OnboardingModal.tsx');
     assert.ok(onboarding.includes('GoogleBusinessConnectionPanel'), 'OnboardingModal must mount GoogleBusinessConnectionPanel');
-    assert.ok(onboarding.includes('readPendingGoogleConnection'), 'OnboardingModal must hydrate landing-page GMB selection');
-    assert.ok(onboarding.includes('clearPendingGoogleConnection'), 'OnboardingModal must clear pending GMB draft on create');
+    assert.ok(onboarding.indexOf('<GoogleBusinessConnectionPanel') < onboarding.indexOf('Quick-fill a sample business'));
+    assert.doesNotMatch(onboarding, /readPendingGoogleConnection|Coming Soon · Optional/);
+    const server = readRepoFile('server.ts');
+    assert.doesNotMatch(server, /publicPlacesActions/);
 
     const branding = readRepoFile('src/components/BrandingTab.tsx');
     assert.ok(branding.includes('GoogleBusinessConnectionPanel'), 'BrandingTab must mount GoogleBusinessConnectionPanel');

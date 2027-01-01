@@ -43,7 +43,6 @@ interface GoogleBusinessConnectionPanelProps {
   welcomeMessage?: string;
   value?: GoogleBusinessConnection | null;
   legacyReviewUrl?: string;
-  authenticated?: boolean;
   showQrPreview?: boolean;
   readOnly?: boolean;
   onChange: (next: GoogleBusinessConnection | null, qrMeta?: BusinessQrMetadata) => void;
@@ -91,7 +90,6 @@ export function GoogleBusinessConnectionPanel({
   welcomeMessage = '',
   value,
   legacyReviewUrl = '',
-  authenticated = true,
   showQrPreview = true,
   readOnly = false,
   onChange,
@@ -168,12 +166,14 @@ export function GoogleBusinessConnectionPanel({
   }, [showQrPreview, isConnected, landingUrl, logoDataUrl, qrRegenSeq, flyerModalOpen]);
 
   const handleSearch = async () => {
+    if (isSearching || isFetchingDetails) return;
     const qName = searchName.trim();
     if (qName.length < 2) {
       setErrorMsg('Enter at least 2 characters of your business name to search.');
       setStatus('connection_failed');
       return;
     }
+    setResults([]);
     setIsSearching(true);
     setStatus('searching');
     setErrorMsg('');
@@ -184,7 +184,6 @@ export function GoogleBusinessConnectionPanel({
       businessName: qName,
       city: searchCity.trim(),
       businessId,
-      authenticated,
     });
 
     setIsSearching(false);
@@ -221,7 +220,6 @@ export function GoogleBusinessConnectionPanel({
     const details = await retrieveGooglePlaceReviewLink({
       placeId: candidate.placeId,
       businessId,
-      authenticated,
     });
 
     setIsFetchingDetails(false);
@@ -269,7 +267,7 @@ export function GoogleBusinessConnectionPanel({
 
     setStatus('review_link_retrieved');
     setManualUrl(nextConn.reviewUrl);
-    setInfoMsg('Review link retrieved from Google! Click Save/Confirm or continue setup.');
+    setInfoMsg('Google review link added. Check the business details before continuing.');
     setReplacing(false);
     onListingSelected?.({
       businessName: nextConn.businessName,
@@ -383,7 +381,7 @@ export function GoogleBusinessConnectionPanel({
             </span>
           </div>
           <p className="text-xs text-[#737887]">
-            Find your business on Google Maps and automatically connect your review link — or paste it free anytime. Public listing lookup connects your review URL; it does not grant Google OAuth ownership access.
+            Choose your public listing to add its Google review link, or paste the link manually. This only connects the review link and gives ReviewFlow no access to manage your Google profile.
           </p>
         </div>
 
@@ -405,7 +403,7 @@ export function GoogleBusinessConnectionPanel({
                 mode === 'manual' ? 'bg-white text-[#171923] shadow-xs' : 'text-[#737887]'
               }`}
             >
-              Free Manual Link
+              Paste review link
             </button>
           </div>
         )}
@@ -554,6 +552,7 @@ export function GoogleBusinessConnectionPanel({
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
             <input
               type="text"
+              aria-label="Search Google by business name"
               value={searchName}
               onChange={(e) => setSearchName(e.target.value)}
               onKeyDown={(e) => {
@@ -567,6 +566,7 @@ export function GoogleBusinessConnectionPanel({
             />
             <input
               type="text"
+              aria-label="Search city or area"
               value={searchCity}
               onChange={(e) => setSearchCity(e.target.value)}
               onKeyDown={(e) => {

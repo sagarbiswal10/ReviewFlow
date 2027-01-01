@@ -176,9 +176,7 @@ async function startServer() {
     res.json(getHealthPayload());
   });
 
-  const publicPlacesActions = new Set(['google_places_search', 'google_place_details']);
-
-  app.post('/api/business-intelligence', async (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/business-intelligence', requireAuthenticatedUser, async (req: AuthenticatedRequest, res: Response) => {
     try {
       const body = (req.body || {}) as Partial<BusinessIntelligenceRequest> & {
         action?: string;
@@ -189,25 +187,13 @@ async function startServer() {
         businessId?: string;
       };
       const action: string = typeof body.action === 'string' ? body.action : '';
-      const isPublicPlacesAction = publicPlacesActions.has(action);
 
-      const authHeader =
-        typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
-      const authResult = await authenticateBearerHeader(authHeader);
-
-      if (!authResult.ok && !isPublicPlacesAction) {
-        res.status(authResult.status).json({ error: authResult.error });
-        return;
-      }
-
-      const userId = authResult.ok && authResult.user ? authResult.user.uid : '';
-      const clientIp = getClientIp(req);
+      const rateKey = req.authUser ? `uid:${req.authUser.uid}` : `ip:${getClientIp(req)}`;
       const businessId =
         typeof body.businessId === 'string' ? body.businessId.trim().slice(0, 128) : '';
 
       if (action === 'google_places_search') {
-        const rateKey = userId ? `uid:${userId}` : `ip:${clientIp}`;
-        const limit = userId ? 20 : 8;
+        const limit = 20;
         if (!checkRateLimit(`gplaces_search:${rateKey}`, limit, 10 * 60 * 1000)) {
           res.status(429).json({
             fallbackToManual: true,
@@ -237,8 +223,7 @@ async function startServer() {
       }
 
       if (action === 'google_place_details') {
-        const rateKey = userId ? `uid:${userId}` : `ip:${clientIp}`;
-        const limit = userId ? 15 : 6;
+        const limit = 15;
         if (!checkRateLimit(`gplaces_details:${rateKey}`, limit, 10 * 60 * 1000)) {
           res.status(429).json({
             fallbackToManual: true,
@@ -270,7 +255,6 @@ async function startServer() {
         return;
       }
 
-      const rateKey = userId ? `uid:${userId}` : `ip:${clientIp}`;
       if (!checkRateLimit(rateKey, 40, 5 * 60 * 1000)) {
         res.status(429).json({
           error: 'Rate limit exceeded. Please wait a minute before trying again.',
