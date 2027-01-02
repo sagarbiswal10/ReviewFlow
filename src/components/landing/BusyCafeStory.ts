@@ -1,3 +1,4 @@
+import type { CafeWalk } from './cafeWalk';
 import { loadCafeData } from './loadCafeData';
 import { storyShot } from './storyCamera';
 import * as T from 'three';
@@ -38,7 +39,9 @@ export async function createBusyCafe(
 ) {
   const { data, base } = await loadCafeData(
     url,
-    url === import.meta.env.BUNDLED_CAFE_STORY ? import.meta.env.CAFE_PARTS : [],
+    url === import.meta.env.BUNDLED_CAFE_STORY
+      ? import.meta.env.CAFE_PARTS
+      : [],
     signal,
   );
 
@@ -158,20 +161,102 @@ export async function createBusyCafe(
   });
   let lastPortrait: HTMLCanvasElement | null | undefined;
   let lastTime = -1;
+  const fullRatio = renderer.getPixelRatio();
+  let walking = false;
+  const walkRotation = new T.Quaternion();
+  const walkPosition = new T.Vector3();
+  const waypoint = new T.Mesh(
+    new T.RingGeometry(0.18, 0.205, 48),
+    new T.MeshBasicMaterial({
+      color: 0x9358ff,
+      side: T.DoubleSide,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    }),
+  );
+  waypoint.rotation.x = -Math.PI / 2;
+  // Reuse one small chevron mesh to mark the next few metres along the aisles.
+  const shape = new T.Shape();
+  shape.moveTo(0, 0.16);
+  for (const [x, y] of [
+    [0.24, -0.06],
+    [0.24, -0.15],
+    [0, 0.05],
+    [-0.24, -0.15],
+    [-0.24, -0.06],
+  ])
+    shape.lineTo(x, y);
+  shape.closePath();
+  const trail = new T.InstancedMesh(
+    new T.ShapeGeometry(shape).rotateX(-Math.PI / 2),
+    waypoint.material,
+    10,
+  );
+  trail.frustumCulled = false;
+  const marker = new T.Object3D();
+  scene.add(waypoint, trail);
+  function updateTrail(walk?: CafeWalk) {
+    trail.count = 0;
+    if (!walk) return;
+    let from: { x: number; z: number } = walk;
+    for (const to of walk.path) {
+      const dx = to.x - from.x,
+        dz = to.z - from.z;
+      const length = Math.hypot(dx, dz);
+      marker.rotation.y = Math.atan2(-dx, -dz);
+      for (
+        let i = Math.floor((length - 0.28) / 1.05);
+        i >= 0 && trail.count < 10;
+        i--
+      ) {
+        const d = length - 0.28 - i * 1.05;
+        if (d < 0.45 && from === walk) continue;
+        marker.position.set(
+          from.x + (dx * d) / length,
+          0.04,
+          from.z + (dz * d) / length,
+        );
+        marker.updateMatrix();
+        trail.setMatrixAt(trail.count++, marker.matrix);
+      }
+      from = to;
+    }
+    trail.instanceMatrix.needsUpdate = true;
+  }
   function render(
     t: number,
     _elapsed: number,
     portrait?: HTMLCanvasElement | null,
+    _voice?: number,
+    _dialogue?: number,
+    walk?: CafeWalk,
   ) {
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
     const aspect = width / height;
+    // Retain full resolution for the table scene while limiting fill rate on the walk.
+    if (!!walk !== walking)
+      renderer.setPixelRatio(
+        walk ? Math.min(fullRatio, 1024 / width, 1024 / height) : fullRatio,
+      );
     const ratio = renderer.getPixelRatio();
     const resized =
       canvas.width !== Math.floor(width * ratio) ||
       canvas.height !== Math.floor(height * ratio);
     // Narration updates the waveform independently of the scroll-locked scene.
-    if (!resized && t === lastTime && portrait === lastPortrait) return;
+    if (
+      !walk &&
+      !walking &&
+      !resized &&
+      t === lastTime &&
+      portrait === lastPortrait
+    )
+      return;
+    walking = !!walk;
+    updateTrail(walk);
+    waypoint.visible = !!walk && walk.remaining > 0.5;
+    if (walk) waypoint.position.set(walk.next.x, 0.034, walk.next.z);
     lastTime = t;
     lastPortrait = portrait;
     if (resized) renderer.setSize(width, height, false);
@@ -183,8 +268,16 @@ export async function createBusyCafe(
       camera.aspect = aspect;
       seconds = storyShot(t, camera);
     }
-    for (const action of actions)
-      action.time = Math.min(action.getClip().duration, seconds);
+    for (const action of actions) {
+      const clip = action.getClip();
+      const idle = walk && /Conversation|Typing|Service/.test(clip.name);
+      action.time = Math.min(
+        clip.duration,
+        idle
+          ? seconds + Math.sin(_elapsed * 0.48) ** 2 * 2 * (1 - walk.settle)
+          : seconds,
+      );
+    }
     mixer.update(0);
     if (camera instanceof T.PerspectiveCamera) {
       camera.aspect = aspect;
@@ -209,6 +302,15 @@ export async function createBusyCafe(
           .setFromSphericalCoords(distance, 1.32, progress * 0.75 - 0.38)
           .add(bounds.center);
         camera.lookAt(bounds.center);
+      }
+      if (walk) {
+        const mix = T.MathUtils.smoothstep(walk.settle, 0, 1);
+        const bob = _elapsed ? Math.sin(walk.steps * 8) * 0.018 : 0;
+        walkPosition.set(walk.x, 1.59 + bob, walk.z);
+        walkRotation.setFromEuler(new T.Euler(walk.pitch, -walk.yaw, 0, 'YXZ'));
+        camera.position.lerp(walkPosition, 1 - mix);
+        camera.quaternion.slerp(walkRotation, 1 - mix);
+        camera.fov = T.MathUtils.lerp(aspect < 1 ? 73 : 60, camera.fov, mix);
       }
       camera.updateProjectionMatrix();
     } else if (camera instanceof T.OrthographicCamera) {
@@ -249,6 +351,10 @@ export async function createBusyCafe(
         ?.drawImage(canvas, 0, 0, portrait.width, portrait.height);
   }
   function dispose() {
+    trail.dispose();
+    trail.geometry.dispose();
+    waypoint.geometry.dispose();
+    waypoint.material.dispose();
     mixer.stopAllAction();
     mixer.uncacheRoot(root);
     scene.traverse((o) => {
@@ -258,5 +364,5 @@ export async function createBusyCafe(
     environment.dispose();
     renderer.dispose();
   }
-  return { render, dispose };
+  return { render, dispose, walkable: busy && !authored };
 }

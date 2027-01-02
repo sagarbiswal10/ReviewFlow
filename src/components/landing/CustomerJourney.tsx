@@ -1,3 +1,5 @@
+import { CafeWalk } from './cafeWalk';
+import { VisitControls, type VisitMode } from './VisitControls';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -94,7 +96,12 @@ function Journey({
   const [muted, mute] = useState(false);
   const [time, show] = useState(0);
   const [run, restart] = useState(0);
+  const resume = useRef(false);
   const limit = useRef(choice);
+  const [visit, setVisit] = useState<VisitMode>('entry');
+  const change = useRef<(mode: VisitMode) => void>(() => {});
+  const walk = useRef<CafeWalk | undefined>(undefined);
+  const visiting = visit === 'guide' || visit === 'free';
   const active = time >= 13.92 && time < 14.4;
   function go(t: number) {
     const el = track.current!;
@@ -109,7 +116,8 @@ function Journey({
     limit.current = end;
     track.current!.style.setProperty('--length', String(end));
     track.current!.focus({ preventScroll: true });
-    go(16);
+    if (resume.current) change.current('play');
+    else go(16);
   }
   useEffect(() => {
     const modal = dialog.current!,
@@ -140,14 +148,111 @@ function Journey({
             portrait: HTMLCanvasElement | null,
             voice: number,
             dialogue: number,
+            walk?: CafeWalk,
           ): void;
           dispose(): void;
         }
       | undefined;
     let ambientMotion = true;
+    let mode: VisitMode = 'entry';
+    let walkable = false;
+    function switchMode(next: VisitMode) {
+      if (next === 'guide' || next === 'free') {
+        resume.current = false;
+        walk.current ??= new CafeWalk();
+        walk.current.guide(next === 'guide');
+      } else walk.current = undefined;
+      mode = next;
+      setVisit(next);
+      wake();
+    }
+    change.current = switchMode;
+    const interrupt = () => {
+      if (mode === 'play') {
+        resume.current = false;
+        switchMode('scroll');
+      }
+    };
+    function key(e: KeyboardEvent) {
+      if (!walk.current) {
+        if (
+          [
+            'ArrowUp',
+            'ArrowDown',
+            'PageDown',
+            'PageUp',
+            'Home',
+            'End',
+            'Space',
+          ].includes(e.code)
+        )
+          interrupt();
+        return;
+      }
+      if (
+        ![
+          'KeyW',
+          'KeyA',
+          'KeyS',
+          'KeyD',
+          'ArrowUp',
+          'ArrowDown',
+          'ArrowLeft',
+          'ArrowRight',
+        ].includes(e.code)
+      )
+        return;
+      e.preventDefault();
+      if (mode === 'guide') switchMode('free');
+      walk.current.keys.add(e.code);
+    }
+    function release(e: KeyboardEvent) {
+      walk.current?.keys.delete(e.code);
+    }
+    function clearKeys() {
+      walk.current?.keys.clear();
+    }
+    let drag: { id: number; x: number; y: number } | undefined;
+    function grab(e: PointerEvent) {
+      interrupt();
+      if (!walk.current) return;
+      surface.setPointerCapture(e.pointerId);
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    }
+    function look(e: PointerEvent) {
+      if (!drag || drag.id !== e.pointerId || !walk.current) return;
+      const dx = e.clientX - drag.x,
+        dy = e.clientY - drag.y;
+      if (!dx && !dy) return;
+      if (mode === 'guide') switchMode('free');
+      walk.current.look(dx * 0.005, dy * 0.004);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+    }
+    function ungrab() {
+      drag = undefined;
+    }
+    const events = new AbortController();
+    const opts = { signal: events.signal };
+    surface.addEventListener('pointerdown', grab, opts);
+    surface.addEventListener('pointermove', look, opts);
+    surface.addEventListener('lostpointercapture', ungrab, opts);
+    scroll.addEventListener('wheel', interrupt, { ...opts, passive: true });
+    scroll.addEventListener('touchmove', interrupt, {
+      ...opts,
+      passive: true,
+    });
+    modal.addEventListener('keydown', key, opts);
+    window.addEventListener('keyup', release, opts);
+    window.addEventListener('blur', clearKeys, opts);
     function draw(now: number) {
       if (!view || disposed || document.hidden) return;
-      const delta = last ? Math.min(0.18, (now - last) / 1000) : 0;
+      const delta = last
+        ? Math.min(
+            mode === 'guide' || mode === 'play' ? 0.75 : 0.18,
+            Math.max(0, (now - last) / 1000),
+          )
+        : 0;
       last = now;
       elapsed += delta;
       const target =
@@ -156,15 +261,51 @@ function Journey({
           scroll.scrollTop /
             Math.max(1, scroll.scrollHeight - scroll.clientHeight),
         );
-      const moving = Math.abs(target - position) > 0.003;
-      position =
-        reduced.matches || !moving
-          ? target
-          : position + (target - position) * (1 - Math.exp(-delta * 14));
+      if (mode === 'entry' && target > 0.02) switchMode('scroll');
+      if (mode === 'scroll' && walkable && target === 0 && position < 0.05)
+        switchMode('entry');
+      if (walk.current) {
+        // Substeps keep corners stable on devices with uneven frame times.
+        for (let remaining = delta; remaining > 0; remaining -= 0.05)
+          walk.current.advance(Math.min(0.05, remaining));
+        position = walk.current.time;
+        if (walk.current.settle > 0) position = 6.3;
+        if (walk.current.settle === 1) {
+          switchMode(reduced.matches ? 'scroll' : 'play');
+          scroll.scrollTop = position * scroll.clientHeight * 0.54;
+        }
+      } else if (mode === 'play') {
+        const stop =
+          position < choice - 0.05 || limit.current === choice ? choice : end;
+        const speed =
+          stop === end
+            ? 0.72
+            : position < 6.3
+              ? 0.85
+              : position < 11.8
+                ? 0.36
+                : 0.2;
+        position = Math.min(stop, position + delta * speed);
+        scroll.scrollTop = position * scroll.clientHeight * 0.54;
+        if (position >= stop) {
+          resume.current = stop === choice;
+          switchMode('scroll');
+        }
+      } else {
+        const moving = Math.abs(target - position) > 0.003;
+        position =
+          reduced.matches || !moving
+            ? target
+            : position + (target - position) * (1 - Math.exp(-delta * 14));
+      }
+      const moving =
+        walk.current || mode === 'play' || Math.abs(target - position) > 0.003;
       if (position < 0.05 && limit.current === end && target < 0.05) {
         limit.current = choice;
         scroll.style.removeProperty('--length');
         restart((v) => v + 1);
+        if (walkable) switchMode('entry');
+        resume.current = false;
       }
       show(Math.round(position * 100) / 100);
       const dialogue = sound.update(position);
@@ -175,6 +316,7 @@ function Journey({
           speaker,
           level,
           dialogue,
+          walk.current,
         );
       } catch (error) {
         console.warn('Café rendering interrupted', error);
@@ -194,6 +336,7 @@ function Journey({
     }
     function visibility() {
       if (document.hidden) {
+        clearKeys();
         cancelAnimationFrame(frame);
         frame = 0;
         sound.pause();
@@ -208,6 +351,8 @@ function Journey({
       ambientMotion = false;
       view?.dispose();
       view = { render() {}, dispose() {} };
+      walkable = false;
+      switchMode('scroll');
       ready('lite');
       wake();
     }
@@ -252,6 +397,8 @@ function Journey({
           return;
         }
         window.clearTimeout(slowTimer);
+        walkable = 'walkable' in scene && !!scene.walkable;
+        if (!walkable) switchMode('scroll');
         view = scene;
         ready('ready');
         wake();
@@ -270,6 +417,8 @@ function Journey({
     document.addEventListener('visibilitychange', visibility);
     return () => {
       disposed = true;
+      events.abort();
+      walk.current = undefined;
       surface.removeEventListener('webglcontextlost', useStills);
       window.clearTimeout(slowTimer);
       request.abort();
@@ -303,6 +452,7 @@ function Journey({
         <div
           className="cj-stage"
           data-mode={status}
+          data-visit={visit}
           style={
             status === 'lite'
               ? { backgroundImage: 'url(' + stillAt(time) + ')' }
@@ -324,7 +474,17 @@ function Journey({
             </p>
           ) : (
             <>
-              {chapter && (
+              {(visit === 'entry' ||
+                visiting ||
+                (time > 0.5 && time < 13.5) ||
+                (time > 14.9 && time < 25.6)) && (
+                <VisitControls
+                  mode={visit}
+                  change={change.current}
+                  walk={walk.current}
+                />
+              )}
+              {!visiting && visit !== 'entry' && chapter && (
                 <div
                   className="rf-chapter"
                   style={{
@@ -385,7 +545,7 @@ function Journey({
                   </button>
                 </div>
               )}
-              {time < 0.5 && (
+              {time < 0.5 && visit === 'scroll' && (
                 <button className="cj-hint" onClick={() => go(3)}>
                   Scroll to enter <ArrowDown size={16} />
                 </button>
