@@ -72,6 +72,8 @@ function Journey({
     'loading',
   );
   const skip = useRef<() => void>(() => {});
+  const [rewinding, setRewinding] = useState(false);
+  const [alternate, setAlternate] = useState(false);
   const [time, show] = useState(0);
   const [visit, setVisit] = useState<VisitMode>('entry');
   const change = useRef<(mode: VisitMode) => void>(() => {});
@@ -118,6 +120,7 @@ function Journey({
     }
     change.current = switchMode;
     const interrupt = () => {
+      setRewinding(false);
       if (mode === 'play') {
         switchMode('scroll');
       }
@@ -237,6 +240,7 @@ function Journey({
         walk.current || mode === 'play' || Math.abs(target - position) > 0.003;
       if (mode === 'scroll' && walkable && target === 0 && position < 0.05)
         switchMode('entry');
+      if (position < 0.05) setRewinding(false);
       show(Math.round(position * 100) / 100);
       try {
         view.render(position, reduced.matches ? 0 : elapsed, walk.current);
@@ -438,7 +442,15 @@ function Journey({
                     Make Every Customer Experience Count.{' '}
                     <ArrowUpRight size={18} />
                   </button>
-                  <button onClick={() => go(0)}>
+                  <button
+                    onClick={() => {
+                      setRewinding(
+                        !matchMedia('(prefers-reduced-motion: reduce)').matches,
+                      );
+                      setAlternate((v) => !v);
+                      go(0);
+                    }}
+                  >
                     <RotateCcw size={15} /> Replay
                   </button>
                 </div>
@@ -462,7 +474,12 @@ function Journey({
                 Retry 3D
               </button>
             )}
-            <CafeVoices time={time} visit={visit} />
+            <CafeVoices
+              time={time}
+              visit={visit}
+              alternate={alternate}
+              rewinding={rewinding}
+            />
             <button aria-label="Close experience" onClick={onClose}>
               <X />
             </button>

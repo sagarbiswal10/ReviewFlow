@@ -5,24 +5,30 @@ import type { VisitMode } from './VisitControls';
 export function CafeVoices({
   time,
   visit,
+  alternate,
+  rewinding,
 }: {
   time: number;
   visit: VisitMode;
+  alternate: boolean;
+  rewinding: boolean;
 }) {
   const player = useRef<HTMLAudioElement>(null);
   const [muted, setMuted] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [hidden, setHidden] = useState(document.hidden);
-  // Keep a single media element across cues so the Start gesture unlocks
-  // subsequent dialogue on mobile. The waiter and reply share one recording.
+  // Split the supplied mix at pauses so exploring for longer never starts
+  // the waiter early. The guest reply and QR instructions stay in sequence.
   const cue =
-    visit === 'entry'
+    rewinding || visit === 'entry' || time >= 25.6
       ? null
-      : time < 5
-        ? 'guide'
-        : time >= 8.2 && time < 12.6
-          ? 'table-dialogue'
-          : null;
+      : time < 7.5
+        ? 'cafe-chatter'
+        : time < 14.4
+          ? alternate
+            ? 'bill-alternate'
+            : 'bill-conversation'
+          : 'customer-review';
 
   useEffect(() => {
     const update = () => setHidden(document.hidden);
@@ -56,7 +62,7 @@ export function CafeVoices({
 
   return (
     <>
-      <audio ref={player} preload="auto" />
+      <audio ref={player} preload="auto" loop={cue === 'cafe-chatter'} />
       <button
         aria-label={muted || blocked ? 'Enable voices' : 'Mute voices'}
         onClick={() => {
