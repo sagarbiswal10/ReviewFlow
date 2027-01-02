@@ -20,8 +20,13 @@ const chapters = [
     'Every great experience deserves to be remembered.',
   ],
   [5, 7.3, '02   /   A table for two', 'An evening to remember.'],
-  [7.5, 10.5, '03   /   The bill arrives', 'A little invitation.'],
-  [10.7, 12.25, '04   /   ReviewFlow', 'Scan to share your experience'],
+  [
+    7.5,
+    10.5,
+    '03   /   The bill arrives',
+    'Would you mind leaving us a review?',
+  ],
+  [10.7, 11.78, '04   /   ReviewFlow', 'Scan to share your experience'],
   [19.2, 21.1, '06   /   Back at the café', 'Feedback finds its way home.'],
   [
     21.6,
@@ -89,7 +94,18 @@ export function CustomerJourney({
       position = 0,
       elapsed = 0;
     let view:
-      Awaited<ReturnType<typeof import('./CafeScene').createCafe>> | undefined;
+      | {
+          render(
+            t: number,
+            elapsed: number,
+            portrait: HTMLCanvasElement | null,
+            voice: number,
+            dialogue: number,
+          ): void;
+          dispose(): void;
+        }
+      | undefined;
+    let ambientMotion = true;
     function draw(now: number) {
       if (!view || disposed || document.hidden) return;
       const delta = last ? Math.min(0.18, (now - last) / 1000) : 0;
@@ -112,9 +128,16 @@ export function CustomerJourney({
         restart((v) => v + 1);
       }
       show(Math.round(position * 100) / 100);
-      sound.update(position);
-      view.render(position, reduced.matches ? 0 : elapsed, speaker, level);
+      const dialogue = sound.update(position);
+      view.render(
+        position,
+        reduced.matches ? 0 : elapsed,
+        speaker,
+        level,
+        dialogue,
+      );
       const ambient =
+        ambientMotion &&
         !reduced.matches &&
         (position < 13.92 || (position > 18.8 && position < 26.9));
       frame = moving || ambient ? requestAnimationFrame(draw) : 0;
@@ -132,10 +155,38 @@ export function CustomerJourney({
         sound.pause();
       } else wake();
     }
-    import('./CafeScene')
-      .then(async ({ createCafe }) => {
-        if (disposed) return;
-        view = await createCafe(canvas.current!);
+    const request = new AbortController();
+    async function loadScene() {
+      const url =
+        import.meta.env.VITE_CAFE_STORY_URL?.trim() ||
+        import.meta.env.BUNDLED_CAFE_STORY;
+      if (url) {
+        try {
+          const { createBusyCafe } = await import('./BusyCafeStory');
+          if (disposed) return;
+          const scene = await createBusyCafe(
+            canvas.current!,
+            url,
+            request.signal,
+            end,
+          );
+          ambientMotion = false;
+          return scene;
+        } catch (error) {
+          if (disposed) return;
+          console.warn(
+            'Could not load café story, using the built-in café.',
+            error,
+          );
+        }
+      }
+      const { createCafe } = await import('./CafeScene');
+      if (!disposed) return createCafe(canvas.current!);
+    }
+    loadScene()
+      .then((scene) => {
+        if (!scene) return;
+        view = scene;
         if (disposed) {
           view.dispose();
           return;
@@ -154,6 +205,7 @@ export function CustomerJourney({
     document.addEventListener('visibilitychange', visibility);
     return () => {
       disposed = true;
+      request.abort();
       narration.current = () => {};
       cancelAnimationFrame(frame);
       sound.pause();

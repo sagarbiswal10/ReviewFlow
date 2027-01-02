@@ -5,7 +5,13 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const story = '/cafe/story-web.glb';
   return {
+    define: {
+      'import.meta.env.BUNDLED_CAFE_STORY': JSON.stringify(
+        fs.existsSync(path.join(import.meta.dirname, 'public', story)) ? story : '',
+      ),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -20,6 +26,9 @@ export default defineConfig(() => {
             return;
           }
           const distDir = path.resolve(import.meta.dirname, 'dist');
+          // Keep the 191 MiB Blender master in LFS, off the production CDN.
+          const master = path.join(distDir, 'cafe/ReviewFlow-Busy-Cafe-Story.glb');
+          if (fs.existsSync(master)) fs.unlinkSync(master);
           const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {

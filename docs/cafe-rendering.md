@@ -1,4 +1,30 @@
-# ReviewFlow café rendering audit
+# ReviewFlow café walkthrough
+
+**Discover the experience** loads `public/cafe/story-web.glb` on demand. The original Blender export is tracked with Git LFS at `public/cafe/ReviewFlow-Busy-Cafe-Story.glb`. The Vite production build excludes the master. A checkout with only the LFS pointer can still serve the complete optimized asset. An optional `VITE_CAFE_STORY_URL` overrides the bundled URL and needs to allow cross-origin requests if hosted elsewhere.
+
+## Export and playback
+
+The master is 200,327,032 bytes. The web copy is 26,212,304 bytes. It retains the 17 skins, 52 materials and 39 embedded images. Meshopt compresses geometry and animation. Static meshes are grouped in five-metre sections. WebP reduces texture cost, with 2K character diffuse maps and the original phone artwork.
+
+[Animation inventory](cafe-animations.csv) lists all 71 clips with names, times and channel counts. The Three.js clip duration runs from zero to the last key. Several tracks start later on the shared Blender clock. They play concurrently. Scroll positions 3, 8.5 and 11.8 correspond to the entrance opening, bill placement and phone reveal. The interactive review is at 14. The journey ends at 27.
+
+The GLB contains no cameras or punctual lights. The lens in `storyCamera.ts` follows the table and then the animated phone. WebGL supplies environment lighting, a key light and table lighting. A second overlapping server rig is hidden. Glass uses alpha transparency to avoid artifacts through stacked panes. Foliage, clay and the indigo shirt have tints where the export provided white base factors. Narrow viewports omit shadow maps. The voice sample uses a second view of the guest, without generated lip sync.
+
+## Rebuild after a Blender export
+
+Run from the repository root with Node 22.12+ and Git LFS installed. The optional packing dependencies are isolated from the website.
+
+```sh
+git lfs pull --include="public/cafe/ReviewFlow-Busy-Cafe-Story.glb"
+npm install --prefix tools/cafe
+npm run pack --prefix tools/cafe
+npm test
+npm run build
+```
+
+When the timeline changes, update the inventory and shot timings together. Inspect both orientations, reverse scroll, the two review paths, replay and close. Check the network panel for the web GLB and confirm that no fallback assets were needed.
+
+## Fallback café rendering audit
 
 The most conspicuous problems occurred at the dining table and during the scan. The camera moves close enough to see individual fingers, china rims, fabric and food. At that distance, a better lighting pass alone could never resolve the silhouettes.
 

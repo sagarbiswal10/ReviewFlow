@@ -25,6 +25,7 @@ function inspect(name: string) {
 test('Café assets decode with the same Meshopt decoder as the walkthrough', async () => {
   await MeshoptDecoder.ready;
   for (const asset of [
+    'story-web',
     'guest',
     'friend',
     'art/waiter',
@@ -110,4 +111,34 @@ test('The scan pose includes the sleeve that continues the cropped hand mesh', (
   }
   assert.ok(surfaces.has('Skin'));
   assert.ok(surfaces.has('Outfit'));
+});
+
+test('Blender story includes every timed track and its embedded imagery', () => {
+  const { doc, binary } = inspect('story-web');
+  assert.equal(doc.images.length, 39);
+  for (const image of doc.images) {
+    const view = doc.bufferViews[image.bufferView];
+    assert.ok(
+      view.byteLength &&
+        (view.byteOffset ?? 0) + view.byteLength <= binary.length,
+    );
+  }
+  assert.equal(doc.skins.length, 17);
+  assert.equal(doc.materials.length, 52);
+  const inventory = readFileSync('docs/cafe-animations.csv', 'utf8')
+    .trim()
+    .split('\n')
+    .slice(1);
+  assert.equal(inventory.length, 71);
+  assert.equal(doc.animations.length, inventory.length);
+  for (const [i, line] of inventory.entries()) {
+    const [name, , duration, , channels] = line.split(',');
+    const clip = doc.animations[i];
+    assert.equal(clip.name, name);
+    assert.equal(clip.channels.length, Number(channels));
+    const times = clip.samplers.map(
+      ({ input }: { input: number }) => doc.accessors[input].max[0],
+    );
+    assert.ok(Math.abs(Math.max(...times) - Number(duration)) < 0.0001, name);
+  }
 });

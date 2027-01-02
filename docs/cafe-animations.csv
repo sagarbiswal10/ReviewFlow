@@ -1,0 +1,72 @@
+Animation,First key (s),Three.js clip duration (s),Last key minus first key (s),Channels
+Barista | Service,0.0417,44.1667,44.125,264
+Brunch A | Conversation,0.0417,43.8333,43.7917,264
+Brunch B | Conversation,0.0417,44.9583,44.9167,264
+Brunch C | Conversation,0.0417,44.4167,44.375,264
+carla ARMATUREAction.001,7.5,42.0417,34.5417,266
+Main_Couple_Idle,3.75,42.0417,38.2917,266
+Coffee A | Conversation,0.0417,44.0833,44.0417,264
+Coffee B | Conversation,0.0417,43.25,43.2083,264
+EntranceAction,0.0417,3.9583,3.9167,1
+Entrance.002Action,0.0417,3.9583,3.9167,1
+Main_Couple_Interaction • Customer_Respond • Voice_Review,3.3333,42.125,38.7917,266
+Flat white • lift 12Action,0.0417,6,5.9583,1
+Friends A | Conversation,0.0417,44.8333,44.7917,264
+Friends B | Conversation,0.0417,44.5833,44.5417,264
+HandleAction,0.0417,3.9583,3.9167,1
+Handle.001Action,0.0417,3.9583,3.9167,1
+Waiter_Walk • Waiter_Present_Bill • Waiter_Ask_Review,0.0417,42.125,42.0833,267
+Orders | Service,0.0417,43.25,43.2083,264
+Payment trayAction.003,0.0417,25.5833,25.5417,1
+QR • weighted footAction,0.0417,11.25,11.2083,1
+PhoneAction,0.0417,42.125,42.0833,3
+Screen 00Action,0.0417,29.125,29.0833,1
+Screen 01Action,0.0417,30,29.9583,1
+Screen 02Action,0.0417,35,34.9583,1
+Screen 03Action,0.0417,35.875,35.8333,1
+Screen 04Action,0.0417,37.0417,37.0,1
+Screen 05Action,0.0417,38,37.9583,1
+Screen 06Action,0.0417,39.2917,39.25,1
+Screen 07Action,0.0417,42.1667,42.125,1
+Touch feedbackAction,28.875,39.2917,10.4167,1
+Voice pulseAction,0.0417,35,34.9583,1
+Voice pulse.001Action,0.0417,35,34.9583,1
+Voice pulse.002Action,0.0417,35,34.9583,1
+Voice pulse.003Action,0.0417,35,34.9583,1
+Voice pulse.004Action,0.0417,35,34.9583,1
+Voice pulse.005Action,0.0417,35,34.9583,1
+Voice pulse.006Action,0.0417,35,34.9583,1
+Voice pulse.007Action,0.0417,35,34.9583,1
+Voice pulse.008Action,0.0417,35,34.9583,1
+Voice pulse.009Action,0.0417,35,34.9583,1
+Voice pulse.010Action,0.0417,35,34.9583,1
+Voice pulse.011Action,0.0417,35,34.9583,1
+Voice pulse.012Action,0.0417,35,34.9583,1
+Voice pulse.013Action,0.0417,35,34.9583,1
+Voice pulse.014Action,0.0417,35,34.9583,1
+Voice pulse.015Action,0.0417,35,34.9583,1
+Voice pulse.016Action,0.0417,35,34.9583,1
+Voice pulse.017Action,0.0417,35,34.9583,1
+Voice pulse.018Action,0.0417,35,34.9583,1
+Voice pulse.019Action,0.0417,35,34.9583,1
+Voice pulse.020Action,0.0417,35,34.9583,1
+Voice pulse.021Action,0.0417,35,34.9583,1
+Voice pulse.022Action,0.0417,35,34.9583,1
+Voice pulse.023Action,0.0417,35,34.9583,1
+Voice pulse.024Action,0.0417,35,34.9583,1
+Voice pulse.025Action,0.0417,35,34.9583,1
+Voice pulse.026Action,0.0417,35,34.9583,1
+Voice pulse.027Action,0.0417,35,34.9583,1
+Voice pulse.028Action,0.0417,35,34.9583,1
+Voice pulse.029Action,0.0417,35,34.9583,1
+Voice pulse.030Action,0.0417,35,34.9583,1
+Runner | Service,0.0417,44.2083,44.1667,267
+StemAction,0.0417,3.9583,3.9167,1
+Stem.001Action,0.0417,3.9583,3.9167,1
+Stem.002Action,0.0417,3.9583,3.9167,1
+Stem.003Action,0.0417,3.9583,3.9167,1
+Window A | Conversation,0.0417,43.7917,43.75,264
+Window B | Conversation,0.0417,44.8333,44.7917,264
+Writer | Typing,0.0417,43.2083,43.1667,264
+Writer • latteAction,1.5,3.5833,2.0833,3
+Writer • stonewareAction,1.5,3.5833,2.0833,3

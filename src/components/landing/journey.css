@@ -504,6 +504,7 @@
   }
 }
 @media (max-height: 540px) {
+  .rf-chapter { padding-bottom: 19dvh; }
   .rf-device {
     height: 94dvh;
     width: min(70vw, 355px);
