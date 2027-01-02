@@ -1,3 +1,4 @@
+import { CafeVoices } from './CafeVoices';
 import { CafeWalk } from './cafeWalk';
 import { VisitControls, type VisitMode } from './VisitControls';
 import { useEffect, useRef, useState } from 'react';
@@ -461,6 +462,7 @@ function Journey({
                 Retry 3D
               </button>
             )}
+            <CafeVoices time={time} visit={visit} />
             <button aria-label="Close experience" onClick={onClose}>
               <X />
             </button>
