@@ -1,16 +1,7 @@
 import { CafeWalk } from './cafeWalk';
 import { VisitControls, type VisitMode } from './VisitControls';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ArrowDown,
-  ArrowUpRight,
-  RotateCcw,
-  Volume2,
-  VolumeX,
-  X,
-} from 'lucide-react';
-import { soundtrack } from './JourneySound';
-import { ReviewPhone } from './ReviewPhone';
+import { ArrowDown, ArrowUpRight, RotateCcw, X } from 'lucide-react';
 import { CafeGrowth } from './CafeGrowth';
 import './journey.css';
 
@@ -22,24 +13,18 @@ const chapters = [
     'Every great experience deserves to be remembered.',
   ],
   [5, 7.3, '02   /   A table for two', 'An evening to remember.'],
-  [
-    7.5,
-    10.5,
-    '03   /   The bill arrives',
-    'Would you mind leaving us a review?',
-  ],
-  [10.7, 11.78, '04   /   ReviewFlow', 'Scan to share your experience'],
-  [19.2, 21.1, '06   /   Back at the café', 'Feedback finds its way home.'],
+  [7.5, 10.5, '03   /   The bill arrives', 'The waiter brings the bill.'],
+  [10.7, 11.78, '04   /   ReviewFlow', 'A QR code invites feedback.'],
+  [19.2, 21.1, '05   /   Back at the café', 'Feedback finds its way home.'],
   [
     21.6,
     24,
-    '07   /   Until next time',
+    '06   /   Until next time',
     'Two happy guests. One shared memory.',
   ],
 ] as const;
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
-const choice = 14,
-  end = 27;
+const end = 27;
 const stills = import.meta.glob<string>('./stills/*.jpg', {
   eager: true,
   query: '?url',
@@ -52,9 +37,6 @@ const frames = [
   [8.7, 'service'],
   [10.3, 'waiter'],
   [11.6, 'bill'],
-  [12.1, 'scan'],
-  [13, 'voice'],
-  [19.5, 'review'],
   [22, 'table'],
   [25, 'room'],
 ] as const;
@@ -85,24 +67,15 @@ function Journey({
   const dialog = useRef<HTMLDialogElement>(null),
     track = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
-  const narration = useRef<
-    (canvas: HTMLCanvasElement | null, level: number) => void
-  >(() => {});
-  const audio = useRef<ReturnType<typeof soundtrack> | null>(null);
   const [status, ready] = useState<'loading' | 'slow' | 'ready' | 'lite'>(
     'loading',
   );
   const skip = useRef<() => void>(() => {});
-  const [muted, mute] = useState(false);
   const [time, show] = useState(0);
-  const [run, restart] = useState(0);
-  const resume = useRef(false);
-  const limit = useRef(choice);
   const [visit, setVisit] = useState<VisitMode>('entry');
   const change = useRef<(mode: VisitMode) => void>(() => {});
   const walk = useRef<CafeWalk | undefined>(undefined);
   const visiting = visit === 'guide' || visit === 'free';
-  const active = time >= 13.92 && time < 14.4;
   function go(t: number) {
     const el = track.current!;
     el.scrollTo({
@@ -112,29 +85,13 @@ function Journey({
         : 'smooth',
     });
   }
-  function extend() {
-    limit.current = end;
-    track.current!.style.setProperty('--length', String(end));
-    track.current!.focus({ preventScroll: true });
-    if (resume.current) change.current('play');
-    else go(16);
-  }
   useEffect(() => {
     const modal = dialog.current!,
       scroll = track.current!;
     modal.showModal();
     scroll.focus();
     const surface = canvas.current!;
-    const sound = soundtrack(() => mute(true));
-    audio.current = sound;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let speaker: HTMLCanvasElement | null = null,
-      level = 0;
-    narration.current = (canvas, value) => {
-      speaker = canvas;
-      level = value;
-      wake();
-    };
     let disposed = false,
       frame = 0,
       last = 0,
@@ -142,14 +99,7 @@ function Journey({
       elapsed = 0;
     let view:
       | {
-          render(
-            t: number,
-            elapsed: number,
-            portrait: HTMLCanvasElement | null,
-            voice: number,
-            dialogue: number,
-            walk?: CafeWalk,
-          ): void;
+          render(t: number, elapsed: number, walk?: CafeWalk): void;
           dispose(): void;
         }
       | undefined;
@@ -158,7 +108,6 @@ function Journey({
     let walkable = false;
     function switchMode(next: VisitMode) {
       if (next === 'guide' || next === 'free') {
-        resume.current = false;
         walk.current ??= new CafeWalk();
         walk.current.guide(next === 'guide');
       } else walk.current = undefined;
@@ -169,7 +118,6 @@ function Journey({
     change.current = switchMode;
     const interrupt = () => {
       if (mode === 'play') {
-        resume.current = false;
         switchMode('scroll');
       }
     };
@@ -256,14 +204,12 @@ function Journey({
       last = now;
       elapsed += delta;
       const target =
-        limit.current *
+        end *
         clamp(
           scroll.scrollTop /
             Math.max(1, scroll.scrollHeight - scroll.clientHeight),
         );
       if (mode === 'entry' && target > 0.02) switchMode('scroll');
-      if (mode === 'scroll' && walkable && target === 0 && position < 0.05)
-        switchMode('entry');
       if (walk.current) {
         // Substeps keep corners stable on devices with uneven frame times.
         for (let remaining = delta; remaining > 0; remaining -= 0.05)
@@ -275,22 +221,10 @@ function Journey({
           scroll.scrollTop = position * scroll.clientHeight * 0.54;
         }
       } else if (mode === 'play') {
-        const stop =
-          position < choice - 0.05 || limit.current === choice ? choice : end;
-        const speed =
-          stop === end
-            ? 0.72
-            : position < 6.3
-              ? 0.85
-              : position < 11.8
-                ? 0.36
-                : 0.2;
-        position = Math.min(stop, position + delta * speed);
+        const speed = position < 6.3 ? 0.85 : position < 11.8 ? 0.36 : 0.72;
+        position = Math.min(end, position + delta * speed);
         scroll.scrollTop = position * scroll.clientHeight * 0.54;
-        if (position >= stop) {
-          resume.current = stop === choice;
-          switchMode('scroll');
-        }
+        if (position >= end) switchMode('scroll');
       } else {
         const moving = Math.abs(target - position) > 0.003;
         position =
@@ -300,32 +234,16 @@ function Journey({
       }
       const moving =
         walk.current || mode === 'play' || Math.abs(target - position) > 0.003;
-      if (position < 0.05 && limit.current === end && target < 0.05) {
-        limit.current = choice;
-        scroll.style.removeProperty('--length');
-        restart((v) => v + 1);
-        if (walkable) switchMode('entry');
-        resume.current = false;
-      }
+      if (mode === 'scroll' && walkable && target === 0 && position < 0.05)
+        switchMode('entry');
       show(Math.round(position * 100) / 100);
-      const dialogue = sound.update(position);
       try {
-        view.render(
-          position,
-          reduced.matches ? 0 : elapsed,
-          speaker,
-          level,
-          dialogue,
-          walk.current,
-        );
+        view.render(position, reduced.matches ? 0 : elapsed, walk.current);
       } catch (error) {
         console.warn('Café rendering interrupted', error);
         useStills();
       }
-      const ambient =
-        ambientMotion &&
-        !reduced.matches &&
-        (position < 13.92 || (position > 18.8 && position < 26.9));
+      const ambient = ambientMotion && !reduced.matches && position < 26.9;
       frame = moving || ambient ? requestAnimationFrame(draw) : 0;
     }
     function wake() {
@@ -339,7 +257,6 @@ function Journey({
         clearKeys();
         cancelAnimationFrame(frame);
         frame = 0;
-        sound.pause();
       } else wake();
     }
     const request = new AbortController();
@@ -422,9 +339,7 @@ function Journey({
       surface.removeEventListener('webglcontextlost', useStills);
       window.clearTimeout(slowTimer);
       request.abort();
-      narration.current = () => {};
       cancelAnimationFrame(frame);
-      sound.pause();
       view?.dispose();
       modal.close();
       scroll.removeEventListener('scroll', wake);
@@ -434,7 +349,6 @@ function Journey({
   }, []);
   const chapter = chapters.find(([a, b]) => time >= a && time <= b);
   const finish = clamp((time - 25.6) / 1.2);
-  const phone = clamp((time - 13.57) / 0.35) * clamp((14.85 - time) / 0.45);
   const growth = clamp((time - 14.55) / 0.85) * clamp((19.3 - time) / 0.76);
   return (
     <dialog
@@ -446,6 +360,7 @@ function Journey({
       <div
         ref={track}
         className="cj-scroll"
+        style={{ '--length': end } as React.CSSProperties}
         tabIndex={0}
         aria-label="Scroll through ReviewFlow Café"
       >
@@ -461,7 +376,7 @@ function Journey({
         >
           <canvas
             ref={canvas}
-            aria-label="A date at ReviewFlow Café, from dinner to a personal review"
+            aria-label="A date at ReviewFlow Café, from dinner to the bill"
           />
           {status === 'loading' || status === 'slow' ? (
             <p role="status">
@@ -476,8 +391,7 @@ function Journey({
             <>
               {(visit === 'entry' ||
                 visiting ||
-                (time > 0.5 && time < 13.5) ||
-                (time > 14.9 && time < 25.6)) && (
+                (time > 0.5 && time < 25.6)) && (
                 <VisitControls
                   mode={visit}
                   change={change.current}
@@ -498,23 +412,6 @@ function Journey({
                   <h2>{chapter[3]}</h2>
                 </div>
               )}
-              <div
-                className="rf-layer"
-                style={{
-                  opacity: phone,
-                  visibility: phone ? 'visible' : 'hidden',
-                  pointerEvents: active ? 'auto' : 'none',
-                  transform: 'scale(' + (0.84 + 0.16 * phone) + ')',
-                }}
-              >
-                <ReviewPhone
-                  narrate={narration.current}
-                  key={run}
-                  muted={muted}
-                  active={active}
-                  onContinue={extend}
-                />
-              </div>
               {growth > 0 && (
                 <div
                   className="rf-layer rf-data"
@@ -564,15 +461,6 @@ function Journey({
                 Retry 3D
               </button>
             )}
-            <button
-              aria-label={muted ? 'Enable sound' : 'Mute sound'}
-              onClick={() => {
-                audio.current?.mute(!muted);
-                mute(!muted);
-              }}
-            >
-              {muted ? <VolumeX /> : <Volume2 />}
-            </button>
             <button aria-label="Close experience" onClick={onClose}>
               <X />
             </button>

@@ -153,13 +153,8 @@ export async function createBusyCafe(
     action.paused = true;
     return action;
   });
-  const speaker = new T.PerspectiveCamera(34, 2, 0.01, 60);
-  const guest = root.getObjectByName('eric_ARMATURE');
-  let face: T.Object3D | undefined;
-  guest?.traverse((o) => {
-    if (o.userData.name === 'head') face = o;
-  });
-  let lastPortrait: HTMLCanvasElement | null | undefined;
+  // The Blender phone groups the screen, voice waveform and controls.
+  if (busy && phone) phone.visible = false;
   let lastTime = -1;
   const fullRatio = renderer.getPixelRatio();
   let walking = false;
@@ -224,14 +219,7 @@ export async function createBusyCafe(
     }
     trail.instanceMatrix.needsUpdate = true;
   }
-  function render(
-    t: number,
-    _elapsed: number,
-    portrait?: HTMLCanvasElement | null,
-    _voice?: number,
-    _dialogue?: number,
-    walk?: CafeWalk,
-  ) {
+  function render(t: number, _elapsed: number, walk?: CafeWalk) {
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
     const aspect = width / height;
@@ -244,21 +232,12 @@ export async function createBusyCafe(
     const resized =
       canvas.width !== Math.floor(width * ratio) ||
       canvas.height !== Math.floor(height * ratio);
-    // Narration updates the waveform independently of the scroll-locked scene.
-    if (
-      !walk &&
-      !walking &&
-      !resized &&
-      t === lastTime &&
-      portrait === lastPortrait
-    )
-      return;
+    if (!walk && !walking && !resized && t === lastTime) return;
     walking = !!walk;
     updateTrail(walk);
     waypoint.visible = !!walk && walk.remaining > 0.5;
     if (walk) waypoint.position.set(walk.next.x, 0.034, walk.next.z);
     lastTime = t;
-    lastPortrait = portrait;
     if (resized) renderer.setSize(width, height, false);
 
     // Sample absolute time so scrolling back also restores shorter Blender tracks.
@@ -281,18 +260,7 @@ export async function createBusyCafe(
     mixer.update(0);
     if (camera instanceof T.PerspectiveCamera) {
       camera.aspect = aspect;
-      if (busy && !authored && phone) {
-        const weight =
-          T.MathUtils.smoothstep(t, 11, 11.8) *
-          (1 - T.MathUtils.smoothstep(t, 19.3, 20));
-        if (weight) {
-          const target = phone.getWorldPosition(new T.Vector3());
-          const rotation = phone.getWorldQuaternion(new T.Quaternion());
-          const offset = new T.Vector3(0, 0, 0.23).applyQuaternion(rotation);
-          camera.position.lerp(target.add(offset), weight);
-          camera.quaternion.slerp(rotation, weight);
-        }
-      } else if (!authored) {
+      if (!busy && !authored) {
         const half = Math.atan(
           Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * Math.min(1, aspect),
         );
@@ -319,36 +287,7 @@ export async function createBusyCafe(
       camera.right = half;
       camera.updateProjectionMatrix();
     }
-    if (portrait && busy) {
-      const center =
-        face?.getWorldPosition(new T.Vector3()) ??
-        new T.Vector3(6.15, 1.21, 2.1);
-      center.y += 0.05;
-      speaker.position.copy(center).add(new T.Vector3(-0.71, 0.04, -0.26));
-      speaker.lookAt(center);
-      const w = Math.min(640, canvas.width, canvas.height * 2);
-      renderer.setViewport(0, 0, w / ratio, w / (ratio * 2));
-      renderer.render(scene, speaker);
-      portrait
-        .getContext('2d')
-        ?.drawImage(
-          canvas,
-          0,
-          canvas.height - w / 2,
-          w,
-          w / 2,
-          0,
-          0,
-          portrait.width,
-          portrait.height,
-        );
-      renderer.setViewport(0, 0, width, height);
-    }
     renderer.render(scene, camera);
-    if (portrait && !busy)
-      portrait
-        .getContext('2d')
-        ?.drawImage(canvas, 0, 0, portrait.width, portrait.height);
   }
   function dispose() {
     trail.dispose();
