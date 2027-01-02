@@ -2,6 +2,14 @@
 
 **Discover the experience** loads `public/cafe/story-web.glb` on demand. The original Blender export is tracked with Git LFS at `public/cafe/ReviewFlow-Busy-Cafe-Story.glb`. The Vite production build excludes the master. A checkout with only the LFS pointer can still serve the complete optimized asset. An optional `VITE_CAFE_STORY_URL` overrides the bundled URL and needs to allow cross-origin requests if hosted elsewhere.
 
+## Hostinger deployment
+
+Use the Node.js app build with Node 22.12+, `npm ci`, `npm run build` and `npm start`. Preserve the app's existing environment variables. Leave `VITE_CAFE_STORY_URL` unset for bundled delivery. Deploy the server and complete build together. Clear cached HTML after changing versions.
+
+The production build emits the web model as 13 hashed binary files of at most 2 MiB in `dist/assets`. The renderer assembles these on demand. If a part is unavailable or truncated, it tries the original web copy at `/cafe/story-web.glb`. Static file misses under `/assets/` and `/cafe/` must return 404. Keep those paths out of any external SPA rewrite. A healthy deployment serves the binary parts with status 200 and the lengths listed in the build. Verify `/api/health`, then open the experience with the network panel visible.
+
+If WebGL 2 is unavailable or both 3D scenes fail, a lightweight walkthrough uses frames captured from the Blender scene. Retry 3D restarts the experience. After eight seconds on a slow connection visitors can also select Continue without 3D.
+
 ## Export and playback
 
 The master is 200,327,032 bytes. The web copy is 26,212,304 bytes. It retains the 17 skins, 52 materials and 39 embedded images. Meshopt compresses geometry and animation. Static meshes are grouped in five-metre sections. WebP reduces texture cost, with 2K character diffuse maps and the original phone artwork.

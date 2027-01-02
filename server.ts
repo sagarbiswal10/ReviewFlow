@@ -598,7 +598,7 @@ async function startServer() {
         },
       }),
     );
-    app.get('/assets/*', (_req: Request, res: Response) => {
+    app.get(['/assets/*', '/cafe/*'], (_req: Request, res: Response) => {
       res.status(404).type('text/plain').send('Asset not found');
     });
     app.get('*', (_req: Request, res: Response) => {

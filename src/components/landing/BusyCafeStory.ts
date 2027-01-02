@@ -1,3 +1,4 @@
+import { loadCafeData } from './loadCafeData';
 import { storyShot } from './storyCamera';
 import * as T from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -35,15 +36,11 @@ export async function createBusyCafe(
   signal: AbortSignal,
   end: number,
 ) {
-  const response = await fetch(url, { signal });
-  if (!response.ok)
-    throw new Error(`Café GLB request failed (${response.status})`);
-  const data = await response.arrayBuffer();
-  if (
-    data.byteLength < 12 ||
-    new DataView(data).getUint32(0, true) !== 0x46546c67
-  )
-    throw new Error('Expected a binary glTF scene');
+  const { data, base } = await loadCafeData(
+    url,
+    url === import.meta.env.BUNDLED_CAFE_STORY ? import.meta.env.CAFE_PARTS : [],
+    signal,
+  );
 
   // Blender's optional Draco compression needs a decoder only for compressed meshes.
   const manager = new T.LoadingManager();
@@ -57,7 +54,7 @@ export async function createBusyCafe(
     .setDRACOLoader(draco)
     .setMeshoptDecoder(MeshoptDecoder);
   const { scene: root, animations } = await loader
-    .parseAsync(data, new URL('.', response.url).href)
+    .parseAsync(data, base)
     .finally(() => draco.dispose());
   const bounds = new T.Box3()
     .setFromObject(root)

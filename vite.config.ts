@@ -1,18 +1,46 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
+import { createHash } from 'node:crypto';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
   const story = '/cafe/story-web.glb';
+  const source = path.join(import.meta.dirname, 'public', story);
+  // Provide content-addressed static files for hosts that filter large .glb requests.
+  const parts: {url: string; bytes: Buffer}[] = [];
+  if (command === 'build') {
+    const model = fs.readFileSync(source);
+    if (model.toString('ascii', 0, 4) !== 'glTF' || model.readUInt32LE(8) !== model.length) {
+      throw new Error('Missing or incomplete web café export. Run the café packer before deploying.');
+    }
+    const size = 2 * 1024 * 1024;
+    for (let offset = 0; offset < model.length; offset += size) {
+      const bytes = model.subarray(offset, offset + size);
+      const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
+      parts.push({url: '/assets/cafe-' + hash + '.bin', bytes});
+    }
+  }
   return {
     define: {
+      'import.meta.env.CAFE_PARTS': JSON.stringify(
+        parts.map(({url, bytes}) => ({url, size: bytes.length})),
+      ),
       'import.meta.env.BUNDLED_CAFE_STORY': JSON.stringify(
-        fs.existsSync(path.join(import.meta.dirname, 'public', story)) ? story : '',
+        fs.existsSync(source) ? story : '',
       ),
     },
     plugins: [
+      {
+        name: 'cafe-static-parts',
+        apply: 'build',
+        buildStart() {
+          for (const part of parts) {
+            this.emitFile({type: 'asset', fileName: part.url.slice(1), source: part.bytes});
+          }
+        },
+      },
       react(),
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like

@@ -38,10 +38,45 @@ const chapters = [
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const choice = 14,
   end = 27;
-export function CustomerJourney({
+const stills = import.meta.glob<string>('./stills/*.jpg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+const frames = [
+  [2, 'entry'],
+  [5, 'room'],
+  [7, 'table'],
+  [8.7, 'service'],
+  [10.3, 'waiter'],
+  [11.6, 'bill'],
+  [12.1, 'scan'],
+  [13, 'voice'],
+  [19.5, 'review'],
+  [22, 'table'],
+  [25, 'room'],
+] as const;
+function stillAt(t: number) {
+  const shot = frames.find(([until]) => t < until)?.[1] ?? 'entry';
+  return stills['./stills/' + shot + '.jpg'];
+}
+
+export function CustomerJourney(props: {
+  onClose: () => void;
+  onStart: () => void;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <Journey key={attempt} {...props} retry={() => setAttempt((n) => n + 1)} />
+  );
+}
+
+function Journey({
+  retry,
   onClose,
   onStart,
 }: {
+  retry: () => void;
   onClose: () => void;
   onStart: () => void;
 }) {
@@ -52,7 +87,10 @@ export function CustomerJourney({
     (canvas: HTMLCanvasElement | null, level: number) => void
   >(() => {});
   const audio = useRef<ReturnType<typeof soundtrack> | null>(null);
-  const [status, ready] = useState('loading');
+  const [status, ready] = useState<'loading' | 'slow' | 'ready' | 'lite'>(
+    'loading',
+  );
+  const skip = useRef<() => void>(() => {});
   const [muted, mute] = useState(false);
   const [time, show] = useState(0);
   const [run, restart] = useState(0);
@@ -78,6 +116,7 @@ export function CustomerJourney({
       scroll = track.current!;
     modal.showModal();
     scroll.focus();
+    const surface = canvas.current!;
     const sound = soundtrack(() => mute(true));
     audio.current = sound;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -129,13 +168,18 @@ export function CustomerJourney({
       }
       show(Math.round(position * 100) / 100);
       const dialogue = sound.update(position);
-      view.render(
-        position,
-        reduced.matches ? 0 : elapsed,
-        speaker,
-        level,
-        dialogue,
-      );
+      try {
+        view.render(
+          position,
+          reduced.matches ? 0 : elapsed,
+          speaker,
+          level,
+          dialogue,
+        );
+      } catch (error) {
+        console.warn('Café rendering interrupted', error);
+        useStills();
+      }
       const ambient =
         ambientMotion &&
         !reduced.matches &&
@@ -156,14 +200,31 @@ export function CustomerJourney({
       } else wake();
     }
     const request = new AbortController();
+    const slowTimer = window.setTimeout(() => ready('slow'), 8000);
+    function useStills() {
+      if (disposed || request.signal.aborted) return;
+      window.clearTimeout(slowTimer);
+      request.abort();
+      ambientMotion = false;
+      view?.dispose();
+      view = { render() {}, dispose() {} };
+      ready('lite');
+      wake();
+    }
+    skip.current = useStills;
+    surface.addEventListener('webglcontextlost', useStills);
     async function loadScene() {
+      if (!surface.getContext('webgl2', { antialias: true, alpha: true })) {
+        useStills();
+        return;
+      }
       const url =
         import.meta.env.VITE_CAFE_STORY_URL?.trim() ||
         import.meta.env.BUNDLED_CAFE_STORY;
       if (url) {
         try {
           const { createBusyCafe } = await import('./BusyCafeStory');
-          if (disposed) return;
+          if (request.signal.aborted) return;
           const scene = await createBusyCafe(
             canvas.current!,
             url,
@@ -173,7 +234,7 @@ export function CustomerJourney({
           ambientMotion = false;
           return scene;
         } catch (error) {
-          if (disposed) return;
+          if (request.signal.aborted) return;
           console.warn(
             'Could not load café story, using the built-in café.',
             error,
@@ -181,23 +242,27 @@ export function CustomerJourney({
         }
       }
       const { createCafe } = await import('./CafeScene');
-      if (!disposed) return createCafe(canvas.current!);
+      if (!request.signal.aborted) return createCafe(surface);
     }
     loadScene()
       .then((scene) => {
         if (!scene) return;
-        view = scene;
-        if (disposed) {
-          view.dispose();
+        if (request.signal.aborted) {
+          scene.dispose();
           return;
         }
+        window.clearTimeout(slowTimer);
+        view = scene;
         ready('ready');
         wake();
       })
       .catch((e) => {
-        if (!disposed) {
-          console.error(e);
-          ready('error');
+        if (!request.signal.aborted) {
+          console.warn(
+            'Café 3D unavailable, using the illustrated walkthrough.',
+            e,
+          );
+          useStills();
         }
       });
     scroll.addEventListener('scroll', wake, { passive: true });
@@ -205,6 +270,8 @@ export function CustomerJourney({
     document.addEventListener('visibilitychange', visibility);
     return () => {
       disposed = true;
+      surface.removeEventListener('webglcontextlost', useStills);
+      window.clearTimeout(slowTimer);
       request.abort();
       narration.current = () => {};
       cancelAnimationFrame(frame);
@@ -233,16 +300,27 @@ export function CustomerJourney({
         tabIndex={0}
         aria-label="Scroll through ReviewFlow Café"
       >
-        <div className="cj-stage">
+        <div
+          className="cj-stage"
+          data-mode={status}
+          style={
+            status === 'lite'
+              ? { backgroundImage: 'url(' + stillAt(time) + ')' }
+              : undefined
+          }
+        >
           <canvas
             ref={canvas}
             aria-label="A date at ReviewFlow Café, from dinner to a personal review"
           />
-          {status !== 'ready' ? (
-            <p>
-              {status === 'error'
-                ? 'Unable to load the café. Check your connection and WebGL support.'
-                : 'Opening ReviewFlow Café…'}
+          {status === 'loading' || status === 'slow' ? (
+            <p role="status">
+              Opening ReviewFlow Café…
+              {status === 'slow' && (
+                <button onClick={() => skip.current()}>
+                  Continue without 3D
+                </button>
+              )}
             </p>
           ) : (
             <>
@@ -321,6 +399,11 @@ export function CustomerJourney({
           <header>
             <img src="/reviewflow-logo.png" alt="" /> ReviewFlow
             <span />
+            {status === 'lite' && time < 0.5 && (
+              <button className="cj-retry" onClick={retry}>
+                Retry 3D
+              </button>
+            )}
             <button
               aria-label={muted ? 'Enable sound' : 'Mute sound'}
               onClick={() => {

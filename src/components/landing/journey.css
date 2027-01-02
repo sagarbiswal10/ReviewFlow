@@ -558,3 +558,23 @@
 .rf-screen .rf-wave {
   height: 60px;
 }
+
+.cj-stage[data-mode="lite"] {
+  background: #191522 center / cover no-repeat;
+}
+.cj-stage[data-mode="lite"] > canvas {
+  visibility: hidden;
+}
+.cj-stage[data-mode="lite"] .rf-speaker {
+  background: center / cover url('./stills/table.jpg');
+}
+.cj-stage > p button,
+.cj header .cj-retry {
+  width: auto;
+  padding: 0 14px;
+  font-size: 13px;
+  border-radius: 24px;
+}
+.cj-stage > p button {
+  margin: 16px auto;
+}
